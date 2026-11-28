@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform Atlas — The Complete Learning Map</title>
+  <meta name="description" content="An interactive map of Terraform concepts, commands, state, modules, security, and real-world workflows.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice (shared with the other course pages), else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+    @theme { --color-ink:#101b2d; --color-muted:#627087; --color-accent:#7046d8; --color-canvas:#f6f7fb; }
+    html { color-scheme: light; } html[data-theme="dark"] { color-scheme: dark; }
+    body { font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    pre, code { font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .glass { background:rgba(255,255,255,.88); backdrop-filter:blur(16px); }
+    .topic { @apply rounded-lg bg-slate-50 border border-slate-100 px-3 py-2.5 text-[13px] text-slate-600 transition-colors; }
+    .topic:hover { @apply bg-violet-50 border-violet-200 text-violet-800; }
+    .section-card { @apply rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden; }
+    .nav-link { @apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-violet-50 hover:text-violet-800 transition; }
+    .nav-link.active { @apply bg-violet-100 text-violet-800 font-semibold; }
+    .course-link { @apply flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-violet-50 hover:text-violet-800 hover:border-violet-200 transition; }
+    .mobile-nav a { @apply shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap; }
+
+    /* Dark theme: tokens follow the shared course pages (navy panels, lighter violet accent). */
+    [data-theme="dark"] body { background:#0b1020; color:#f1f5f9; }
+    [data-theme="dark"] .glass { background:rgba(17,24,51,.88); }
+    [data-theme="dark"] .bg-white, [data-theme="dark"] .mobile-nav a, [data-theme="dark"] .section-card { background:#111833; border-color:#27315c; }
+    [data-theme="dark"] .topic { background:#171f3f; border-color:#27315c; }
+    [data-theme="dark"] .course-link, [data-theme="dark"] .nav-link { color:#c7cfe6; border-color:#27315c; }
+    [data-theme="dark"] .course-link:hover, [data-theme="dark"] .nav-link:hover { background:#2a2552; }
+    [data-theme="dark"] .bg-slate-50, [data-theme="dark"] .bg-slate-100 { background:#171f3f; }
+    [data-theme="dark"] .bg-violet-50, [data-theme="dark"] .bg-violet-100, [data-theme="dark"] .topic:hover { background:#2a2552; }
+    [data-theme="dark"] .bg-blue-50 { background:#172554; } [data-theme="dark"] .bg-amber-50 { background:#422006; }
+    [data-theme="dark"] .bg-emerald-50 { background:#052e16; } [data-theme="dark"] .bg-rose-50 { background:#4c0519; }
+    [data-theme="dark"] .border-slate-100, [data-theme="dark"] .border-slate-200, [data-theme="dark"] .border-slate-200\/80, [data-theme="dark"] .border-violet-100 { border-color:#27315c; }
+    [data-theme="dark"] .border-violet-200, [data-theme="dark"] .topic:hover { border-color:#4c3f8f; }
+    [data-theme="dark"] .border-blue-100 { border-color:#1e3a8a; } [data-theme="dark"] .border-amber-100 { border-color:#78350f; } [data-theme="dark"] .border-emerald-100 { border-color:#14532d; }
+    [data-theme="dark"] .text-ink, [data-theme="dark"] .text-slate-700, [data-theme="dark"] .font-extrabold, [data-theme="dark"] .font-black, [data-theme="dark"] h3, [data-theme="dark"] .font-bold:not([class*="text-"]) { color:#f1f5f9; }
+    [data-theme="dark"] .text-slate-600, [data-theme="dark"] .text-slate-500, [data-theme="dark"] .topic { color:#c7cfe6; }
+    [data-theme="dark"] .text-slate-400 { color:#9aa5c7; }
+    [data-theme="dark"] .text-violet-600, [data-theme="dark"] .text-violet-700, [data-theme="dark"] .text-violet-800, [data-theme="dark"] .topic:hover, [data-theme="dark"] .nav-link:hover, [data-theme="dark"] .nav-link.active, [data-theme="dark"] .course-link:hover { color:#c4b5fd; }
+    [data-theme="dark"] .text-blue-900, [data-theme="dark"] .text-blue-700 { color:#bfdbfe; } [data-theme="dark"] .text-amber-900, [data-theme="dark"] .text-amber-700 { color:#fde68a; }
+    [data-theme="dark"] .text-emerald-900, [data-theme="dark"] .text-emerald-700 { color:#bbf7d0; } [data-theme="dark"] .text-rose-700 { color:#fecdd3; }
+    [data-theme="dark"] .from-violet-50 { --tw-gradient-from:#1a1b3a; } [data-theme="dark"] .to-indigo-50 { --tw-gradient-to:#171f3f; }
+    [data-theme="dark"] .hover\:bg-slate-50:hover { background:#171f3f; }
+    [data-theme="dark"] input#search { background:#111833; color:#f1f5f9; }
+    [data-theme="dark"] .line-through { color:#6b7599; }
+    [data-theme="dark"] .level-btn.bg-white { color:#c7cfe6; }
+  </style>
+</head>
+<body class="bg-canvas text-ink antialiased">
+<div class="min-h-screen lg:flex">
+  <aside class="lg:w-68 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-20">
+    <div class="p-5 border-b border-slate-100 flex items-center gap-3">
+      <div class="size-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white grid place-items-center font-black text-xl">T</div>
+      <div><div class="font-extrabold tracking-tight">Terraform Atlas</div><div class="text-[11px] uppercase tracking-[.17em] text-slate-400">Infrastructure as Code</div></div>
+    </div>
+    <div class="px-4 pt-3 pb-2 lg:pb-0 grid grid-cols-3 lg:grid-cols-1 gap-2">
+      <a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+      <a class="course-link" href="terraform.html"><span aria-hidden="true">▤</span> Terraform course</a>
+      <a class="course-link" href="Collaborate with Terraform.html"><span aria-hidden="true">⇄</span> Enterprise</a>
+    </div>
+    <nav class="mobile-nav lg:hidden flex gap-2 overflow-x-auto px-4 pb-3" aria-label="Categories"></nav>
+    <div class="hidden lg:block p-4 h-[calc(100vh-81px-124px)] overflow-y-auto">
+      <p class="px-3 mb-2 text-[11px] uppercase font-bold tracking-widest text-slate-400">Explore categories</p>
+      <nav id="sidebar" class="space-y-0.5"></nav>
+      <div class="mt-7 rounded-xl bg-gradient-to-br from-violet-50 to-indigo-50 p-4 border border-violet-100"><div class="text-sm font-bold">Official documentation</div><p class="text-xs text-slate-500 my-2 leading-relaxed">Explore the primary reference whenever you need syntax or provider details.</p><a target="_blank" rel="noopener" class="text-xs font-bold text-violet-700" href="https://developer.hashicorp.com/terraform/docs">HashiCorp Terraform ↗</a></div>
+    </div>
+  </aside>
+  <main class="min-w-0 flex-1 lg:ml-68">
+    <header class="glass sticky top-0 z-10 border-b border-slate-200/80 px-5 md:px-9 py-3.5 flex flex-wrap items-center gap-3 justify-between">
+      <div class="text-sm font-semibold text-slate-700">The complete Terraform landscape <span class="hidden sm:inline text-slate-400 font-normal">/ Learning reference</span></div>
+      <div class="flex gap-2 items-center"><span id="progress-label" class="text-xs text-slate-500">0 topics reviewed</span><button id="reset" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">Reset progress</button><button id="theme" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button></div>
+    </header>
+    <div class="max-w-7xl mx-auto p-5 md:p-9 space-y-8">
+      <section class="relative overflow-hidden rounded-3xl bg-[#17122b] text-white p-7 md:p-11">
+        <div class="absolute -top-30 -right-18 size-100 rounded-full bg-violet-500/20 blur-3xl"></div><div class="absolute bottom-0 right-20 size-50 rounded-full bg-indigo-500/15 blur-3xl"></div>
+        <div class="relative"><div class="inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-400/10 px-3 py-1 text-xs text-violet-200 mb-5">✦ 12 Categories · 130+ Concepts · One Big Picture</div>
+          <h1 class="text-4xl md:text-6xl tracking-tight font-black leading-[1.07]">Master the whole<br><span class="text-[#b8a0ff]">Terraform ecosystem.</span></h1>
+          <p class="mt-5 max-w-2xl leading-relaxed text-slate-300 text-sm md:text-base">From writing your first resource to managing production AWS infrastructure at scale. Explore the concepts, connect the pieces, and track what you've mastered.</p>
+          <div class="flex flex-wrap gap-3 mt-7"><a href="#explore" class="rounded-xl px-5 py-3 bg-violet-500 hover:bg-violet-400 font-semibold text-sm">Explore the map ↓</a><a href="#workflow" class="rounded-xl px-5 py-3 border border-white/25 hover:bg-white/10 text-sm font-semibold">Understand the workflow</a></div>
+        </div>
+      </section>
+      <section class="grid sm:grid-cols-3 gap-4" aria-label="Overview statistics">
+        <div class="rounded-2xl bg-white border border-slate-200 p-5"><div class="text-xs text-slate-500">Knowledge domains</div><div class="text-3xl font-black mt-1">12</div><div class="text-xs text-violet-600 mt-1">Fundamentals → Advanced</div></div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-5"><div class="text-xs text-slate-500">Concepts to review</div><div id="topic-count" class="text-3xl font-black mt-1">—</div><div class="text-xs text-slate-400 mt-1">Grouped by domain</div></div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-5"><div class="text-xs text-slate-500">Your progress</div><div id="progress-percent" class="text-3xl font-black mt-1">0%</div><div class="h-1.5 rounded-full bg-slate-100 mt-3 overflow-hidden"><div id="progress-bar" class="h-full bg-violet-600 rounded-full transition-all" style="width:0%"></div></div></div>
+      </section>
+      <section id="workflow" class="section-card p-6 md:p-8 scroll-mt-24">
+        <div class="flex flex-wrap justify-between gap-2"><div><div class="text-xs font-bold text-violet-600 uppercase tracking-wider">How it all connects</div><h2 class="text-2xl font-extrabold mt-1">The Terraform lifecycle</h2></div><span class="self-start text-xs rounded-full bg-slate-100 px-3 py-1.5 text-slate-500">Conceptual model</span></div>
+        <div class="grid md:grid-cols-5 gap-2 mt-7 items-stretch" id="workflow-steps">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><div class="text-violet-600 font-bold text-xs">01 · DEFINE</div><div class="font-bold mt-2">Configuration</div><div class="text-xs text-slate-500 mt-2">HCL files describe desired infrastructure.</div></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><div class="text-violet-600 font-bold text-xs">02 · PREPARE</div><div class="font-bold mt-2">terraform init</div><div class="text-xs text-slate-500 mt-2">Install providers and prepare the backend.</div></div>
+          <div class="bg-violet-50 border border-violet-200 rounded-xl p-4"><div class="text-violet-600 font-bold text-xs">03 · COMPARE</div><div class="font-bold mt-2">terraform plan</div><div class="text-xs text-slate-500 mt-2">Compare configuration, state and real infrastructure.</div></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><div class="text-violet-600 font-bold text-xs">04 · EXECUTE</div><div class="font-bold mt-2">terraform apply</div><div class="text-xs text-slate-500 mt-2">Providers make API calls to change resources.</div></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4"><div class="text-violet-600 font-bold text-xs">05 · RECORD</div><div class="font-bold mt-2">Terraform state</div><div class="text-xs text-slate-500 mt-2">Record managed resource identities and attributes.</div></div>
+        </div>
+        <div class="grid md:grid-cols-3 gap-3 mt-4"><div class="rounded-xl border border-blue-100 bg-blue-50 p-4"><div class="font-bold text-blue-900 text-sm">Configuration</div><p class="text-xs text-blue-700 mt-1">What you want.</p></div><div class="rounded-xl border border-amber-100 bg-amber-50 p-4"><div class="font-bold text-amber-900 text-sm">State</div><p class="text-xs text-amber-700 mt-1">What Terraform tracks.</p></div><div class="rounded-xl border border-emerald-100 bg-emerald-50 p-4"><div class="font-bold text-emerald-900 text-sm">Real infrastructure</div><p class="text-xs text-emerald-700 mt-1">What actually exists in AWS or another platform.</p></div></div>
+      </section>
+      <section id="explore" class="scroll-mt-24">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5"><div><div class="text-xs font-bold text-violet-600 uppercase tracking-wider">Knowledge index</div><h2 class="text-3xl font-black mt-1">Explore all categories</h2><p class="text-sm text-slate-500 mt-2">Mark concepts as reviewed. Your checklist stays saved in this browser.</p></div><div class="flex gap-2 flex-wrap"><button data-level="All" class="level-btn px-3 py-2 text-xs font-semibold rounded-lg bg-violet-600 text-white">All levels</button><button data-level="Beginner" class="level-btn px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200">Beginner</button><button data-level="Intermediate" class="level-btn px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200">Intermediate</button><button data-level="Advanced" class="level-btn px-3 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200">Advanced</button></div></div>
+        <label class="block relative mb-5"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">⌕</span><input id="search" type="search" placeholder="Search concepts, commands, modules, state..." class="w-full bg-white rounded-xl border border-slate-200 py-3.5 pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-violet-300"></label>
+        <div id="category-grid" class="grid xl:grid-cols-2 gap-4"></div><div id="empty" class="hidden rounded-2xl bg-white p-10 text-center text-slate-500">No matching topics. Try another search term.</div>
+      </section>
+      <section class="section-card p-6 md:p-8"><div class="text-xs uppercase text-violet-600 font-bold tracking-wide">Practical AWS architecture</div><h2 class="text-2xl font-extrabold mt-1">A scalable project structure</h2><p class="text-sm text-slate-500 mt-2">Use separate root configurations and state for staging and production. Share infrastructure logic through modules.</p><pre class="mt-5 overflow-x-auto rounded-xl bg-[#171a2c] text-slate-200 text-xs sm:text-sm p-5 leading-6"><code>terraform/
+├── modules/
+│   ├── vpc/           ├── ec2/
+│   ├── rds/           ├── eks/
+│   ├── iam/           └── monitoring/
+├── environments/
+│   ├── staging/
+│   │   ├── main.tf       ├── providers.tf
+│   │   ├── variables.tf  ├── outputs.tf
+│   │   └── backend.tf
+│   └── production/
+│       ├── main.tf       ├── providers.tf
+│       ├── variables.tf  ├── outputs.tf
+│       └── backend.tf
+└── .github/workflows/terraform.yml</code></pre><p class="mt-3 text-xs text-amber-700 bg-amber-50 rounded-lg px-4 py-3">Production reminder: isolate state per environment, restrict backend access, and never commit secret values in tfvars.</p></section>
+      <section class="rounded-2xl bg-gradient-to-r from-violet-700 to-indigo-800 text-white p-7 md:p-9"><div class="text-xs uppercase tracking-widest text-violet-200 font-bold">Recommended focus for experienced AWS engineers</div><h2 class="text-2xl font-extrabold mt-2">The production Terraform path</h2><div class="grid md:grid-cols-5 gap-2 mt-5"> <div class="rounded-lg bg-white/10 p-3 text-sm">1. State & locking</div><div class="rounded-lg bg-white/10 p-3 text-sm">2. Dependencies</div><div class="rounded-lg bg-white/10 p-3 text-sm">3. Modules</div><div class="rounded-lg bg-white/10 p-3 text-sm">4. Import & drift</div><div class="rounded-lg bg-white/10 p-3 text-sm">5. CI/CD & security</div></div></section>
+      <footer class="text-xs text-slate-400 text-center py-6">Terraform Atlas · Independent learning reference · <a class="text-violet-600" href="terraform.html">Terraform course</a> · <a class="text-violet-600" href="Collaborate with Terraform.html">Enterprise with Terraform</a> · <a class="text-violet-600" href="https://developer.hashicorp.com/terraform/language" target="_blank" rel="noopener noreferrer">Language documentation ↗</a></footer>
+    </div>
+  </main>
+</div>
+<script>
+const categories = [
+ {icon:'◈',name:'Fundamentals',level:'Beginner',desc:'The mental model behind Terraform and Infrastructure as Code.',topics:['Infrastructure as Code (IaC)','Declarative vs Imperative','Terraform vs Ansible vs CloudFormation','Terraform Core','Providers and APIs','Infrastructure Lifecycle']},
+ {icon:'⌘',name:'HCL & Configuration Language',level:'Beginner',desc:'The language for declaring, parameterizing, and composing infrastructure.',topics:['Blocks and Arguments','Resources','Data Sources','Input Variables','Output Values','Local Values','Primitive and Collection Types','Expressions and Functions','Conditional Expressions','for Expressions','Dynamic Blocks','Validation Rules','Preconditions and Postconditions']},
+ {icon:'⬡',name:'Providers & Infrastructure',level:'Beginner',desc:'How Terraform interfaces with AWS and other platforms.',topics:['Provider Configuration','required_providers','Provider Version Constraints','Provider Aliases','AWS Provider','Azure and Google Cloud Providers','Kubernetes and Helm Providers','Resources vs Data Sources','Provider Authentication','Provider Upgrade Strategy']},
+ {icon:'⌨',name:'CLI & Daily Workflow',level:'Beginner',desc:'Commands you use to initialize, inspect, plan, and change systems.',topics:['terraform init','terraform fmt','terraform validate','terraform plan','terraform apply','terraform destroy','terraform show','terraform output','terraform console','terraform providers','terraform graph','terraform version']},
+ {icon:'▤',name:'State Management',level:'Intermediate',desc:'Understand state, safe collaboration, and disaster recovery.',topics:['terraform.tfstate','State vs Real Infrastructure','Refresh and Reconciliation','Local State','Remote State','S3 Backend','State Locking','State Lineage and Serial','terraform state list','terraform state show','terraform state mv','terraform state rm','Sensitive Data in State','State Backup and Recovery']},
+ {icon:'⑂',name:'Resource Lifecycle & Dependencies',level:'Intermediate',desc:'Control ordering, identity, update, and replacement behavior.',topics:['Implicit Dependencies','depends_on','lifecycle Meta-Argument','create_before_destroy','prevent_destroy','ignore_changes','replace_triggered_by','count','for_each','Resource Replacement','-replace Option','Dependency Graph']},
+ {icon:'▦',name:'Modules & Reusability',level:'Intermediate',desc:'Build infrastructure interfaces that teams can reuse.',topics:['Root Modules','Child Modules','Module Inputs and Outputs','Module Sources','Terraform Registry','Module Versioning','Nested Modules','Module count and for_each','Module Design Patterns','Module Testing','Module Composition','Passing Provider Configurations']},
+ {icon:'◫',name:'Environments & Workspaces',level:'Intermediate',desc:'Keep development, staging, and production isolated.',topics:['CLI Workspaces','Workspace Commands','Development / Staging / Production','Separate Root Configurations','Separate State Backends','Environment Variables','tfvars Files','Backend Configuration','Multi-Account AWS','Multi-Region AWS']},
+ {icon:'↗',name:'Import, Drift & Refactoring',level:'Intermediate',desc:'Adopt existing infrastructure and evolve code without losing control.',topics:['terraform import','Import Blocks','-generate-config-out','Import Existing EC2 and RDS','Drift Detection','Refresh-Only Plan','moved Blocks','removed Blocks','terraform state mv','terraform state rm','Resource Address Changes','Refactoring Modules']},
+ {icon:'◇',name:'Security & Governance',level:'Advanced',desc:'Protect credentials, state, execution paths, and organizational standards.',topics:['Least-Privilege IAM','GitHub Actions AWS OIDC','Sensitive Variables','Ephemeral Values','Secrets Management','State Encryption','S3 Backend Access Control','Policy as Code','Checkov and tfsec','Dependency Lock File','Audit Trails','Compliance Guardrails']},
+ {icon:'⇄',name:'CI/CD & Collaboration',level:'Advanced',desc:'Make infrastructure updates reviewable, repeatable, and controlled.',topics:['GitHub Actions','GitLab CI','HCP Terraform','Remote Runs','Pull Request Plans','Plan Artifacts','Manual Apply Approval','Saved Plans','Drift Monitoring','Terraform Version Pinning','Environment Promotion','Concurrency Controls']},
+ {icon:'✧',name:'Advanced Engineering',level:'Advanced',desc:'Test and operate large Terraform estates with confidence.',topics:['terraform test','Mock Providers','check Blocks','Preconditions and Postconditions','Complex for_each Patterns','Provider Debug Logs','Performance Optimization','Dependency Cycles','Multi-Account Architecture','Large State Decomposition','Stacks and Orchestration','Disaster Recovery']}
+];
+const key='terraform-atlas-reviewed-v1';let reviewed=new Set(JSON.parse(localStorage.getItem(key)||'[]'));let level='All';let query='';
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+const total=categories.reduce((n,c)=>n+c.topics.length,0);document.getElementById('topic-count').textContent=total;
+document.getElementById('sidebar').innerHTML=categories.map((c,i)=>`<a class="nav-link" href="#category-${i}"><span class="text-lg text-violet-500 w-5 text-center">${c.icon}</span><span class="truncate">${String(i+1).padStart(2,'0')} · ${c.name}</span></a>`).join('');
+document.querySelector('.mobile-nav').innerHTML=categories.map((c,i)=>`<a href="#category-${i}">${String(i+1).padStart(2,'0')} · ${c.name}</a>`).join('');
+// Highlight the category in view in the sidebar.
+const navLinks=[...document.querySelectorAll('#sidebar .nav-link')];
+const observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(!e.isIntersecting)return;const i=Number(e.target.id.split('-')[1]);navLinks.forEach((l,k)=>l.classList.toggle('active',k===i));})},{rootMargin:'-20% 0px -70% 0px'});
+// Theme toggle, shared localStorage key with the other course pages.
+const themeBtn=document.getElementById('theme');
+const paintTheme=()=>{const d=document.documentElement.dataset.theme==='dark';themeBtn.textContent=d?'☀ Light':'☾ Dark';themeBtn.setAttribute('aria-pressed',String(d));};
+themeBtn.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}paintTheme();});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,button,a'))return;if(e.key==='t'||e.key==='T')themeBtn.click();});
+paintTheme();
+function draw(){let visible=0;const grid=document.getElementById('category-grid');grid.innerHTML=categories.map((c,i)=>{if(level!=='All'&&level!==c.level)return '';const matches=c.topics.filter(t=>(c.name+' '+c.desc+' '+t).toLowerCase().includes(query));if(!matches.length)return '';visible++;const checked=matches.filter(t=>reviewed.has(i+':'+t)).length;const badge=c.level==='Beginner'?'bg-emerald-50 text-emerald-700':c.level==='Intermediate'?'bg-amber-50 text-amber-700':'bg-rose-50 text-rose-700';return `<article id="category-${i}" class="section-card scroll-mt-24 flex flex-col"><div class="p-5 pb-3"><div class="flex items-start gap-3"><span class="size-11 shrink-0 rounded-xl bg-violet-100 text-violet-700 grid place-items-center text-2xl">${c.icon}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap justify-between gap-2 items-center"><span class="text-xs font-bold tracking-widest text-slate-400">CATEGORY ${String(i+1).padStart(2,'0')}</span><span class="rounded-full ${badge} px-2.5 py-1 text-[11px] font-bold">${c.level}</span></div><h3 class="text-lg font-extrabold mt-1">${c.name}</h3></div></div><p class="text-xs text-slate-500 leading-relaxed mt-3">${c.desc}</p></div><div class="px-5 pb-5 grid sm:grid-cols-2 gap-2 flex-1">${matches.map(t=>{const id=i+':'+t;return `<label class="topic flex gap-2.5 items-start cursor-pointer ${reviewed.has(id)?'!bg-violet-50 !border-violet-200':''}"><input aria-label="Review ${t}" type="checkbox" data-topic="${encodeURIComponent(id)}" ${reviewed.has(id)?'checked':''} class="mt-0.5 accent-violet-600 shrink-0"><span class="${reviewed.has(id)?'line-through text-slate-400':''}">${t}</span></label>`}).join('')}</div><div class="border-t border-slate-100 px-5 py-3 flex items-center justify-between text-[11px] text-slate-400"><span>${checked} of ${matches.length} visible topics reviewed</span><span>${c.topics.length} total topics</span></div></article>`}).join('');document.getElementById('empty').classList.toggle('hidden',visible>0);grid.querySelectorAll('article').forEach(a=>observer.observe(a));updateProgress();}
+function updateProgress(){let n=[...reviewed].filter(x=>categories.some((c,i)=>c.topics.some(t=>x===i+':'+t))).length;let pct=Math.round(n/total*100);document.getElementById('progress-label').textContent=n+' topics reviewed';document.getElementById('progress-percent').textContent=pct+'%';document.getElementById('progress-bar').style.width=pct+'%';localStorage.setItem(key,JSON.stringify([...reviewed]));}
+document.getElementById('category-grid').addEventListener('change',e=>{if(!e.target.matches('[data-topic]'))return;const id=decodeURIComponent(e.target.dataset.topic);if(e.target.checked)reviewed.add(id);else reviewed.delete(id);draw()});
+document.getElementById('search').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();draw()});
+document.querySelectorAll('.level-btn').forEach(btn=>btn.addEventListener('click',()=>{level=btn.dataset.level;document.querySelectorAll('.level-btn').forEach(b=>{b.className='level-btn px-3 py-2 text-xs font-semibold rounded-lg '+(b===btn?'bg-violet-600 text-white':'bg-white border border-slate-200')});draw()}));
+document.getElementById('reset').addEventListener('click',()=>{if(confirm('Clear all reviewed topics?')){reviewed.clear();draw()}});
+draw();
+</script>
+</body>
+</html>

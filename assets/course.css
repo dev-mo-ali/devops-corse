@@ -1,4 +1,4 @@
-/* AWS course — shared stylesheet for the hub (aws.html) and every topic page.
+/* Course chrome shared by the AWS, Git and GitHub pages: light / dark tokens, sidebar, HUD, slides, hub.
    Tokens follow the Linux pages: light / dark via data-theme on <html>, per-topic accent via --accent-l. */
 
 :root {
@@ -170,6 +170,43 @@ kbd { border: 1px solid var(--line); background: var(--panel-2); border-radius: 
 .hub-related { margin-top: 2.5rem; }
 .hub-related h2 { font-size: 20px; margin: 0 0 .75rem; }
 .hub-foot { border-top: 1px solid var(--line); padding: 1rem 1.5rem; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ---------- Git / GitHub decks: lesson content (slides keep the classes from the original decks) ---------- */
+.toc-link.sub { padding-left: 1.9rem; font-size: 12px; }
+.toc-link.sub .n { flex-basis: 1rem; }
+.slide p { max-width: 900px; }
+.slide .grid { margin: 24px 0; }
+.card .number { display: block; font: 800 12px var(--font-mono); letter-spacing: .1em; color: var(--accent); margin-bottom: 12px; }
+.slide .callout { margin: 24px 0; max-width: 900px; }
+.callout p { margin: 0; }
+.flow { display: flex; align-items: stretch; gap: 10px; margin: 26px 0; max-width: 900px; }
+.flow .node { flex: 1; background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 15px; padding: 17px; color: var(--text-2); }
+.flow .node b, .flow .node span { display: block; }
+.flow .node b { color: var(--heading); }
+.flow .node span { font-size: 13px; color: var(--muted); margin-top: 5px; }
+.flow .arrow { align-self: center; color: var(--accent); font-size: 24px; font-weight: 800; }
+.timeline { display: flex; gap: 10px; margin: 26px 0; }
+.timeline .card { flex: 1; }
+.timeline .year { font-size: 13px; font-weight: 800; color: var(--accent); }
+/* terminals stay dark in both themes, like the Linux pages */
+.codebox { background: #0f172a; color: #f1f5f9; border: 1px solid #1e293b; border-radius: 15px; margin: 18px 0; max-width: 900px; overflow: hidden; }
+.codebar { padding: 8px 17px; background: #1e293b; font: 700 11px var(--font-mono); color: #b9c8d8; letter-spacing: .05em; }
+.codebox pre { margin: 0; padding: 18px 20px; overflow: auto; font: 14px/1.75 var(--font-mono); }
+.codebox code { font: inherit; }
+.source { margin-top: 28px; font-size: 12px; color: var(--muted); }
+.source a { font-weight: 700; }
+.checklist { padding-left: 23px; max-width: 880px; }
+.checklist li { margin: 11px 0; padding-left: 4px; }
+.checklist li::marker { color: var(--accent); }
+.table-wrap { overflow: auto; margin: 23px 0; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+.table-wrap table { width: 100%; border-collapse: collapse; }
+.table-wrap th, .table-wrap td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table-wrap th { background: var(--accent-tint); font-size: 12px; color: var(--heading); }
+.table-wrap tr:last-child td { border-bottom: 0; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 22px 0; }
+.action { display: inline-block; border: 1px solid var(--accent-line); background: var(--panel); color: var(--accent); border-radius: 10px; padding: 10px 15px; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; text-align: left; }
+.action:hover { background: var(--accent-tint); }
+@media (max-width: 640px) { .flow, .timeline { flex-direction: column; } .flow .arrow { transform: rotate(90deg); } }
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {

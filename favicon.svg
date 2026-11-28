@@ -1,7 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#102033"/>
-  <path d="M17 37.5h30a8 8 0 0 0 .4-16 13.4 13.4 0 0 0-25.7-2.1A9.1 9.1 0 0 0 17 37.5Z" fill="#fff"/>
-  <path d="M20 32.5v14c4.5-1.4 8.5-.7 12 2.2 3.5-2.9 7.5-3.6 12-2.2v-14c-4.5-1.4-8.5-.7-12 2.2-3.5-2.9-7.5-3.6-12-2.2Z" fill="#dce8f5" stroke="#fff" stroke-linejoin="round" stroke-width="2.5"/>
-  <path d="M32 34.7v14" fill="none" stroke="#8298b2" stroke-linecap="round" stroke-width="2"/>
-  <path d="M42.5 11.5v9m-4.5-4.5h9" fill="none" stroke="#ff9900" stroke-linecap="round" stroke-width="3"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b7cf6"/>
+      <stop offset="1" stop-color="#4f8df7"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eaf0ff"/>
+    </linearGradient>
+  </defs>
+  <!-- tile -->
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <!-- sparkle -->
+  <path d="M50 11c.6 3.4 2 4.8 5.5 5.5-3.5.7-4.9 2.1-5.5 5.5-.6-3.4-2-4.8-5.5-5.5 3.5-.7 4.9-2.1 5.5-5.5Z" fill="#fff6c2"/>
+  <circle cx="12" cy="17" r="1.8" fill="#ffffff" opacity=".8"/>
+  <!-- cloud: soft shadow then body -->
+  <path d="M19 46.5h27a8.5 8.5 0 0 0 1.2-16.9 12.5 12.5 0 0 0-24-3.4A9.6 9.6 0 0 0 19 46.5Z" fill="#3b5fc4" opacity=".35" transform="translate(0 2.5)"/>
+  <path d="M19 46.5h27a8.5 8.5 0 0 0 1.2-16.9 12.5 12.5 0 0 0-24-3.4A9.6 9.6 0 0 0 19 46.5Z" fill="url(#cloud)"/>
+  <!-- blush -->
+  <ellipse cx="22.5" cy="39.5" rx="3.2" ry="2" fill="#ffb3c6" opacity=".9"/>
+  <ellipse cx="43.5" cy="39.5" rx="3.2" ry="2" fill="#ffb3c6" opacity=".9"/>
+  <!-- eyes -->
+  <circle cx="27" cy="35.5" r="2.3" fill="#2b2f5c"/>
+  <circle cx="39" cy="35.5" r="2.3" fill="#2b2f5c"/>
+  <circle cx="27.9" cy="34.6" r=".8" fill="#fff"/>
+  <circle cx="39.9" cy="34.6" r=".8" fill="#fff"/>
+  <!-- smile -->
+  <path d="M29.5 40.5q3.5 3 7 0" fill="none" stroke="#2b2f5c" stroke-width="1.8" stroke-linecap="round"/>
 </svg>

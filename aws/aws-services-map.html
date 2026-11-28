@@ -6,17 +6,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="An interactive AWS services map organized by practical cloud architecture categories." />
   <title>AWS Atlas — The Cloud Services Map</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script>
+    // Pick the theme before first paint: saved choice (shared with the other course pages), else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style type="text/tailwindcss">
     @theme { --font-sans: Inter, ui-sans-serif, system-ui, sans-serif; --color-ink: #0c1425; --color-accent: #f69f30; }
-    @layer base { html { scroll-behavior: smooth; } body { @apply bg-[#08111e] text-slate-100 antialiased; } }
+    @layer base { html { scroll-behavior: smooth; color-scheme: dark; } body { @apply bg-[#08111e] text-slate-100 antialiased; } }
     @layer components {
       .glass { @apply border border-white/10 bg-white/[0.045] backdrop-blur-xl; }
       .chip { @apply rounded-full border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 transition; }
       .chip-active { @apply border-amber-400/40 bg-amber-400/15 text-amber-200; }
       .service { @apply flex items-start justify-between gap-3 rounded-xl border border-white/7 bg-slate-950/35 px-3 py-3; }
       .nav-link { @apply rounded-xl px-3 py-2 text-sm text-slate-400 transition hover:bg-white/7 hover:text-white; }
+      .course-link { @apply flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-[13px] font-semibold text-slate-300 transition hover:bg-white/7 hover:text-white; }
+      .mobile-nav a { @apply shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 whitespace-nowrap; }
+      .theme-btn { @apply rounded-xl border border-white/15 px-3 py-1.5 text-xs text-slate-300 transition hover:bg-white/10 hover:text-white; }
     }
+
+    /* Light theme. The page was designed dark-first; these overrides map its tokens to the light palette the other course pages use. */
+    html[data-theme="light"] { color-scheme: light; }
+    [data-theme="light"] body { background: #f4f6fb; color: #0f172a; }
+    [data-theme="light"] aside { background: rgba(255,255,255,.92); }
+    [data-theme="light"] .glass, [data-theme="light"] .service { background: #ffffff; border-color: #d3dae8; }
+    [data-theme="light"] .chip, [data-theme="light"] .course-link, [data-theme="light"] .theme-btn, [data-theme="light"] .mobile-nav a { background: #ffffff; border-color: #d3dae8; color: #1e293b; }
+    [data-theme="light"] .chip-active { background: #fff3e0; border-color: #f59e0b; color: #9a3412; }
+    [data-theme="light"] .nav-link { color: #475569; }
+    [data-theme="light"] .nav-link:hover, [data-theme="light"] .course-link:hover, [data-theme="light"] .theme-btn:hover, [data-theme="light"] .category-toggle:hover { background: #e9edf6; color: #0b1020; }
+    [data-theme="light"] .border-white\/10, [data-theme="light"] .border-white\/15, [data-theme="light"] .lg\:border-white\/10 { border-color: #d3dae8; }
+    [data-theme="light"] .bg-white\/5, [data-theme="light"] .bg-slate-950\/50, [data-theme="light"] .bg-slate-700\/35 { background: #e9edf6; }
+    [data-theme="light"] .text-white, [data-theme="light"] .text-slate-100, [data-theme="light"] .text-slate-200, [data-theme="light"] .text-slate-300 { color: #0f172a; }
+    [data-theme="light"] .text-slate-400 { color: #475569; } [data-theme="light"] .text-slate-500 { color: #5b6886; } [data-theme="light"] .text-slate-600 { color: #64748b; }
+    [data-theme="light"] .text-\[\#111827\] { color: #111827; }
+    [data-theme="light"] input#search { color: #0f172a; } [data-theme="light"] input#search::placeholder { color: #94a3b8; }
+    [data-theme="light"] .bg-orange-600\/10 { background: rgba(234,88,12,.12); } [data-theme="light"] .bg-cyan-500\/8 { background: rgba(6,182,212,.1); }
+    /* Category colours: the dark page uses the -200/-300 shades; on light swap in the -700 shade of the same hue. */
+    [data-theme="light"] .text-cyan-300, [data-theme="light"] .text-cyan-200 { color: var(--color-cyan-700); }
+    [data-theme="light"] .text-orange-300, [data-theme="light"] .text-orange-200 { color: var(--color-orange-700); }
+    [data-theme="light"] .text-violet-300, [data-theme="light"] .text-violet-200 { color: var(--color-violet-700); }
+    [data-theme="light"] .text-sky-300, [data-theme="light"] .text-sky-200 { color: var(--color-sky-700); }
+    [data-theme="light"] .text-emerald-300, [data-theme="light"] .text-emerald-200 { color: var(--color-emerald-700); }
+    [data-theme="light"] .text-rose-300, [data-theme="light"] .text-rose-200 { color: var(--color-rose-700); }
+    [data-theme="light"] .text-amber-300, [data-theme="light"] .text-amber-200, [data-theme="light"] .text-amber-400 { color: var(--color-amber-700); }
+    [data-theme="light"] .text-blue-300 { color: var(--color-blue-700); }
+    [data-theme="light"] .text-fuchsia-300 { color: var(--color-fuchsia-700); }
+    [data-theme="light"] .text-teal-300 { color: var(--color-teal-700); }
+    [data-theme="light"] .text-purple-300 { color: var(--color-purple-700); }
+    [data-theme="light"] .text-indigo-300 { color: var(--color-indigo-700); }
+    [data-theme="light"] .text-lime-300 { color: var(--color-lime-700); }
+    [data-theme="light"] .text-green-300 { color: var(--color-green-700); }
+    [data-theme="light"] .text-pink-300 { color: var(--color-pink-700); }
+    [data-theme="light"] .text-yellow-300 { color: var(--color-yellow-700); }
+    [data-theme="light"] .from-amber-300 { --tw-gradient-from: var(--color-amber-600); } [data-theme="light"] .via-orange-400 { --tw-gradient-via: var(--color-orange-600); } [data-theme="light"] .to-rose-400 { --tw-gradient-to: var(--color-rose-600); }
   </style>
 </head>
 <body class="min-h-screen selection:bg-amber-400/30">
@@ -24,14 +69,18 @@
   <div class="relative mx-auto max-w-[1600px] lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
     <aside class="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-white/10 lg:bg-[#0b1523]/85 lg:px-5 lg:py-7">
       <a href="#home" class="flex items-center gap-3 px-2"><div class="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-xl font-black text-[#111827]">A</div><div><div class="font-bold tracking-wide">AWS ATLAS</div><div class="text-[11px] text-slate-500">Cloud knowledge map</div></div></a>
-      <div class="mt-12 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-600">Explore</div>
+      <div class="mt-8 flex flex-col gap-2"><a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a><a class="course-link" href="aws.html"><span aria-hidden="true">▤</span> AWS course</a></div>
+      <div class="mt-8 px-3 text-[10px] font-semibold uppercase tracking-[.24em] text-slate-600">Explore</div>
       <nav class="mt-3 flex flex-col gap-1"><a class="nav-link" href="#overview">◈ &nbsp; Overview</a><a class="nav-link" href="#catalog">▦ &nbsp; Service catalog</a><a class="nav-link" href="#architecture">⬡ &nbsp; Architecture</a><a class="nav-link" href="#roadmap">◎ &nbsp; Learning roadmap</a></nav>
       <div class="mt-auto glass rounded-2xl p-4"><p class="text-xs font-semibold text-amber-300">LEARNING TIP</p><p class="mt-2 text-sm leading-6 text-slate-400">Learn the purpose of each category first. Then compare services solving similar problems.</p></div>
       <p class="mt-5 px-2 text-[11px] text-slate-600">AWS Atlas · Tailwind CSS v4</p>
     </aside>
     <main id="home" class="min-w-0 px-4 pb-20 sm:px-8 xl:px-12">
-      <header class="flex items-center justify-between border-b border-white/10 py-5 lg:py-7">
-  <link rel="icon" type="image/svg+xml" href="../favicon.svg"><div class="flex items-center gap-3 lg:hidden"><span class="grid size-9 place-items-center rounded-lg bg-amber-400 font-extrabold text-slate-900">A</span><span class="font-bold">AWS ATLAS</span></div><p class="hidden text-xs uppercase tracking-[.22em] text-slate-500 lg:block">Explore / AWS Cloud Ecosystem</p><a class="text-xs text-slate-400 transition hover:text-white" target="_blank" rel="noopener" href="https://docs.aws.amazon.com/whitepapers/latest/aws-overview/amazon-web-services-cloud-platform.html">Official AWS catalog ↗</a></header>
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 py-5 lg:py-7">
+        <div class="flex items-center gap-3 lg:hidden"><span class="grid size-9 place-items-center rounded-lg bg-amber-400 font-extrabold text-slate-900">A</span><span class="font-bold">AWS ATLAS</span></div><p class="hidden text-xs uppercase tracking-[.22em] text-slate-500 lg:block">Explore / AWS Cloud Ecosystem</p>
+        <div class="flex items-center gap-2"><a class="text-xs text-slate-400 transition hover:text-white" target="_blank" rel="noopener noreferrer" href="https://docs.aws.amazon.com/whitepapers/latest/aws-overview/amazon-web-services-cloud-platform.html">Official AWS catalog ↗</a><button id="theme" type="button" class="theme-btn" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button></div>
+        <nav class="mobile-nav flex w-full gap-2 overflow-x-auto pt-1 lg:hidden" aria-label="Sections"><a href="../index.html">← All courses</a><a href="aws.html">AWS course</a><a href="#catalog">Service catalog</a><a href="#architecture">Architecture</a><a href="#roadmap">Learning roadmap</a></nav>
+      </header>
       <section id="overview" class="relative pt-14 sm:pt-20"><div class="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-300/10 px-3 py-1.5 text-xs font-medium text-amber-200"><span class="size-1.5 rounded-full bg-amber-400"></span> THE CLOUD, ORGANIZED</div><h1 class="max-w-4xl text-5xl font-extrabold leading-[1.06] tracking-[-.055em] sm:text-6xl xl:text-[5.2rem]">See the <span class="bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-transparent">whole picture</span><br />of AWS.</h1><p class="mt-6 max-w-2xl text-base leading-8 text-slate-400 sm:text-lg">A practical map of AWS services organized by the problems they solve. Search, explore, and connect the building blocks behind real cloud architectures.</p><div class="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4"><div class="glass rounded-2xl p-5"><strong class="text-3xl text-white">16</strong><p class="mt-1 text-xs text-slate-500">Architecture categories</p></div><div class="glass rounded-2xl p-5"><strong id="serviceCount" class="text-3xl text-white">—</strong><p class="mt-1 text-xs text-slate-500">Mapped entries</p></div><div class="glass rounded-2xl p-5"><strong class="text-3xl text-amber-300">6</strong><p class="mt-1 text-xs text-slate-500">Key foundations</p></div><div class="glass rounded-2xl p-5"><strong class="text-3xl text-white">3</strong><p class="mt-1 text-xs text-slate-500">Learning levels</p></div></div></section>
       <section id="catalog" class="pt-20"><div class="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-semibold uppercase tracking-[.22em] text-amber-400">01 / Discover</p><h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Services by category</h2><p class="mt-2 text-sm text-slate-400">Click a category to expand its services. Search by name or use case.</p></div><button id="expandAll" class="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/10">Expand all</button></div>
         <div class="glass rounded-2xl p-3 sm:p-4"><div class="flex flex-col gap-3 md:flex-row"><label class="flex flex-1 items-center gap-3 rounded-xl border border-white/10 bg-slate-950/50 px-4"><span class="text-slate-500">⌕</span><input id="search" class="h-12 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-600" placeholder="Search EC2, Kubernetes, networking, RAG…" type="search" /></label><div class="flex flex-wrap items-center gap-2" id="filters"><button data-filter="all" class="chip chip-active">All</button><button data-filter="foundation" class="chip">Foundations</button><button data-filter="devops" class="chip">DevOps</button><button data-filter="data" class="chip">Data & AI</button></div></div></div>
@@ -41,7 +90,7 @@
         <div class="glass mt-7 overflow-hidden rounded-3xl p-5 sm:p-8"><div class="mx-auto max-w-3xl space-y-3 text-center"><div class="mx-auto max-w-sm rounded-2xl border border-slate-500/30 bg-slate-700/35 p-4"><p class="text-xs uppercase tracking-widest text-slate-400">Clients</p><p class="mt-1 font-semibold">Web · Mobile · API Consumers</p></div><div class="text-xl text-amber-400">↓</div><div class="mx-auto max-w-lg rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4"><p class="text-xs font-semibold uppercase tracking-widest text-cyan-300">Network & Delivery</p><p class="mt-2 text-sm text-slate-200">Route 53 → CloudFront + WAF → ALB</p></div><div class="text-xl text-amber-400">↓</div><div class="rounded-2xl border border-dashed border-indigo-400/30 bg-indigo-500/5 p-4 sm:p-6"><p class="mb-3 text-xs font-semibold uppercase tracking-[.22em] text-indigo-300">Amazon VPC</p><div class="mx-auto max-w-md rounded-xl border border-indigo-400/30 bg-indigo-500/15 p-4"><p class="font-semibold">Laravel API / Workers</p><p class="mt-1 text-xs text-slate-400">EC2 · ECS · EKS · Fargate · Lambda</p></div><div class="my-2 text-lg text-indigo-300">↓</div><div class="grid gap-3 sm:grid-cols-3"><div class="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4"><p class="font-semibold text-emerald-200">RDS / Aurora</p><p class="mt-1 text-xs text-slate-400">Relational data</p></div><div class="rounded-xl border border-sky-400/25 bg-sky-400/10 p-4"><p class="font-semibold text-sky-200">ElastiCache / S3</p><p class="mt-1 text-xs text-slate-400">Cache & files</p></div><div class="rounded-xl border border-violet-400/25 bg-violet-400/10 p-4"><p class="font-semibold text-violet-200">SQS / EventBridge</p><p class="mt-1 text-xs text-slate-400">Async processing</p></div></div></div><div class="grid gap-3 pt-1 sm:grid-cols-3"><div class="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4"><p class="text-sm font-semibold text-rose-200">Security</p><p class="mt-1 text-xs text-slate-400">IAM · KMS · Secrets Manager</p></div><div class="rounded-xl border border-orange-400/20 bg-orange-500/10 p-4"><p class="text-sm font-semibold text-orange-200">Operations</p><p class="mt-1 text-xs text-slate-400">CloudWatch · CloudTrail · SSM</p></div><div class="rounded-xl border border-cyan-400/20 bg-cyan-500/10 p-4"><p class="text-sm font-semibold text-cyan-200">Delivery</p><p class="mt-1 text-xs text-slate-400">Terraform · GitHub Actions · CodePipeline</p></div></div></div></div>
       </section>
       <section id="roadmap" class="pt-24"><p class="text-xs font-semibold uppercase tracking-[.22em] text-amber-400">03 / Learn</p><h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Suggested learning roadmap</h2><p class="mt-3 text-sm leading-7 text-slate-400">For software engineers and DevOps practitioners: master the infrastructure foundations, then deepen platform operations and specialize.</p><div class="mt-7 grid gap-4 lg:grid-cols-3"><div class="glass rounded-2xl p-6"><span class="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-300">PHASE 01</span><h3 class="mt-5 text-xl font-bold">Core infrastructure</h3><p class="mt-2 text-sm leading-6 text-slate-400">VPC, EC2, ALB, Auto Scaling, S3, RDS, IAM, Route 53 and CloudWatch.</p></div><div class="glass rounded-2xl p-6"><span class="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">PHASE 02</span><h3 class="mt-5 text-xl font-bold">Production operations</h3><p class="mt-2 text-sm leading-6 text-slate-400">ECS/EKS, SSM, CloudTrail, Config, WAF, secrets, SQS, IaC and CI/CD.</p></div><div class="glass rounded-2xl p-6"><span class="rounded-full bg-violet-400/15 px-3 py-1 text-xs font-bold text-violet-300">PHASE 03</span><h3 class="mt-5 text-xl font-bold">Advanced architecture</h3><p class="mt-2 text-sm leading-6 text-slate-400">Multi-account governance, hybrid networks, analytics, Bedrock, disaster recovery and cost optimization.</p></div></div></section>
-      <footer class="mt-24 border-t border-white/10 pt-7 text-xs leading-6 text-slate-500">Educational reference, not an exhaustive list of AWS services. Terraform, GitHub Actions, and Kubernetes are third-party/open-source technologies that integrate with AWS. Some AWS services appear in multiple categories. <a class="text-amber-300 hover:underline" href="https://aws.amazon.com/products/" target="_blank" rel="noopener">AWS products ↗</a></footer>
+      <footer class="mt-24 border-t border-white/10 pt-7 text-xs leading-6 text-slate-500">Educational reference, not an exhaustive list of AWS services. Terraform, GitHub Actions, and Kubernetes are third-party/open-source technologies that integrate with AWS. Some AWS services appear in multiple categories. <a class="text-amber-300 hover:underline" href="aws.html">AWS course</a> · <a class="text-amber-300 hover:underline" href="https://aws.amazon.com/products/" target="_blank" rel="noopener noreferrer">AWS products ↗</a></footer>
     </main>
   </div>
   <script>
@@ -75,6 +124,12 @@
   document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('chip-active',x===b));render()}));
   $('#expandAll').addEventListener('click',()=>{let all=groups.every(g=>expanded.has(g.id));expanded=all?new Set():new Set(groups.map(g=>g.id));$('#expandAll').textContent=all?'Expand all':'Collapse all';render()});
   render();
+  // Theme toggle, shared localStorage key with the other course pages.
+  const themeBtn=$('#theme');
+  const paintTheme=()=>{const d=document.documentElement.dataset.theme==='dark';themeBtn.textContent=d?'☀ Light':'☾ Dark';themeBtn.setAttribute('aria-pressed',String(d));};
+  themeBtn.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}paintTheme();});
+  document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,button,a'))return;if(e.key==='t'||e.key==='T')themeBtn.click();});
+  paintTheme();
   </script>
 </body>
 </html>

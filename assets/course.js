@@ -1,5 +1,5 @@
-// AWS course — shared behaviour for the hub and the topic decks:
-// light/dark theme, sidebar, slide navigation, keyboard shortcuts.
+// Shared behaviour for the course pages (AWS, Git, GitHub): light/dark theme, sidebar,
+// slide navigation, keyboard shortcuts.
 (() => {
   const root = document.documentElement;
   const body = document.body;
@@ -53,9 +53,10 @@
     let i = 0;
 
     slides.forEach((s, n) => {
+      if (s.dataset.part) { const h = document.createElement('p'); h.className = 'toc-part'; h.textContent = s.dataset.part; toc.appendChild(h); }
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'toc-link';
+      b.className = 'toc-link' + (s.dataset.sub ? ' sub' : '');
       const title = s.dataset.title || (s.querySelector('h1,h2')?.textContent || 'Slide ' + (n + 1)).trim();
       b.innerHTML = `<span class="n">${String(n + 1).padStart(2, '0')}</span><span class="t"></span>`;
       b.querySelector('.t').textContent = title;
@@ -63,6 +64,8 @@
       toc.appendChild(b); links.push(b);
     });
 
+    // '#7' is the 7th slide; '#slide-6' is the Git decks' old zero-based form of the same slide.
+    const hashIndex = () => { const legacy = location.hash.match(/^#slide-(\d+)$/); return legacy ? Number(legacy[1]) : (parseInt(location.hash.slice(1), 10) || 1) - 1; };
     go = (n) => {
       i = Math.max(0, Math.min(slides.length - 1, n));
       slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.setAttribute('aria-hidden', String(k !== i)); });
@@ -78,8 +81,9 @@
     };
     prev.addEventListener('click', () => go(i - 1));
     next.addEventListener('click', () => go(i + 1));
-    window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
-    go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+    document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.go) - 1)));  // data-go is 1-based
+    window.addEventListener('hashchange', () => go(hashIndex()));
+    go(hashIndex());
 
     // touch swipe
     let x0 = null;

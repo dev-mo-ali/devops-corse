@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en" data-course="terraform">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Enterprise with Terraform: remote state and locking, state ownership, shared modules, plan review on pull requests, CI/CD pipelines, HCP Terraform, drift detection, and state recovery.">
+  <title>Enterprise with Terraform — Collaborate</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>:root{--accent-l:#7352a6}</style>
+  <style>
+    /* deck-specific touches on top of the shared course stylesheet */
+    :root { --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); }
+    .slide h2 { font-size: 27px; letter-spacing: -.025em; margin: 28px 0 13px; }
+    .slide h3 { font-weight: 700; }
+    .slide > p:not([class]) { margin: 0 0 14px; }
+    .slide code:not(pre code) { font: .9em var(--font-mono); background: var(--panel-2); color: var(--accent); padding: 2px 5px; border-radius: 5px; }
+    .slide nav.grid .action { padding: 14px 16px; border-radius: 14px; font-size: 14px; }
+    ol.checklist { list-style: decimal; }
+    ul.checklist { list-style: disc; }
+    .table-wrap { max-width: 900px; }
+    .table-wrap td { font-size: 14px; }
+    .table-wrap td:first-child { font-weight: 600; color: var(--heading); }
+    .codebox pre { font-size: 13px; line-height: 1.7; }
+    .check { max-width: 900px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-top: 12px; }
+    .check summary { cursor: pointer; font-weight: 700; color: var(--heading); }
+    .check p { margin: 10px 0 0; color: var(--muted); }
+  </style>
+  <!-- Diagram primitives, built from Tailwind v4 utilities so every diagram follows the light / dark tokens. -->
+  <style type="text/tailwindcss">
+    @layer components {
+      .dg { @apply my-6 max-w-[900px] rounded-2xl border border-(--accent-line) bg-(--panel) p-4 shadow-sm sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold uppercase tracking-[.14em] text-(--muted); }
+      .nd { @apply min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel-2) px-3 py-2.5 text-center; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint); }
+      .nd-good { @apply border-(--green) bg-(--green-tint); }
+      .ar { @apply shrink-0 rotate-90 self-center text-lg font-extrabold text-(--accent) sm:rotate-0; }
+    }
+  </style>
+</head>
+<body>
+<div id="progress"></div>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">tf</div>
+    <div style="min-width:0">
+      <p class="sb-title">Enterprise with Terraform</p>
+      <p class="sb-sub">Collaborate · 20 slides</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="terraform.html"><span aria-hidden="true">▤</span> Terraform course</a>
+  <nav class="sb-nav" id="toc">
+    <div id="slide-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="terraform.html"><span class="n">TF</span><span class="t">Terraform course · all lessons</span></a>
+    <a class="toc-link" href="../git/github.html"><span class="n">gh</span><span class="t">GitHub course · pull requests</span></a>
+    <a class="toc-link" href="../environment-variables.html"><span class="n">$</span><span class="t">Environment variables</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+<main id="deck" aria-live="polite">
+
+<!-- 01 -->
+<section class="slide" data-part="Start here" data-title="Overview">
+  <p class="eyebrow">Enterprise with Terraform · Collaborate phase</p>
+  <h1 tabindex="-1">Collaborate with Terraform</h1>
+  <p class="lead">One engineer with a laptop needs a configuration and a state file. Sixty engineers need shared state, clear ownership, reviewed plans, and a pipeline that applies changes for them.</p>
+  <figure class="dg">
+    <span class="dg-label">Phases of Terraform adoption</span>
+    <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div class="nd"><span class="nd-t">Adopt</span><span class="nd-s">Write configuration, run plan and apply yourself</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd nd-accent"><span class="nd-t">Collaborate</span><span class="nd-s">Remote state, code review, CI/CD · this lesson</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd"><span class="nd-t">Scale</span><span class="nd-s">Ownership boundaries, modules, many accounts</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd"><span class="nd-t">Govern</span><span class="nd-s">Policy, audit, and compliance guardrails</span></div>
+    </div>
+    <figcaption class="dg-cap">HashiCorp describes adoption in four phases. Collaboration starts the moment a second person edits the same configuration.</figcaption>
+  </figure>
+  <div class="grid three">
+    <div class="card"><span class="number">01 · SHARE</span><h3>Remote state</h3><p>Store state centrally, lock it during runs, encrypt it, and keep old versions.</p></div>
+    <div class="card"><span class="number">02 · REVIEW</span><h3>Plans on pull requests</h3><p>Reviewers approve what Terraform will create, change, or destroy, not only the code.</p></div>
+    <div class="card"><span class="number">03 · AUTOMATE</span><h3>Pipelines apply</h3><p>A CI/CD role holds production credentials. People work through Git.</p></div>
+  </div>
+  <div class="callout"><p><b>Before you start:</b> you should be comfortable with <code>init</code>, <code>plan</code>, <code>apply</code>, modules, and Git pull requests. Examples use AWS and GitHub with placeholder names such as <code>acme</code>.</p></div>
+  <div class="actions"><button class="action" type="button" data-go="3">Start with remote state →</button><button class="action" type="button" data-go="14">Jump to the pipeline</button><button class="action" type="button" data-go="18">Jump to recovery</button></div>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Collaborate with Terraform ↗</a> · <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How Enterprise Teams Manage Infrastructure at Scale with Terraform ↗</a></p>
+</section>
+
+<!-- 02 -->
+<section class="slide" data-title="Solo vs team workflow">
+  <p class="eyebrow">Start here · Why this matters</p>
+  <h1 tabindex="-1">What changes when a team shares Terraform</h1>
+  <p class="lead">The commands stay the same. Who runs them, where state lives, and who is allowed to approve a change all move off the laptop.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Concern</th><th scope="col">Solo, on a laptop</th><th scope="col">Team, in production</th></tr></thead>
+    <tbody>
+      <tr><td>State</td><td>Local <code>terraform.tfstate</code></td><td>Remote backend with locking, encryption, and version history</td></tr>
+      <tr><td>Who applies</td><td>You, with your own credentials</td><td>A pipeline role, after the change is approved and merged</td></tr>
+      <tr><td>Review</td><td>You read your own plan</td><td>Pull request, plan output in a comment, required owners</td></tr>
+      <tr><td>Reuse</td><td>Copy and paste</td><td>Versioned modules owned by a platform team</td></tr>
+      <tr><td>Scope of one mistake</td><td>Your sandbox</td><td>Limited by how state and repositories are split</td></tr>
+      <tr><td>Manual console edits</td><td>You remember them</td><td>Scheduled plans detect drift and alert</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>One idea runs through the whole lesson: ownership.</b> Every resource belongs to one state file, every state file to one team, every module to a named owner, and every change to a known approver.</p></div>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Collaborate with Terraform ↗</a> · <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · Enterprise Terraform ↗</a></p>
+</section>
+
+<!-- 03 -->
+<section class="slide" data-part="Remote state" data-title="Use remote state storage">
+  <p class="eyebrow">Remote state · Lesson 1</p>
+  <h1 tabindex="-1">Use remote state storage</h1>
+  <p class="lead">A remote backend gives the team one copy of state. Depending on the backend, it also adds locking and a stable place to run Terraform.</p>
+  <div class="grid three">
+    <div class="card"><span class="number">STORAGE</span><h3>One shared copy</h3><p>Everyone and every pipeline reads the same state. Many stores add encryption, versioning, backups, and redundancy.</p></div>
+    <div class="card"><span class="number">LOCKING</span><h3>One writer at a time</h3><p>A lock blocks a second Terraform operation on the same state until the first one finishes.</p></div>
+    <div class="card"><span class="number">EXECUTION</span><h3>Runs off the laptop</h3><p>HCP Terraform and Terraform Enterprise run plan and apply in a consistent remote environment.</p></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Backend</th><th scope="col">Storage</th><th scope="col">Locking</th><th scope="col">Remote execution</th></tr></thead>
+    <tbody>
+      <tr><td>HCP Terraform / Terraform Enterprise</td><td>Yes, encrypted automatically</td><td>Yes, by default</td><td>Yes</td></tr>
+      <tr><td>Amazon S3</td><td>Yes</td><td>Yes, with <code>use_lockfile</code> (or the older DynamoDB table)</td><td>No</td></tr>
+      <tr><td>Azure Storage</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+      <tr><td>Google Cloud Storage</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>S3 locking has changed.</b> HashiCorp's adoption guide still lists S3 locking as "via DynamoDB". Since Terraform 1.10 the S3 backend can lock with a <code>.tflock</code> object in the bucket itself (<code>use_lockfile = true</code>), and the DynamoDB arguments were deprecated in 1.11. New projects should use the lockfile.</p></div>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Collaborate with Terraform ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/state/locking" target="_blank" rel="noopener noreferrer">State locking ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/backend/s3" target="_blank" rel="noopener noreferrer">S3 backend ↗</a> · <a href="https://www.freecodecamp.org/news/how-to-migrate-to-s3-native-state-locking-in-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · S3 native state locking ↗</a></p>
+</section>
+
+<!-- 04 -->
+<section class="slide" data-sub="true" data-title="Configure a backend">
+  <p class="eyebrow">Remote state · Lesson 2</p>
+  <h1 tabindex="-1">Configure a remote backend</h1>
+  <p class="lead">Pick one: a storage backend you operate, or HCP Terraform. A configuration cannot use a <code>backend</code> block and a <code>cloud</code> block together.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <div class="flex flex-1 flex-col gap-2">
+        <div class="nd"><span class="nd-t">Engineer</span><span class="nd-s">opens a pull request</span></div>
+        <div class="nd"><span class="nd-t">CI/CD pipeline</span><span class="nd-s">runs plan and apply</span></div>
+      </div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd nd-accent flex flex-col justify-center gap-2">
+        <span class="nd-t">Remote backend</span>
+        <span class="rounded-lg border border-(--accent-line) bg-(--panel) px-2 py-1 text-[11px] text-(--heading)">state file · encrypted</span>
+        <span class="rounded-lg border border-(--accent-line) bg-(--panel) px-2 py-1 text-[11px] text-(--heading)">lock · one run at a time</span>
+        <span class="rounded-lg border border-(--accent-line) bg-(--panel) px-2 py-1 text-[11px] text-(--heading)">version history · rollback</span>
+      </div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd flex flex-col justify-center"><span class="nd-t">Cloud provider APIs</span><span class="nd-s">the real infrastructure</span></div>
+    </div>
+    <figcaption class="dg-cap">Every run reads state from the backend, takes the lock, calls the provider, writes state back, and releases the lock.</figcaption>
+  </figure>
+  <div class="codebox"><div class="codebar">HCL · backend.tf · S3 WITH NATIVE LOCKING</div><pre><code>terraform {
+  backend "s3" {
+    bucket       = "acme-terraform-state"
+    key          = "production/networking/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true   # S3-native lock object, Terraform 1.10+
+  }
+}</code></pre></div>
+  <div class="codebox"><div class="codebar">HCL · main.tf · HCP TERRAFORM</div><pre><code>terraform {
+  cloud {
+    organization = "acme"
+
+    workspaces {
+      name = "networking-production"
+    }
+  }
+}</code></pre></div>
+  <ul class="checklist">
+    <li>Turn on <b>bucket versioning</b> for the state bucket. Recovery later in this lesson depends on it.</li>
+    <li>With <code>use_lockfile</code>, the role needs <code>s3:GetObject</code>, <code>s3:PutObject</code>, and <code>s3:DeleteObject</code> on the <code>.tflock</code> object.</li>
+    <li>Run <code>terraform init</code> after changing backend settings. Terraform offers to migrate existing state.</li>
+  </ul>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/language/backend/s3" target="_blank" rel="noopener noreferrer">S3 backend ↗</a> · <a href="https://developer.hashicorp.com/terraform/tutorials/cloud-get-started" target="_blank" rel="noopener noreferrer">Get started with HCP Terraform ↗</a> · <a href="https://developer.hashicorp.com/well-architected-framework/security/security-sensitive-data" target="_blank" rel="noopener noreferrer">Securely store Terraform state ↗</a></p>
+</section>
+
+<!-- 05 -->
+<section class="slide" data-sub="true" data-title="How state gets corrupted">
+  <p class="eyebrow">Remote state · Lesson 3</p>
+  <h1 tabindex="-1">How state gets corrupted</h1>
+  <p class="lead">State is Terraform's record of every resource it manages. Corruption means that record no longer matches what exists in the cloud.</p>
+  <figure class="dg">
+    <span class="dg-label">Two applies without a lock</span>
+    <div class="grid grid-cols-2 gap-3! mt-3! mb-0!">
+      <div class="flex flex-col gap-2">
+        <div class="nd"><span class="nd-t">Sarah reads state</span><span class="nd-s">no subnet, no NAT gateway</span></div>
+        <div class="nd"><span class="nd-t">Creates a subnet in AWS</span></div>
+        <div class="nd"><span class="nd-t">Writes state</span><span class="nd-s">now includes the subnet</span></div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <div class="nd"><span class="nd-t">Marcus reads state</span><span class="nd-s">the same starting copy</span></div>
+        <div class="nd"><span class="nd-t">Creates a NAT gateway in AWS</span></div>
+        <div class="nd nd-bad"><span class="nd-t">Writes state last</span><span class="nd-s">overwrites Sarah's record</span></div>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3! mt-3! mb-0!">
+      <div class="nd nd-good"><span class="nd-t">AWS has</span><span class="nd-s">subnet ✓ · NAT gateway ✓</span></div>
+      <div class="nd nd-bad"><span class="nd-t">State has</span><span class="nd-s">NAT gateway ✓ · subnet ✗</span></div>
+    </div>
+    <figcaption class="dg-cap">Calling the cloud and writing state are separate steps, so the last writer wins. The next plan proposes to create a subnet that already exists. With locking, Marcus's apply waits for Sarah's to finish.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Cause</th><th scope="col">What happens</th><th scope="col">Prevention or fix</th></tr></thead>
+    <tbody>
+      <tr><td>Two applies at once</td><td>The second state write discards the first one's changes.</td><td>State locking</td></tr>
+      <tr><td>Interrupted apply</td><td>A runner times out mid-apply. Some resources exist, the state write never happens, and a stale lock remains.</td><td>Re-run the apply. Clear the lock with <code>terraform force-unlock</code> only after confirming no run is active.</td></tr>
+      <tr><td>State command in the wrong environment</td><td><code>terraform state rm</code> against production makes Terraform forget a live database. The next plan wants a second one.</td><td>Run state commands through a reviewed pipeline, then re-import.</td></tr>
+      <tr><td>Two teams manage one resource</td><td>One team imports another team's security group. Each pipeline quietly reverts the other's rules, with no errors.</td><td>An ownership decision: send a pull request to the owning repository.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>No confirmation prompt.</b> <code>terraform state rm</code>, <code>terraform state mv</code>, and <code>terraform import</code> change state immediately. Check the directory and backend before pressing Enter.</p></div>
+  <p class="source">Source: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How state corruption happens ↗</a> · <a href="https://developer.hashicorp.com/terraform/cli/commands/force-unlock" target="_blank" rel="noopener noreferrer">force-unlock command ↗</a></p>
+</section>
+
+<!-- 06 -->
+<section class="slide" data-sub="true" data-title="Protect state like a database">
+  <p class="eyebrow">Remote state · Lesson 4</p>
+  <h1 tabindex="-1">Treat state like a production database</h1>
+  <p class="lead">State holds database passwords, API keys, and connection strings in plaintext. Anyone who can read state can read those secrets.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <div class="nd"><span class="nd-t">Engineer</span><span class="nd-s">no direct access to production state</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd"><span class="nd-t">Pull request</span><span class="nd-s">plan output is the review surface</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd nd-accent"><span class="nd-t">Pipeline IAM role</span><span class="nd-s">reads and writes state, applies</span></div>
+      <span class="ar" aria-hidden="true">→</span>
+      <div class="nd nd-good"><span class="nd-t">State bucket</span><span class="nd-s">encrypted · versioned · logged</span></div>
+    </div>
+    <div class="mt-3 rounded-xl border border-dashed border-(--red) bg-(--red-tint) px-3 py-2 text-center text-[12px] font-semibold text-(--heading)">Engineer → state bucket directly: denied by bucket policy</div>
+    <figcaption class="dg-cap">People reach production state only through the pipeline, which leaves an audit trail of who changed what and when.</figcaption>
+  </figure>
+  <ul class="checklist">
+    <li>Marking a variable or output <code>sensitive</code> hides it in CLI output. The value is still written to state.</li>
+    <li>Use state encryption where the backend supports it. HCP Terraform and Terraform Enterprise encrypt state automatically. The AWS, Azure, and Google Cloud backends can encrypt at rest.</li>
+    <li>Never commit state to Git, and keep saved plan files out of the repository too.</li>
+    <li>Give the plan job and the apply job separate roles when you can, so a pull request from a branch cannot apply.</li>
+  </ul>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · Enterprise Terraform ↗</a> · <a href="https://developer.hashicorp.com/well-architected-framework/security/security-sensitive-data" target="_blank" rel="noopener noreferrer">HashiCorp · Protect sensitive data ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/architectural-details/data-security" target="_blank" rel="noopener noreferrer">HCP Terraform data security ↗</a></p>
+</section>
+
+<!-- 07 -->
+<section class="slide" data-part="Structure and ownership" data-title="Repository structure">
+  <p class="eyebrow">Structure · Lesson 5</p>
+  <h1 tabindex="-1">Structure repositories by team</h1>
+  <p class="lead">Enterprises run many Terraform repositories, each owned by one team. Two kinds matter most.</p>
+  <div class="grid two">
+    <div class="card"><span class="number">PLATFORM REPOSITORIES</span><h3>Reusable modules</h3><p>VPC layouts, database templates, security group patterns. They define standards and do not create production resources directly.</p></div>
+    <div class="card"><span class="number">PRODUCT REPOSITORIES</span><h3>Real infrastructure</h3><p>Repositories such as <code>payments-infra</code> or <code>auth-infra</code> call the platform modules to build what one product needs.</p></div>
+  </div>
+  <figure class="dg">
+    <span class="dg-label">Blast radius of a bug, by repository</span>
+    <div class="mt-3 flex flex-col gap-3">
+      <div>
+        <div class="flex items-baseline justify-between gap-3 text-[13px]"><span class="font-mono font-semibold text-(--heading)">payments-infra</span><span class="text-(--muted)">one team</span></div>
+        <div class="mt-1 h-2.5 rounded-full bg-(--panel-2)"><div class="h-2.5 w-1/6 rounded-full bg-(--accent)"></div></div>
+      </div>
+      <div>
+        <div class="flex items-baseline justify-between gap-3 text-[13px]"><span class="font-mono font-semibold text-(--heading)">terraform-aws-postgres</span><span class="text-(--muted)">every team that provisions a database</span></div>
+        <div class="mt-1 h-2.5 rounded-full bg-(--panel-2)"><div class="h-2.5 w-3/5 rounded-full bg-(--accent)"></div></div>
+      </div>
+      <div>
+        <div class="flex items-baseline justify-between gap-3 text-[13px]"><span class="font-mono font-semibold text-(--heading)">terraform-policies</span><span class="text-(--muted)">every pipeline</span></div>
+        <div class="mt-1 h-2.5 rounded-full bg-(--panel-2)"><div class="h-2.5 w-full rounded-full bg-(--red)"></div></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The more teams depend on a repository, the stricter its review and release process should be.</figcaption>
+  </figure>
+  <div class="callout"><p><b>Debugging rule:</b> if one team's pipeline breaks, look in that team's repository. If several teams break at the same time, look at shared modules and policy repositories first.</p></div>
+  <p class="source">Source: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How enterprise teams structure their repositories ↗</a></p>
+</section>
+
+<!-- 08 -->
+<section class="slide" data-sub="true" data-title="Split state by ownership">
+  <p class="eyebrow">Structure · Lesson 6</p>
+  <h1 tabindex="-1">Split state along ownership boundaries</h1>
+  <p class="lead">One state file for everything stops working once several teams deploy on different schedules.</p>
+  <div class="grid three">
+    <div class="card"><span class="number">PROBLEM 1</span><h3>Blast radius</h3><p>A mistake in one apply can touch every resource the state knows about.</p></div>
+    <div class="card"><span class="number">PROBLEM 2</span><h3>Deployment speed</h3><p>Networking changes a few times a year. Applications deploy many times a day, and all of them queue for one lock.</p></div>
+    <div class="card"><span class="number">PROBLEM 3</span><h3>Ownership conflicts</h3><p>Nobody can say which team is allowed to change a resource.</p></div>
+  </div>
+  <figure class="dg">
+    <span class="dg-label">production/ · one state file per domain</span>
+    <div class="grid grid-cols-2 gap-2! mt-3! mb-0! sm:grid-cols-4">
+      <div class="nd"><span class="nd-t">networking</span><span class="nd-s">VPC, subnets, routing, NAT gateways</span></div>
+      <div class="nd"><span class="nd-t">identity</span><span class="nd-s">IAM roles, policies, service accounts</span></div>
+      <div class="nd"><span class="nd-t">platform</span><span class="nd-s">Kubernetes cluster, node pools, add-ons</span></div>
+      <div class="nd"><span class="nd-t">database</span><span class="nd-s">RDS instances, Redis clusters, backups</span></div>
+      <div class="nd"><span class="nd-t">security</span><span class="nd-s">security groups, WAF rules, certificates</span></div>
+      <div class="nd"><span class="nd-t">monitoring</span><span class="nd-s">Prometheus, Grafana, alerting</span></div>
+      <div class="nd nd-accent"><span class="nd-t">payments</span><span class="nd-s">one product team's service infrastructure</span></div>
+      <div class="nd border-dashed"><span class="nd-t">…</span><span class="nd-s">larger organizations split further</span></div>
+    </div>
+    <figcaption class="dg-cap">An example layout, not a standard. Each box is a separate root configuration with its own backend key, for example <span class="font-mono">production/networking/terraform.tfstate</span>.</figcaption>
+  </figure>
+  <div class="callout"><p><b>The rule:</b> every resource belongs to exactly one state file. Other teams read it as a data source. They never import it into their own state.</p></div>
+  <p class="source">Source: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams split state files ↗</a></p>
+</section>
+
+<!-- 09 -->
+<section class="slide" data-sub="true" data-title="Workspaces vs directories">
+  <p class="eyebrow">Structure · Lesson 7</p>
+  <h1 tabindex="-1">Workspaces or directories for environments</h1>
+  <p class="lead">Both give each environment its own state. They differ in how easy it is to apply to the wrong one.</p>
+  <div class="grid two">
+    <div>
+      <div class="codebox"><div class="codebar">CLI WORKSPACES · ONE DIRECTORY</div><pre><code>infra/
+  main.tf
+  terraform.tfstate.d/
+    dev/
+    staging/
+    production/
+
+terraform workspace select production
+terraform apply</code></pre></div>
+    </div>
+    <div>
+      <div class="codebox"><div class="codebar">DIRECTORIES · ONE PER ENVIRONMENT</div><pre><code>environments/
+  dev/
+    main.tf
+    backend.tf
+  staging/
+    main.tf
+    backend.tf
+  production/
+    main.tf
+    backend.tf</code></pre></div>
+    </div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col"></th><th scope="col">CLI workspaces</th><th scope="col">Directories</th></tr></thead>
+    <tbody>
+      <tr><td>Code</td><td>One set of <code>.tf</code> files for all environments</td><td>A small root per environment that calls shared modules</td></tr>
+      <tr><td>Main risk</td><td>Forgetting to switch sends a staging change to production</td><td>Duplication, if the roots hold more than environment-specific values</td></tr>
+      <tr><td>Backend</td><td>Same backend, separate state per workspace</td><td>Each <code>backend.tf</code> can point at a different bucket or account</td></tr>
+      <tr><td>Good fit</td><td>Short-lived copies: feature branches, previews, test stacks</td><td>Long-lived dev, staging, and production</td></tr>
+    </tbody>
+  </table></div>
+  <p class="subtle tiny">Naming note: an HCP Terraform workspace is a different thing. It is a managed unit with its own state, variables, permissions, and run history, closer to one of the directories above.</p>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · Directories over workspaces ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/state/workspaces" target="_blank" rel="noopener noreferrer">HashiCorp · Workspaces ↗</a></p>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-sub="true" data-title="Share data between states">
+  <p class="eyebrow">Structure · Lesson 8</p>
+  <h1 tabindex="-1">Share data between state files</h1>
+  <p class="lead">Once state is split, the database configuration still needs subnet IDs from networking, and payments still needs the database endpoint.</p>
+  <figure class="dg">
+    <div class="grid grid-cols-1 gap-3! my-0! sm:grid-cols-2">
+      <div class="flex flex-col gap-2">
+        <span class="dg-label">Pattern 1 · remote state</span>
+        <div class="nd"><span class="nd-t">networking state</span><span class="nd-s">outputs: vpc_id, private_subnet_ids</span></div>
+        <span class="self-center text-lg leading-none font-extrabold text-(--accent)" aria-hidden="true">↓</span>
+        <div class="nd"><span class="nd-t">database configuration</span><span class="nd-s">reads the outputs</span></div>
+        <div class="nd nd-bad"><span class="nd-t">Cost</span><span class="nd-s">needs read access to the whole networking state, secrets included</span></div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <span class="dg-label">Pattern 2 · cloud API lookup</span>
+        <div class="nd"><span class="nd-t">AWS API</span><span class="nd-s">VPC tagged Name = production-vpc</span></div>
+        <span class="self-center text-lg leading-none font-extrabold text-(--accent)" aria-hidden="true">↓</span>
+        <div class="nd"><span class="nd-t">database configuration</span><span class="nd-s">finds the VPC with a data source</span></div>
+        <div class="nd nd-good"><span class="nd-t">Cost</span><span class="nd-s">teams must agree on consistent tags early</span></div>
+      </div>
+    </div>
+  </figure>
+  <div class="codebox"><div class="codebar">HCL · PATTERN 1 · terraform_remote_state</div><pre><code>data "terraform_remote_state" "networking" {
+  backend = "s3"
+
+  config = {
+    bucket = "acme-terraform-state"
+    key    = "production/networking/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+resource "aws_db_subnet_group" "payments" {
+  name       = "payments"
+  subnet_ids = data.terraform_remote_state.networking.outputs.private_subnet_ids
+}</code></pre></div>
+  <div class="codebox"><div class="codebar">HCL · PATTERN 2 · LOOK IT UP THROUGH THE PROVIDER</div><pre><code>data "aws_vpc" "main" {
+  tags = {
+    Name        = "production-vpc"
+    Environment = "production"
+  }
+}
+
+data "aws_subnets" "private" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.main.id]
+  }
+
+  tags = {
+    Tier = "private"
+  }
+}</code></pre></div>
+  <div class="callout"><p><b>Which one?</b> HashiCorp's documentation recommends publishing shared values somewhere purpose-built, or looking them up with provider data sources, instead of granting access to a whole state. Many teams keep remote state for a few trusted, tightly coupled dependencies and use data sources for everything else.</p></div>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams share data between state files ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/state/remote-state-data" target="_blank" rel="noopener noreferrer">HashiCorp · terraform_remote_state ↗</a></p>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-part="Shared modules" data-title="Share modules">
+  <p class="eyebrow">Modules · Lesson 9</p>
+  <h1 tabindex="-1">Share infrastructure through modules</h1>
+  <p class="lead">Thirty teams each need PostgreSQL. Without a shared standard, each team makes its own choices, and an audit finds the gaps.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Team</th><th scope="col">Setting found in the audit</th><th scope="col">Consequence</th></tr></thead>
+    <tbody>
+      <tr><td>Team A</td><td><code>backup_retention_period = 0</code></td><td>No automated backups</td></tr>
+      <tr><td>Team B</td><td><code>storage_encrypted = false</code></td><td>Data at rest is unencrypted</td></tr>
+      <tr><td>Team C</td><td><code>tags = {}</code></td><td>No cost tracking</td></tr>
+      <tr><td>Team D</td><td><code>deletion_protection = false</code></td><td>One command can delete the database</td></tr>
+    </tbody>
+  </table></div>
+  <p>The platform team writes the module once, with encryption on, 7-day backups, monitoring alarms, required tags, and deletion protection, and publishes it as <code>terraform-aws-postgres</code>. A product team then writes only this:</p>
+  <div class="codebox"><div class="codebar">HCL · MODULE FROM A GIT REPOSITORY, PINNED TO A TAG</div><pre><code>module "payments_db" {
+  source = "git::ssh://git@github.com/acme/terraform-aws-postgres.git?ref=v2.1.0"
+
+  name           = "payments"
+  environment    = "production"
+  instance_class = "db.m5.large"
+}</code></pre></div>
+  <div class="codebox"><div class="codebar">HCL · SAME MODULE FROM A PRIVATE REGISTRY</div><pre><code>module "payments_db" {
+  source  = "app.terraform.io/acme/postgres/aws"
+  version = "~&gt; 2.1"
+
+  name           = "payments"
+  environment    = "production"
+  instance_class = "db.m5.large"
+}</code></pre></div>
+  <ul class="checklist">
+    <li>The <code>version</code> argument works only with registry sources. Git sources pin with <code>?ref=</code>.</li>
+    <li>The private registry in HCP Terraform and Terraform Enterprise connects to the Git repository, watches for version tags, and publishes each release automatically.</li>
+  </ul>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams share infrastructure through modules ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/modules/sources" target="_blank" rel="noopener noreferrer">HashiCorp · Module sources ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/registry" target="_blank" rel="noopener noreferrer">Private registry ↗</a></p>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-sub="true" data-title="Version and maintain modules">
+  <p class="eyebrow">Modules · Lesson 10</p>
+  <h1 tabindex="-1">Version and maintain modules</h1>
+  <p class="lead">A module that points at <code>main</code> changes under every consumer. Rename one output and the next <code>terraform init</code> breaks plans in four repositories at once.</p>
+  <figure class="dg">
+    <span class="dg-label">Semantic versioning for modules</span>
+    <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div class="nd nd-good"><span class="nd-t font-mono">v2.1.1 · patch</span><span class="nd-s">Bug fix. Safe to take.</span></div>
+      <div class="nd nd-good"><span class="nd-t font-mono">v2.2.0 · minor</span><span class="nd-s">New optional feature. Safe to take.</span></div>
+      <div class="nd nd-bad"><span class="nd-t font-mono">v3.0.0 · major</span><span class="nd-s">Breaking change. Read the changelog and update your code first.</span></div>
+    </div>
+    <figcaption class="dg-cap">Example of a breaking change: renaming the output <span class="font-mono">db_endpoint</span> to <span class="font-mono">database_endpoint</span>. Ship it as a new major version, and let each team upgrade after testing in staging.</figcaption>
+  </figure>
+  <h2>Stop module sprawl</h2>
+  <p>Without ownership, copies appear: <code>terraform-aws-vpc</code>, <code>terraform-aws-vpc-v2</code>, <code>terraform-aws-vpc-shared</code>, <code>terraform-aws-vpc-prod</code>. When an audit requires flow logs on every VPC, someone has to investigate four modules.</p>
+  <ol class="checklist">
+    <li>Give every module a named owner.</li>
+    <li>Accept contributions by pull request only.</li>
+    <li>Make breaking changes only in major versions, with a migration guide.</li>
+    <li>Deprecate old modules with a published retirement date.</li>
+    <li>Add a <code>CODEOWNERS</code> file so pull requests reach the right reviewers automatically.</li>
+  </ol>
+  <p class="source">Source: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams version, release, and maintain modules ↗</a></p>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-part="Review and delivery" data-title="Implement code reviews">
+  <p class="eyebrow">Review · Lesson 11</p>
+  <h1 tabindex="-1">Implement code reviews</h1>
+  <p class="lead">Treat Terraform like application code: every change goes through a pull request and a real review.</p>
+  <div class="grid three">
+    <div class="card"><span class="number">WHY 1</span><h3>Prevent errors</h3><p>A second reader catches mistakes before they reach infrastructure.</p></div>
+    <div class="card"><span class="number">WHY 2</span><h3>Share knowledge</h3><p>Reviews spread understanding of the codebase across the team.</p></div>
+    <div class="card"><span class="number">WHY 3</span><h3>Enforce standards</h3><p>Naming, tagging, and module usage stay consistent.</p></div>
+  </div>
+  <h2>Review the plan, not only the diff</h2>
+  <p>A one-line change to a database parameter can look harmless in the diff and still force Terraform to replace the database. Only the plan shows it:</p>
+  <div class="codebox"><div class="codebar">PLAN OUTPUT · DESTROY, THEN CREATE</div><pre><code>  # aws_db_instance.payments must be replaced
+-/+ resource "aws_db_instance" "payments" {
+      ...
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</code></pre></div>
+  <ul class="checklist">
+    <li>Post the full plan on the pull request so reviewers approve what will be created, changed, or destroyed.</li>
+    <li>HCP Terraform's VCS integration runs a <b>speculative plan</b> for each pull request and links the result from the PR checks. A speculative plan cannot be applied.</li>
+    <li>Look for <code>-/+</code> and <code>-</code> first. Replacements and destroys deserve the slowest read.</li>
+  </ul>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Implement code reviews ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/run/ui#speculative-plans-on-pull-requests" target="_blank" rel="noopener noreferrer">Speculative plans on pull requests ↗</a> · <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · Enterprise Terraform ↗</a></p>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-sub="true" data-title="From PR to production">
+  <p class="eyebrow">Delivery · Lesson 12</p>
+  <h1 tabindex="-1">How a change reaches production</h1>
+  <p class="lead">Applying from a laptop puts production credentials on that machine and leaves no audit trail. A pipeline removes both problems.</p>
+  <figure class="dg">
+    <div class="grid grid-cols-2 gap-2! my-0! sm:grid-cols-4">
+      <div class="nd"><span class="dg-label">Step 1</span><span class="nd-t mt-1">Open a pull request</span></div>
+      <div class="nd"><span class="dg-label">Step 2</span><span class="nd-t mt-1">Validate and format</span><span class="nd-s">terraform validate · fmt -check</span></div>
+      <div class="nd"><span class="dg-label">Step 3</span><span class="nd-t mt-1">Security scan</span><span class="nd-s">Checkov, Trivy, or similar</span></div>
+      <div class="nd nd-accent"><span class="dg-label">Step 4</span><span class="nd-t mt-1">Plan</span><span class="nd-s">full output posted as a PR comment</span></div>
+      <div class="nd nd-accent"><span class="dg-label">Step 5</span><span class="nd-t mt-1">Reviewer reads the plan</span></div>
+      <div class="nd"><span class="dg-label">Step 6</span><span class="nd-t mt-1">Required approvals</span><span class="nd-s">CODEOWNERS + branch protection</span></div>
+      <div class="nd"><span class="dg-label">Step 7</span><span class="nd-t mt-1">Merge</span><span class="nd-s">triggers the apply pipeline</span></div>
+      <div class="nd nd-good"><span class="dg-label">Step 8</span><span class="nd-t mt-1">Apply</span><span class="nd-s">lock → apply → unlock → log</span></div>
+    </div>
+    <figcaption class="dg-cap">Steps 1 to 6 run on the pull request. Steps 7 and 8 run on the main branch with the production role.</figcaption>
+  </figure>
+  <h2>CODEOWNERS routes the review</h2>
+  <p>A <code>CODEOWNERS</code> file maps paths to owning teams. GitHub requests their review automatically, and branch protection can require their approval before merge.</p>
+  <div class="codebox"><div class="codebar">.github/CODEOWNERS</div><pre><code># Changes to the PostgreSQL module need the platform team
+/modules/postgres/           @acme/platform-team
+
+# Production roots need platform and SRE approval
+/environments/production/    @acme/platform-team @acme/sre
+
+# Policy changes go to security
+/policies/                   @acme/security</code></pre></div>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How infrastructure changes move to production ↗</a> · <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners" target="_blank" rel="noopener noreferrer">GitHub Docs · About code owners ↗</a></p>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-sub="true" data-title="Automate with CI/CD">
+  <p class="eyebrow">Delivery · Lesson 13</p>
+  <h1 tabindex="-1">Automate deployments with CI/CD</h1>
+  <p class="lead">Version control is the single source of truth. The pipeline plans every pull request and applies every merge, the same way each time.</p>
+  <p>Terraform works with most automation tools. If you have no pipeline yet, HashiCorp's <code>setup-terraform</code> action installs and configures the CLI inside GitHub Actions. The usual shape is two workflows.</p>
+  <div class="codebox"><div class="codebar">YAML · .github/workflows/terraform-plan.yml</div><pre><code>name: terraform-plan
+on:
+  pull_request:
+    paths: ["environments/production/**"]
+
+permissions:
+  contents: read
+  id-token: write        # OIDC: assume a cloud role, no stored keys
+  pull-requests: write   # post the plan as a comment
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: environments/production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/terraform-plan
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+
+      - run: terraform fmt -check -recursive
+      - run: terraform init -input=false
+      - run: terraform validate
+
+      - id: plan
+        run: terraform plan -input=false -no-color
+
+      - uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: "### Terraform plan\n```\n" + process.env.PLAN + "\n```",
+            });</code></pre></div>
+  <div class="codebox"><div class="codebar">YAML · .github/workflows/terraform-apply.yml</div><pre><code>name: terraform-apply
+on:
+  push:
+    branches: [main]
+    paths: ["environments/production/**"]
+
+concurrency: production-apply   # queue runs instead of overlapping them
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production     # optional: GitHub required reviewers
+    defaults:
+      run:
+        working-directory: environments/production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/terraform-apply
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init -input=false
+      - run: terraform apply -input=false -auto-approve</code></pre></div>
+  <ul class="checklist">
+    <li><code>steps.plan.outputs.stdout</code> comes from the wrapper that <code>setup-terraform</code> installs by default.</li>
+    <li>Add a scan step (for example Checkov or Trivy) before the plan, and pin a Terraform version with the action's <code>terraform_version</code> input.</li>
+    <li>Action major versions move. Check each action's releases and pin the ones your organization has approved.</li>
+    <li>Very long plans exceed the PR comment size limit. Truncate the comment and link to the workflow run.</li>
+  </ul>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Automate deployments with CI/CD ↗</a> · <a href="https://developer.hashicorp.com/terraform/tutorials/automation/github-actions" target="_blank" rel="noopener noreferrer">Automate Terraform with GitHub Actions ↗</a> · <a href="https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform" target="_blank" rel="noopener noreferrer">Running Terraform in automation ↗</a></p>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-sub="true" data-title="HCP Terraform for teams">
+  <p class="eyebrow">Delivery · Lesson 14</p>
+  <h1 tabindex="-1">HCP Terraform for teams</h1>
+  <p class="lead">HCP Terraform and Terraform Enterprise bundle state storage, locking, remote runs, and access control, so you do not assemble them from a bucket and a pipeline.</p>
+  <figure class="dg">
+    <div class="rounded-xl border border-(--accent) bg-(--accent-tint) p-3">
+      <span class="dg-label">Organization · acme</span>
+      <div class="grid grid-cols-1 gap-3! mt-2! mb-0! sm:grid-cols-2">
+        <div class="rounded-xl border border-(--line) bg-(--panel) p-3">
+          <span class="dg-label">Project · platform</span>
+          <div class="mt-2 flex flex-col gap-2">
+            <div class="nd"><span class="nd-t">networking-production</span><span class="nd-s">workspace · state, variables, runs</span></div>
+            <div class="nd"><span class="nd-t">identity-production</span><span class="nd-s">workspace</span></div>
+          </div>
+        </div>
+        <div class="rounded-xl border border-(--line) bg-(--panel) p-3">
+          <span class="dg-label">Project · payments</span>
+          <div class="mt-2 flex flex-col gap-2">
+            <div class="nd"><span class="nd-t">payments-staging</span><span class="nd-s">workspace</span></div>
+            <div class="nd"><span class="nd-t">payments-production</span><span class="nd-s">workspace</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <span class="rounded-full border border-(--accent-line) bg-(--panel) px-3 py-1 text-[11px] font-semibold text-(--heading)">Teams → permissions</span>
+        <span class="rounded-full border border-(--accent-line) bg-(--panel) px-3 py-1 text-[11px] font-semibold text-(--heading)">Private registry</span>
+        <span class="rounded-full border border-(--accent-line) bg-(--panel) px-3 py-1 text-[11px] font-semibold text-(--heading)">Policy sets</span>
+        <span class="rounded-full border border-(--accent-line) bg-(--panel) px-3 py-1 text-[11px] font-semibold text-(--heading)">Run tasks</span>
+        <span class="rounded-full border border-(--accent-line) bg-(--panel) px-3 py-1 text-[11px] font-semibold text-(--heading)">Health assessments</span>
+      </div>
+    </div>
+    <figcaption class="dg-cap">An organization contains projects, and projects group workspaces. Each workspace is one state with its own variables and run history.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Feature</th><th scope="col">What it gives a team</th></tr></thead>
+    <tbody>
+      <tr><td>Teams</td><td>All permissions are granted through teams. A user who belongs to no team cannot use the organization's workspaces.</td></tr>
+      <tr><td>VCS-driven runs</td><td>Speculative plans on pull requests, and a plan and apply when the branch merges.</td></tr>
+      <tr><td>Private registry</td><td>A catalog of your organization's versioned modules.</td></tr>
+      <tr><td>Policy sets</td><td>Sentinel or Open Policy Agent rules, enforced on every run globally or per project and workspace.</td></tr>
+      <tr><td>Run tasks</td><td>Calls to third-party tools, such as scanners or cost estimators, at set stages of a run.</td></tr>
+      <tr><td>Health assessments</td><td>Scheduled drift detection and continuous validation of the checks declared in the configuration. Availability depends on the edition.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/tutorials/cloud-get-started" target="_blank" rel="noopener noreferrer">Get started with HCP Terraform ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement" target="_blank" rel="noopener noreferrer">Policy enforcement ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings/run-tasks" target="_blank" rel="noopener noreferrer">Run tasks ↗</a> · <a href="https://developer.hashicorp.com/terraform/cloud-docs/workspaces/health" target="_blank" rel="noopener noreferrer">Health assessments ↗</a></p>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-part="Operate and recover" data-title="Detect drift">
+  <p class="eyebrow">Operate · Lesson 15</p>
+  <h1 tabindex="-1">Detect infrastructure drift</h1>
+  <p class="lead">Drift is the gap between what the configuration declares and what exists in the cloud. It usually starts with a well-meant manual fix.</p>
+  <figure class="dg">
+    <div class="grid grid-cols-2 gap-2! my-0! sm:grid-cols-4">
+      <div class="nd"><span class="dg-label">Mon 3:00 AM</span><span class="nd-t mt-1">Outage</span><span class="nd-s">database CPU spikes</span></div>
+      <div class="nd"><span class="dg-label">3:15 AM</span><span class="nd-t mt-1">Console resize</span><span class="nd-s">db.m5.large → db.m5.4xlarge</span></div>
+      <div class="nd nd-good"><span class="dg-label">3:20 AM</span><span class="nd-t mt-1">Incident closed</span><span class="nd-s">state still says db.m5.large</span></div>
+      <div class="nd nd-bad"><span class="dg-label">3 months later</span><span class="nd-t mt-1">Routine apply</span><span class="nd-s">downsizes the database, queries slow down</span></div>
+    </div>
+    <figcaption class="dg-cap">Nobody did anything wrong at 3:15 AM. The failure was that nothing reported the difference for three months.</figcaption>
+  </figure>
+  <p>Run <code>terraform plan</code> on a schedule against every production state. With <code>-detailed-exitcode</code> the exit code tells the job what it found:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>Succeeded, no differences</td><td>Nothing to do</td></tr>
+      <tr><td><code>1</code></td><td>Error</td><td>Fail the job</td></tr>
+      <tr><td><code>2</code></td><td>Succeeded, differences found</td><td>Alert the owning team</td></tr>
+    </tbody>
+  </table></div>
+  <div class="codebox"><div class="codebar">YAML · .github/workflows/drift.yml · STEPS</div><pre><code>on:
+  schedule:
+    - cron: "0 6 * * *"   # every day at 06:00 UTC
+
+# ... checkout, credentials, setup-terraform, init as before ...
+
+      - id: plan
+        run: terraform plan -detailed-exitcode -input=false -no-color
+        continue-on-error: true
+
+      - if: steps.plan.outputs.exitcode == '1'
+        run: exit 1
+
+      - if: steps.plan.outputs.exitcode == '2'
+        run: echo "::warning::Drift detected in production/database"
+        # replace with a Slack or PagerDuty notification</code></pre></div>
+  <div class="callout"><p><b>Two valid responses.</b> Apply to put the infrastructure back to what the code declares, or change the code to match reality. Leaving it undecided is the only wrong answer.</p></div>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams detect infrastructure drift ↗</a> · <a href="https://developer.hashicorp.com/terraform/cli/commands/plan" target="_blank" rel="noopener noreferrer">terraform plan options ↗</a></p>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-sub="true" data-title="Recover broken state">
+  <p class="eyebrow">Recover · Lesson 16</p>
+  <h1 tabindex="-1">Recover when state goes wrong</h1>
+  <p class="lead">Teams that prepared, with versioned buckets and a written runbook, recover in about twenty minutes. Teams that did not can lose days.</p>
+  <h2>1 · Back up before touching anything</h2>
+  <div class="codebox"><div class="codebar">SHELL</div><pre><code>terraform state pull &gt; backup-$(date +%Y%m%d-%H%M%S).json</code></pre></div>
+  <h2>2 · Run a plan and read what it proposes</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">The plan wants to…</th><th scope="col">Likely cause</th><th scope="col">Go to</th></tr></thead>
+    <tbody>
+      <tr><td>Create something that already exists</td><td>The resource fell out of state</td><td>Step 5, re-import</td></tr>
+      <tr><td>Create or change many resources nobody touched</td><td>State was overwritten or rolled back</td><td>Step 3, restore</td></tr>
+      <tr><td>Nothing, because it cannot get the lock</td><td>An earlier run died while holding it</td><td>Step 4, unlock</td></tr>
+    </tbody>
+  </table></div>
+  <h2>3 · Restore an earlier version from S3</h2>
+  <div class="codebox"><div class="codebar">SHELL · REQUIRES BUCKET VERSIONING</div><pre><code># List the saved versions of this state file
+aws s3api list-object-versions \
+  --bucket acme-terraform-state \
+  --prefix production/database/terraform.tfstate
+
+# Download the last known-good version
+aws s3api get-object \
+  --bucket acme-terraform-state \
+  --key production/database/terraform.tfstate \
+  --version-id &lt;VERSION_ID&gt; restored.tfstate
+
+# Push it back, then check before any apply
+terraform state push restored.tfstate
+terraform plan</code></pre></div>
+  <p>Terraform refuses the push when the file's serial number is lower than the remote copy, which is the case for an older version. Overriding that check needs <code>-force</code>. Use it only with the backup from step 1 in hand.</p>
+  <h2>4 · Clear a stale lock</h2>
+  <div class="codebox"><div class="codebar">SHELL · ONLY AFTER CHECKING PIPELINE HISTORY</div><pre><code>terraform force-unlock &lt;LOCK_ID&gt;</code></pre></div>
+  <p>The lock ID is printed in the error message. Clearing a lock that a live run still holds lets two applies write the same state.</p>
+  <h2>5 · Re-import what fell out of state</h2>
+  <div class="codebox"><div class="codebar">HCL · IMPORT BLOCK, TERRAFORM 1.5+</div><pre><code>import {
+  to = aws_db_instance.payments
+  id = "payments-production"
+}</code></pre></div>
+  <p>The CLI form is <code>terraform import aws_db_instance.payments payments-production</code>. The import block has the advantage of going through a pull request and a plan. Either way, finish with a plan that shows no unexpected changes.</p>
+  <p class="source">Sources: <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How teams recover when state goes wrong ↗</a> · <a href="https://developer.hashicorp.com/terraform/cli/commands/state/push" target="_blank" rel="noopener noreferrer">state push ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/import" target="_blank" rel="noopener noreferrer">Import blocks ↗</a> · <a href="https://support.hashicorp.com/hc/en-us/articles/11157778711955--TFE-Restoring-a-state-file-from-a-versioned-s3-bucket" target="_blank" rel="noopener noreferrer">HashiCorp Support · Restore state from a versioned S3 bucket ↗</a> · <a href="https://spacelift.io/blog/terraform-state-rollback" target="_blank" rel="noopener noreferrer">Spacelift · State rollback ↗</a></p>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-part="Wrap up" data-title="Next: scale and govern">
+  <p class="eyebrow">Wrap up · What comes next</p>
+  <h1 tabindex="-1">Next steps: scale and govern</h1>
+  <p class="lead">Once the team collaborates safely, the next questions are about boundaries: who owns which infrastructure, and how it is spread across accounts.</p>
+  <h2>Choose a cloud deployment strategy</h2>
+  <div class="grid three">
+    <div class="card"><span class="number">OPTION 1</span><h3>Single account</h3><p>One account with one cloud provider. Simple, with the least isolation.</p></div>
+    <div class="card"><span class="number">OPTION 2</span><h3>Accounts per environment</h3><p>Dev, staging, and production live in separate accounts.</p></div>
+    <div class="card"><span class="number">OPTION 3</span><h3>Hybrid or multi-cloud</h3><p>Several providers, or cloud plus on-premises.</p></div>
+  </div>
+  <p>Terraform gives the same workflow for all three, so the choice follows your organization's practices, not the tool.</p>
+  <ul class="checklist">
+    <li><b>Scale:</b> define ownership boundaries for infrastructure, standardize with modules, and decide how state and accounts are divided.</li>
+    <li><b>Govern:</b> add policy as code, audit trails, and compliance checks on every run.</li>
+  </ul>
+  <div class="actions"><a class="action" href="https://developer.hashicorp.com/terraform/intro/phases/scale" target="_blank" rel="noopener noreferrer">HashiCorp · Scale phase ↗</a><a class="action" href="https://developer.hashicorp.com/terraform/intro/phases/govern" target="_blank" rel="noopener noreferrer">HashiCorp · Govern phase ↗</a><a class="action" href="terraform.html">Terraform course →</a></div>
+  <p class="source">Source: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Collaborate with Terraform, next steps ↗</a></p>
+</section>
+
+<!-- 20 -->
+<section class="slide" data-sub="true" data-title="Checklist and review">
+  <p class="eyebrow">Wrap up · Review</p>
+  <h1 tabindex="-1">Team readiness checklist</h1>
+  <p class="lead">Each practice in this lesson exists because a team once hit the problem it prevents.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Practice</th><th scope="col">Problem it prevents</th></tr></thead>
+    <tbody>
+      <tr><td>Remote state with locking</td><td>Two applies overwriting each other</td></tr>
+      <tr><td>Encrypted, versioned state behind a pipeline role</td><td>Leaked secrets, and no way back after a bad write</td></tr>
+      <tr><td>State split by ownership</td><td>Large blast radius, lock queues, unclear owners</td></tr>
+      <tr><td>Directories for long-lived environments</td><td>Applying to production by forgetting to switch</td></tr>
+      <tr><td>Pinned, versioned modules with owners</td><td>Surprise breaking changes and module sprawl</td></tr>
+      <tr><td>Plan output on every pull request</td><td>Approving a replacement nobody noticed</td></tr>
+      <tr><td>CODEOWNERS and branch protection</td><td>Changes merged without the owning team</td></tr>
+      <tr><td>Scheduled drift detection</td><td>Manual fixes silently reverted months later</td></tr>
+      <tr><td>A written recovery runbook</td><td>Days lost when state breaks</td></tr>
+    </tbody>
+  </table></div>
+  <h2>Check your understanding</h2>
+  <details class="check"><summary>Two pipelines apply to the same state at the same moment. What protects the state?</summary><p>State locking. The second run waits for, or fails on, the lock held by the first, so it never starts from a stale copy.</p></details>
+  <details class="check"><summary>A variable is marked <code>sensitive</code>. Is its value kept out of state?</summary><p>No. It is hidden in CLI output and still stored in state in plaintext. Protect the state itself with encryption and narrow access.</p></details>
+  <details class="check"><summary>The payments team needs a rule on a security group that networking owns. What should they do?</summary><p>Open a pull request against the networking repository. Importing the group into the payments state creates two owners whose pipelines undo each other.</p></details>
+  <details class="check"><summary>A nightly <code>terraform plan -detailed-exitcode</code> exits with code 2. What does that mean?</summary><p>The plan succeeded and found differences. The team decides whether to apply and restore the declared configuration, or to update the code to match reality.</p></details>
+  <details class="check"><summary>An apply was killed and the next run reports a lock. What do you check before <code>force-unlock</code>?</summary><p>The CI/CD run history, to confirm that no apply is still running against that state.</p></details>
+  <div class="actions"><button class="action" type="button" data-go="1">Back to the start</button><a class="action" href="terraform.html">Terraform course →</a><a class="action" href="../git/github.html">GitHub course →</a></div>
+  <p class="source">Sources: <a href="https://developer.hashicorp.com/terraform/intro/phases/collaborate" target="_blank" rel="noopener noreferrer">HashiCorp · Collaborate with Terraform ↗</a> · <a href="https://www.freecodecamp.org/news/how-enterprise-teams-manage-infrastructure-at-scale-with-terraform/" target="_blank" rel="noopener noreferrer">freeCodeCamp · How Enterprise Teams Manage Infrastructure at Scale with Terraform ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/state/locking" target="_blank" rel="noopener noreferrer">State locking ↗</a> · <a href="https://developer.hashicorp.com/terraform/language/backend/s3" target="_blank" rel="noopener noreferrer">S3 backend ↗</a> · <a href="https://developer.hashicorp.com/terraform/tutorials/automation/github-actions" target="_blank" rel="noopener noreferrer">GitHub Actions tutorial ↗</a> · <a href="https://developer.hashicorp.com/terraform/intro/phases/scale" target="_blank" rel="noopener noreferrer">Scale phase ↗</a></p>
+</section>
+
+</main>
+
+<nav id="hud" aria-label="Slide navigation">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="prev" aria-label="Previous slide">‹</button>
+  <span class="counter" id="counter">1 / 20</span>
+  <button type="button" id="next" aria-label="Next slide">›</button>
+  <a class="next-topic" href="terraform.html">Back to the Terraform course →</a>
+</nav>
+<script src="../assets/course.js"></script>
+</body>
+</html>

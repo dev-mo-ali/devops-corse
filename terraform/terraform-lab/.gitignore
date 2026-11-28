@@ -1,8 +1,0 @@
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-terraform.tfvars
-*.auto.tfvars
-crash.log
-# Commit .terraform.lock.hcl after terraform init.

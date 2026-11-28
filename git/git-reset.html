@@ -1,10 +1,138 @@
 <!doctype html>
-<html lang="en" dir="ltr"><head>
-<link rel="icon" type="image/svg+xml" href="favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1422"><meta name="description" content="Understand git reset visually: HEAD, Index, Working Tree, and how to undo soft, mixed, and hard resets."><title>Git Reset Lab — Interactive Guide</title><style>
-:root{--bg:#0a111e;--panel:#142338;--line:#2d4660;--muted:#a6bed2;--cyan:#55d8d2;--orange:#ffc17b;--red:#ff8298;--green:#74e1b4}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:#f0f7ff;background:radial-gradient(ellipse 80% 30% at 85% 0%,#1b4260,transparent 85%),var(--bg);font:16px/1.7 system-ui,-apple-system,Segoe UI,sans-serif}a{color:inherit;text-decoration:none}nav{position:sticky;top:0;z-index:10;background:#0c1725eb;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:16px max(24px,calc((100vw - 1120px)/2));display:flex;gap:23px;align-items:center;flex-wrap:wrap}nav b{margin-right:auto;color:var(--cyan);font-size:20px}nav a{font-size:13px;color:#c1d3e5}nav a:hover{color:white}main,footer{max-width:1160px;padding:0 24px;margin:auto}header{padding:75px 0 60px;display:grid;grid-template-columns:1.07fr 1fr;gap:50px;align-items:center}h1{font-size:clamp(43px,5.6vw,72px);line-height:1.13;letter-spacing:-2px;margin:15px 0 20px}h1 span{color:var(--orange)}p{color:var(--muted)}.eyebrow{font:700 12px monospace;color:var(--cyan);letter-spacing:2px;text-transform:uppercase}.button,button{border:1px solid #42617a;background:#22364c;color:white;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer}.button.primary,button.active{background:var(--cyan);border-color:var(--cyan);color:#09212a;font-weight:800}.terminal{background:#081321;direction:ltr;border:1px solid #37516c;border-radius:18px;overflow:hidden;box-shadow:0 22px 65px #0008}.termbar{padding:12px 17px;background:#213347;color:#a4c3d6;font:12px monospace}.terminal pre{padding:22px;overflow:auto;font:13px/2 monospace}.terminal em{color:var(--green);font-style:normal}.terminal strong{color:var(--orange)}section{padding:65px 0;scroll-margin-top:75px}h2{font-size:35px;line-height:1.3;margin:10px 0 15px;letter-spacing:-.6px}.subtitle{max-width:850px;margin-bottom:28px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card,.lab,.scenario,.quiz{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:24px}.card h3{font-size:22px;margin:9px 0}.card p{font-size:14px}.tag{font:700 12px monospace;color:var(--cyan)}.note{padding:17px;background:#12312d;color:#d0fae7;border:1px solid #2e6256;border-radius:12px;margin-top:17px}.note.danger{background:#3b2230;color:#ffd9e2;border-color:#8b5061}.lab{background:linear-gradient(135deg,#1c324b,#101f32);padding:30px}.modes{display:flex;gap:10px;margin:22px 0;flex-wrap:wrap}.modes button{font:700 15px monospace}.code{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#081525;border:1px solid #334d67;border-radius:10px;padding:13px 16px;white-space:pre-wrap;overflow:auto;font:13px/1.85 monospace;text-align:left}.copy{font:12px system-ui;flex-shrink:0;padding:5px 10px}.versions{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:22px 0}.version{text-align:center;border:1px solid #3b546f;background:#0b1a2c;border-radius:14px;padding:19px}.version h3{font:700 15px monospace}.letter{font:900 62px monospace;color:var(--orange)}.letter.b{color:#82b3ff}.version small{color:var(--muted)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:17px}.tablewrap{overflow:auto;margin-top:20px;border:1px solid var(--line);border-radius:14px}table{width:100%;border-collapse:collapse;min-width:650px;text-align:left}th,td{border-bottom:1px solid var(--line);padding:16px}th{background:#20354b;color:var(--cyan)}td{background:#132338;font-size:14px}code{font:13px monospace;color:#ffd08e}p code{background:#263a51;padding:2px 5px;border-radius:5px}.scenario,.quiz{margin-bottom:15px}.scenario h3{margin:0 0 12px}.scenario p{font-size:14px}.steps{counter-reset:steps}.step{counter-increment:steps}.step h3:before{content:counter(steps) '. ';color:var(--cyan)}.quiz button{display:block;width:100%;text-align:left;margin:8px 0}.quiz button.correct{background:#195a4b}.quiz button.wrong{background:#793849}.feedback{color:#cce6f4;font-size:13px}.mini{font-size:13px;color:var(--muted)}footer{padding:38px 24px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}footer a{color:var(--cyan)}@media(max-width:800px){header,.cards,.grid2{grid-template-columns:1fr}header{padding-top:45px}section{padding:45px 0}h2{font-size:29px}.lab{padding:16px}.versions{gap:7px}.version{padding:9px}.letter{font-size:46px}nav{gap:13px}nav b{width:100%}}
-</style></head><body>
-<nav><b>⑂ Git Reset Lab</b><a href="#trees">Three Trees</a><a href="#sim">Simulator</a><a href="#commands">Commands</a><a href="#undo">Undo a Reset</a><a href="#practice">Hands-on Lab</a><a href="#quiz">Quiz</a></nav>
-<main><header><div><span class="eyebrow">Git internals / interactive guide</span><h1>Understand <span>git reset.</span><br>For real.</h1><p>Reset is more than “delete a commit.” Explore how Git moves a branch reference, updates the staging area, and overwrites working files—and learn how to recover after each reset mode.</p><a class="button primary" href="#sim">Explore the simulator ↓</a></div><div class="terminal"><div class="termbar">● ● ● &nbsp; git-reset-demo — terminal</div><pre><em>$</em> git log --oneline -3
+<html lang="en" class="scroll-smooth" data-course="git">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Understand git reset visually: HEAD, Index, Working Tree, and how to undo soft, mixed, and hard resets. Interactive simulator, recovery playbook, hands-on lab and quiz.">
+  <title>Git Reset Lab — Git Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>:root{--accent-l:#d94b32}</style>
+  <style>
+    :root { --amber: #b45309; }
+    :root[data-theme="dark"] { --amber: #fbbf24; }
+  </style>
+  <style type="text/tailwindcss">
+    /* Tailwind colour names alias the shared course tokens, so every utility follows light / dark mode. */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --color-ink: var(--bg); --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-line: var(--line);
+      --color-fg: var(--text); --color-fg-2: var(--text-2); --color-muted: var(--muted); --color-heading: var(--heading);
+      --color-accent: var(--accent); --color-accent-tint: var(--accent-tint); --color-accent-line: var(--accent-line);
+      --color-cyan: var(--cyan); --color-green: var(--green); --color-purple: var(--purple); --color-red: var(--red); --color-amber: var(--amber);
+      --color-term: #0f172a; --color-term-2: #1e293b; --color-term-3: #334155; --color-term-fg: #e2e8f0; --color-term-muted: #94a3b8;
+    }
+    .lesson header.hero { @apply grid items-center gap-10 py-12 md:grid-cols-[1.07fr_1fr] md:py-16; }
+    .lesson h1 { @apply mt-3 mb-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-heading sm:text-5xl lg:text-6xl; }
+    .lesson h1 span { @apply text-accent; }
+    .lesson p { @apply my-2 text-fg-2; }
+    .lesson ul, .lesson ol { @apply my-2 pl-5; } .lesson ul { list-style: disc; } .lesson ol { list-style: decimal; }
+    .lesson header.hero .btn, .lesson header.hero .button { @apply mt-4 inline-block; }
+    .lesson header.hero > div > p { @apply text-lg text-muted; }
+    .lesson .eyebrow { @apply font-mono text-xs font-bold uppercase tracking-[0.18em] text-accent; }
+    .lesson section { @apply scroll-mt-6 border-b border-line/70 py-14 last:border-0; }
+    .lesson h2 { @apply mt-2 mb-4 text-3xl font-extrabold tracking-tight text-heading sm:text-4xl; }
+    .lesson .subtitle { @apply mb-7 max-w-3xl text-base text-muted sm:text-lg; }
+    .lesson .cards { @apply grid gap-4 md:grid-cols-3; }
+    .lesson .grid2 { @apply grid gap-4 md:grid-cols-2; }
+    .lesson .card, .lesson .lab, .lesson .scenario, .lesson .quiz, .lesson .hero-diagram { @apply rounded-2xl border border-line bg-panel p-6 shadow-[var(--shadow)]; }
+    .lesson .scenario, .lesson .quiz { @apply mb-4; }
+    .lesson .card h3, .lesson .scenario h3, .lesson .quiz h3 { @apply my-2 text-xl font-bold text-heading; }
+    .lesson .card p, .lesson .scenario p { @apply text-sm leading-relaxed; }
+    .lesson .tag { @apply font-mono text-xs font-bold uppercase tracking-wider text-accent; }
+    .lesson .note { @apply mt-4 rounded-xl border border-green/40 bg-green/10 p-4 text-fg; }
+    .lesson .note.danger, .lesson .note.warning { @apply border-red/40 bg-red/10; }
+    .lesson .lab { @apply border-accent-line bg-panel-2 p-5 sm:p-7; }
+    /* code blocks and terminals stay dark in both themes, like the Linux pages */
+    .lesson .code { @apply flex items-start justify-between gap-4 overflow-auto whitespace-pre-wrap rounded-xl border border-term-2 bg-term px-4 py-3 text-left font-mono text-[13px] leading-[1.85] text-term-fg; }
+    .lesson .copy { @apply shrink-0 cursor-pointer rounded-lg border border-term-3 bg-term-2 px-2.5 py-1 font-sans text-xs text-term-fg hover:bg-term-3; }
+    .lesson .btn, .lesson .button, .lesson .modes button, .lesson .tab, .lesson .option, .lesson .quiz button { @apply cursor-pointer rounded-xl border border-line bg-panel px-4 py-2 text-sm font-semibold text-fg-2 hover:border-accent hover:text-heading; }
+    .lesson .btn.primary, .lesson .button.primary, .lesson .modes button.active, .lesson .tab.active { @apply border-accent bg-accent text-white hover:text-white; }
+    .lesson .quiz button { @apply my-2 block w-full text-left; }
+    .lesson .quiz button.correct { @apply border-green bg-green/15 text-heading; }
+    .lesson .quiz button.wrong { @apply border-red bg-red/10 text-heading; }
+    .lesson .feedback { @apply mt-2 text-sm text-fg-2; }
+    .lesson .mini { @apply text-sm text-muted; }
+    .lesson .tablewrap { @apply mt-5 overflow-auto rounded-2xl border border-line bg-panel; }
+    .lesson table { @apply w-full min-w-[640px] border-collapse text-left; }
+    .lesson th, .lesson td { @apply border-b border-line px-4 py-3.5 align-top; }
+    .lesson th { @apply bg-accent-tint text-xs font-bold uppercase tracking-wider text-heading; }
+    .lesson td { @apply text-sm text-fg-2; }
+    .lesson tr:last-child td { @apply border-0; }
+    .lesson code { @apply font-mono text-[.9em] text-accent; }
+    .lesson p code, .lesson li code, .lesson h3 code, .lesson td code, .lesson .card > code { @apply rounded bg-panel-2 px-1.5 py-0.5; }
+    .lesson .card > code { @apply mt-2 inline-block text-xs; }
+    .lesson .pill { @apply inline-block rounded-full border border-accent-line bg-accent-tint px-3 py-1 text-xs font-semibold text-accent; }
+    .lesson .steps { counter-reset: steps; }
+    .lesson .step { counter-increment: steps; }
+    .lesson .step h3::before { content: counter(steps) '. '; color: var(--accent); }
+    .lesson .terminal { @apply overflow-hidden rounded-2xl border border-term-2 bg-term text-term-fg shadow-[var(--shadow-lg)]; }
+    .lesson .termbar { @apply bg-term-2 px-4 py-3 font-mono text-xs text-term-muted; }
+    .lesson .terminal pre { @apply m-0 overflow-auto p-5 font-mono text-[13px] leading-8; }
+    .lesson .terminal em { @apply not-italic text-[#4ade80]; }
+    .lesson .terminal strong { @apply text-[#fbbf24]; }
+    .lesson .modes { @apply my-5 flex flex-wrap gap-2.5; }
+    .lesson .modes button { @apply font-mono text-[15px] font-bold; }
+    .lesson .versions { @apply my-5 grid grid-cols-3 gap-2 sm:gap-4; }
+    .lesson .version { @apply rounded-xl border border-line bg-panel p-3 text-center sm:p-5; }
+    .lesson .version h3 { @apply m-0 font-mono text-sm font-bold text-muted; }
+    .lesson .letter { @apply font-mono text-5xl font-black text-amber sm:text-6xl; }
+    .lesson .letter.b { @apply text-cyan; }
+    .lesson .version small { @apply text-muted; }
+    .toc-link.active { font-weight: 600; }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">git</div>
+    <div style="min-width:0">
+      <p class="sb-title">Git Course</p>
+      <p class="sb-sub">Deep dive · git reset</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="git.html"><span aria-hidden="true">▤</span> Git course</a>
+  <nav class="sb-nav" id="toc">
+    <p class="toc-part">In this lesson</p>
+    <a class="toc-link" href="#trees"><span class="n">01</span><span class="t">The three trees</span></a>
+    <a class="toc-link" href="#sim"><span class="n">02</span><span class="t">Interactive simulator</span></a>
+    <a class="toc-link" href="#commands"><span class="n">03</span><span class="t">Reset commands</span></a>
+    <a class="toc-link" href="#undo"><span class="n">04</span><span class="t">Undo a reset</span></a>
+    <a class="toc-link" href="#practice"><span class="n">05</span><span class="t">Hands-on lab</span></a>
+    <a class="toc-link" href="#decisions"><span class="n">06</span><span class="t">Real-world decisions</span></a>
+    <a class="toc-link" href="#comparison"><span class="n">07</span><span class="t">Reset vs restore vs revert</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">08</span><span class="t">Quiz</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="git.html#70"><span class="n">7.7</span><span class="t">Git Tools · Reset Demystified slide</span></a>
+    <a class="toc-link" href="git-submodules.html"><span class="n">⑂</span><span class="t">Deep dive · Git submodules</span></a>
+    <a class="toc-link" href="../cheat-sheet.html"><span class="n">▤</span><span class="t">Git cheat sheet</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<div class="hub">
+  <header class="hub-top">
+    <button type="button" class="sb-close" data-sidebar-toggle aria-label="Toggle navigation" style="margin:0">☰</button>
+    <a class="brand" href="git.html"><span class="sb-mark">git</span><span>Git Course<small>Deep dive · git reset</small></span></a>
+    <nav aria-label="Course links"><a href="git.html">← Git course</a><a href="github.html">GitHub course</a><a href="../index.html">All courses</a></nav>
+  </header>
+
+  <main class="lesson mx-auto max-w-6xl px-5 pb-24 sm:px-10 md:px-14">
+<header class="hero"><div><span class="eyebrow">Git internals / interactive guide</span><h1>Understand <span>git reset.</span><br>For real.</h1><p>Reset is more than “delete a commit.” Explore how Git moves a branch reference, updates the staging area, and overwrites working files—and learn how to recover after each reset mode.</p><a class="button primary" href="#sim">Explore the simulator ↓</a></div><div class="terminal"><div class="termbar">● ● ● &nbsp; git-reset-demo — terminal</div><pre><em>$</em> git log --oneline -3
 <strong>c3f90d1</strong> (HEAD -> main) Payment feature
 <strong>b7a812e</strong> Login feature
 <strong>a14e90c</strong> Initial commit
@@ -58,17 +186,40 @@ git ls-tree -r HEAD
 git ls-files -s
 git status
 git reflog</span><button class="copy" data-copy="p4">Copy</button></div><p>Inspect the three-tree model and the reference movement history directly.</p></div></div></section>
-<section><span class="eyebrow">06 / Real-world decisions</span><h2>Which command should I choose?</h2><div class="grid2"><div class="card"><h3>Forgot a file in the last local commit</h3><div class="code"><span id="s1">git reset --soft HEAD~1
+<section id="decisions"><span class="eyebrow">06 / Real-world decisions</span><h2>Which command should I choose?</h2><div class="grid2"><div class="card"><h3>Forgot a file in the last local commit</h3><div class="code"><span id="s1">git reset --soft HEAD~1
 git add forgotten.php
 git commit -m "Complete feature"</span><button class="copy" data-copy="s1">Copy</button></div></div><div class="card"><h3>Accidentally staged a file</h3><div class="code"><span id="s2">git restore --staged routes/web.php</span><button class="copy" data-copy="s2">Copy</button></div></div><div class="card"><h3>Squash two local commits</h3><div class="code"><span id="s3">git reset --soft HEAD~2
 git commit -m "Complete feature"</span><button class="copy" data-copy="s3">Copy</button></div><p>Use with care if the commits have already been shared.</p></div><div class="card"><h3>Undo a published shared commit</h3><div class="code"><span id="s4">git revert &lt;commit-sha&gt;</span><button class="copy" data-copy="s4">Copy</button></div><p>Creates a new inverse commit and preserves the shared history.</p></div></div>
 <div class="note danger"><b>Additional safety note:</b> <code>git reset --hard</code> does not generally remove all untracked files, but it can remove untracked files or directories obstructing paths being written. Reflog helps recover commits, not arbitrary uncommitted changes.</div></section>
-<section><span class="eyebrow">07 / Comparison</span><h2>Reset vs Restore vs Switch vs Revert</h2><div class="tablewrap"><table><thead><tr><th>Command</th><th>Purpose</th><th>Effect on history</th></tr></thead><tbody><tr><td><code>git reset &lt;commit&gt;</code></td><td>Moves the current branch and adjusts Index/Working Directory depending on mode</td><td>Moves branch reference</td></tr><tr><td><code>git restore --staged file</code></td><td>Unstages a file</td><td>None</td></tr><tr><td><code>git restore file</code></td><td>Restores working content from Index, potentially discarding local edits</td><td>None</td></tr><tr><td><code>git switch main</code></td><td>Switches branches</td><td>Does not move previous branch</td></tr><tr><td><code>git revert &lt;sha&gt;</code></td><td>Creates a commit reversing another commit</td><td>Adds a new commit</td></tr></tbody></table></div></section>
-<section id="quiz"><span class="eyebrow">08 / Knowledge check</span><h2>Test your understanding</h2><div id="questions"></div><div id="score" class="note" hidden></div></section></main>
-<footer>Git Reset Lab • Based on <a href="https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified" target="_blank" rel="noopener">Pro Git — Reset Demystified ↗</a></footer>
+<section id="comparison"><span class="eyebrow">07 / Comparison</span><h2>Reset vs Restore vs Switch vs Revert</h2><div class="tablewrap"><table><thead><tr><th>Command</th><th>Purpose</th><th>Effect on history</th></tr></thead><tbody><tr><td><code>git reset &lt;commit&gt;</code></td><td>Moves the current branch and adjusts Index/Working Directory depending on mode</td><td>Moves branch reference</td></tr><tr><td><code>git restore --staged file</code></td><td>Unstages a file</td><td>None</td></tr><tr><td><code>git restore file</code></td><td>Restores working content from Index, potentially discarding local edits</td><td>None</td></tr><tr><td><code>git switch main</code></td><td>Switches branches</td><td>Does not move previous branch</td></tr><tr><td><code>git revert &lt;sha&gt;</code></td><td>Creates a commit reversing another commit</td><td>Adds a new commit</td></tr></tbody></table></div></section>
+<section id="quiz"><span class="eyebrow">08 / Knowledge check</span><h2>Test your understanding</h2><div id="questions"></div><div id="score" class="note" hidden></div></section>
+  </main>
+  <footer class="hub-foot">Git Course · Reset Lab · Based on Based on <a href="https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified" target="_blank" rel="noopener">Pro Git — Reset Demystified ↗</a></footer>
+</div>
+
+<script src="../assets/course.js"></script>
 <script>
 const modes={soft:['B','C','C','Soft moves the branch from C to B. Index and Working Directory remain at C, so the changes are staged.'],mixed:['B','B','C','Mixed moves the branch to B and updates the Index to B, but leaves working files at C. The changes are unstaged.'],hard:['B','B','B','Hard moves the branch and replaces the Index and working files with B. Uncommitted work can be lost.']};
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{const key=b.dataset.mode,v=modes[key];document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('modeCmd').textContent='git reset --'+key+' HEAD~1';['h','i','w'].forEach((id,n)=>{const el=document.getElementById(id);el.textContent=v[n];el.className='letter '+v[n].toLowerCase()});document.getElementById('explanation').textContent=v[3];document.getElementById('risk').hidden=key!=='hard'}));
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).innerText);b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1600)}catch{b.textContent='Select text to copy'}}));
 const qs=[['Which mode moves HEAD but leaves the Index untouched?',['--soft','--mixed','--hard'],0,'Soft moves the current branch without changing Index or working files.'],['After git add, where is the new file content?',['HEAD only','Index and Working Directory','HEAD and Index'],1,'git add copies current file content into the Index.'],['What does a path-specific reset change?',['Current branch','Working file only','Index entry for that path'],2,'Path-specific reset does not move the branch.'],['How do you usually undo a published commit on a shared branch?',['git revert','git reset --hard','git clean'],0,'Revert adds an inverse commit without rewriting shared history.'],['After mixed reset, how can you restore the original branch without overwriting work files?',['git reset --hard ORIG_HEAD','git reset --soft ORIG_HEAD','git clean -fd'],1,'Soft moves the branch back and preserves the current Index and working files.'],['Can reflog always recover uncommitted edits lost by hard reset?',['Yes','No'],1,'Reflog records reference movements, not every version of uncommitted files.']];const chosen={};qs.forEach((q,i)=>{const box=document.createElement('div');box.className='quiz';const h=document.createElement('h3');h.textContent=(i+1)+'. '+q[0];box.appendChild(h);const f=document.createElement('div');f.className='feedback';q[1].forEach((option,j)=>{const b=document.createElement('button');b.textContent=option;b.addEventListener('click',()=>{chosen[i]=j;box.querySelectorAll('button').forEach((x,k)=>x.className=k===q[2]?'correct':k===j?'wrong':'');f.textContent=(j===q[2]?'✓ Correct. ':'✗ Review the green answer. ')+q[3];if(Object.keys(chosen).length===qs.length){const s=document.getElementById('score');s.hidden=false;s.textContent='Your score: '+qs.filter((x,k)=>x[2]===chosen[k]).length+' / '+qs.length}});box.appendChild(b)});box.appendChild(f);document.getElementById('questions').appendChild(box)});
-</script></body></html>
+</script>
+<script>
+(() => {
+  // Scrollspy for the sidebar
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main section[id]').forEach(s => spy.observe(s));
+  // Close the overlay sidebar after choosing a section on small screens
+  const sidebar = document.getElementById('sidebar'), scrim = document.getElementById('scrim');
+  links.forEach(a => a.addEventListener('click', () => { sidebar.classList.remove('open'); scrim.classList.remove('show'); }));
+})();
+</script>
+</body>
+</html>

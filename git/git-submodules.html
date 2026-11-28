@@ -1,13 +1,148 @@
 <!doctype html>
-<html lang="en"><head>
-<link rel="icon" type="image/svg+xml" href="favicon.svg"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220"><meta name="description" content="Interactive Git Submodules guide: add, clone, update, commit, troubleshoot and understand gitlinks."><title>Git Submodules — Interactive Learning Lab</title><style>
-:root{--bg:#0a111d;--panel:#142239;--panel2:#192b43;--line:#30435a;--text:#eff7ff;--muted:#a8bed2;--cyan:#56dbd6;--orange:#ffb96d;--green:#69dfa9;--red:#ff8494}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse 75% 25% at 70% 0%,#1d3b5a,transparent 90%),var(--bg);color:var(--text);font:16px/1.7 system-ui,Segoe UI,sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}nav{position:sticky;top:0;z-index:5;background:#0a1525e8;backdrop-filter:blur(13px);border-bottom:1px solid var(--line);padding:14px max(22px,calc((100vw - 1150px)/2));display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav b{font-size:20px;color:var(--cyan);margin-right:auto}nav a{font-size:13px;color:#c0d4e8}nav a:hover{color:white}main,footer{max-width:1160px;padding:0 24px;margin:auto}header{padding:80px 0 58px;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:35px}h1{font-size:clamp(42px,5.9vw,74px);letter-spacing:-2px;line-height:1.12;margin:13px 0 22px}h1 span{color:var(--orange)}p{color:var(--muted)}.eyebrow{font:700 12px monospace;color:var(--cyan);letter-spacing:2px}.btn,.copy,.option,.tab{border:1px solid #3b5671;border-radius:10px;background:#23384f;color:white;padding:9px 16px}.btn.primary,.tab.active{background:var(--cyan);color:#09202a;border-color:var(--cyan);font-weight:800}.hero-diagram,.lab,.card,.scenario,.quiz{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}.hero-diagram{box-shadow:0 20px 60px #0006}.repo-box{border:1px solid #45647f;border-radius:13px;padding:18px;background:#0d1a2a}.repo-box .label{font:700 12px monospace;color:var(--cyan)}.repo-box strong{display:block;font-size:23px}.sub-box{margin-top:20px;border:1px solid #82664d;background:#342b29;border-radius:11px;padding:16px}.sub-box span{color:var(--orange);font-weight:800}.line{display:flex;align-items:center;justify-content:center;color:var(--orange);font:24px monospace}.sha{font:700 13px monospace;background:#1c344a;padding:5px 8px;border-radius:6px;color:var(--cyan)}section{padding:63px 0;scroll-margin-top:75px}h2{font-size:35px;letter-spacing:-.5px;line-height:1.3;margin:9px 0 15px}.subtitle{max-width:870px;margin-bottom:26px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card h3{margin:8px 0;font-size:21px}.card p{font-size:14px}.tag{font:700 12px monospace;color:var(--cyan)}.note{border:1px solid #306957;background:#11332e;color:#d7fbea;padding:16px;border-radius:13px;margin-top:17px}.note.warning{background:#432534;border-color:#885162;color:#ffe0e8}code{font:13px monospace;color:#ffd18d}p code{background:#283a50;border-radius:5px;padding:2px 5px}.code{font:13px/1.9 monospace;white-space:pre-wrap;overflow:auto;background:#071422;border:1px solid #364e68;border-radius:10px;padding:13px 16px;display:flex;align-items:start;justify-content:space-between;gap:10px}.copy{font:11px system-ui;flex-shrink:0;padding:4px 10px}.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}.lab{background:linear-gradient(125deg,#19324d,#111e30)}.tabs{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}.tab{font:700 13px system-ui}.state-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}.state{border:1px solid #3c5572;background:#0a1c30;border-radius:12px;padding:17px;min-height:190px}.state h3{font-size:16px;margin:0 0 13px}.path{font:13px/2 monospace;white-space:pre-line;color:#d0e2f2}.path em{font-style:normal;color:var(--orange)}.explainer{border-left:3px solid var(--cyan);padding:13px 18px;background:#102338;margin-top:18px;color:#d7e8f5;border-radius:9px}.scenario,.quiz{margin-bottom:15px}.scenario h3{margin:0 0 10px}.scenario p{font-size:14px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:14px}table{width:100%;border-collapse:collapse;min-width:640px}th,td{padding:15px;border-bottom:1px solid var(--line);text-align:left}th{background:#20354c;color:var(--cyan)}td{background:#13243a;font-size:14px}.quiz button.option{display:block;width:100%;text-align:left;margin:8px 0}.quiz button.correct{background:#165b48}.quiz button.wrong{background:#723747}.feedback{font-size:13px;color:#d3e7f8}.timeline{border-left:2px solid #3f607b;padding-left:24px;margin:18px 0}.timeline>div{margin-bottom:24px;position:relative}.timeline>div:before{content:'';width:12px;height:12px;border-radius:50%;background:var(--cyan);position:absolute;left:-31px;top:8px}.pill{display:inline-block;border:1px solid #41627c;border-radius:50px;padding:5px 12px;color:var(--cyan);font-size:12px}.section-link{color:var(--cyan);text-decoration:underline}footer{border-top:1px solid var(--line);padding:40px 24px;color:var(--muted);font-size:13px}footer a{color:var(--cyan)}@media(max-width:830px){header,.cards,.grid2,.state-grid{grid-template-columns:1fr}header{padding:45px 0 30px}section{padding:43px 0}h2{font-size:29px}nav{gap:13px}nav b{width:100%}.hero-diagram{padding:17px}.lab{padding:16px}}
-</style></head><body>
-<nav><b>⑂ Git Submodules Lab</b><a href="#concept">Concept</a><a href="#simulator">Simulator</a><a href="#workflow">Workflow</a><a href="#internals">Internals</a><a href="#troubleshooting">Troubleshooting</a><a href="#quiz">Quiz</a></nav>
-<main><header><div><span class="eyebrow">GIT TOOLS / 7.11 / INTERACTIVE GUIDE</span><h1>Git <span>Submodules.</span><br>Explained visually.</h1><p>Learn how one Git repository can reference another without combining their histories. Explore pinned commits, clone workflows, updating dependencies, detached HEAD, and common pitfalls in a realistic DevOps setup.</p><a class="btn primary" href="#simulator">Explore the simulation ↓</a> <span class="pill">Detailed • English • Hands-on</span></div><div class="hero-diagram"><div class="repo-box"><div class="label">SUPERPROJECT / PARENT</div><strong>laravel-platform</strong><div class="path">app/
+<html lang="en" class="scroll-smooth" data-course="git">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive Git Submodules guide: add, clone, update, commit, troubleshoot and understand gitlinks, with a state simulator, hands-on lab and quiz.">
+  <title>Git Submodules Lab — Git Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>:root{--accent-l:#d94b32}</style>
+  <style>
+    :root { --amber: #b45309; }
+    :root[data-theme="dark"] { --amber: #fbbf24; }
+  </style>
+  <style type="text/tailwindcss">
+    /* Tailwind colour names alias the shared course tokens, so every utility follows light / dark mode. */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --color-ink: var(--bg); --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-line: var(--line);
+      --color-fg: var(--text); --color-fg-2: var(--text-2); --color-muted: var(--muted); --color-heading: var(--heading);
+      --color-accent: var(--accent); --color-accent-tint: var(--accent-tint); --color-accent-line: var(--accent-line);
+      --color-cyan: var(--cyan); --color-green: var(--green); --color-purple: var(--purple); --color-red: var(--red); --color-amber: var(--amber);
+      --color-term: #0f172a; --color-term-2: #1e293b; --color-term-3: #334155; --color-term-fg: #e2e8f0; --color-term-muted: #94a3b8;
+    }
+    .lesson header.hero { @apply grid items-center gap-10 py-12 md:grid-cols-[1.07fr_1fr] md:py-16; }
+    .lesson h1 { @apply mt-3 mb-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-heading sm:text-5xl lg:text-6xl; }
+    .lesson h1 span { @apply text-accent; }
+    .lesson p { @apply my-2 text-fg-2; }
+    .lesson ul, .lesson ol { @apply my-2 pl-5; } .lesson ul { list-style: disc; } .lesson ol { list-style: decimal; }
+    .lesson header.hero .btn, .lesson header.hero .button { @apply mt-4 inline-block; }
+    .lesson header.hero > div > p { @apply text-lg text-muted; }
+    .lesson .eyebrow { @apply font-mono text-xs font-bold uppercase tracking-[0.18em] text-accent; }
+    .lesson section { @apply scroll-mt-6 border-b border-line/70 py-14 last:border-0; }
+    .lesson h2 { @apply mt-2 mb-4 text-3xl font-extrabold tracking-tight text-heading sm:text-4xl; }
+    .lesson .subtitle { @apply mb-7 max-w-3xl text-base text-muted sm:text-lg; }
+    .lesson .cards { @apply grid gap-4 md:grid-cols-3; }
+    .lesson .grid2 { @apply grid gap-4 md:grid-cols-2; }
+    .lesson .card, .lesson .lab, .lesson .scenario, .lesson .quiz, .lesson .hero-diagram { @apply rounded-2xl border border-line bg-panel p-6 shadow-[var(--shadow)]; }
+    .lesson .scenario, .lesson .quiz { @apply mb-4; }
+    .lesson .card h3, .lesson .scenario h3, .lesson .quiz h3 { @apply my-2 text-xl font-bold text-heading; }
+    .lesson .card p, .lesson .scenario p { @apply text-sm leading-relaxed; }
+    .lesson .tag { @apply font-mono text-xs font-bold uppercase tracking-wider text-accent; }
+    .lesson .note { @apply mt-4 rounded-xl border border-green/40 bg-green/10 p-4 text-fg; }
+    .lesson .note.danger, .lesson .note.warning { @apply border-red/40 bg-red/10; }
+    .lesson .lab { @apply border-accent-line bg-panel-2 p-5 sm:p-7; }
+    /* code blocks and terminals stay dark in both themes, like the Linux pages */
+    .lesson .code { @apply flex items-start justify-between gap-4 overflow-auto whitespace-pre-wrap rounded-xl border border-term-2 bg-term px-4 py-3 text-left font-mono text-[13px] leading-[1.85] text-term-fg; }
+    .lesson .copy { @apply shrink-0 cursor-pointer rounded-lg border border-term-3 bg-term-2 px-2.5 py-1 font-sans text-xs text-term-fg hover:bg-term-3; }
+    .lesson .btn, .lesson .button, .lesson .modes button, .lesson .tab, .lesson .option, .lesson .quiz button { @apply cursor-pointer rounded-xl border border-line bg-panel px-4 py-2 text-sm font-semibold text-fg-2 hover:border-accent hover:text-heading; }
+    .lesson .btn.primary, .lesson .button.primary, .lesson .modes button.active, .lesson .tab.active { @apply border-accent bg-accent text-white hover:text-white; }
+    .lesson .quiz button { @apply my-2 block w-full text-left; }
+    .lesson .quiz button.correct { @apply border-green bg-green/15 text-heading; }
+    .lesson .quiz button.wrong { @apply border-red bg-red/10 text-heading; }
+    .lesson .feedback { @apply mt-2 text-sm text-fg-2; }
+    .lesson .mini { @apply text-sm text-muted; }
+    .lesson .tablewrap { @apply mt-5 overflow-auto rounded-2xl border border-line bg-panel; }
+    .lesson table { @apply w-full min-w-[640px] border-collapse text-left; }
+    .lesson th, .lesson td { @apply border-b border-line px-4 py-3.5 align-top; }
+    .lesson th { @apply bg-accent-tint text-xs font-bold uppercase tracking-wider text-heading; }
+    .lesson td { @apply text-sm text-fg-2; }
+    .lesson tr:last-child td { @apply border-0; }
+    .lesson code { @apply font-mono text-[.9em] text-accent; }
+    .lesson p code, .lesson li code, .lesson h3 code, .lesson td code, .lesson .card > code { @apply rounded bg-panel-2 px-1.5 py-0.5; }
+    .lesson .card > code { @apply mt-2 inline-block text-xs; }
+    .lesson .pill { @apply inline-block rounded-full border border-accent-line bg-accent-tint px-3 py-1 text-xs font-semibold text-accent; }
+    .lesson .steps { counter-reset: steps; }
+    .lesson .step { counter-increment: steps; }
+    .lesson .step h3::before { content: counter(steps) '. '; color: var(--accent); }
+    .lesson .repo-box { @apply rounded-xl border border-line bg-panel-2 p-4; }
+    .lesson .repo-box .label { @apply font-mono text-xs font-bold text-accent; }
+    .lesson .repo-box strong { @apply block text-2xl text-heading; }
+    .lesson .sub-box { @apply mt-4 rounded-xl border border-amber/50 bg-amber/10 p-4; }
+    .lesson .sub-box span { @apply font-bold text-amber; }
+    .lesson .line { @apply flex items-center justify-center py-2 font-mono text-2xl text-amber; }
+    .lesson .sha { @apply rounded bg-panel-2 px-2 py-1 font-mono text-[13px] font-bold text-accent; }
+    .lesson .tabs { @apply my-5 flex flex-wrap gap-2; }
+    .lesson .tab { @apply text-[13px]; }
+    .lesson .state-grid { @apply mt-5 grid gap-4 md:grid-cols-2; }
+    .lesson .state { @apply min-h-[190px] rounded-xl border border-line bg-panel p-4; }
+    .lesson .state h3 { @apply mb-3 text-base font-bold text-heading; }
+    .lesson .path { @apply whitespace-pre-line font-mono text-[13px] leading-8 text-fg-2; }
+    .lesson .path em { @apply not-italic text-amber; }
+    .lesson .explainer { @apply mt-4 rounded-r-xl border-l-4 border-accent bg-accent-tint px-4 py-3 text-fg; }
+    .lesson .timeline { @apply my-4 border-l-2 border-line pl-6; }
+    .lesson .timeline > div { @apply relative mb-6; }
+    .lesson .timeline > div::before { content: ''; @apply absolute -left-[31px] top-2 h-3 w-3 rounded-full bg-accent; }
+    .lesson .section-link { @apply text-accent underline; }
+    .toc-link.active { font-weight: 600; }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">git</div>
+    <div style="min-width:0">
+      <p class="sb-title">Git Course</p>
+      <p class="sb-sub">Deep dive · Git submodules</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="git.html"><span aria-hidden="true">▤</span> Git course</a>
+  <nav class="sb-nav" id="toc">
+    <p class="toc-part">In this lesson</p>
+    <a class="toc-link" href="#concept"><span class="n">01</span><span class="t">What is a submodule?</span></a>
+    <a class="toc-link" href="#simulator"><span class="n">02</span><span class="t">Interactive state explorer</span></a>
+    <a class="toc-link" href="#add"><span class="n">03</span><span class="t">Add your first submodule</span></a>
+    <a class="toc-link" href="#workflow"><span class="n">04</span><span class="t">Clone, initialize, update</span></a>
+    <a class="toc-link" href="#collaboration"><span class="n">05</span><span class="t">Working inside the child</span></a>
+    <a class="toc-link" href="#internals"><span class="n">06</span><span class="t">Git internals</span></a>
+    <a class="toc-link" href="#troubleshooting"><span class="n">07</span><span class="t">Troubleshooting</span></a>
+    <a class="toc-link" href="#lab"><span class="n">08</span><span class="t">Hands-on practice</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">09</span><span class="t">Quiz</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="git.html#74"><span class="n">7.11</span><span class="t">Git Tools · Submodules slide</span></a>
+    <a class="toc-link" href="git-reset.html"><span class="n">⟲</span><span class="t">Deep dive · git reset</span></a>
+    <a class="toc-link" href="../cheat-sheet.html"><span class="n">▤</span><span class="t">Git cheat sheet</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<div class="hub">
+  <header class="hub-top">
+    <button type="button" class="sb-close" data-sidebar-toggle aria-label="Toggle navigation" style="margin:0">☰</button>
+    <a class="brand" href="git.html"><span class="sb-mark">git</span><span>Git Course<small>Deep dive · Git submodules</small></span></a>
+    <nav aria-label="Course links"><a href="git.html">← Git course</a><a href="github.html">GitHub course</a><a href="../index.html">All courses</a></nav>
+  </header>
+
+  <main class="lesson mx-auto max-w-6xl px-5 pb-24 sm:px-10 md:px-14">
+<header class="hero"><div><span class="eyebrow">GIT TOOLS / 7.11 / INTERACTIVE GUIDE</span><h1>Git <span>Submodules.</span><br>Explained visually.</h1><p>Learn how one Git repository can reference another without combining their histories. Explore pinned commits, clone workflows, updating dependencies, detached HEAD, and common pitfalls in a realistic DevOps setup.</p><a class="btn primary" href="#simulator">Explore the simulation ↓</a> <span class="pill">Detailed • English • Hands-on</span></div><div class="hero-diagram"><div class="repo-box"><div class="label">SUPERPROJECT / PARENT</div><strong>laravel-platform</strong><div class="path">app/
 routes/
 .gitmodules
-packages/shared-auth/ <em>↘</em></div><div class="sub-box"><div class="label">GITLINK · MODE 160000</div><span>shared-auth @ <code>7a91c2f</code></span><div style="font-size:13px;color:#d4bdad">A specific commit, not copied history</div></div></div><div class="line">↓ points into separate history</div><div class="repo-box"><div class="label">SUBMODULE REPOSITORY</div><strong>shared-auth</strong><div class="path">P ── Q ── <em>R (7a91c2f)</em> ── S
+packages/shared-auth/ <em>↘</em></div><div class="sub-box"><div class="label">GITLINK · MODE 160000</div><span>shared-auth @ <code>7a91c2f</code></span><div class="mini">A specific commit, not copied history</div></div></div><div class="line">↓ points into separate history</div><div class="repo-box"><div class="label">SUBMODULE REPOSITORY</div><strong>shared-auth</strong><div class="path">P ── Q ── <em>R (7a91c2f)</em> ── S
           ↑ pinned by parent</div></div></div></header>
 <section id="concept"><span class="eyebrow">01 / WHAT IS A SUBMODULE?</span><h2>A repository inside another repository</h2><p class="subtitle">A submodule lets the parent project use the contents of an independently versioned Git repository in one of its directories, while tracking exactly which commit should be checked out.</p><div class="cards"><article class="card"><span class="tag">INDEPENDENT HISTORY</span><h3>Two repositories</h3><p>The parent and child have separate branches, commits, remotes, and object databases. Committing in one does not automatically commit in the other.</p></article><article class="card"><span class="tag">REPRODUCIBLE STATE</span><h3>Pinned commit</h3><p>The parent stores a gitlink referring to a submodule commit SHA. Teammates can check out the exact same child version.</p></article><article class="card"><span class="tag">SHARED CODE</span><h3>Reusable components</h3><p>Useful for code shared across services, infrastructure modules, firmware components, or separately maintained libraries.</p></article></div><div class="note"><b>Mental model:</b> Your parent repository stores a reference saying “for directory <code>packages/shared-auth</code>, use commit <code>7a91c2f</code> from the child repository.” It does not turn the child's files into ordinary tracked parent files.</div></section>
 <section id="simulator"><span class="eyebrow">02 / INTERACTIVE STATE EXPLORER</span><h2>What happens when a submodule changes?</h2><p class="subtitle">Follow the parent and child states. Click each stage to see why updating a submodule and updating the parent are two separate actions.</p><div class="lab"><span class="pill">SIMULATED LOCAL GIT STATE</span><div class="tabs"><button class="tab active" data-stage="pinned">1. Pinned</button><button class="tab" data-stage="new">2. Child advances</button><button class="tab" data-stage="updated">3. Local update</button><button class="tab" data-stage="committed">4. Parent commits</button></div><div class="state-grid"><div class="state"><h3>Parent repo — <code>laravel-platform</code></h3><div class="path" id="parentState">HEAD: M1
@@ -74,11 +209,34 @@ git -c protocol.file.allow=always submodule update --remote vendor/child
 git diff --submodule
 git add vendor/child
 git commit -m "Update child to v2"</span><button class="copy" data-copy="lab3">Copy</button></div><p class="mini">This demonstrates two independent histories: child has a v2 commit; parent has a separate commit referencing it.</p></div></section>
-<section id="quiz"><span class="eyebrow">09 / KNOWLEDGE CHECK</span><h2>Test yourself</h2><div id="questions"></div><div id="score" class="note" hidden></div></section></main>
-<footer>Git Submodules Lab • Based on the official <a href="https://git-scm.com/book/en/v2/Git-Tools-Submodules" target="_blank" rel="noopener">Pro Git 7.11 — Submodules ↗</a></footer>
+<section id="quiz"><span class="eyebrow">09 / KNOWLEDGE CHECK</span><h2>Test yourself</h2><div id="questions"></div><div id="score" class="note" hidden></div></section>
+  </main>
+  <footer class="hub-foot">Git Course · Submodules Lab · Based on the official Based on the official <a href="https://git-scm.com/book/en/v2/Git-Tools-Submodules" target="_blank" rel="noopener">Pro Git 7.11 — Submodules ↗</a></footer>
+</div>
+
+<script src="../assets/course.js"></script>
 <script>
 const stages={pinned:{parent:'HEAD: M1\n.gitmodules: URL + path\ngitlink: 7a91c2f (R)\nStatus: clean',child:'P → Q → R\nChecked out: R\nRemote branch: R\nState: detached HEAD at R',command:'git submodule status',explain:'The parent pins R and the child checkout is at R. The histories are independent.'},new:{parent:'HEAD: M1\ngitlink: 7a91c2f (R)\nStatus: clean',child:'P → Q → R → S (on remote)\nLocal checkout: R\nRemote has new commit S',command:'git -C packages/shared-auth fetch',explain:'The child remote has S, but the parent still pins R. Simply having a new child commit does not update the parent.'},updated:{parent:'HEAD: M1\ngitlink: 7a91c2f (R)\nWorking submodule: S\nStatus: modified (new commits)',child:'P → Q → R → S\nChecked out: S\nRemote branch: S',command:'git submodule update --remote packages/shared-auth',explain:'Local child checkout advanced to S. The parent still records R, so Git reports a changed submodule pointer.'},committed:{parent:'HEAD: M2\ngitlink: 94b0d3e (S)\nStatus: clean',child:'P → Q → R → S\nChecked out: S\nChild commit available remotely',command:'git add packages/shared-auth && git commit -m "Bump submodule"',explain:'The parent now pins S. Others checking out parent commit M2 can initialize the child at that same SHA, provided the child commit is available remotely.'}};
 document.querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{const s=stages[b.dataset.stage];document.querySelectorAll('[data-stage]').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('parentState').textContent=s.parent;document.getElementById('childState').textContent=s.child;document.getElementById('stageCommand').textContent=s.command;document.getElementById('stageExplain').textContent=s.explain}));
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).innerText);b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500)}catch{b.textContent='Select text'}}));
 const quiz=[['What does a parent repository record for a submodule?',['Every child file as ordinary parent blobs','A child commit SHA (gitlink)','Only a URL, no commit'],1,'The parent tree contains a mode 160000 gitlink pointing to one child commit.'],['What does git clone --recurse-submodules do?',['Clone parent and initialize/update child repos','Merge all child histories into parent','Always use latest child branch tips'],0,'Recursive cloning checks out the commits pinned by the parent.'],['Which command follows the recorded parent gitlink by default?',['git submodule update --remote','git submodule update --init','git pull --all'],1,'Without --remote, submodule update uses the pinned commit.'],['After committing code inside a submodule, what must you do?',['Only push the parent','Push the child commit, then commit parent gitlink','Delete .gitmodules'],1,'The two repositories each need their own commits and pushes.'],['What does mode 160000 mean?',['An executable file','A gitlink to a submodule commit','A symbolic link'],1,'160000 is the special mode for a gitlink entry.'],['Why might a submodule be in detached HEAD?',['Git always corrupts the branch','Git checks out a pinned SHA directly','The parent is bare'],1,'Submodule update normally checks out a specific commit detached from local branches.']];const chosen={};quiz.forEach((q,i)=>{const div=document.createElement('div');div.className='quiz';const h=document.createElement('h3');h.textContent=(i+1)+'. '+q[0];div.appendChild(h);const f=document.createElement('div');f.className='feedback';q[1].forEach((opt,j)=>{const b=document.createElement('button');b.className='option';b.textContent=opt;b.addEventListener('click',()=>{chosen[i]=j;div.querySelectorAll('.option').forEach((x,k)=>x.className='option '+(k===q[2]?'correct':k===j?'wrong':''));f.textContent=(j===q[2]?'✓ Correct. ':'✗ Review the green answer. ')+q[3];if(Object.keys(chosen).length===quiz.length){const s=document.getElementById('score');s.hidden=false;s.textContent='Your score: '+quiz.filter((x,k)=>chosen[k]===x[2]).length+' / '+quiz.length;}});div.appendChild(b)});div.appendChild(f);document.getElementById('questions').appendChild(div)});
-</script></body></html>
+</script>
+<script>
+(() => {
+  // Scrollspy for the sidebar
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main section[id]').forEach(s => spy.observe(s));
+  // Close the overlay sidebar after choosing a section on small screens
+  const sidebar = document.getElementById('sidebar'), scrim = document.getElementById('scrim');
+  links.forEach(a => a.addEventListener('click', () => { sidebar.classList.remove('open'); scrim.classList.remove('show'); }));
+})();
+</script>
+</body>
+</html>
