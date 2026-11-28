@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8fc">
   <meta name="description" content="Explore Docker clients, the daemon, registries, images, containers, and the build-to-run workflow with an interactive animated diagram.">
   <title>Docker Architecture, Components and Workflow</title>
-  <link rel="stylesheet" href="assets/docker-flow.css">
-  <script src="assets/docker-flow.js" defer></script>
+  <link rel="stylesheet" href="../assets/docker-flow.css">
+  <script src="../assets/docker-flow.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -95,13 +95,13 @@
     .architecture-section .topic > h3 { margin: 0 0 14px; font-size: clamp(28px,3vw,38px); letter-spacing: -.035em; }
     .architecture-section .mini h4 { margin: 0 0 8px; font-size: 19px; }
   </style>
-  <link rel="stylesheet" href="assets/docker-ecosystem.css">
+  <link rel="stylesheet" href="../assets/docker-ecosystem.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to lesson</a>
   <header class="topbar">
     <a class="brand" href="docker.html"><span class="brand-mark" aria-hidden="true">◈</span><span>DOCKER FOUNDATIONS<small>TOPIC 06 · ARCHITECTURE</small></span></a>
-    <nav aria-label="Course links"><a href="docker.html#course-topics">Docker course</a><a href="index.html">All courses</a></nav>
+    <nav aria-label="Course links"><a href="docker.html#course-topics">Docker course</a><a href="../index.html">All courses</a></nav>
   </header>
   <div class="shell">
     <aside class="sidebar" aria-label="Lesson navigation">
@@ -343,11 +343,11 @@ docker ps</pre></div>
 
 
       <figure class="architecture-poster" id="full-diagram">
-        <a href="assets/docker-architecture.png" target="_blank" rel="noopener" aria-label="Open the complete Docker architecture diagram at full size">
-          <img src="assets/docker-architecture.png" width="1536" height="1024" fetchpriority="high" alt="Complete Docker architecture. The client sends commands to the Engine API and dockerd. Buildx uses BuildKit to produce images. The host pushes images to a registry and pulls missing images. The daemon coordinates containerd, a shim and runc to launch containers, which connect to networks, mount volumes, and share the Linux kernel.">
+        <a href="../assets/docker-architecture.png" target="_blank" rel="noopener" aria-label="Open the complete Docker architecture diagram at full size">
+          <img src="../assets/docker-architecture.png" width="1536" height="1024" fetchpriority="high" alt="Complete Docker architecture. The client sends commands to the Engine API and dockerd. Buildx uses BuildKit to produce images. The host pushes images to a registry and pulls missing images. The daemon coordinates containerd, a shim and runc to launch containers, which connect to networks, mount volumes, and share the Linux kernel.">
         </a>
         <figcaption>
-          <div class="poster-actions"><a href="assets/docker-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a><a href="assets/docker-architecture.png" download="docker-architecture.png">Download diagram PNG ↓</a><a href="#arch-trace">Play the run workflow →</a></div>
+          <div class="poster-actions"><a href="../assets/docker-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a><a href="../assets/docker-architecture.png" download="docker-architecture.png">Download diagram PNG ↓</a><a href="#arch-trace">Play the run workflow →</a></div>
           <p>Follow the arrows from the client through the Docker host. The registry stores images for sharing, while the host creates and runs containers.</p>
           <details><summary>Read the complete diagram</summary>
             <p><strong>Build.</strong> From PowerShell, the Docker CLI uses Buildx to submit a Dockerfile and build context to BuildKit. With the default local builder, the resulting image becomes available in the host’s image store. Other builder configurations can export directly to a registry.</p>
@@ -446,7 +446,7 @@ COPY index.html /usr/share/nginx/html/index.html</pre></div>
       </section>
       </section>
 
-      <footer class="finish"><a href="docker-commands.html">Continue to Topic 7 · Basic Docker commands</a> · <a href="docker.html#course-topics">Back to Docker topics</a> · <a href="index.html">All courses</a></footer>
+      <footer class="finish"><a href="docker-commands.html">Continue to Topic 7 · Basic Docker commands</a> · <a href="docker.html#course-topics">Back to Docker topics</a> · <a href="../index.html">All courses</a></footer>
     </main>
   </div>
   <script>

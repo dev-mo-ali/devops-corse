@@ -1,205 +1,81 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-course="docker">
 <head>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f8fc">
-  <meta name="description" content="Docker foundations: containers, images, servers, Linux isolation, and a practical comparison of virtual machines and containers.">
-  <title>Docker Foundations — Containers and Virtual Machines</title>
-  <link rel="stylesheet" href="assets/docker-slides.css">
-  <link rel="stylesheet" href="assets/docker-flow.css">
-  <script src="assets/docker-flow.js" defer></script>
-  <script src="assets/docker-slides.js" defer></script>
+  <meta name="description" content="Docker foundations: containers, images, servers, Linux isolation, a practical comparison of virtual machines and containers, setup, first containers, architecture, commands, and storage.">
+  <title>Docker — Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root{color-scheme:light;--bg:#f5f8fc;--ink:#14263b;--muted:#5c6e82;--line:#dfe7f0}
-    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "DM Sans",system-ui,sans-serif}h1,h2,h3,.brand{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.15}a{color:#135cb0}a:focus-visible{outline:3px solid #135cb0;outline-offset:3px;border-radius:3px}.skip{position:absolute;top:-60px;left:12px;padding:9px 14px;background:#fff;z-index:5}.skip:focus{top:12px}
-    .topbar{min-height:70px;padding:12px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;font-weight:700;letter-spacing:.02em}.brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#e8f4ff;color:#0877c9;font-size:20px}.brand small{display:block;color:var(--muted);font:11px "DM Sans",sans-serif;letter-spacing:.08em}.topbar nav{display:flex;gap:18px;font-size:13px;font-weight:700}.topbar nav a{text-decoration:none}
-    .shell{max-width:1440px;margin:auto;display:grid;grid-template-columns:250px minmax(0,1fr)}.sidebar{background:#fff;border-right:1px solid var(--line);min-height:calc(100vh - 70px);padding:28px 14px 32px}.sidebar-label{padding:0 12px;color:#91a0ae;font-size:11px;font-weight:800;letter-spacing:.12em}.sidebar nav{display:grid;gap:5px}.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#4d6074;text-decoration:none;font-size:13px;font-weight:700}.sidebar a:hover,.sidebar a:focus-visible{background:#f2f6fa}.nav-dot{width:10px;height:10px;flex:none;border-radius:50%;background:var(--dot)}
-    main{min-width:0;padding:44px clamp(20px,5vw,72px) 78px}.intro{max-width:960px;margin-bottom:32px}.eyebrow{margin:0 0 11px;color:#0877c9;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{margin:0 0 18px;font-size:clamp(38px,5.2vw,68px);letter-spacing:-.05em}.lead{max-width:780px;color:var(--muted);font-size:clamp(18px,2vw,22px);margin:0 0 20px}.path{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#45627c;font-size:13px;font-weight:700}.path span{padding:6px 10px;border-radius:999px;background:#e8f4ff}.path b{color:#8aa1b5}
-    .topic{--accent:#1d4ed8;--tint:#eef4ff;max-width:1000px;margin:0 0 25px;padding:clamp(22px,3vw,34px);background:#fff;border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:18px;box-shadow:0 8px 25px #14263b08;scroll-margin-top:18px}.topic.data-center{--accent:#0f766e;--tint:#e8f8f4}.topic.vm{--accent:#7041b5;--tint:#f2ecfc}.topic.types{--accent:#bc5d16;--tint:#fff2e5}.topic.works{--accent:#087aaf;--tint:#e8f7fd}.topic.tradeoffs{--accent:#537a20;--tint:#f1f7e7}.kicker{display:inline-block;margin:0 0 10px;padding:5px 10px;border-radius:999px;background:var(--tint);color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}.topic h2{margin:0 0 14px;font-size:clamp(28px,3vw,38px);letter-spacing:-.035em}.topic h3{font-size:19px;margin:0 0 8px}.topic p{max-width:900px;margin:0 0 16px}.topic p:last-child{margin-bottom:0}.topic strong{color:var(--ink)}.topic code{padding:2px 5px;border-radius:4px;background:var(--tint);color:var(--accent);font-size:.9em}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:19px 0}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.mini{padding:18px;border:1px solid var(--line);border-radius:13px;background:#fcfdff}.mini p{margin:0;color:var(--muted);font-size:14px}.mini-label{display:block;margin-bottom:8px;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.11em}.callout{padding:15px 18px;margin:18px 0;background:var(--tint);border-left:4px solid var(--accent);border-radius:0 11px 11px 0}.callout p{margin:0}.diagram{overflow-x:auto;margin:23px 0;padding:15px;border:1px solid var(--line);border-radius:15px;background:var(--tint)}.diagram svg{display:block;width:100%;min-width:620px;height:auto}.diagram figcaption{margin-top:8px;color:var(--muted);font-size:12px;text-align:center}.steps{counter-reset:step;list-style:none;padding:0;margin:19px 0;display:grid;gap:10px}.steps li{position:relative;padding:12px 14px 12px 51px;border:1px solid var(--line);border-radius:11px;background:#fcfdff}.steps li:before{counter-increment:step;content:counter(step);position:absolute;left:13px;top:12px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--tint);color:var(--accent);font-size:12px;font-weight:800}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}.list-card{padding:19px;border-radius:14px;border:1px solid var(--line);background:#fcfdff}.list-card.good{border-top:4px solid #23804a}.list-card.caution{border-top:4px solid #b84c44}.list-card ul{margin:10px 0 0;padding-left:21px}.list-card li{margin:8px 0}.source{margin-top:19px!important;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.source a{font-weight:700}.finish{max-width:1000px;padding:14px 4px;color:var(--muted);font-size:13px}
-    .sidebar-label:not(:first-child){margin-top:24px}.module-intro{max-width:1000px;margin:50px 0 26px;padding:28px 30px;border-radius:18px;background:#14263b;color:#fff;scroll-margin-top:18px}.module-intro .eyebrow{color:#86d3ff}.module-intro h2{font-size:clamp(30px,4vw,48px);letter-spacing:-.04em;margin:0 0 12px}.module-intro p:last-child{margin:0;color:#cedceb;max-width:790px}.topic.process{--accent:#a64d09;--tint:#fff2e6}.topic.daemon{--accent:#ae2253;--tint:#fff0f5}.topic.service{--accent:#4f46ad;--tint:#f1f0ff}.topic.namespace{--accent:#0e7490;--tint:#e8f8fd}.topic.cgroups{--accent:#7e35a5;--tint:#f8edff}.topic.connection{--accent:#24733f;--tint:#eaf8ef}.codebox{margin:16px 0 20px;overflow:hidden;border-radius:12px;background:#17283d;color:#eaf4ff}.codebox pre{margin:0;padding:15px 18px;overflow-x:auto;font:13px/1.6 Consolas,"Courier New",monospace}.code-label{padding:7px 16px;background:#25415e;color:#c7d9e9;font-size:10px;font-weight:800;letter-spacing:.08em}.topic table{width:100%;border-collapse:collapse;font-size:14px}.topic th,.topic td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}.topic th{background:var(--tint)}.table-scroll{overflow-x:auto;margin:18px 0;border:1px solid var(--line);border-radius:12px}.topic tr:last-child td{border-bottom:0}
-    .course-cover{max-width:1000px;min-height:calc(100dvh - 160px);margin:0 0 35px;padding:clamp(24px,4vw,42px);background:#fff;border:1px solid var(--line);border-top:5px solid #0877c9;border-radius:19px;box-shadow:0 10px 30px #14263b0a;scroll-margin-top:18px}.course-cover h1{margin-bottom:14px}.course-topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:27px}.topic-link{--card:#0877c9;display:flex;flex-direction:column;min-height:164px;padding:20px 22px;border:1px solid var(--line);border-top:4px solid var(--card);border-radius:14px;background:#fbfdff;color:var(--ink);text-decoration:none;transition:transform .18s,box-shadow .18s}.topic-link:hover{transform:translateY(-3px);box-shadow:0 9px 22px #14263b14}.topic-link:focus-visible{outline-color:var(--card)}.topic-link small{color:var(--card);font-size:11px;font-weight:800;letter-spacing:.1em}.topic-link strong{margin:7px 0 5px;font:700 23px/1.2 "Space Grotesk",sans-serif}.topic-link span{color:var(--muted);font-size:13px;line-height:1.5}.topic-link em{margin-top:auto;padding-top:13px;color:var(--card);font-size:13px;font-style:normal;font-weight:800}.module-intro.topic-zero{margin-top:0;background:#3b2548}.module-intro.topic-zero .eyebrow{color:#ffc1e0}.module-intro.topic-zero h2{margin:0 0 16px;font-size:clamp(39px,5.2vw,62px)}.module-intro.topic-zero p{max-width:800px}.topic.setup-zero{--accent:#a72d58;--tint:#fff0f6}.topic.container-zero{--accent:#176575;--tint:#e9f8fa}.topic.image-zero{--accent:#96610d;--tint:#fff6e7}.topic.registry-zero{--accent:#6f44a3;--tint:#f4effb}.intro h2{margin:0 0 18px;font-size:clamp(38px,5.2vw,68px);letter-spacing:-.05em;line-height:1.15}.plain-next{display:inline-block;margin-top:5px;padding:9px 13px;border:1px solid currentColor;border-radius:9px;font-size:14px;font-weight:700;text-decoration:none}
-    .module-intro.topic-three{background:#173b5c}.module-intro.topic-three .eyebrow{color:#9addff}.topic.architecture-three{--accent:#b9571f;--tint:#fff1e9}.topic.differences-three{--accent:#286f71;--tint:#e9f8f6}.topic.choose-three{--accent:#9a3980;--tint:#fbedf7}.topic.together-three{--accent:#426c2a;--tint:#f0f8e9}.decision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}.decision .mini{border-top:4px solid var(--accent)}
-    .module-intro.topic-four{background:#164c50}.module-intro.topic-four .eyebrow{color:#a4f3e8}.topic.setup-choice{--accent:#007c7b;--tint:#e9faf7}.topic.setup-prepare{--accent:#a25224;--tint:#fff2e9}.topic.setup-repo{--accent:#7045a5;--tint:#f4effb}.topic.setup-install{--accent:#1d659f;--tint:#eaf5ff}.topic.setup-verify{--accent:#4d792a;--tint:#f0f8e7}.topic.setup-access{--accent:#ad3c61;--tint:#fff0f5}.topic.setup-desktop{--accent:#a3670a;--tint:#fff6e6}.topic.setup-trouble{--accent:#4d5ba8;--tint:#f0f1ff}
-    .module-intro.topic-five{background:#333b76}.module-intro.topic-five .eyebrow{color:#cdd3ff}.topic.win-ready{--accent:#315fa8;--tint:#edf4ff}.topic.win-hello{--accent:#087b70;--tint:#e8f8f3}.topic.win-web{--accent:#b65825;--tint:#fff2e9}.topic.win-manage{--accent:#8a438c;--tint:#f9eefb}.topic.win-help{--accent:#52732a;--tint:#f1f8e9}
-    @media(max-width:850px){.shell{grid-template-columns:1fr}.sidebar{position:sticky;top:0;z-index:3;min-height:0;padding:7px 10px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.sidebar-label{display:none}.sidebar nav{display:flex;gap:4px;width:max-content}.sidebar a{white-space:nowrap;padding:8px 10px}main{padding:30px 19px 60px}}
-    @media(max-width:850px){.sidebar{display:flex;align-items:center;gap:10px}.sidebar nav{flex:none}.sidebar nav:not(:last-child){border-right:1px solid var(--line);padding-right:10px}}
-    @media(max-width:600px){.topbar{padding:10px 15px}.topbar nav a:last-child{display:none}.grid,.grid.three,.two-col,.decision,.course-topics{grid-template-columns:1fr}.course-cover{min-height:0;padding:23px 19px}.topic-link{min-height:0}.topic{padding:20px 18px}.path{font-size:11px}}
-    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-  </style>
-  <link rel="stylesheet" href="assets/docker-ecosystem.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <link rel="stylesheet" href="../assets/docker-flow.css">
+  <link rel="stylesheet" href="../assets/docker-ecosystem.css">
+  <link rel="stylesheet" href="../assets/docker-course.css">
+  <script src="../assets/docker-flow.js" defer></script>
+  <style>:root{--accent-l:#0877c9}</style>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to lesson</a>
-  <header class="topbar">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">◈</span><span>DOCKER FOUNDATIONS<small>TOPICS 00–10</small></span></a>
-    <nav aria-label="Course links"><a href="index.html">All courses</a><a href="#course-topics">Topics list</a></nav>
-  </header>
-  <div class="shell">
-    <aside class="sidebar" aria-label="Course topic navigation">
-      <p class="sidebar-label">COURSE OVERVIEW</p>
-      <nav><a href="docker-hands-on-training.html" style="--dot:#087b70"><span class="nav-dot"></span>Hands-on training</a><a href="#course-topics" style="--dot:#0877c9"><span class="nav-dot"></span>All topics</a></nav>
-      <p class="sidebar-label">TOPIC 00 · WHY CONTAINERS?</p>
-      <nav>
-        <a href="#why-containers" style="--dot:#3b2548"><span class="nav-dot"></span>Topic 0 overview</a>
-        <a href="#setup-problem" style="--dot:#a72d58"><span class="nav-dot"></span>The setup problem</a>
-        <a href="#what-is-container" style="--dot:#176575"><span class="nav-dot"></span>What is a container?</a>
-        <a href="#what-is-image" style="--dot:#96610d"><span class="nav-dot"></span>What is an image?</a>
-        <a href="#image-sources" style="--dot:#6f44a3"><span class="nav-dot"></span>Where images come from</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 01 · SECTIONS</p>
-      <nav>
-        <a href="#overview" style="--dot:#0877c9"><span class="nav-dot"></span>Overview</a>
-        <a href="#server" style="--dot:#1d4ed8"><span class="nav-dot"></span>What is a server?</a>
-        <a href="#data-center" style="--dot:#0f766e"><span class="nav-dot"></span>What is a data center?</a>
-        <a href="#vm" style="--dot:#7041b5"><span class="nav-dot"></span>What is a VM?</a>
-        <a href="#vm-types" style="--dot:#bc5d16"><span class="nav-dot"></span>VM types</a>
-        <a href="#how-vm-works" style="--dot:#087aaf"><span class="nav-dot"></span>How a VM works</a>
-        <a href="#pros-cons" style="--dot:#537a20"><span class="nav-dot"></span>VM pros &amp; cons</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 02 · LINUX FOUNDATIONS</p>
-      <nav>
-        <a href="#topic-2" style="--dot:#14263b"><span class="nav-dot"></span>Topic 2 overview</a>
-        <a href="#linux-process" style="--dot:#a64d09"><span class="nav-dot"></span>Linux process</a>
-        <a href="#daemon" style="--dot:#ae2253"><span class="nav-dot"></span>Daemon</a>
-        <a href="#service" style="--dot:#4f46ad"><span class="nav-dot"></span>Service &amp; systemd</a>
-        <a href="#namespaces" style="--dot:#0e7490"><span class="nav-dot"></span>Namespaces</a>
-        <a href="#cgroups" style="--dot:#7e35a5"><span class="nav-dot"></span>cgroups</a>
-        <a href="#linux-to-docker" style="--dot:#24733f"><span class="nav-dot"></span>Linux to Docker</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 03 · VM VS CONTAINER</p>
-      <nav>
-        <a href="#topic-3" style="--dot:#173b5c"><span class="nav-dot"></span>Topic 3 overview</a>
-        <a href="#vm-container-architecture" style="--dot:#b9571f"><span class="nav-dot"></span>Architecture</a>
-        <a href="#vm-container-differences" style="--dot:#286f71"><span class="nav-dot"></span>Key differences</a>
-        <a href="#vm-container-choose" style="--dot:#9a3980"><span class="nav-dot"></span>Which should I use?</a>
-        <a href="#vm-container-together" style="--dot:#426c2a"><span class="nav-dot"></span>Using both together</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 04 · SET UP DOCKER</p>
-      <nav>
-        <a href="#topic-4" style="--dot:#164c50"><span class="nav-dot"></span>Setup overview</a>
-        <a href="docker-install-ubuntu.html" style="--dot:#0877c9"><span class="nav-dot"></span>Install Docker Engine on Ubuntu</a>
-        <a href="#setup-choose" style="--dot:#007c7b"><span class="nav-dot"></span>Engine or Desktop?</a>
-        <a href="#setup-prepare" style="--dot:#a25224"><span class="nav-dot"></span>Prepare Ubuntu</a>
-        <a href="#setup-repository" style="--dot:#7045a5"><span class="nav-dot"></span>Add repository</a>
-        <a href="#setup-packages" style="--dot:#1d659f"><span class="nav-dot"></span>Install packages</a>
-        <a href="#setup-verify" style="--dot:#4d792a"><span class="nav-dot"></span>Verify installation</a>
-        <a href="#setup-permissions" style="--dot:#ad3c61"><span class="nav-dot"></span>Docker permissions</a>
-        <a href="#setup-desktop" style="--dot:#a3670a"><span class="nav-dot"></span>Docker Desktop</a>
-        <a href="#setup-troubleshoot" style="--dot:#4d5ba8"><span class="nav-dot"></span>Troubleshoot &amp; update</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 05 · FIRST CONTAINER</p>
-      <nav>
-        <a href="#topic-5" style="--dot:#333b76"><span class="nav-dot"></span>Windows 11 overview</a>
-        <a href="#win-ready" style="--dot:#315fa8"><span class="nav-dot"></span>Start and verify Docker</a>
-        <a href="#win-hello" style="--dot:#087b70"><span class="nav-dot"></span>Run hello-world</a>
-        <a href="#win-web" style="--dot:#b65825"><span class="nav-dot"></span>Run a web container</a>
-        <a href="#win-manage" style="--dot:#8a438c"><span class="nav-dot"></span>Inspect and clean up</a>
-        <a href="#win-help" style="--dot:#52732a"><span class="nav-dot"></span>Troubleshooting</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 06 · DOCKER ARCHITECTURE</p>
-      <nav aria-label="Topic 6 sections">
-        <a href="#topic-6" style="--dot:#08776a"><span class="nav-dot"></span>Docker fundamentals and architecture</a>
-        <a href="#what-is-docker" style="--dot:#08776a"><span class="nav-dot"></span>What is Docker</a>
-        <a href="#container-ecosystem" style="--dot:#6d28d9"><span class="nav-dot"></span>1.1 · Docker in the ecosystem</a>
-        <a href="#vm-management-tools" style="--dot:#a85a13"><span class="nav-dot"></span>1.2 · VM tools and platforms</a>
-        <a href="#container-management-tools" style="--dot:#08776a"><span class="nav-dot"></span>1.3 · Engines, runtimes, and orchestration</a>
-        <a href="#container-isolation-runtimes" style="--dot:#a73566"><span class="nav-dot"></span>1.4 · Sandboxes and microVMs</a>
-        <a href="#docker-vs-dockerd" style="--dot:#1d4ed8"><span class="nav-dot"></span>1.5 · Docker vs docker vs dockerd</a>
-        <a href="#dockerd-vs-containerd" style="--dot:#0e7490"><span class="nav-dot"></span>1.6 · dockerd and containerd</a>
-        <a href="#docker-client-server-demo" style="--dot:#7c3aed"><span class="nav-dot"></span>1.7 · Check the client and server</a>
-        <a href="#arch-components" style="--dot:#08776a"><span class="nav-dot"></span>Who handles a Docker command?</a>
-        <a href="#live-architecture" style="--dot:#08776a"><span class="nav-dot"></span>Watch Docker work</a>
-        <a href="#full-diagram" style="--dot:#08776a"><span class="nav-dot"></span>Docker architecture at a glance</a>
-        <a href="#arch-objects" style="--dot:#08776a"><span class="nav-dot"></span>What does the host keep?</a>
-        <a href="#arch-delivery" style="--dot:#08776a"><span class="nav-dot"></span>How does a team ship its own image?</a>
-        <a href="#arch-check" style="--dot:#08776a"><span class="nav-dot"></span>Predict the second run</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 07 · BASIC COMMANDS</p>
-      <nav aria-label="Topic 7 sections">
-        <a href="#command-basics" style="--dot:#315fa8"><span class="nav-dot"></span>Getting started</a>
-        <a href="#images-run" style="--dot:#087b70"><span class="nav-dot"></span>Images and running containers</a>
-        <a href="#inspect-container" style="--dot:#805092"><span class="nav-dot"></span>Inspect and enter</a>
-        <a href="#container-lifecycle" style="--dot:#b65825"><span class="nav-dot"></span>Container lifecycle</a>
-        <a href="#build-share" style="--dot:#99541e"><span class="nav-dot"></span>Build and share</a>
-        <a href="#networks-volumes" style="--dot:#426c2a"><span class="nav-dot"></span>Networks and volumes</a>
-        <a href="#cleanup-reference" style="--dot:#ad3c61"><span class="nav-dot"></span>Cleanup and quick reference</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 08 · CONTAINER IS A PROCESS</p>
-      <nav aria-label="Topic 8 sections">
-        <a href="#topic-8" style="--dot:#a34432"><span class="nav-dot"></span>Container is a process</a>
-        <a href="#container-inside" style="--dot:#156f82"><span class="nav-dot"></span>Inside a container</a>
-        <a href="#container-process-tree" style="--dot:#75419a"><span class="nav-dot"></span>Main process and children</a>
-        <a href="#container-pid-views" style="--dot:#245caa"><span class="nav-dot"></span>Host PID and container PID</a>
-        <a href="#container-isolation-controls" style="--dot:#3f7734"><span class="nav-dot"></span>Isolation and resources</a>
-        <a href="#container-process-lab" style="--dot:#a76a19"><span class="nav-dot"></span>Observe the processes</a>
-        <a href="#container-process-exit" style="--dot:#b33e64"><span class="nav-dot"></span>Process exit and cleanup</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 09 · CONTAINERS AND OS</p>
-      <nav aria-label="Topic 9 sections">
-        <a href="#topic-9" style="--dot:#1f5897"><span class="nav-dot"></span>Does a container have an OS?</a>
-        <a href="#container-os-files" style="--dot:#997019"><span class="nav-dot"></span>What is in the image?</a>
-        <a href="#container-os-diagram" style="--dot:#087e78"><span class="nav-dot"></span>Userspace and kernel diagram</a>
-        <a href="#container-os-lab" style="--dot:#804496"><span class="nav-dot"></span>Compare distribution and kernel</a>
-        <a href="#container-os-terms" style="--dot:#aa5624"><span class="nav-dot"></span>Three related terms</a>
-        <a href="#container-os-responsibilities" style="--dot:#4a762c"><span class="nav-dot"></span>Who manages the processes?</a>
-      </nav>
-      <p class="sidebar-label">TOPIC 10 · DOCKER STORAGE</p>
-      <nav aria-label="Topic 10 sections">
-        <a href="#topic-10" style="--dot:#b45309"><span class="nav-dot"></span>Docker storage · lesson index</a>
-        <a href="#storage-types" style="--dot:#6d28d9"><span class="nav-dot"></span>Five mount types at a glance</a>
-        <a href="#storage-layers" style="--dot:#2563eb"><span class="nav-dot"></span>Image and writable layers</a>
-        <a href="#storage-lifecycle" style="--dot:#9f1239"><span class="nav-dot"></span>Stop, restart, and remove</a>
-        <a href="#storage-mounts" style="--dot:#0f766e"><span class="nav-dot"></span>Where do files live?</a>
-        <a href="#storage-volumes" style="--dot:#4d7c0f"><span class="nav-dot"></span>Demo · keep data in a volume</a>
-        <a href="#storage-volume-behavior" style="--dot:#3f6212"><span class="nav-dot"></span>Volumes · existing files and sharing</a>
-        <a href="#storage-bind-mounts" style="--dot:#7e22ce"><span class="nav-dot"></span>Demo · share a laptop folder</a>
-        <a href="#storage-bind-options" style="--dot:#a21caf"><span class="nav-dot"></span>Bind mounts · syntax and access</a>
-        <a href="#storage-tmpfs" style="--dot:#0369a1"><span class="nav-dot"></span>Demo · temporary memory storage</a>
-        <a href="#storage-image-mounts" style="--dot:#075985"><span class="nav-dot"></span>Image mounts · read-only content</a>
-        <a href="#storage-image-demo" style="--dot:#0e6877"><span class="nav-dot"></span>Demo · mount an Ubuntu image</a>
-        <a href="#storage-backends" style="--dot:#b54725"><span class="nav-dot"></span>Storage drivers and volume drivers</a>
-        <a href="#storage-containerd" style="--dot:#6b4f9e"><span class="nav-dot"></span>containerd image store · check your setup</a>
-        <a href="#storage-windows" style="--dot:#4338ca"><span class="nav-dot"></span>Windows 11 and native Windows containers</a>
-        <a href="#storage-backup" style="--dot:#0e7490"><span class="nav-dot"></span>Demo · back up and restore</a>
-        <a href="#storage-troubleshooting" style="--dot:#a16207"><span class="nav-dot"></span>Inspect and troubleshoot</a>
-        <a href="#storage-cleanup" style="--dot:#be185d"><span class="nav-dot"></span>Clean up the practice resources</a>
-        <a href="#storage-review" style="--dot:#475569"><span class="nav-dot"></span>Review and source readings</a>
-      </nav>
-    </aside>
-    <main id="main">
-      <section class="course-cover" id="course-topics">
+<a class="skip-link" href="#deck">Skip to lesson</a>
+<div id="progress"></div>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">D</div>
+    <div style="min-width:0">
+      <p class="sb-title">Docker Course</p>
+      <p class="sb-sub">11 topics · 95 slides</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="docker-commands-cheat-sheet.html"><span aria-hidden="true">▤</span> Commands cheat sheet</a>
+  <nav class="sb-nav" id="toc">
+    <div id="slide-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
+    <a class="toc-link" href="docker-install-ubuntu.html"><span class="n">⇩</span><span class="t">Install Docker Engine on Ubuntu</span></a>
+    <a class="toc-link" href="docker-architecture.html"><span class="n">⬡</span><span class="t">Docker architecture · deep dive</span></a>
+    <a class="toc-link" href="docker-commands.html"><span class="n">&gt;_</span><span class="t">Docker commands · lessons</span></a>
+    <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
+    <a class="toc-link" href="../linux/linux.html"><span class="n">🐧</span><span class="t">Linux for DevOps</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+<main id="deck" aria-live="polite">
+<section class="slide course-cover" id="course-topics" data-part="Start here" data-title="Course overview">
         <p class="eyebrow">Docker foundations · Course overview</p>
         <h1>Explore the Docker course</h1>
         <p class="lead">Choose a topic to start. Each topic builds on the one before it, from the reason for containers to the Linux features and virtual machines beneath them.</p>
         <nav class="course-topics" aria-label="Choose a Docker topic">
-          <a class="topic-link" href="docker-hands-on-training.html" style="--card:#087b70"><small>HANDS-ON TRAINING</small><strong>Docker: step by step</strong><span>22 practical steps, copyable commands, a lifecycle simulator, and a student assignment.</span><em>Open practical lesson →</em></a>
-          <a class="topic-link" href="docker-install-ubuntu.html" style="--card:#0877c9"><small>UBUNTU INSTALLATION LAB</small><strong>Install Docker Engine on Ubuntu</strong><span>Follow the official APT repository steps, understand each command, and verify your installation.</span><em>Open installation lesson →</em></a>
-          <a class="topic-link" href="#why-containers" style="--card:#9d315e"><small>TOPIC 00</small><strong>Why containers?</strong><span>The setup problem, containers, images, and registries.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#overview" style="--card:#2461ae"><small>TOPIC 01</small><strong>Servers, data centers &amp; VMs</strong><span>Physical infrastructure and how virtual machines work.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-2" style="--card:#0e7490"><small>TOPIC 02</small><strong>Linux foundations</strong><span>Processes, daemons, services, namespaces, and cgroups.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-3" style="--card:#5d7423"><small>TOPIC 03</small><strong>VM vs container</strong><span>Architecture, tradeoffs, use cases, and running both together.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-4" style="--card:#007c7b"><small>TOPIC 04</small><strong>Set up Docker</strong><span>Install and verify Docker Engine on Ubuntu, or choose Docker Desktop.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-5" style="--card:#4655a7"><small>TOPIC 05</small><strong>Your first container on Windows 11</strong><span>Verify Docker Desktop, run hello-world, and open a web server.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-6" style="--card:#233d53"><small>TOPIC 06</small><strong>Docker architecture, components and workflow</strong><span>Container tools, Docker vs docker vs dockerd, containerd, and the path from a command to a container.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-7" style="--card:#75508c"><small>TOPIC 07</small><strong>Basic Docker commands</strong><span>Run, inspect, stop, build, share, and clean up with a guided Nginx exercise.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-8" style="--card:#a34432"><small>TOPIC 08</small><strong>Container is a process</strong><span>Explore processes, PID 1, isolation, and the shared Linux kernel.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-9" style="--card:#1f5897"><small>TOPIC 09</small><strong>Does a container have an OS?</strong><span>Userspace, shared kernels, distribution images, and container host operating systems.</span><em>Open topic →</em></a>
-          <a class="topic-link" href="#topic-10" style="--card:#b45309"><small>TOPIC 10</small><strong>Docker storage</strong><span>Five mount categories, persistence labs, image mounts, and storage backends.</span><em>Open topic</em></a>
+          <a class="topic-link" href="docker-hands-on-training.html" style="--card-l:#087b70"><small>HANDS-ON TRAINING</small><strong>Docker: step by step</strong><span>22 practical steps, copyable commands, a lifecycle simulator, and a student assignment.</span><em>Open practical lesson →</em></a>
+          <a class="topic-link" href="docker-install-ubuntu.html" style="--card-l:#0877c9"><small>UBUNTU INSTALLATION LAB</small><strong>Install Docker Engine on Ubuntu</strong><span>Follow the official APT repository steps, understand each command, and verify your installation.</span><em>Open installation lesson →</em></a>
+          <a class="topic-link" href="#why-containers" style="--card-l:#9d315e"><small>TOPIC 00</small><strong>Why containers?</strong><span>The setup problem, containers, images, and registries.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#overview" style="--card-l:#2461ae"><small>TOPIC 01</small><strong>Servers, data centers &amp; VMs</strong><span>Physical infrastructure and how virtual machines work.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-2" style="--card-l:#0e7490"><small>TOPIC 02</small><strong>Linux foundations</strong><span>Processes, daemons, services, namespaces, and cgroups.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-3" style="--card-l:#5d7423"><small>TOPIC 03</small><strong>VM vs container</strong><span>Architecture, tradeoffs, use cases, and running both together.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-4" style="--card-l:#007c7b"><small>TOPIC 04</small><strong>Set up Docker</strong><span>Install and verify Docker Engine on Ubuntu, or choose Docker Desktop.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-5" style="--card-l:#4655a7"><small>TOPIC 05</small><strong>Your first container on Windows 11</strong><span>Verify Docker Desktop, run hello-world, and open a web server.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-6" style="--card-l:#233d53"><small>TOPIC 06</small><strong>Docker architecture, components and workflow</strong><span>Container tools, Docker vs docker vs dockerd, containerd, and the path from a command to a container.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-7" style="--card-l:#75508c"><small>TOPIC 07</small><strong>Basic Docker commands</strong><span>Run, inspect, stop, build, share, and clean up with a guided Nginx exercise.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-8" style="--card-l:#a34432"><small>TOPIC 08</small><strong>Container is a process</strong><span>Explore processes, PID 1, isolation, and the shared Linux kernel.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-9" style="--card-l:#1f5897"><small>TOPIC 09</small><strong>Does a container have an OS?</strong><span>Userspace, shared kernels, distribution images, and container host operating systems.</span><em>Open topic →</em></a>
+          <a class="topic-link" href="#topic-10" style="--card-l:#b45309"><small>TOPIC 10</small><strong>Docker storage</strong><span>Five mount categories, persistence labs, image mounts, and storage backends.</span><em>Open topic</em></a>
         </nav>
       </section>
-      <section class="module-intro topic-zero" id="why-containers">
+<section class="slide module-intro topic-zero" id="why-containers" data-part="Topic 00 · Why containers?" data-title="Topic 0 overview">
         <p class="eyebrow">Docker foundations · Topic 00</p>
         <h2>Why containers?</h2>
         <p>Imagine joining a team that builds a to-do app: a Node.js backend, a React frontend, and a database. Before you can change a line of code, you need the right runtime, database, and libraries. Topic 0 explains how containers make that setup more repeatable. There are no commands to run yet.</p>
       </section>
-
-      <section class="topic setup-zero" id="setup-problem">
+<section class="slide topic setup-zero" id="setup-problem" data-title="The setup problem">
         <p class="kicker">01 · Berry · The setup problem</p>
         <h2>“Works on my machine” is a warning sign</h2>
         <p>Your laptop, a teammate's laptop, the CI server, and production can each have a different Node.js version or dependency set. Another project on your laptop may require an older version. Small differences can change how the to-do app builds or runs.</p>
@@ -209,14 +85,13 @@
             <g stroke="#d8799b" stroke-width="2" fill="#fff"><rect x="24" y="24" width="164" height="145" rx="13"/><rect x="207" y="24" width="164" height="145" rx="13"/><rect x="390" y="24" width="164" height="145" rx="13"/><rect x="573" y="24" width="164" height="145" rx="13"/></g>
             <g fill="#79203f" text-anchor="middle"><text x="106" y="53" font-size="17" font-weight="700">Your laptop</text><text x="289" y="53" font-size="17" font-weight="700">Teammate</text><text x="472" y="53" font-size="17" font-weight="700">CI server</text><text x="655" y="53" font-size="17" font-weight="700">Production</text></g>
             <g fill="#a72d58" text-anchor="middle" font-size="14"><text x="106" y="89">Node 20</text><text x="106" y="119">DB 15</text><text x="289" y="89">Node 22</text><text x="289" y="119">DB 15</text><text x="472" y="89">Node 22</text><text x="472" y="119">DB 16</text><text x="655" y="89">Node 20</text><text x="655" y="119">DB 16</text></g>
-            <path d="M106 170v25M289 170v25M472 170v25M655 170v25" stroke="#a72d58" stroke-width="3"/><rect x="185" y="195" width="390" height="30" rx="9" fill="#a72d58"/><text x="380" y="215" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Same app · different environments · unpredictable results</text>
+            <path d="M106 170v25M289 170v25M472 170v25M655 170v25" stroke="#a72d58" stroke-width="3"/><rect x="140" y="195" width="480" height="30" rx="9" fill="#a72d58"/><text x="380" y="215" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Same app · different environments · unpredictable results</text>
           </svg>
           <figcaption>Version numbers here illustrate the mismatch; they are not required versions for the to-do app.</figcaption>
         </figure>
         <div class="grid three"><div class="mini"><span class="mini-label">LOCAL SETUP</span><p>Everyone installs and maintains dependencies separately.</p></div><div class="mini"><span class="mini-label">OTHER PROJECTS</span><p>One project can need a different runtime version.</p></div><div class="mini"><span class="mini-label">DEPLOYMENT</span><p>CI and production may behave differently from a laptop.</p></div></div>
       </section>
-
-      <section class="topic container-zero" id="what-is-container">
+<section class="slide topic container-zero" id="what-is-container" data-title="What is a container?">
         <p class="kicker">02 · Ocean · Container</p>
         <h2>What is a container?</h2>
         <p>A <strong>container</strong> is a running instance of an image. It runs the app with the files and settings the image supplies, in an isolated environment. Instead of installing the app's runtime and libraries separately on every machine, the team can use the same image in each place.</p>
@@ -233,16 +108,14 @@
           <figcaption>Using one image reduces setup differences; runtime configuration and host conditions still matter.</figcaption>
         </figure>
       </section>
-
-      <section class="topic image-zero" id="what-is-image">
+<section class="slide topic image-zero" id="what-is-image" data-title="What is an image?">
         <p class="kicker">03 · Gold · Image</p>
         <h2>What is an image?</h2>
         <p>An <strong>image</strong> is the reusable package a container starts from. It can contain application code, a language runtime, libraries, operating-system user-space files, and a default command. An image does not contain a separate running kernel.</p>
         <div class="grid"><div class="mini"><span class="mini-label">IMAGE · PACKAGE</span><h3>Built and shared</h3><p>A read-only template, often assembled in layers from a Dockerfile.</p></div><div class="mini"><span class="mini-label">CONTAINER · INSTANCE</span><h3>Created and run</h3><p>A live instance with its own process state and writable changes.</p></div></div>
         <p>Starting multiple containers from one image gives each of them the same starting files. Configuration, external data, CPU architecture, and host environment can still affect behavior, so teams also manage those parts deliberately.</p>
       </section>
-
-      <section class="topic registry-zero" id="image-sources">
+<section class="slide topic registry-zero" id="image-sources" data-title="Where images come from">
         <p class="kicker">04 · Violet · Image sources</p>
         <h2>Where do images come from?</h2>
         <p>A team can <strong>build its own image</strong> from a Dockerfile, or <strong>use an image published by someone else</strong>. A <strong>registry</strong> stores and distributes images. Docker Hub is one example; organizations may also use private registries.</p>
@@ -259,15 +132,13 @@
         <div class="callout"><p><strong>No hands-on setup in Topic 0.</strong> When you are ready to run the to-do app, continue with <a href="https://docs.docker.com/learn/content/what-is-a-container/?path=get-started-with-docker-containers#next" target="_blank" rel="noopener noreferrer">Docker's next guide</a>.</p></div>
         <p class="source">Source: <a href="https://docs.docker.com/learn/content/what-is-a-container/?path=get-started-with-docker-containers" target="_blank" rel="noopener noreferrer">Docker Learn · What is a container?</a> · <a href="https://docs.docker.com/get-started/docker-overview/" target="_blank" rel="noopener noreferrer">Docker overview</a></p>
       </section>
-
-      <section class="intro" id="overview">
+<section class="slide intro" id="overview" data-part="Topic 01 · Servers and VMs" data-title="Overview">
         <p class="eyebrow">Docker foundations · Topic 01</p>
         <h2>Servers, data centers<br>&amp; virtual machines</h2>
         <p class="lead">Before containers make sense, picture the computers that run them. Follow the path from a physical server, to a data center, to virtual machines sharing one host.</p>
         <div class="path" aria-label="Lesson path"><span>Server</span><b aria-hidden="true">→</b><span>Data center</span><b aria-hidden="true">→</b><span>Virtual machine</span></div>
       </section>
-
-      <section class="topic server" id="server">
+<section class="slide topic server" id="server" data-title="What is a server?">
         <p class="kicker">01 · Blue · Server</p>
         <h2>What is a server?</h2>
         <p>A <strong>server</strong> provides a service to another computer or program, called a <strong>client</strong>. The word can mean the software providing the service or the computer running that software. A server may be a physical machine or a virtual machine.</p>
@@ -285,8 +156,7 @@
         <div class="grid three"><div class="mini"><span class="mini-label">WEB SERVER</span><p>Delivers websites and APIs.</p></div><div class="mini"><span class="mini-label">FILE SERVER</span><p>Shares files with other devices.</p></div><div class="mini"><span class="mini-label">DATABASE SERVER</span><p>Stores data and responds to queries.</p></div></div>
         <p class="source">Reference: <a href="https://www.ibm.com/think/topics/data-centers" target="_blank" rel="noopener noreferrer">IBM · Data center infrastructure</a></p>
       </section>
-
-      <section class="topic data-center" id="data-center">
+<section class="slide topic data-center" id="data-center" data-title="What is a data center?">
         <p class="kicker">02 · Teal · Data center</p>
         <h2>What is a data center?</h2>
         <p>A <strong>data center</strong> is a physical facility that houses computing equipment. It brings servers together with networking, storage, power, cooling, and physical security so applications can keep running.</p>
@@ -306,8 +176,7 @@
         <div class="callout"><p><strong>Cloud connection:</strong> Cloud providers operate data centers and let customers rent computing resources without owning the building or physical servers.</p></div>
         <p class="source">Reference: <a href="https://www.ibm.com/think/topics/data-centers" target="_blank" rel="noopener noreferrer">IBM · What is a data center?</a></p>
       </section>
-
-      <section class="topic vm" id="vm">
+<section class="slide topic vm" id="vm" data-title="What is a VM?">
         <p class="kicker">03 · Purple · Virtual machine</p>
         <h2>What is a virtual machine?</h2>
         <p>A <strong>virtual machine (VM)</strong> is a software-defined computer. It has virtual CPU, memory, storage, and networking, and normally runs its own operating system, called the <strong>guest OS</strong>. The physical computer beneath it is the <strong>host</strong>.</p>
@@ -315,8 +184,7 @@
         <div class="callout"><p><strong>Example:</strong> One physical server can host a Linux VM for a website and another VM for a database. Each VM behaves like a separate computer, even though both use the same physical machine.</p></div>
         <p class="source">Reference: <a href="https://azure.microsoft.com/en-us/resources/cloud-computing-dictionary/what-is-a-virtual-machine/" target="_blank" rel="noopener noreferrer">Microsoft Azure · What is a virtual machine?</a></p>
       </section>
-
-      <section class="topic types" id="vm-types">
+<section class="slide topic types" id="vm-types" data-title="VM types">
         <p class="kicker">04 · Orange · VM types</p>
         <h2>VM types and hypervisors</h2>
         <p>The phrase <strong>“VM types”</strong> can describe what the VM is for. A <strong>system VM</strong> runs a complete guest operating system. A <strong>process VM</strong> is a runtime for one program, such as the Java Virtual Machine (JVM). In server and cloud discussions, “VM” usually means a system VM.</p>
@@ -333,8 +201,7 @@
         </figure>
         <p class="source">Reference: <a href="https://www.redhat.com/en/topics/virtualization/what-is-a-hypervisor" target="_blank" rel="noopener noreferrer">Red Hat · What is a hypervisor?</a></p>
       </section>
-
-      <section class="topic works" id="how-vm-works">
+<section class="slide topic works" id="how-vm-works" data-title="How a VM works">
         <p class="kicker">05 · Cyan · How it works</p>
         <h2>How does a VM work?</h2>
         <p>The hypervisor sits between physical resources and each guest VM. It presents virtual hardware, schedules use of the real CPU and memory, and keeps the VMs separated.</p>
@@ -351,21 +218,19 @@
         <ol class="steps"><li>The administrator creates a VM and assigns virtual CPU, memory, storage, and network settings.</li><li>The hypervisor maps those virtual resources onto the physical host.</li><li>The guest OS boots and runs applications as if it had its own computer.</li><li>The hypervisor schedules requests and maintains separation between VMs.</li></ol>
         <p class="source">References: <a href="https://www.redhat.com/en/topics/virtualization/what-is-a-hypervisor" target="_blank" rel="noopener noreferrer">Red Hat · Hypervisor</a> · <a href="https://azure.microsoft.com/en-us/resources/cloud-computing-dictionary/what-is-a-virtual-machine/" target="_blank" rel="noopener noreferrer">Microsoft Azure · VM</a></p>
       </section>
-
-      <section class="topic tradeoffs" id="pros-cons">
+<section class="slide topic tradeoffs" id="pros-cons" data-title="VM pros &amp; cons">
         <p class="kicker">06 · Green · Decision</p>
         <h2>Pros and cons of virtual machines</h2>
         <div class="two-col"><div class="list-card good"><h3>Advantages</h3><ul><li><strong>Consolidation:</strong> run several workloads on one physical host.</li><li><strong>Isolation:</strong> give each workload its own guest OS and environment.</li><li><strong>Flexibility:</strong> run different operating systems on the same host.</li><li><strong>Provisioning:</strong> create and restore VMs more easily than setting up new hardware.</li></ul></div><div class="list-card caution"><h3>Tradeoffs</h3><ul><li><strong>Resource cost:</strong> every system VM needs its own guest OS, memory, and storage.</li><li><strong>Management:</strong> guest operating systems need patching, monitoring, and backups.</li><li><strong>Shared host risk:</strong> a host failure can affect several VMs at once.</li><li><strong>Capacity limits:</strong> too many busy VMs can compete for CPU, memory, or storage.</li></ul></div></div>
         <div class="callout"><p><strong>Remember:</strong> a VM is a complete virtual computer. Later Docker topics can build on this foundation when introducing containers.</p></div>
         <p class="source">References: <a href="https://azure.microsoft.com/en-us/resources/cloud-computing-dictionary/what-is-a-virtual-machine/" target="_blank" rel="noopener noreferrer">Microsoft Azure · VM benefits</a> · <a href="https://www.redhat.com/en/topics/virtualization/what-is-a-hypervisor" target="_blank" rel="noopener noreferrer">Red Hat · Hypervisors</a></p>
       </section>
-      <section class="module-intro" id="topic-2">
+<section class="slide module-intro" id="topic-2" data-part="Topic 02 · Linux foundations" data-title="Topic 2 overview">
         <p class="eyebrow">Docker foundations · Topic 02</p>
         <h2>Linux processes, namespaces &amp; cgroups</h2>
         <p>Start with the process Linux runs, then see how systemd manages services and how the kernel can isolate views and control resource use. These features work without Docker.</p>
       </section>
-
-      <section class="topic process" id="linux-process">
+<section class="slide topic process" id="linux-process" data-title="Linux process">
         <p class="kicker">01 · Amber · Process</p>
         <h2>What is a Linux process?</h2>
         <p>A <strong>program</strong> is code stored on disk. A <strong>process</strong> is a running instance of that program. Linux assigns it a process ID (PID), tracks its owner and state, and accounts for CPU time and memory.</p>
@@ -384,16 +249,14 @@
 ps aux</code></pre></div>
         <p class="source">Further reading: <a href="https://man7.org/linux/man-pages/man1/ps.1.html" target="_blank" rel="noopener noreferrer">Linux ps manual</a></p>
       </section>
-
-      <section class="topic daemon" id="daemon">
+<section class="slide topic daemon" id="daemon" data-title="Daemon">
         <p class="kicker">02 · Rose · Daemon</p>
         <h2>What is a daemon?</h2>
         <p>A <strong>daemon</strong> is a program intended to perform ongoing work in the background. It still runs as one or more ordinary Linux processes. Nginx waits for web requests, <code>sshd</code> waits for SSH connections, and PHP-FPM manages PHP workers.</p>
         <div class="grid"><div class="mini"><span class="mini-label">SHORT TASK</span><h3>Migration</h3><p><code>php artisan migrate</code> runs a task and exits.</p></div><div class="mini"><span class="mini-label">ONGOING WORK</span><h3>Queue worker</h3><p><code>php artisan queue:work</code> waits for jobs. A service manager can supervise it in the background.</p></div></div>
         <div class="callout"><p><strong>Subtle point:</strong> a modern daemon does not have to detach itself from its terminal. Under systemd, the program can stay in the foreground relative to systemd while systemd manages it in the background for users.</p></div>
       </section>
-
-      <section class="topic service" id="service">
+<section class="slide topic service" id="service" data-title="Service &amp; systemd">
         <p class="kicker">03 · Indigo · Service</p>
         <h2>What is a service?</h2>
         <p>A <strong>service</strong> is a function the machine provides. On many Linux systems, systemd defines how to start, stop, supervise, and report that function with a <code>.service</code> unit. Not every Linux distribution uses systemd.</p>
@@ -413,8 +276,7 @@ ps aux | grep '[n]ginx'</code></pre></div>
         <p>These Nginx commands apply only where Nginx and systemd are installed.</p>
         <p class="source">Further reading: <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html" target="_blank" rel="noopener noreferrer">systemd.service manual</a></p>
       </section>
-
-      <section class="topic namespace" id="namespaces">
+<section class="slide topic namespace" id="namespaces" data-title="Namespaces">
         <p class="kicker">04 · Cyan · Namespaces</p>
         <h2>Namespaces change what processes see</h2>
         <p><strong>Linux namespaces are kernel features, not Docker-specific features.</strong> A namespace gives a group of processes its own view of one part of the system. Processes in different namespaces can share the same kernel and physical host while seeing different hostnames, process IDs, networks, or mounts.</p>
@@ -443,8 +305,7 @@ sudo ip netns delete test-network</code></pre></div>
         <p>The new network namespace has its own interfaces and routing table. It will not automatically have external connectivity. Both examples use Linux tools directly, with no Docker or Kubernetes.</p>
         <p class="source">References: <a href="https://man7.org/linux/man-pages/man7/namespaces.7.html" target="_blank" rel="noopener noreferrer">Linux namespaces manual</a> · <a href="https://man7.org/linux/man-pages/man7/uts_namespaces.7.html" target="_blank" rel="noopener noreferrer">UTS namespaces</a> · <a href="https://man7.org/linux/man-pages/man8/ip-netns.8.html" target="_blank" rel="noopener noreferrer">ip-netns manual</a></p>
       </section>
-
-      <section class="topic cgroups" id="cgroups">
+<section class="slide topic cgroups" id="cgroups" data-title="cgroups">
         <p class="kicker">05 · Violet · cgroups</p>
         <h2>cgroups control and account for resources</h2>
         <p><strong>Control groups (cgroups) are another Linux kernel feature.</strong> They organize processes into groups so the kernel can monitor and limit resource use such as CPU time and memory. cgroups do not by themselves hide processes or give them a different hostname; that is the job of namespaces.</p>
@@ -467,8 +328,7 @@ CPUQuota=100%</code></pre></div>
         <div class="callout"><p><strong>On production systems:</strong> applying a low memory limit can cause PHP-FPM workers to be killed, and restarting the service interrupts requests. Try resource limits on a lab service first.</p></div>
         <p class="source">References: <a href="https://man7.org/linux/man-pages/man7/cgroups.7.html" target="_blank" rel="noopener noreferrer">Linux cgroups manual</a> · <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html" target="_blank" rel="noopener noreferrer">systemd resource controls</a></p>
       </section>
-
-      <section class="topic connection" id="linux-to-docker">
+<section class="slide topic connection" id="linux-to-docker" data-title="Linux to Docker">
         <p class="kicker">06 · Green · Put it together</p>
         <h2>Linux, systemd, Docker, and Kubernetes</h2>
         <div class="table-scroll"><table><thead><tr><th>Technology</th><th>Role</th></tr></thead><tbody><tr><td><strong>Linux kernel</strong></td><td>Implements processes, namespaces, and cgroups.</td></tr><tr><td><strong>systemd</strong></td><td>Manages services and uses cgroups; it can also use namespaces for service sandboxing.</td></tr><tr><td><strong>Docker</strong></td><td>Manages containers and uses Linux features including namespaces and cgroups.</td></tr><tr><td><strong>Kubernetes</strong></td><td>On Linux nodes, orchestrates workloads through container runtimes that use these Linux features.</td></tr></tbody></table></div>
@@ -476,13 +336,12 @@ CPUQuota=100%</code></pre></div>
         <div class="callout"><p><strong>Core idea:</strong> a Linux container is made of ordinary processes with isolation and resource controls, alongside other security mechanisms. Namespaces and cgroups also work on an ordinary Linux server without Docker.</p></div>
         <p class="source">Further reading: <a href="https://man7.org/linux/man-pages/man7/namespaces.7.html" target="_blank" rel="noopener noreferrer">Namespaces</a> · <a href="https://man7.org/linux/man-pages/man7/cgroups.7.html" target="_blank" rel="noopener noreferrer">cgroups</a> · <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html" target="_blank" rel="noopener noreferrer">systemd sandboxing</a></p>
       </section>
-      <section class="module-intro topic-three" id="topic-3">
+<section class="slide module-intro topic-three" id="topic-3" data-part="Topic 03 · VM vs container" data-title="Topic 3 overview">
         <p class="eyebrow">Docker foundations · Topic 03</p>
         <h2>Virtual machines vs containers</h2>
         <p>Both let workloads share physical hardware, but they separate work at different layers. The key question is whether you need a whole guest operating system or an isolated application environment.</p>
       </section>
-
-      <section class="topic architecture-three" id="vm-container-architecture">
+<section class="slide topic architecture-three" id="vm-container-architecture" data-title="Architecture">
         <p class="kicker">Slide 01 · Copper · Architecture</p>
         <h2>Where is the isolation boundary?</h2>
         <p>A <strong>VM</strong> virtualizes hardware. Each VM has virtual hardware, a guest operating system, its own kernel, and applications. A typical <strong>container</strong> packages an application and its user-space dependencies while sharing the host operating system's kernel.</p>
@@ -502,8 +361,7 @@ CPUQuota=100%</code></pre></div>
         <div class="callout"><p><strong>Remember:</strong> a VM virtualizes a computer. A container isolates an application and its processes using the host kernel.</p></div>
         <p class="source">Sources: <a href="https://learn.microsoft.com/en-us/virtualization/windowscontainers/about/containers-vs-vm" target="_blank" rel="noopener noreferrer">Microsoft Learn · Architecture</a> · <a href="https://www.atlassian.com/microservices/cloud-computing/containers-vs-vms" target="_blank" rel="noopener noreferrer">Atlassian · Comparison</a></p>
       </section>
-
-      <section class="topic differences-three" id="vm-container-differences">
+<section class="slide topic differences-three" id="vm-container-differences" data-title="Key differences">
         <p class="kicker">Slide 02 · Sea green · Key differences</p>
         <h2>How do they behave in practice?</h2>
         <div class="table-scroll"><table><thead><tr><th>Question</th><th>Virtual machine</th><th>Typical container</th></tr></thead><tbody>
@@ -517,8 +375,7 @@ CPUQuota=100%</code></pre></div>
         <div class="callout"><p><strong>Windows exception:</strong> Microsoft also offers Hyper-V isolated containers, which place a container in a lightweight VM for a stronger boundary. The shared-kernel column describes the common process-isolated model.</p></div>
         <p class="source">Sources: <a href="https://learn.microsoft.com/en-us/virtualization/windowscontainers/about/containers-vs-vm" target="_blank" rel="noopener noreferrer">Microsoft Learn · Feature table and Hyper-V isolation</a> · <a href="https://www.atlassian.com/microservices/cloud-computing/containers-vs-vms" target="_blank" rel="noopener noreferrer">Atlassian · Pros and cons</a></p>
       </section>
-
-      <section class="topic choose-three" id="vm-container-choose">
+<section class="slide topic choose-three" id="vm-container-choose" data-title="Which should I use?">
         <p class="kicker">Slide 03 · Orchid · Choosing</p>
         <h2>Which should you choose?</h2>
         <p>Start with the workload's operating-system, isolation, and deployment needs. Neither choice is automatically safer or faster in every setup.</p>
@@ -530,8 +387,7 @@ CPUQuota=100%</code></pre></div>
         </div>
         <p class="source">Further reading: <a href="https://contabo.com/blog/containers-vs-virtual-machines/" target="_blank" rel="noopener noreferrer">Contabo · Containers vs virtual machines</a> · <a href="https://www.atlassian.com/microservices/cloud-computing/containers-vs-vms" target="_blank" rel="noopener noreferrer">Atlassian · Choosing and combining</a></p>
       </section>
-
-      <section class="topic together-three" id="vm-container-together">
+<section class="slide topic together-three" id="vm-container-together" data-title="Using both together">
         <p class="kicker">Slide 04 · Moss · Together</p>
         <h2>Containers can run inside a VM</h2>
         <p>The choice is not always either/or. A cloud provider can supply a VM, then your team installs a container runtime inside that VM and runs several application containers. The VM provides a guest OS and an outer boundary; containers package and separate the applications inside it.</p>
@@ -546,22 +402,20 @@ CPUQuota=100%</code></pre></div>
         <div class="callout"><p><strong>Takeaway:</strong> VMs and containers complement each other. Choose the boundary and operating system the workload needs, then choose how to package and operate the application.</p></div>
         <p class="source">Sources: <a href="https://learn.microsoft.com/en-us/virtualization/windowscontainers/about/containers-vs-vm" target="_blank" rel="noopener noreferrer">Microsoft Learn · Containers hosted in VMs</a> · <a href="https://www.atlassian.com/microservices/cloud-computing/containers-vs-vms" target="_blank" rel="noopener noreferrer">Atlassian · Using both together</a> · <a href="https://contabo.com/blog/containers-vs-virtual-machines/" target="_blank" rel="noopener noreferrer">Contabo · Comparison</a></p>
       </section>
-      <section class="module-intro topic-four" id="topic-4">
+<section class="slide module-intro topic-four" id="topic-4" data-part="Topic 04 · Set up Docker" data-title="Setup overview">
         <p class="eyebrow">Docker foundations · Topic 04</p>
         <h2>Set up Docker</h2>
-        <p><a class="plain-next" href="docker-install-ubuntu.html" style="color:#a4f3e8">Install Docker Engine on Ubuntu — dedicated lesson →</a></p>
+        <p><a class="plain-next" href="docker-install-ubuntu.html">Install Docker Engine on Ubuntu — dedicated lesson →</a></p>
         <p>Choose the right Docker installation for your machine, prepare an Ubuntu lab, install Docker Engine from Docker's repository, and verify that a container runs.</p>
       </section>
-
-      <section class="topic setup-choice" id="setup-choose">
+<section class="slide topic setup-choice" id="setup-choose" data-title="Engine or Desktop?">
         <p class="kicker">Slide 01 · Teal · Choose a setup</p>
         <h2>Docker Engine or Docker Desktop?</h2>
         <div class="grid"><div class="mini"><span class="mini-label">UBUNTU SERVER OR VPS</span><h3>Docker Engine</h3><p>Install the engine, command-line tools, and plugins on a supported Linux host. A graphical desktop is not required.</p></div><div class="mini"><span class="mini-label">DEVELOPER WORKSTATION</span><h3>Docker Desktop</h3><p>A desktop application with a graphical interface and an included engine. On Linux, Docker Desktop runs its own VM.</p></div></div>
         <figure class="diagram"><svg viewBox="0 0 760 200" role="img" aria-labelledby="setup-path-title setup-path-desc" xmlns="http://www.w3.org/2000/svg"><title id="setup-path-title">Choose a Docker installation path</title><desc id="setup-path-desc">A server or VPS can use Docker Engine directly on Linux; a Linux workstation can use Docker Desktop, which runs a virtual machine containing the Docker engine.</desc><rect x="25" y="20" width="335" height="155" rx="16" fill="#fff" stroke="#61b4a9" stroke-width="3"/><rect x="400" y="20" width="335" height="155" rx="16" fill="#fff" stroke="#61b4a9" stroke-width="3"/><g text-anchor="middle" fill="#075e5e" font-weight="700"><text x="192" y="49" font-size="18">Ubuntu server / VPS</text><text x="567" y="49" font-size="18">Linux workstation</text></g><rect x="58" y="66" width="270" height="34" rx="8" fill="#b4e9e0"/><rect x="433" y="66" width="270" height="34" rx="8" fill="#b4e9e0"/><rect x="58" y="111" width="270" height="34" rx="8" fill="#007c7b"/><rect x="433" y="111" width="270" height="34" rx="8" fill="#007c7b"/><g text-anchor="middle" font-size="14" font-weight="700"><text x="193" y="89" fill="#075e5e">Docker Engine + CLI</text><text x="568" y="89" fill="#075e5e">Docker Desktop interface</text><text x="193" y="134" fill="#fff">Linux host</text><text x="568" y="134" fill="#fff">Desktop VM + Engine</text></g></svg><figcaption>The Ubuntu Engine steps below target a Linux host. Desktop uses its own installation instructions.</figcaption></figure>
         <p class="source">References: <a href="https://docs.docker.com/engine/install/" target="_blank" rel="noopener noreferrer">Docker Engine installation</a> · <a href="https://docs.docker.com/desktop/setup/install/linux/" target="_blank" rel="noopener noreferrer">Docker Desktop on Linux</a></p>
       </section>
-
-      <section class="topic setup-prepare" id="setup-prepare">
+<section class="slide topic setup-prepare" id="setup-prepare" data-title="Prepare Ubuntu">
         <p class="kicker">Slide 02 · Clay · Prepare</p>
         <h2>Prepare an Ubuntu machine</h2>
         <p>Use a supported 64-bit Ubuntu release and CPU architecture with internet access and a user who can run <code>sudo</code>. The commands below are for Ubuntu with systemd and APT. On a remote VPS, connect over SSH first. Check Docker's current supported versions before starting.</p>
@@ -573,8 +427,7 @@ dpkg-query -W docker.io docker-compose docker-compose-v2 docker-doc docker-build
         <div class="callout"><p><strong>Existing server:</strong> review the <a href="https://docs.docker.com/engine/install/ubuntu/#uninstall-old-versions" target="_blank" rel="noopener noreferrer">conflicting packages guidance</a> and the services that depend on them before removal. Removing shared runtimes can disrupt existing workloads. Use a fresh lab if unsure.</p></div>
         <p class="source">References: <a href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener noreferrer">Docker · Ubuntu prerequisites</a> · <a href="https://www.hostinger.com/tutorials/how-to-install-docker-on-ubuntu/" target="_blank" rel="noopener noreferrer">Hostinger · Ubuntu setup</a></p>
       </section>
-
-      <section class="topic setup-repo" id="setup-repository">
+<section class="slide topic setup-repo" id="setup-repository" data-title="Add repository">
         <p class="kicker">Slide 03 · Violet · Repository</p>
         <h2>Add Docker's APT repository</h2>
         <p>Run these in a <strong>Bash shell on a supported Ubuntu system</strong>. APT uses Docker's signing key to verify packages from the configured repository. Review the file if an existing Docker repository is already configured.</p>
@@ -595,8 +448,7 @@ sudo apt update</code></pre></div>
         <p>The <code>Suites</code> and <code>Architectures</code> values are filled in from the machine. Enter <code>EOF</code> on its own line when copying the block.</p>
         <p class="source">References: <a href="https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository" target="_blank" rel="noopener noreferrer">Docker · Install using the APT repository</a> · <a href="https://www.datacamp.com/tutorial/install-docker-on-ubuntu" target="_blank" rel="noopener noreferrer">DataCamp · Ubuntu tutorial</a></p>
       </section>
-
-      <section class="topic setup-install" id="setup-packages">
+<section class="slide topic setup-install" id="setup-packages" data-title="Install packages">
         <p class="kicker">Slide 04 · Blue · Install</p>
         <h2>Install Docker Engine and tools</h2>
         <p>Install the Engine, command-line interface, runtime, Buildx, and Compose plugin from Docker's repository.</p>
@@ -606,8 +458,7 @@ sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin dock
         <p>APT shows the proposed packages and asks for confirmation. Read the changes before accepting, especially on an existing server.</p>
         <p class="source">Reference: <a href="https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository" target="_blank" rel="noopener noreferrer">Docker · Ubuntu installation</a></p>
       </section>
-
-      <section class="topic setup-verify" id="setup-verify">
+<section class="slide topic setup-verify" id="setup-verify" data-title="Verify installation">
         <p class="kicker">Slide 05 · Green · Verify</p>
         <h2>Check the service and run a container</h2>
         <p>The service normally starts automatically after installation on Ubuntu. Check its status; if it is inactive, start it and check again. Press <code>q</code> to leave the status view if a pager opens.</p>
@@ -622,8 +473,7 @@ docker compose version</code></pre></div>
         <p>Docker downloads the image if needed, starts a short-lived container, prints a confirmation, and removes the container after it exits. An image download requires network access; the image remains available locally.</p>
         <p class="source">Reference: <a href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener noreferrer">Docker · Verify installation</a></p>
       </section>
-
-      <section class="topic setup-access" id="setup-permissions">
+<section class="slide topic setup-access" id="setup-permissions" data-title="Docker permissions">
         <p class="kicker">Slide 06 · Rose · Access</p>
         <h2>Decide how to run Docker commands</h2>
         <p>By default, the Linux Docker daemon runs as root and access to its socket requires elevated privileges. The examples above use <code>sudo</code>.</p>
@@ -636,8 +486,7 @@ sudo usermod -aG docker "$USER"</code></pre></div>
         <p>Log out and back in to refresh group membership, then run <code>docker run --rm hello-world</code> without <code>sudo</code>. On a VM, a restart may be needed. This changes the user's privileges for the machine.</p>
         <p class="source">Reference: <a href="https://docs.docker.com/engine/install/linux-postinstall/" target="_blank" rel="noopener noreferrer">Docker · Linux post-installation</a></p>
       </section>
-
-      <section class="topic setup-desktop" id="setup-desktop">
+<section class="slide topic setup-desktop" id="setup-desktop" data-title="Docker Desktop">
         <p class="kicker">Slide 07 · Gold · Desktop</p>
         <h2>Use Docker Desktop on Linux</h2>
         <p>Docker Desktop is a separate installation for supported Linux desktops. It provides a graphical interface and runs its own VM, so check Docker's current distribution, architecture, desktop environment, KVM, memory, and virtualization requirements first.</p>
@@ -646,8 +495,7 @@ sudo usermod -aG docker "$USER"</code></pre></div>
         <p>For Windows and macOS, follow Docker's own <a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noopener noreferrer">Windows</a> or <a href="https://docs.docker.com/desktop/setup/install/mac-install/" target="_blank" rel="noopener noreferrer">Mac</a> guide; the Ubuntu APT commands above do not apply.</p>
         <p class="source">References: <a href="https://docs.docker.com/desktop/setup/install/linux/" target="_blank" rel="noopener noreferrer">Docker Desktop · Linux</a> · <a href="https://medium.com/@digvijaygaur96/a-comprehensive-guide-to-docker-setup-and-deployment-b213afa890b8" target="_blank" rel="noopener noreferrer">Docker setup overview</a></p>
       </section>
-
-      <section class="topic setup-trouble" id="setup-troubleshoot">
+<section class="slide topic setup-trouble" id="setup-troubleshoot" data-title="Troubleshoot &amp; update">
         <p class="kicker">Slide 08 · Indigo · Troubleshoot</p>
         <h2>If the installation does not work</h2>
         <div class="table-scroll"><table><thead><tr><th>Symptom</th><th>What to check</th></tr></thead><tbody><tr><td><code>docker: command not found</code></td><td>Confirm the CLI package installed successfully and open a new shell if needed.</td></tr><tr><td>Cannot connect to daemon</td><td>Check <code>sudo systemctl status docker</code>, the active context, and whether the appropriate Engine is running.</td></tr><tr><td>Permission denied on socket</td><td>Use <code>sudo</code> or review the optional access setup and refresh your login session.</td></tr><tr><td>Image download fails</td><td>Check DNS, internet access, proxy settings, and registry connectivity.</td></tr><tr><td>Package unavailable</td><td>Check Ubuntu release, architecture, repository source, and <code>sudo apt update</code> output.</td></tr></tbody></table></div>
@@ -655,13 +503,12 @@ sudo usermod -aG docker "$USER"</code></pre></div>
         <div class="callout"><p>Docker-published ports can interact differently with host firewall rules. Review <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/" target="_blank" rel="noopener noreferrer">Docker's firewall documentation</a> before exposing services on a server.</p></div>
         <p class="source">References: <a href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener noreferrer">Docker · Ubuntu setup</a> · <a href="https://www.hostinger.com/tutorials/how-to-install-docker-on-ubuntu/" target="_blank" rel="noopener noreferrer">Hostinger · Troubleshooting</a> · <a href="https://www.datacamp.com/tutorial/install-docker-on-ubuntu" target="_blank" rel="noopener noreferrer">DataCamp · Install Docker</a></p>
       </section>
-      <section class="module-intro topic-five" id="topic-5">
+<section class="slide module-intro topic-five" id="topic-5" data-part="Topic 05 · First container" data-title="Windows 11 overview">
         <p class="eyebrow">Docker foundations · Topic 05</p>
         <h2>Your first container on Windows 11</h2>
         <p>Docker Desktop is already installed. Start it, verify the connection, run a small test image, and then launch a web server you can view in your browser.</p>
       </section>
-
-      <section class="topic win-ready" id="win-ready">
+<section class="slide topic win-ready" id="win-ready" data-title="Start and verify Docker">
         <p class="kicker">Slide 01 · Blue · Get ready</p><h2>Start Docker Desktop</h2>
         <ol class="steps"><li>Open <strong>Docker Desktop</strong> from the Windows Start menu. If prompted, review and accept the terms, then wait until Docker Desktop shows that the engine is running.</li><li>Open <strong>PowerShell</strong> or Windows Terminal. The commands in this lesson work in PowerShell; you do not need to open it as administrator for a normal Desktop setup.</li><li>Make sure Docker Desktop is using <strong>Linux containers</strong>. If Windows containers are enabled, use the Docker Desktop menu to switch to Linux containers; this example uses Linux images.</li></ol>
         <div class="codebox"><div class="code-label">POWERSHELL · CHECK THE INSTALLATION</div><pre><code>docker --version
@@ -669,8 +516,7 @@ docker version</code></pre></div>
         <p><code>docker --version</code> shows the installed command-line version. <code>docker version</code> should show both <strong>Client</strong> and <strong>Server</strong> details when the engine is reachable; check that the server reports Linux.</p>
         <p class="source">Reference: <a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noopener noreferrer">Docker · Start Desktop on Windows</a></p>
       </section>
-
-      <section class="topic win-hello" id="win-hello">
+<section class="slide topic win-hello" id="win-hello" data-title="Run hello-world">
         <p class="kicker">Slide 02 · Teal · First container</p><h2>Run hello-world</h2>
         <p>Enter the following command in PowerShell:</p>
         <div class="codebox"><div class="code-label">POWERSHELL · RUN THE TEST</div><pre><code>docker run hello-world</code></pre></div>
@@ -681,8 +527,7 @@ docker ps -a</code></pre></div>
         <p><code>docker ps</code> shows running containers; <code>docker ps -a</code> also includes stopped containers, including the one just created. Its generated name will be different on each run.</p>
         <p class="source">Reference: <a href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener noreferrer">Docker · Verify with hello-world</a></p>
       </section>
-
-      <section class="topic win-web" id="win-web">
+<section class="slide topic win-web" id="win-web" data-title="Run a web container">
         <p class="kicker">Slide 03 · Orange · Try a web server</p><h2>Run Nginx and open it in your browser</h2>
         <p>This second example starts an Nginx web server in the background. It maps port <code>8080</code> on your laptop to port <code>80</code> inside the container, using a loopback address for local access.</p>
         <div class="codebox"><div class="code-label">POWERSHELL · START NGINX</div><pre><code>docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine</code></pre></div>
@@ -691,8 +536,7 @@ docker ps -a</code></pre></div>
         <figure class="diagram"><svg viewBox="0 0 760 180" role="img" aria-labelledby="winweb-title winweb-desc" xmlns="http://www.w3.org/2000/svg"><title id="winweb-title">Browser connects to an Nginx container</title><desc id="winweb-desc">The browser connects to localhost port 8080, which Docker maps to Nginx on port 80 in the container.</desc><rect x="25" y="36" width="185" height="96" rx="13" fill="#fff" stroke="#d58e67" stroke-width="3"/><text x="117" y="74" text-anchor="middle" fill="#8b401b" font-size="17" font-weight="700">Browser</text><text x="117" y="102" text-anchor="middle" fill="#8b401b" font-size="13">127.0.0.1:8080</text><path d="M220 84H395" stroke="#b65825" stroke-width="4" marker-end="url(#winweb-arrow)"/><text x="308" y="68" text-anchor="middle" fill="#8b401b" font-size="13" font-weight="700">Docker port mapping</text><rect x="410" y="36" width="325" height="96" rx="13" fill="#fff" stroke="#d58e67" stroke-width="3"/><text x="572" y="74" text-anchor="middle" fill="#8b401b" font-size="17" font-weight="700">class-web container</text><text x="572" y="102" text-anchor="middle" fill="#8b401b" font-size="13">Nginx listens on port 80</text><defs><marker id="winweb-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#b65825"/></marker></defs></svg><figcaption>The two port numbers refer to different sides of the connection.</figcaption></figure>
         <p class="source">Reference: <a href="https://docs.docker.com/get-started/docker-concepts/running-containers/publishing-ports/" target="_blank" rel="noopener noreferrer">Docker · Publishing ports</a></p>
       </section>
-
-      <section class="topic win-manage" id="win-manage">
+<section class="slide topic win-manage" id="win-manage" data-title="Inspect and clean up">
         <p class="kicker">Slide 04 · Purple · Inspect and clean up</p><h2>See what is running</h2>
         <div class="codebox"><div class="code-label">POWERSHELL · INSPECT THE EXAMPLE</div><pre><code>docker ps
 docker logs class-web
@@ -702,20 +546,17 @@ docker images</code></pre></div>
 docker rm class-web</code></pre></div>
         <p>Stopping ends the web server; removing deletes that container. The downloaded <code>nginx:alpine</code> image remains, so a later run can reuse it. The earlier <code>hello-world</code> container remains stopped; find its generated name with <code>docker ps -a</code> and remove that specific name with <code>docker rm &lt;name&gt;</code> if desired.</p>
       </section>
-
-      <section class="topic win-help" id="win-help">
+<section class="slide topic win-help" id="win-help" data-title="Troubleshooting">
         <p class="kicker">Slide 05 · Green · Troubleshooting</p><h2>If something does not work</h2>
         <div class="table-scroll"><table><thead><tr><th>What you see</th><th>What to try</th></tr></thead><tbody><tr><td><code>docker</code> is not recognized</td><td>Confirm Desktop installed successfully, then open a new PowerShell window.</td></tr><tr><td>Cannot connect to Docker</td><td>Start Docker Desktop, wait for the engine, then run <code>docker version</code> again.</td></tr><tr><td>Image or platform mismatch</td><td>Switch Docker Desktop to Linux containers and check the server information in <code>docker version</code>.</td></tr><tr><td>Port 8080 is already in use</td><td>Choose another host port, for example <code>-p 127.0.0.1:8081:80</code>, and open <code>http://127.0.0.1:8081</code>.</td></tr><tr><td>Container name already in use</td><td>Inspect <code>docker ps -a</code>; choose a different name or remove your earlier stopped demonstration container.</td></tr><tr><td>Image cannot download</td><td>Check internet, DNS, proxy, and access to Docker Hub.</td></tr></tbody></table></div>
         <p class="source">References: <a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noopener noreferrer">Docker Desktop · Windows</a> · <a href="https://docs.docker.com/learn/content/run-your-first-container/" target="_blank" rel="noopener noreferrer">Docker Learn · Run your first container</a></p>
       </section>
-      <footer class="finish"><a href="docker-architecture.html">Continue to Topic 6 · Docker architecture</a> · <a href="#course-topics">Back to topics list</a> · <a href="index.html">All courses</a></footer>
-<section class="module-intro" id="topic-6">
+<section class="slide module-intro" id="topic-6" data-part="Topic 06 · Docker architecture" data-title="Docker fundamentals and architecture">
         <p class="eyebrow">Docker foundations · Topic 06</p>
         <h1>Docker fundamentals and architecture</h1>
         <p>Follow a Docker command from the client to a running container. Explore the components involved, the objects Docker manages, and how a team builds and shares an image. The examples use Docker Desktop on Windows 11 with Linux containers.</p>
       <p class="slide-detail-link"><a href="docker-architecture.html#topic-6" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="what-is-docker" aria-labelledby="docker-introduction-title" style="--accent:#235795;--tint:#e9f3ff">
+<section class="slide topic" id="what-is-docker" aria-labelledby="docker-introduction-title" style="--accent-l:#235795" data-title="What is Docker">
         <p class="kicker">Section 1</p>
         <h2 id="docker-introduction-title">What is Docker</h2>
         <p>Docker provides tools to package applications and run them in containers. Packaging the application with its dependencies reduces differences between development, testing, and production. Linux containers share the Docker host’s kernel, which helps keep their resource overhead low.</p>
@@ -728,8 +569,7 @@ docker rm class-web</code></pre></div>
         <div class="callout"><p><strong>Follow the lifecycle.</strong> Build an image from a Dockerfile, push it to a registry, pull it onto another compatible host, and create a container from it. Docker Hub is a hosted registry for finding and sharing images.</p></div>
         <p class="source">Introduction adapted from <a href="https://www.geeksforgeeks.org/devops/introduction-to-docker/" target="_blank" rel="noopener">What is Docker? — GeeksforGeeks</a>.</p>
       <p class="slide-detail-link"><a href="docker-architecture.html#what-is-docker" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-      <section class="topic ecosystem-topic" id="container-ecosystem" style="--accent:#6d28d9;--tint:#f5f3ff">
+<section class="slide topic ecosystem-topic" id="container-ecosystem" style="--accent-l:#6d28d9" data-title="1.1 · Docker in the ecosystem">
 <p class="kicker">Topic 06 · Section 1.1</p><h2>Docker is one way to run containers</h2>
 <p>Containers are a way to package and isolate workloads. <strong>Docker is one platform for building, running, and managing them.</strong> Other tools can use the same underlying Linux features and compatible container images.</p>
 <figure class="ecosystem-flow" aria-labelledby="ecosystem-flow-caption">
@@ -743,8 +583,7 @@ docker rm class-web</code></pre></div>
 <p class="source">See <a href="https://containerd.io/">containerd</a>, <a href="https://docs.podman.io/en/latest/">Podman</a>, and <a href="https://kubernetes.io/docs/setup/production-environment/container-runtimes/">Kubernetes container runtimes</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#container-ecosystem" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="vm-management-tools" style="--accent:#a85a13;--tint:#fff7ed">
+<section class="slide topic ecosystem-topic" id="vm-management-tools" style="--accent-l:#a85a13" data-title="1.2 · VM tools and platforms">
 <p class="kicker">Topic 06 · Section 1.2</p><h2>Tools for virtual machines</h2>
 <p>A hypervisor supplies virtual hardware. A management platform adds controls for creating, operating, and organizing VMs. Some platforms also manage Linux containers.</p>
 <div class="table-scroll"><table><thead><tr><th>Tool</th><th>Role</th><th>Example use</th></tr></thead><tbody>
@@ -759,8 +598,7 @@ docker rm class-web</code></pre></div>
 <p class="source">Tool names link to official documentation. Background reading: <a href="https://www.suse.com/blog/the-total-virtual-machine-management-guide/">SUSE’s VM management guide</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#vm-management-tools" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="container-management-tools" style="--accent:#08776a;--tint:#ecfdf5">
+<section class="slide topic ecosystem-topic" id="container-management-tools" style="--accent-l:#08776a" data-title="1.3 · Engines, runtimes, and orchestration">
 <p class="kicker">Topic 06 · Section 1.3</p><h2>Which container tool does which job?</h2>
 <div class="table-scroll"><table><thead><tr><th>Tool</th><th>Main role</th><th>What students should remember</th></tr></thead><tbody>
 <tr><td>Docker</td><td>Application container platform</td><td>Build images, run containers, and manage their networks and volumes.</td></tr>
@@ -775,8 +613,7 @@ docker rm class-web</code></pre></div>
 <p class="source">See <a href="https://docs.docker.com/get-started/docker-overview/">Docker overview</a>, <a href="https://kubernetes.io/docs/setup/production-environment/container-runtimes/">Kubernetes runtime integration</a>, and <a href="https://aws.amazon.com/what-is/containerization/">AWS’s containerization explanation</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#container-management-tools" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="container-isolation-runtimes" style="--accent:#a73566;--tint:#fff1f5">
+<section class="slide topic ecosystem-topic" id="container-isolation-runtimes" style="--accent-l:#a73566" data-title="1.4 · Sandboxes and microVMs">
 <p class="kicker">Topic 06 · Section 1.4</p><h2>Different ways to isolate a workload</h2>
 <p>Some workloads need an additional isolation boundary. These technologies change how workloads run beneath the management tools.</p>
 <div class="table-scroll"><table><thead><tr><th>Technology</th><th>How it works</th><th>Its role</th></tr></thead><tbody>
@@ -793,8 +630,7 @@ docker rm class-web</code></pre></div>
 <p class="source">Descriptions follow the official <a href="https://firecracker-microvm.github.io/">Firecracker</a>, <a href="https://katacontainers.io/">Kata Containers</a>, and <a href="https://gvisor.dev/docs/">gVisor</a> projects. Suggested comparison reading: <a href="https://rywalker.com/research/container-vm-runtimes">container-to-VM runtimes</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#container-isolation-runtimes" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="docker-vs-dockerd" style="--accent:#1d4ed8;--tint:#eff6ff">
+<section class="slide topic ecosystem-topic" id="docker-vs-dockerd" style="--accent-l:#1d4ed8" data-title="1.5 · Docker vs docker vs dockerd">
 <p class="kicker">Topic 06 · Section 1.5</p><h2>Docker, docker, and dockerd</h2>
 <p><strong>Docker</strong> names the broader container platform. In a terminal, <code>docker</code> names its command-line client. <code>dockerd</code> is the Docker daemon: a service that keeps running in the background.</p>
 <div class="table-scroll"><table><thead><tr><th>Name</th><th>What it is</th><th>What you do with it</th></tr></thead><tbody>
@@ -808,8 +644,7 @@ docker rm class-web</code></pre></div>
 <p class="source">References: <a href="https://docs.docker.com/engine/">Docker Engine</a>, <a href="https://docs.docker.com/reference/cli/docker/">docker CLI</a>, <a href="https://docs.docker.com/reference/cli/dockerd/">dockerd reference</a>, and <a href="https://docs.docker.com/desktop/">Docker Desktop</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#docker-vs-dockerd" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="dockerd-vs-containerd" style="--accent:#0e7490;--tint:#ecfeff">
+<section class="slide topic ecosystem-topic" id="dockerd-vs-containerd" style="--accent-l:#0e7490" data-title="1.6 · dockerd and containerd">
 <p class="kicker">Topic 06 · Section 1.6</p><h2>Where does containerd fit?</h2>
 <p><strong>dockerd and containerd are different components that work together.</strong> Docker adds the user-facing tools and Engine API; containerd is a separate runtime project that can also serve other platforms.</p>
 <figure class="ecosystem-flow" aria-labelledby="docker-runtime-path-caption">
@@ -828,8 +663,7 @@ docker rm class-web</code></pre></div>
 <p class="source">Based on <a href="https://www.docker.com/blog/containerd-vs-docker/">Docker: containerd vs. Docker</a>, the <a href="https://containerd.io/">containerd project</a>, <a href="https://github.com/containerd/nerdctl">nerdctl</a>, and <a href="https://kubernetes.io/docs/setup/production-environment/container-runtimes/">Kubernetes runtimes</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#dockerd-vs-containerd" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-      <section class="topic ecosystem-topic" id="docker-client-server-demo" style="--accent:#7c3aed;--tint:#f5f3ff">
+<section class="slide topic ecosystem-topic" id="docker-client-server-demo" style="--accent-l:#7c3aed" data-title="1.7 · Check the client and server">
 <p class="kicker">Topic 06 · Section 1.7</p><h2>See the client and server separately</h2>
 <p>On your Windows 11 laptop, start Docker Desktop and wait for its engine to be ready. Open PowerShell and inspect the installation:</p>
 <div class="codebox"><div class="code-label">PowerShell · client only</div><pre>docker --version</pre></div>
@@ -844,8 +678,7 @@ docker ps</pre></div>
 <p class="source">References: <a href="https://docs.docker.com/reference/cli/docker/version/">docker version</a>, <a href="https://docs.docker.com/reference/cli/docker/">CLI options</a>, <a href="https://docs.docker.com/engine/manage-resources/contexts/">Docker contexts</a>, and <a href="https://docs.docker.com/desktop/features/wsl/">Docker Desktop with WSL 2</a>.</p>
 <p class="slide-detail-link"><a href="docker-architecture.html#docker-client-server-demo" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p>
       </section>
-
-<section class="topic" id="arch-components" style="--accent:#235795;--tint:#e9f3ff">
+<section class="slide topic" id="arch-components" style="--accent-l:#235795" data-title="Who handles a Docker command?">
         <p class="kicker">Components</p>
         <h2>Who handles a Docker command?</h2>
         <div class="grid three">
@@ -856,8 +689,8 @@ docker ps</pre></div>
         <p>Compare two commands. <code>docker --version</code> prints the client version locally. <code>docker ps</code> asks the selected daemon which containers are running on its host.</p>
         <p class="source">Component guides from <a href="https://www.geeksforgeeks.org/devops/architecture-of-docker/">GeeksforGeeks</a>, <a href="https://medium.com/@ravipatel.it/understanding-docker-architecture-a-comprehensive-guide-5ce9129df1a4">Ravi Patel</a>, and <a href="https://dev.to/meghasharmaaaa/-22j1">Megha Sharma</a>.</p>
       <p class="slide-detail-link"><a href="docker-architecture.html#arch-components" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section id="live-architecture" class="tw:mb-8 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-slate-200 tw:bg-white" aria-labelledby="live-title">
+<section class="slide" id="live-architecture-slide" data-title="Watch Docker work">
+<div id="live-architecture" class="tw:overflow-hidden tw:rounded-2xl tw:border tw:border-slate-200 tw:bg-white" role="group" aria-labelledby="live-title">
         <div class="tw:p-6">
           <p class="eyebrow">Interactive architecture</p>
           <h2 id="live-title" class="tw:m-0 tw:text-3xl tw:font-bold">Watch Docker work</h2>
@@ -930,14 +763,14 @@ docker ps</pre></div>
           <p class="tw:mt-4 tw:mb-0 tw:text-sm tw:text-slate-600">This is a teaching simulation of Linux containers using the default local builder. Volumes are optional in the Nginx example. A shim supervises the process after runc finishes launching it.</p>
           <noscript><p>Enable JavaScript to play the workflows. The diagram shows all components, and the image below includes a written walkthrough.</p></noscript>
         </div>
-      <p class="slide-detail-link"><a href="docker-architecture.html#live-architecture" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="architecture-poster topic" id="full-diagram"><h2>Docker architecture at a glance</h2>
-        <a href="assets/docker-architecture.png" target="_blank" rel="noopener" aria-label="Open the complete Docker architecture diagram at full size">
-          <img src="assets/docker-architecture.png" width="1536" height="1024" fetchpriority="high" alt="Complete Docker architecture. The client sends commands to the Engine API and dockerd. Buildx uses BuildKit to produce images. The host pushes images to a registry and pulls missing images. The daemon coordinates containerd, a shim and runc to launch containers, which connect to networks, mount volumes, and share the Linux kernel.">
+      </div>
+<p class="slide-detail-link"><a href="docker-architecture.html#live-architecture" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
+<section class="slide architecture-poster topic" id="full-diagram" data-title="Docker architecture at a glance"><h2>Docker architecture at a glance</h2>
+        <a href="../assets/docker-architecture.png" target="_blank" rel="noopener" aria-label="Open the complete Docker architecture diagram at full size">
+          <img src="../assets/docker-architecture.png" width="1536" height="1024" fetchpriority="high" alt="Complete Docker architecture. The client sends commands to the Engine API and dockerd. Buildx uses BuildKit to produce images. The host pushes images to a registry and pulls missing images. The daemon coordinates containerd, a shim and runc to launch containers, which connect to networks, mount volumes, and share the Linux kernel.">
         </a>
         <figcaption>
-          <div class="poster-actions"><a href="assets/docker-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a><a href="assets/docker-architecture.png" download="docker-architecture.png">Download diagram PNG ↓</a><a href="#live-architecture">Play the run workflow →</a></div>
+          <div class="poster-actions"><a href="../assets/docker-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a><a href="../assets/docker-architecture.png" download="docker-architecture.png">Download diagram PNG ↓</a><a href="#live-architecture">Play the run workflow →</a></div>
           <p>Follow the arrows from the client through the Docker host. The registry stores images for sharing, while the host creates and runs containers.</p>
           <details><summary>Read the complete diagram</summary>
             <p><strong>Build.</strong> From PowerShell, the Docker CLI uses Buildx to submit a Dockerfile and build context to BuildKit. With the default local builder, the resulting image becomes available in the host’s image store. Other builder configurations can export directly to a registry.</p>
@@ -947,8 +780,7 @@ docker ps</pre></div>
           </details>
         </figcaption>
       <p class="slide-detail-link"><a href="docker-architecture.html#full-diagram" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="arch-objects" style="--accent:#805092;--tint:#f6edf9">
+<section class="slide topic" id="arch-objects" style="--accent-l:#805092" data-title="What does the host keep?">
         <p class="kicker">Docker objects</p>
         <h2>What does the host keep?</h2>
         <div class="table-scroll"><table><thead><tr><th>Object</th><th>Role in the class web demo</th><th>Inspect it</th></tr></thead><tbody>
@@ -957,11 +789,10 @@ docker ps</pre></div>
           <tr><td>Network</td><td>The container joins a Docker network. Publishing a port makes its web server reachable from the laptop.</td><td><code>docker network inspect bridge</code></td></tr>
           <tr><td>Volume</td><td>A named volume can keep database files across container replacements. The Nginx demo needs no named volume.</td><td><code>docker volume ls</code></td></tr>
         </tbody></table></div>
-        <p>While <code>class-web</code> is running, compare its entry in <code>docker ps</code> with <code>docker image ls</code>. After the <a href="docker.html#win-manage">Topic 5 cleanup</a>, the container disappears and the image is available for the next run.</p>
+        <p>While <code>class-web</code> is running, compare its entry in <code>docker ps</code> with <code>docker image ls</code>. After the <a href="#win-manage">Topic 5 cleanup</a>, the container disappears and the image is available for the next run.</p>
         <p class="source"><a href="https://nitizsharma.com/docker-architecture-components/">Nitiz Sharma’s component guide</a> · <a href="https://dev.to/meghasharmaaaa/-22j1">Docker networks, volumes, and images on DEV</a></p>
       <p class="slide-detail-link"><a href="docker-architecture.html#arch-objects" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="arch-delivery" style="--accent:#99541e;--tint:#fff2e6">
+<section class="slide topic" id="arch-delivery" style="--accent-l:#99541e" data-title="How does a team ship its own image?">
         <p class="kicker">Build and delivery</p>
         <h2>How does a team ship its own image?</h2>
         <p>Suppose your team adds an <code>index.html</code> to the class web demo. Save these two lines as <code>Dockerfile</code> next to that page, and build from that directory.</p>
@@ -975,23 +806,20 @@ COPY index.html /usr/share/nginx/html/index.html</pre></div>
         <p>With a backend and database, Compose can describe the services, their shared network, and a database volume in one file. The Engine manages the resulting containers on the selected host.</p>
         <p class="source"><a href="https://docs.docker.com/build/concepts/overview/">Docker Build documentation</a> · <a href="https://nitizsharma.com/docker-architecture-components/">Build, pull, run, and Compose</a></p>
       <p class="slide-detail-link"><a href="docker-architecture.html#arch-delivery" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="arch-check" style="--accent:#4a652d;--tint:#f1f7e9">
+<section class="slide topic" id="arch-check" style="--accent-l:#4a652d" data-title="Predict the second run">
         <p class="kicker">Check your understanding</p>
         <h2>Predict the second run</h2>
         <p>You stop and remove <code>class-web</code>, leave <code>nginx:alpine</code> on the same host, then run the original command again. With the default pull policy, which component can Docker skip, and what gets created again?</p>
         <details class="arch-answer"><summary>Show the answer</summary><p>Docker can skip the registry because the tagged image is local. It creates a fresh container with a new ID and writable layer, publishes its port, and starts a new Nginx process. Select “Image already on host” in the <a href="#live-architecture">animated workflow</a> to follow this path.</p></details>
         <p class="source">Further study · <a href="https://www.youtube.com/watch?v=8wFDvqAbB9Q">Watch the supplied YouTube video</a> · <a href="https://medium.com/@sazanu/understanding-docker-architecture-and-workflow-6c73158f8988">Understanding Docker Architecture and Workflow on Medium</a></p>
       <p class="slide-detail-link"><a href="docker-architecture.html#arch-check" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="module-intro" id="topic-7">
+<section class="slide module-intro" id="topic-7" data-title="Basic Docker commands">
         <p class="eyebrow">Docker foundations · Topic 07</p>
         <h1>Basic Docker commands</h1>
         <p>Put the architecture into practice. Run a web container, inspect it, manage its lifecycle, then build your own image. Examples use PowerShell on Windows 11 and Docker Desktop with Linux containers.</p>
         
       <p class="slide-detail-link"><a href="docker-commands.html#topic-7" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="command-basics" style="--accent:#315fa8;--tint:#edf4ff">
+<section class="slide topic" id="command-basics" style="--accent-l:#315fa8" data-part="Topic 07 · Basic commands" data-title="Getting started">
         <p class="kicker">Section 1 · Getting started</p>
         <h2>Read and check a Docker command</h2>
 <p>Open PowerShell with Docker Desktop running in Linux container mode. Work through the lesson in order. The exercise uses <code>commands-web</code> and port <code>8081</code> so it can run alongside the Topic 5 demo.</p>
@@ -1003,8 +831,7 @@ docker run --help</pre></div>
 <div class="callout"><p><strong>Command structure.</strong> <code>docker run [OPTIONS] IMAGE [COMMAND]</code> places options before the image. <code>docker run</code> and <code>docker container run</code> are equivalent. <code>docker ps</code> is the short form of <code>docker container ls</code>.</p></div>
 <p class="source">Read <a href="https://www.datacamp.com/blog/docker-commands">DataCamp’s Docker commands guide</a> and the <a href="https://docs.docker.com/reference/cli/docker/">Docker CLI reference</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#command-basics" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="images-run" style="--accent:#087b70;--tint:#e8f8f3">
+<section class="slide topic" id="images-run" style="--accent-l:#087b70" data-title="Images and running containers">
         <p class="kicker">Section 2 · Images and running containers</p>
         <h2>Pull an image and run Nginx</h2>
 <div class="codebox"><div class="code-label">PowerShell · run once to create the container</div><pre>docker pull nginx:alpine
@@ -1021,8 +848,7 @@ docker ps</pre></div>
 <p><code>pull</code> downloads an image. <code>run</code> creates a new container and starts it, pulling a missing image under the default policy. If the name already exists, inspect it with <code>docker ps -a</code> and use <code>docker start commands-web</code> to start that stopped container.</p>
 <p class="source">See the <a href="https://docs.docker.com/reference/cli/docker/container/run/">docker run reference</a> and <a href="https://www.geeksforgeeks.org/devops/docker-instruction-commands/">GeeksforGeeks command examples</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#images-run" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="inspect-container" style="--accent:#805092;--tint:#f6edf9">
+<section class="slide topic" id="inspect-container" style="--accent-l:#805092" data-title="Inspect and enter">
         <p class="kicker">Section 3 · Inspect and enter</p>
         <h2>Find out what the container is doing</h2>
 <div class="codebox"><div class="code-label">PowerShell · while commands-web is running</div><pre>docker ps -a
@@ -1038,8 +864,7 @@ exit</pre></div>
 <p><code>exec</code> starts an additional command in an existing running container. <code>-i</code> keeps input open and <code>-t</code> allocates a terminal. This Alpine image includes <code>sh</code>. Exiting this extra shell leaves Nginx running.</p>
 <p class="source">See <a href="https://docs.docker.com/reference/cli/docker/container/exec/">Docker’s exec reference</a> and <a href="https://medium.com/@ravipatel.it/mastering-docker-top-50-important-commands-explained-with-examples-98bcf77e0169">Ravi Patel’s command examples</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#inspect-container" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="container-lifecycle" style="--accent:#b65825;--tint:#fff2e9">
+<section class="slide topic" id="container-lifecycle" style="--accent-l:#b65825" data-title="Container lifecycle">
         <p class="kicker">Section 4 · Container lifecycle</p>
         <h2>Stop, start, and restart</h2>
 <figure class="lifecycle" aria-label="Container lifecycle">
@@ -1057,8 +882,7 @@ docker restart commands-web</pre></div>
 <details><summary>Why does a second docker run report a name conflict?</summary><p>A stopped container still owns its name. Starting it reuses that container. Creating another container requires a different name or removal of the existing one.</p></details>
 <p class="source">See <a href="https://www.geeksforgeeks.org/devops/docker-instruction-commands/">GeeksforGeeks lifecycle commands</a> and <a href="https://docs.docker.com/reference/cli/docker/container/run/">Docker’s run and start behavior</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#container-lifecycle" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="build-share" style="--accent:#99541e;--tint:#fff2e6">
+<section class="slide topic" id="build-share" style="--accent-l:#99541e" data-title="Build and share">
         <p class="kicker">Section 5 · Build and share</p>
         <h2>Build an image of your own</h2>
 <p>Create a practice folder containing these two files. Open PowerShell in that folder.</p>
@@ -1078,8 +902,7 @@ docker logout</pre></div>
 </details>
 <p class="source">See <a href="https://www.coursera.org/collections/docker-cheat-sheet">Coursera’s build and registry cheat sheet</a> and <a href="https://docs.docker.com/reference/">Docker’s reference documentation</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#build-share" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="networks-volumes" style="--accent:#426c2a;--tint:#f0f8e9">
+<section class="slide topic" id="networks-volumes" style="--accent-l:#426c2a" data-title="Networks and volumes">
         <p class="kicker">Section 6 · Networks and volumes</p>
         <h2>Explore the other Docker objects</h2>
 <p>These commands create an empty practice network and volume. Attaching them to containers is a separate operation.</p>
@@ -1092,8 +915,7 @@ docker volume inspect commands-data</pre></div>
 <p>A network connects containers. A named volume stores data independently of a container’s writable layer. <code>inspect</code> shows the configuration of each object. On Docker Desktop, a volume’s mount path belongs to the Linux environment.</p>
 <p class="source">See <a href="https://www.datacamp.com/blog/docker-commands">DataCamp’s network and volume commands</a> and <a href="https://medium.com/@ravipatel.it/mastering-docker-top-50-important-commands-explained-with-examples-98bcf77e0169">Ravi Patel’s command collection</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#networks-volumes" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-
-<section class="topic" id="cleanup-reference" style="--accent:#ad3c61;--tint:#fff0f5">
+<section class="slide topic" id="cleanup-reference" style="--accent-l:#ad3c61" data-title="Cleanup and quick reference">
         <p class="kicker">Section 7 · Cleanup and quick reference</p>
         <h2>Clean up the practice resources</h2>
 <div class="codebox"><div class="code-label">PowerShell · remove the first exercise container</div><pre>docker stop commands-web
@@ -1122,22 +944,20 @@ docker system df</pre></div>
 <details><summary>Class check · a container is missing from docker ps. What next?</summary><p>Run <code>docker ps -a</code> to include stopped containers, then inspect its logs. Use <code>docker start</code> when you want to start the existing container again.</p></details>
 <p class="source">See <a href="https://docs.docker.com/reference/cli/docker/system/prune/">Docker’s exact prune behavior</a> and the <a href="https://www.coursera.org/collections/docker-cheat-sheet">Coursera quick reference</a>.</p>
       <p class="slide-detail-link"><a href="docker-commands.html#cleanup-reference" target="_blank" rel="noopener">Open the detailed lesson ↗</a></p></section>
-      <section class="topic" id="topic-8" style="--accent:#a34432;--tint:#fff0e9">
+<section class="slide topic" id="topic-8" style="--accent-l:#a34432" data-part="Topic 08 · Container is a process" data-title="Container is a process">
 <p class="eyebrow">Docker foundations · Topic 08</p><h2>Container is a process</h2>
 <p class="lead">A running Linux container starts with a main process in an isolated environment. That process can create child processes, and all of them use the Docker host’s Linux kernel.</p>
 <div class="grid three"><div class="mini"><h3>Image</h3><p>Filesystem layers and startup configuration.</p></div><div class="mini"><h3>Running container</h3><p>Processes using those files within configured isolation and resource controls.</p></div><div class="mini"><h3>Stopped container</h3><p>Docker keeps its metadata and writable layer for a later start.</p></div></div>
 <p class="source">Based on <a href="https://docs.docker.com/learn/content/what-is-a-container/">Docker’s container introduction</a> and <a href="https://labs.iximiuz.com/tutorials/containers-are-processes-d17b1df8">iximiuz Labs’ process tutorial</a>.</p>
       </section>
-
-      <section class="topic" id="container-inside" style="--accent:#156f82;--tint:#e7f7fb">
+<section class="slide topic" id="container-inside" style="--accent-l:#156f82" data-title="Inside a container">
 <p class="kicker">Topic 08 · Inside the container</p><h2>Processes, files, and a shared kernel</h2>
-<figure class="process-poster"><a href="assets/container-process-architecture.png" target="_blank" rel="noopener"><img src="assets/container-process-architecture.png" width="1536" height="1024" alt="Docker launches a main process through containerd and its runtime. The main process may create children. Processes use application files and filesystem layers, have namespace views and cgroup controls, and call the shared Linux kernel."></a>
-<figcaption><a href="assets/container-process-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a> · <a href="assets/container-process-architecture.png" download>Download diagram PNG</a></figcaption></figure>
+<figure class="process-poster"><a href="../assets/container-process-architecture.png" target="_blank" rel="noopener"><img src="../assets/container-process-architecture.png" width="1536" height="1024" alt="Docker launches a main process through containerd and its runtime. The main process may create children. Processes use application files and filesystem layers, have namespace views and cgroup controls, and call the shared Linux kernel."></a>
+<figcaption><a href="../assets/container-process-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a> · <a href="../assets/container-process-architecture.png" download>Download diagram PNG</a></figcaption></figure>
 <p>Namespaces and cgroups are implemented by the kernel. The boundary in this illustration groups the settings applied to the processes. The runtime configures the environment, and the shim supervises the container process after launch.</p>
 <p class="source">Architecture concepts from <a href="https://www.ibm.com/think/topics/containers">IBM’s container overview</a>.</p>
       </section>
-
-      <section class="topic" id="container-process-tree" style="--accent:#75419a;--tint:#f5edff">
+<section class="slide topic" id="container-process-tree" style="--accent-l:#75419a" data-title="Main process and children">
 <p class="kicker">Topic 08 · Process tree</p><h2>One container can contain several processes</h2>
 <p>Nginx uses a master process and workers. In the usual private PID namespace, the container’s initial process has PID 1. The Docker host also assigns that process a PID in its own namespace.</p>
 <figure class="process-tree">
@@ -1149,8 +969,7 @@ docker system df</pre></div>
 <p><code>docker exec</code> adds a process to a running container’s environment. With <code>--init</code>, a small init process becomes PID 1 and launches the application beneath it.</p>
 <p class="source">See <a href="https://docs.docker.com/engine/containers/multi-service_container/">Docker’s process-management guide</a> and <a href="https://labs.iximiuz.com/tutorials/containers-are-processes-d17b1df8">iximiuz Labs’ host-process investigation</a>.</p>
       </section>
-
-      <section class="topic" id="container-pid-views" style="--accent:#245caa;--tint:#edf4ff">
+<section class="slide topic" id="container-pid-views" style="--accent-l:#245caa" data-title="Host PID and container PID">
 <p class="kicker">Topic 08 · Host PID and container PID</p><h2>Same process, two PID views</h2>
 <p>A PID is a process identifier. Linux assigns process IDs within PID namespaces, so a process can have a different number when viewed from the Docker host and from inside its container.</p>
 <div class="grid">
@@ -1169,8 +988,7 @@ docker exec process-demo ps</pre></div>
 <p>Run these after creating <code>process-demo</code> in the <a href="#container-process-lab">student exercise</a>. On Windows Docker Desktop, “host PID” refers to its Linux environment. This example uses Docker’s default private PID namespace.</p>
 <p class="source">See the <a href="https://labs.iximiuz.com/tutorials/containers-are-processes-d17b1df8">iximiuz Labs process inspection exercise</a>.</p>
       </section>
-
-      <section class="topic" id="container-isolation-controls" style="--accent:#3f7734;--tint:#eff8e8">
+<section class="slide topic" id="container-isolation-controls" style="--accent-l:#3f7734" data-title="Isolation and resources">
 <p class="kicker">Topic 08 · Kernel mechanisms</p><h2>What makes the process a container?</h2>
 <div class="table-scroll"><table><thead><tr><th>Mechanism</th><th>What it supplies</th></tr></thead><tbody>
 <tr><td>Namespaces</td><td>Separate views of resources such as process IDs, network interfaces, mount points, and hostnames.</td></tr>
@@ -1181,8 +999,7 @@ docker exec process-demo ps</pre></div>
 <p>The kernel schedules these processes alongside other workloads. A container shares the host kernel while using its own userspace files and libraries. On Windows 11 with Docker Desktop’s Linux container mode, that host kernel runs inside the managed Linux environment.</p>
 <p class="source">See <a href="https://www.ibm.com/think/topics/containers">IBM’s explanation of OS virtualization</a> and <a href="https://docs.docker.com/learn/content/what-is-a-container/">Docker’s kernel and filesystem explanation</a>.</p>
       </section>
-
-      <section class="topic" id="container-process-lab" style="--accent:#a76a19;--tint:#fff6e6">
+<section class="slide topic" id="container-process-lab" style="--accent-l:#a76a19" data-title="Observe the processes">
 <p class="kicker">Topic 08 · Student exercise</p><h2>Inspect the same workload from two views</h2>
 <p>With Docker Desktop running, open PowerShell and create a fresh demo container. This exercise uses the name <code>process-demo</code>.</p>
 <div class="codebox"><div class="code-label">PowerShell · Docker host view</div><pre>docker run -d --name process-demo nginx:alpine
@@ -1193,8 +1010,7 @@ docker inspect --format '{{.State.Pid}}' process-demo</pre></div>
 <div class="callout"><p><strong>On a native Linux Docker host</strong>, you can also examine that host PID with <code>ps</code> and <code>/proc</code>. With Docker Desktop on Windows, the returned PID belongs to its Linux environment. Run the host-level portion of the linked lab on its Linux playground.</p></div>
 <p class="source">Exercise adapted from <a href="https://labs.iximiuz.com/tutorials/containers-are-processes-d17b1df8">Containers are processes — iximiuz Labs</a>.</p>
       </section>
-
-      <section class="topic" id="container-process-exit" style="--accent:#b33e64;--tint:#fff0f5">
+<section class="slide topic" id="container-process-exit" style="--accent-l:#b33e64" data-title="Process exit and cleanup">
 <p class="kicker">Topic 08 · Lifecycle</p><h2>The main process controls the running state</h2>
 <p>When the main process exits, the container stops. A configured restart policy may start it again. The PID 1 process also needs to handle signals and reap exited children, either directly or through an init process.</p>
 <div class="codebox"><div class="code-label">PowerShell · stop and inspect the demo</div><pre>docker stop process-demo
@@ -1205,15 +1021,14 @@ docker rm process-demo</pre></div>
 <details><summary>Check your understanding · does closing an exec shell stop Nginx?</summary><p>Exiting a shell opened with <code>docker exec -it process-demo sh</code> ends that extra process. Nginx continues while its main process is running. By contrast, if a shell is the container’s main process, exiting it ends that container’s run.</p></details>
 <p class="source">See Docker’s <a href="https://docs.docker.com/reference/cli/docker/container/stop/">stop behavior</a> and <a href="https://docs.docker.com/engine/containers/multi-service_container/">main-process responsibilities</a>.</p>
       </section>
-      <section class="topic" id="topic-9" style="--accent:#1f5897;--tint:#edf4ff">
+<section class="slide topic" id="topic-9" style="--accent-l:#1f5897" data-part="Topic 09 · Containers and OS" data-title="Does a container have an OS?">
 <p class="eyebrow">Docker foundations · Topic 09</p><h2>Does a container have an OS?</h2>
 <p class="lead">A Linux container can include a distribution’s userspace files—libraries, utilities, and configuration. Its processes use the Linux kernel provided by the Docker host.</p>
 <div class="grid"><div class="mini"><h3>Userspace</h3><p>The application, language runtime, libraries, shell, and other files included in the image.</p></div><div class="mini"><h3>Kernel</h3><p>The running core that schedules processes, manages memory, handles system calls, and controls access to hardware.</p></div></div>
 <p>“Ubuntu container” describes an environment built from Ubuntu files. A traditional Ubuntu virtual machine boots a guest kernel as part of its own operating system.</p>
 <p class="source">Discussion prompt from <a href="https://www.reddit.com/r/devops/comments/1gbi3kt/how_come_containers_dont_have_an_os/">r/devops</a>. Further reading includes the accessible introduction to <a href="https://medium.com/@PlanB./do-containers-have-an-operating-system-a-deep-dive-into-container-architecture-f7eba4642767">Mr.PlanB’s member-only article</a>.</p>
       </section>
-
-      <section class="topic" id="container-os-files" style="--accent:#997019;--tint:#fff7e5">
+<section class="slide topic" id="container-os-files" style="--accent-l:#997019" data-title="What is in the image?">
 <p class="kicker">Topic 09 · Image contents</p><h2>Why do images have distribution names?</h2>
 <div class="table-scroll"><table><thead><tr><th>Image starting point</th><th>What it provides</th><th>What you add</th></tr></thead><tbody>
 <tr><td>Ubuntu or Debian</td><td>A distribution root filesystem with its selected tools and libraries.</td><td>Your application and required packages.</td></tr>
@@ -1224,16 +1039,14 @@ docker rm process-demo</pre></div>
 <div class="callout"><p>Installing packages updates the container’s userspace files. Updating the running kernel is a host operation. Application binaries must also be compatible with the kernel interfaces and CPU architecture they run on.</p></div>
 <p class="source">See <a href="https://docs.docker.com/build/building/base-images/">Docker’s base image and scratch documentation</a>.</p>
       </section>
-
-      <section class="topic" id="container-os-diagram" style="--accent:#087e78;--tint:#e7f7f3">
+<section class="slide topic" id="container-os-diagram" style="--accent-l:#087e78" data-title="Userspace and kernel diagram">
 <p class="kicker">Topic 09 · Architecture image</p><h2>Two distributions, one host kernel</h2>
-<figure class="process-poster"><a href="assets/container-os-userspace-kernel.png" target="_blank" rel="noopener"><img src="assets/container-os-userspace-kernel.png" width="1536" height="1024" alt="Ubuntu and Alpine containers each contain an application and distribution files. Both applications communicate through system calls with one shared Linux kernel on the Docker host."></a>
-<figcaption><a href="assets/container-os-userspace-kernel.png" target="_blank" rel="noopener">Open full-size image ↗</a> · <a href="assets/container-os-userspace-kernel.png" download>Download diagram PNG</a></figcaption></figure>
+<figure class="process-poster"><a href="../assets/container-os-userspace-kernel.png" target="_blank" rel="noopener"><img src="../assets/container-os-userspace-kernel.png" width="1536" height="1024" alt="Ubuntu and Alpine containers each contain an application and distribution files. Both applications communicate through system calls with one shared Linux kernel on the Docker host."></a>
+<figcaption><a href="../assets/container-os-userspace-kernel.png" target="_blank" rel="noopener">Open full-size image ↗</a> · <a href="../assets/container-os-userspace-kernel.png" download>Download diagram PNG</a></figcaption></figure>
 <p>In the standard Linux container setup shown here, both applications call the same running kernel. Docker Desktop supplies a Linux host environment for Linux containers on Windows.</p>
 <p class="source">See <a href="https://blog.risingstack.com/operating-system-containers-vs-application-containers/">RisingStack’s shared-kernel explanation</a> and <a href="https://docs.docker.com/learn/content/what-is-a-container/">Docker’s explanation of containers on Windows and macOS</a>.</p>
       </section>
-
-      <section class="topic" id="container-os-lab" style="--accent:#804496;--tint:#f6edfb">
+<section class="slide topic" id="container-os-lab" style="--accent-l:#804496" data-title="Compare distribution and kernel">
 <p class="kicker">Topic 09 · Student exercise</p><h2>Ask two different questions</h2>
 <p>With Docker Desktop running in Linux container mode, run these commands in PowerShell. Each command creates a temporary container and removes it when the command finishes.</p>
 <div class="codebox"><div class="code-label">PowerShell · Ubuntu files and kernel release</div><pre>docker run --rm ubuntu:24.04 sh -c "cat /etc/os-release; uname -r"</pre></div>
@@ -1243,8 +1056,7 @@ docker rm process-demo</pre></div>
 <p>Compare the actual strings from your machine. On Windows, this is Docker Desktop’s Linux kernel version. The downloaded images remain cached after these temporary containers exit.</p>
 <p class="source">See the <a href="https://man7.org/linux/man-pages/man1/uname.1.html">uname manual</a> and the <a href="https://www.reddit.com/r/devops/comments/1gbi3kt/how_come_containers_dont_have_an_os/">distribution-versus-kernel discussion</a>.</p>
       </section>
-
-      <section class="topic" id="container-os-terms" style="--accent:#aa5624;--tint:#fff1e7">
+<section class="slide topic" id="container-os-terms" style="--accent-l:#aa5624" data-title="Three related terms">
 <p class="kicker">Topic 09 · Terminology</p><h2>Application container, OS container, container OS</h2>
 <div class="grid three">
 <div class="mini"><h3>Application container</h3><p>Packages a service and its dependencies. A Docker Nginx container can run a master process and workers while serving one application role.</p></div>
@@ -1259,8 +1071,7 @@ docker rm process-demo</pre></div>
 </figure>
 <p class="source">Terminology from <a href="https://blog.risingstack.com/operating-system-containers-vs-application-containers/">RisingStack</a> and <a href="https://dev.to/aws-builders/introduction-to-container-operating-systems-49o8">Eyal Estrin’s DEV article</a>. Host OS example confirmed by <a href="https://aws.amazon.com/bottlerocket/">AWS Bottlerocket</a>.</p>
       </section>
-
-      <section class="topic" id="container-os-responsibilities" style="--accent:#4a762c;--tint:#f0f8e8">
+<section class="slide topic" id="container-os-responsibilities" style="--accent-l:#4a762c" data-title="Who manages the processes?">
 <p class="kicker">Topic 09 · Connect to Topic 8</p><h2>Who does the operating-system work?</h2>
 <div class="table-scroll"><table><thead><tr><th>Responsibility</th><th>Handled by</th></tr></thead><tbody>
 <tr><td>CPU scheduling, memory management, system calls</td><td>The shared host kernel.</td></tr>
@@ -1272,7 +1083,7 @@ docker rm process-demo</pre></div>
 <details><summary>Check · does an Ubuntu image on Windows boot an Ubuntu kernel?</summary><p>Docker Desktop provides the Linux environment and kernel. The Ubuntu image supplies the userspace files used by the container’s processes.</p></details>
 <p class="source">Connect this with <a href="#container-process-tree">Topic 8’s process tree</a> and <a href="https://docs.docker.com/engine/containers/multi-service_container/">Docker’s main-process responsibilities</a>.</p>
       </section>
-      <section class="topic storage-topic" id="topic-10" style="--accent:#b45309;--tint:#fff4e5">
+<section class="slide topic storage-topic" id="topic-10" style="--accent-l:#b45309" data-part="Topic 10 · Docker storage" data-title="Docker storage · lesson index">
 <p class="kicker">Topic 10 · Docker storage</p><h2>Keep the data. Replace the container.</h2>
 <p class="lead">Images provide the starting files. Storage choices decide where new data goes and how long it lasts.</p>
 <p>Explore five mount categories, then demonstrate persistence and read-only image mounts. Commands use <strong>PowerShell on Windows 11 with Docker Desktop in Linux container mode</strong>.</p>
@@ -1298,8 +1109,7 @@ docker rm process-demo</pre></div>
 </nav>
 <p class="source">Built around the <a href="https://docs.docker.com/engine/storage/">official Docker storage guide</a>. All six core references and earlier readings are linked in the <a href="#storage-review">review and sources</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-types" style="--accent:#6d28d9;--tint:#f5f3ff">
+<section class="slide topic storage-topic" id="storage-types" style="--accent-l:#6d28d9" data-title="Five mount types at a glance">
 <p class="kicker">Topic 10 · 01 · Mount types</p><h2>How many storage types?</h2>
 <p>Docker’s storage overview lists <strong>five mount categories</strong>. Three are common choices for application data. The other two serve specialized purposes.</p>
 <div class="table-scroll"><table><caption>Mounts available beyond the container’s own writable layer</caption><thead><tr><th>Mount</th><th>Source</th><th>Typical use</th></tr></thead><tbody>
@@ -1313,8 +1123,7 @@ docker rm process-demo</pre></div>
 <div class="callout"><p>The default <strong>writable container layer</strong> is separate from these five mount categories. Its data belongs to that container.</p></div>
 <p class="source">Source: <a href="https://docs.docker.com/engine/storage/">Docker storage overview and mount options</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-layers" style="--accent:#2563eb;--tint:#eff6ff">
+<section class="slide topic storage-topic" id="storage-layers" style="--accent-l:#2563eb" data-title="Image and writable layers">
 <p class="kicker">Topic 10 · 02 · Layers</p><h2>One image, separate changes</h2>
 <p>An image supplies read-only filesystem layers. Each container adds its own writable layer. The app sees a combined filesystem, plus any mounted directories.</p>
 <figure class="storage-layers" aria-labelledby="storage-layers-caption">
@@ -1328,8 +1137,7 @@ docker rm process-demo</pre></div>
 <div class="callout"><p><strong>Copy-on-write example:</strong> with OverlayFS, changing a file from an image first copies it into the container’s writable layer. The original stays unchanged. Newly created files go straight into the writable layer unless their path is mounted elsewhere.</p></div>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/drivers/">Docker’s layers and copy-on-write explanation</a> and <a href="https://dev.to/meghasharmaaaa/docker-storage-drivers-4a75">the supplied storage-driver article</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-lifecycle" style="--accent:#9f1239;--tint:#fff1f2">
+<section class="slide topic storage-topic" id="storage-lifecycle" style="--accent-l:#9f1239" data-title="Stop, restart, and remove">
 <p class="kicker">Topic 10 · 03 · Lifecycle</p><h2>Stopped is different from removed</h2>
 <p>For these Linux container examples, <code>docker stop</code> ends the process but keeps the container. <code>docker start</code> starts that same container. <code>docker rm</code> deletes the container and its writable layer.</p>
 <div class="table-scroll"><table><caption>What remains after each action?</caption><thead><tr><th>Data location</th><th>Stop / start</th><th>Remove container</th></tr></thead><tbody>
@@ -1347,8 +1155,7 @@ docker exec storage-layer-demo cat /message.txt</pre></div>
 <p><strong>Expected:</strong> <code>kept-after-stop</code>. Keep this demo container for the inspection lesson. With <code>--rm</code>, Docker automatically removes a container after exit, so its writable-layer changes also disappear.</p>
 <p class="source">See <a href="https://docs.docker.com/reference/cli/docker/container/run/">Docker run and restart behavior</a>, <a href="https://docs.docker.com/engine/storage/volumes/">volume lifecycle</a>, and <a href="https://docs.docker.com/engine/storage/tmpfs/">tmpfs lifetime</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-mounts" style="--accent:#0f766e;--tint:#ecfdf5">
+<section class="slide topic storage-topic" id="storage-mounts" style="--accent-l:#0f766e" data-title="Where do files live?">
 <p class="kicker">Topic 10 · 04 · Storage map</p><h2>Follow files to their storage</h2>
 <p>A mount connects a container path to another storage location. Your app still opens ordinary files. The path it accesses determines the backing storage.</p>
 <figure class="storage-map" aria-labelledby="storage-map-caption">
@@ -1363,8 +1170,7 @@ docker exec storage-layer-demo cat /message.txt</pre></div>
 <p><strong>Choose by purpose:</strong> a named volume for database data, a bind mount for files edited on your laptop, tmpfs for disposable working data, and an image mount for packaged read-only assets. All persistent storage still needs backups.</p>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/">Docker mount options</a> and the supplied <a href="https://networkdirection.net/articles/containers/docker-storage/">Network Direction storage guide</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-volumes" style="--accent:#4d7c0f;--tint:#f7fee7">
+<section class="slide topic storage-topic" id="storage-volumes" style="--accent-l:#4d7c0f" data-title="Demo · keep data in a volume">
 <p class="kicker">Topic 10 · 05 · Named volume demo</p><h2>A new container reads the old data</h2>
 <p>Create a named volume, write a message, then let a second container read it. Both temporary containers are removed when their commands finish.</p>
 <div class="codebox"><div class="code-label">PowerShell · create and write</div><pre>docker volume create course-storage-data
@@ -1376,8 +1182,7 @@ docker volume inspect course-storage-data</pre></div>
 <details><summary>Named and anonymous volumes</summary><p>A named volume has a reusable name such as <code>course-storage-data</code>. An anonymous volume gets a generated identifier. A container started with <code>--rm</code> also removes its associated anonymous volumes on exit, while named volumes remain. Use explicit names for this course’s persistent data.</p></details>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/volumes/">Docker volumes</a>, <a href="https://docs.docker.com/reference/cli/docker/container/run/#clean-up---rm">automatic cleanup</a>, and <a href="https://iamachs.com/blog/docker/part-5-understanding-docker-storage-and-volumes">the supplied persistence walkthrough</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-volume-behavior" style="--accent:#3f6212;--tint:#f0fdf4">
+<section class="slide topic storage-topic" id="storage-volume-behavior" style="--accent-l:#3f6212" data-title="Volumes · existing files and sharing">
 <p class="kicker">Topic 10 · 06 · Volume behavior</p><h2>What happens to existing files?</h2>
 <figure class="storage-seeding" aria-labelledby="storage-seeding-caption">
 <div><strong>Image directory</strong><span>/data/defaults.json</span></div><span aria-hidden="true">→</span><div><strong>New empty volume</strong><span>Initial files copied by default</span></div><span aria-hidden="true">→</span><div><strong>Container view</strong><span>/data now shows the volume</span></div>
@@ -1392,8 +1197,7 @@ docker volume inspect course-storage-data</pre></div>
 <details><summary>Advanced option · mount one subdirectory</summary><p><code>volume-subpath</code> selects an existing directory inside the volume. Create that directory before attaching it. A <code>local</code> volume name identifies data on one Docker host; it does not automatically provide shared storage across hosts.</p></details>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/volumes/">volume population, sharing, and mount options</a> and <a href="https://docs.docker.com/engine/storage/bind-mounts/#bind-mounting-over-existing-data">bind-mount behavior</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-bind-mounts" style="--accent:#7e22ce;--tint:#faf5ff">
+<section class="slide topic storage-topic" id="storage-bind-mounts" style="--accent-l:#7e22ce" data-title="Demo · share a laptop folder">
 <p class="kicker">Topic 10 · 07 · Bind mount demo</p><h2>Edit on Windows. Read in Linux.</h2>
 <p>Run this in a writable practice folder. PowerShell creates a host directory and resolves its absolute path. Docker Desktop shares it with the Linux container.</p>
 <div class="codebox"><div class="code-label">PowerShell · prepare a local folder</div><pre>New-Item -ItemType Directory -Path .\docker-storage-demo -Force | Out-Null
@@ -1404,8 +1208,7 @@ Set-Content -LiteralPath "$storageDemoPath\message.txt" -Value "hello-from-Windo
 <div class="callout"><p><strong>Path matters.</strong> With <code>--mount type=bind</code>, create the source folder first; missing sources fail by default. A bind mount hides any image files already at its destination. For a remote Docker daemon, the source path must exist on that remote host.</p></div>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/bind-mounts/">Docker bind mounts</a> and <a href="https://networkdirection.net/articles/containers/docker-storage/">the supplied volumes-versus-bind-mounts guide</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-bind-options" style="--accent:#a21caf;--tint:#fdf4ff">
+<section class="slide topic storage-topic" id="storage-bind-options" style="--accent-l:#a21caf" data-title="Bind mounts · syntax and access">
 <p class="kicker">Topic 10 · 08 · Bind-mount options</p><h2>Read the mount specification</h2>
 <p>After the previous lab creates <code>$storageDemoPath</code>, these commands read the same file using two supported forms.</p>
 <div class="codebox"><div class="code-label">PowerShell · explicit mount fields</div><pre>docker run --rm --mount "type=bind,src=$storageDemoPath,dst=/workspace,readonly" alpine:3.22 cat /workspace/message.txt</pre></div>
@@ -1418,8 +1221,7 @@ Set-Content -LiteralPath "$storageDemoPath\message.txt" -Value "hello-from-Windo
 <div class="callout"><p><strong>Missing source:</strong> <code>--mount</code> fails by default. <code>-v</code> creates a directory when permitted, even if you intended a file. Current Docker also supports explicit <code>bind-create-src</code> with <code>--mount</code>. Pre-creating the path makes the demo’s intent clear.</p></div>
 <p class="source">Source: <a href="https://docs.docker.com/engine/storage/bind-mounts/">Docker bind-mount syntax and constraints</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-tmpfs" style="--accent:#0369a1;--tint:#f0f9ff">
+<section class="slide topic storage-topic" id="storage-tmpfs" style="--accent-l:#0369a1" data-title="Demo · temporary memory storage">
 <p class="kicker">Topic 10 · 09 · tmpfs</p><h2>Keep temporary work temporary</h2>
 <p>A <strong>tmpfs</strong> mount uses Linux host memory for working files. Its contents disappear when the container stops. On Docker Desktop in Linux mode, this is memory in the Linux environment.</p>
 <div class="codebox"><div class="code-label">PowerShell · create a 16 MiB temporary mount</div><pre>docker run -d --name storage-tmpfs-demo --mount type=tmpfs,dst=/scratch,tmpfs-size=16777216 alpine:3.22 sleep 86400
@@ -1432,8 +1234,7 @@ docker exec storage-tmpfs-demo ls -A /scratch</pre></div>
 <div class="grid"><div class="mini"><h3>Good use</h3><p>Re-creatable intermediate files, temporary calculations, and disposable cache entries.</p></div><div class="mini"><h3>Limits</h3><p>Memory usage counts toward container memory limits. Linux can swap tmpfs pages to disk. This is not a guarantee that secrets never reach disk.</p></div></div>
 <p class="source">Behavior and options: <a href="https://docs.docker.com/engine/storage/tmpfs/">Docker tmpfs documentation</a>. The supplied <a href="https://www.geeksforgeeks.org/cloud-computing/data-storage-in-docker/">storage overview</a> also introduces this mount type.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-image-mounts" style="--accent:#075985;--tint:#e0f2fe">
+<section class="slide topic storage-topic" id="storage-image-mounts" style="--accent-l:#075985" data-title="Image mounts · read-only content">
 <p class="kicker">Topic 10 · 10 · Image mounts</p><h2>Use files from a second image</h2>
 <p>An image mount exposes files from another image. It is read-only, useful for packaged assets or compatible tools.</p>
 <figure class="storage-image-map" aria-labelledby="storage-image-caption">
@@ -1446,8 +1247,7 @@ docker exec storage-tmpfs-demo ls -A /scratch</pre></div>
 <p>Mounted binaries still need compatible libraries. Our lab reads data files.</p>
 <p class="source">Source: <a href="https://docs.docker.com/engine/storage/image-mounts/">Docker image-mount documentation</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-image-demo" style="--accent:#0e6877;--tint:#ecfeff">
+<section class="slide topic storage-topic" id="storage-image-demo" style="--accent-l:#0e6877" data-title="Demo · mount an Ubuntu image">
 <p class="kicker">Topic 10 · 11 · Image-mount demo</p><h2>Inspect a read-only image mount</h2>
 <p>Use the <a href="#storage-containerd">image-store check</a> before this optional lab.</p>
 <div class="codebox"><div class="code-label">PowerShell · pull, mount, and read</div><pre>docker pull ubuntu:24.04
@@ -1459,8 +1259,7 @@ docker inspect storage-image-demo --format '{{json .Mounts}}'</pre></div>
 <p><strong>Expected failure:</strong> a read-only-filesystem error. Keep the container for the inspection lesson; remove it during cleanup.</p>
 <p class="source">Example adapted from <a href="https://docs.docker.com/engine/storage/image-mounts/#use-an-image-mount-in-a-container">Docker’s image-mount example</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-backends" style="--accent:#b54725;--tint:#fff1e8">
+<section class="slide topic storage-topic" id="storage-backends" style="--accent-l:#b54725" data-title="Storage drivers and volume drivers">
 <p class="kicker">Topic 10 · 12 · Storage backends</p><h2>What does a storage driver manage?</h2>
 <div class="grid"><div class="mini"><h3>Image and container layers</h3><p>Classic storage drivers manage image layers and each container’s writable layer. The containerd image store uses snapshotters for this job.</p></div><div class="mini"><h3>Mounted application data</h3><p>Volume drivers provide storage outside that layer stack. For example, <code>local</code> manages the named volume used in our lab.</p></div></div>
 <div class="table-scroll"><table><caption>Classic drivers you may encounter</caption><thead><tr><th>Name</th><th>Context</th></tr></thead><tbody>
@@ -1475,8 +1274,7 @@ docker system df -v</pre></div>
 <p>Copy-on-write can add overhead to layer writes. Prefer volumes for persistent, write-heavy data. The writable-layer size from <code>docker ps --size</code> excludes volume data; shared image layers must not be counted once per container when estimating total usage.</p>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/drivers/">storage drivers and layer sizes</a>, <a href="https://docs.docker.com/engine/storage/drivers/select-storage-driver/">driver selection</a>, and <a href="#storage-containerd">the current image store</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-containerd" style="--accent:#6b4f9e;--tint:#f5f0ff">
+<section class="slide topic storage-topic" id="storage-containerd" style="--accent-l:#6b4f9e" data-title="containerd image store · check your setup">
 <p class="kicker">Topic 10 · 13 · containerd image store</p><h2>Check which image store you use</h2>
 <p>Fresh Docker Engine 29.0+ installations default to containerd’s image store. Upgraded systems can retain classic drivers. Current Docker Desktop also defaults to containerd.</p>
 <div class="codebox"><div class="code-label">PowerShell · inspect the server and image store</div><pre>docker version
@@ -1487,8 +1285,7 @@ docker info --format '{{.DriverStatus}}'</pre></div>
 <details><summary>Standalone Engine · configuration reference</summary><p>The official Engine guide documents <code>features.containerd-snapshotter</code> in the daemon configuration. Plan the switch and preserve needed images first. Docker Desktop’s setting is the relevant control for these Windows 11 lessons.</p></details>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/containerd/">containerd image store in Engine</a> and <a href="https://docs.docker.com/desktop/features/containerd/">the Docker Desktop setting</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-windows" style="--accent:#4338ca;--tint:#eef2ff">
+<section class="slide topic storage-topic" id="storage-windows" style="--accent-l:#4338ca" data-title="Windows 11 and native Windows containers">
 <p class="kicker">Topic 10 · 14 · Know your Docker host</p><h2>Windows laptop, Linux storage</h2>
 <div class="codebox"><div class="code-label">PowerShell · check the container operating-system mode</div><pre>docker info --format '{{.OSType}}'</pre></div>
 <p>The classroom labs expect <code>linux</code>. Your terminal is PowerShell, while Alpine, its paths, and its mounts run in Docker Desktop’s Linux environment.</p>
@@ -1497,8 +1294,7 @@ docker info --format '{{.DriverStatus}}'</pre></div>
 <p>A Linux volume’s inspected mount path belongs to Docker Desktop’s Linux environment. Use Docker’s volume tools or a helper container to access it. Internal Desktop disk paths vary with installation and version.</p>
 <p class="source">See <a href="https://docs.docker.com/desktop/features/wsl/">Docker Desktop’s WSL 2 backend</a>, Microsoft’s <a href="https://learn.microsoft.com/en-us/virtualization/windowscontainers/manage-containers/container-storage">Windows container storage</a> and <a href="https://learn.microsoft.com/en-us/virtualization/windowscontainers/manage-containers/persistent-storage">persistent storage</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-backup" style="--accent:#0e7490;--tint:#ecfeff">
+<section class="slide topic storage-topic" id="storage-backup" style="--accent-l:#0e7490" data-title="Demo · back up and restore">
 <p class="kicker">Topic 10 · 15 · Backup and restore</p><h2>Persistence is only the first step</h2>
 <p>This lab copies the text-file volume to an archive, then restores into a <strong>new, empty volume</strong>. Use a fresh backup folder and restore-volume name when repeating it.</p>
 <div class="codebox"><div class="code-label">PowerShell · archive the demo data</div><pre>New-Item -ItemType Directory -Path .\docker-storage-backup -Force | Out-Null
@@ -1511,8 +1307,7 @@ docker run --rm --mount type=volume,src=course-storage-restored,dst=/data,readon
 <div class="callout"><p>For a real database, use its supported backup method or stop/quiesce writes before copying files. Store backups outside the Docker host and verify restoration. A second local volume alone cannot protect against host failure.</p></div>
 <p class="source">Adapted for this PowerShell lab from <a href="https://docs.docker.com/engine/storage/volumes/#back-up-restore-or-migrate-data-volumes">Docker’s backup and restore procedure</a>. The supplied <a href="https://medium.com/@vinoji2005/day-28-exploring-docker-storage-eddefeefb23d">Medium reading</a> introduces backup and migration.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-troubleshooting" style="--accent:#a16207;--tint:#fefce8">
+<section class="slide topic storage-topic" id="storage-troubleshooting" style="--accent-l:#a16207" data-title="Inspect and troubleshoot">
 <p class="kicker">Topic 10 · 16 · Troubleshooting</p><h2>Check the destination first</h2>
 <div class="codebox"><div class="code-label">PowerShell · inspect the lab resources</div><pre>docker inspect storage-layer-demo --format '{{json .Mounts}}'
 docker diff storage-layer-demo
@@ -1531,8 +1326,7 @@ docker system df -v</pre></div>
 <p>If you completed the image-mount lab, inspect <code>storage-image-demo</code> to compare its <code>Mounts</code> with the unmounted layer demo.</p>
 <p class="source">See <a href="https://docs.docker.com/engine/storage/image-mounts/">image-mount constraints</a>, <a href="https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data">mounting over existing data</a>, <a href="https://docs.docker.com/reference/cli/docker/container/diff/">docker diff</a>, and <a href="https://docs.docker.com/reference/cli/docker/system/df/">disk usage</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-cleanup" style="--accent:#be185d;--tint:#fdf2f8">
+<section class="slide topic storage-topic" id="storage-cleanup" style="--accent-l:#be185d" data-title="Clean up the practice resources">
 <p class="kicker">Topic 10 · 17 · Cleanup</p><h2>Delete only the data you mean to delete</h2>
 <p>Run each group only if you completed its lab. The volume-removal command below <strong>permanently deletes the two practice volumes and their files</strong>. Keep or back up anything you need first.</p>
 <div class="codebox"><div class="code-label">PowerShell · remove the writable-layer demo</div><pre>docker stop storage-layer-demo
@@ -1546,8 +1340,7 @@ docker rm storage-image-demo</pre></div>
 <details><summary>Why avoid a broad prune during the lesson?</summary><p>Current <code>docker volume prune</code> removes unused anonymous local volumes. Adding <code>--all</code> includes unused named volumes. “Unused” means no container references the volume; it does not mean the data is unimportant. Targeted removal keeps this exercise’s cleanup easy to review.</p></details>
 <p class="source">See <a href="https://docs.docker.com/reference/cli/docker/volume/rm/">remove a volume</a> and <a href="https://docs.docker.com/reference/cli/docker/volume/prune/">current volume-prune scope</a>.</p>
       </section>
-
-      <section class="topic storage-topic" id="storage-review" style="--accent:#475569;--tint:#f1f5f9">
+<section class="slide topic storage-topic" id="storage-review" style="--accent-l:#475569" data-title="Review and source readings">
 <p class="kicker">Topic 10 · 18 · Review</p><h2>Choose where the data should live</h2>
 <details><summary>A database container will be replaced. Where should its data go?</summary><p>Mount a named volume at the database’s real data directory. Attach the same volume to the replacement, follow the database’s upgrade rules, and maintain backups.</p></details>
 <details><summary>You want to edit source files on your laptop. Which mount fits?</summary><p>A bind mount exposes your chosen host folder. Use read-only access when the container only needs to read the files.</p></details>
@@ -1572,11 +1365,42 @@ docker rm storage-image-demo</pre></div>
 <li><a href="https://www.geeksforgeeks.org/cloud-computing/data-storage-in-docker/">GeeksforGeeks — Data storage in Docker</a> · a comparison of mount types.</li>
 </ul><p>Use these as background readings. The linked Docker references govern the commands, lifecycle behavior, backend versions, and cleanup scope taught here.</p></details>
 <p class="source">Continue reviewing <a href="https://docs.docker.com/engine/storage/">Docker storage</a>, <a href="https://docs.docker.com/engine/storage/volumes/">volumes</a>, <a href="https://docs.docker.com/engine/storage/bind-mounts/">bind mounts</a>, and <a href="https://docs.docker.com/engine/storage/tmpfs/">tmpfs</a>.</p>
-      </section>
-    </main>
-  </div>
+      <p class="finish"><a href="docker-architecture.html">Continue to Docker architecture</a> · <a href="#course-topics">Back to topics list</a> · <a href="../index.html">All courses</a></p></section>
+</main>
 
+<nav id="hud" aria-label="Slide navigation">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="prev" aria-label="Previous slide">‹</button>
+  <span class="counter" id="counter">1 / 95</span>
+  <button type="button" id="next" aria-label="Next slide">›</button>
+  <a class="next-topic" href="docker-architecture.html">Next: Docker architecture →</a>
+</nav>
+<script>
+  // In-page links and incoming URLs use section ids (#what-is-container); the shared deck navigates by #N. Bridge the two.
+  (() => {
+    const slides = [...document.querySelectorAll('#deck .slide')];
+    const indexOf = (id) => { const el = document.getElementById(id); return el ? slides.findIndex(s => s === el || s.contains(el)) : -1; };
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h && !/^\d+$/.test(h)) { const i = indexOf(h); history.replaceState(null, '', i >= 0 ? '#' + (i + 1) : '#1'); }
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]'); if (!a || a.hash === '#deck') return;
+      const i = indexOf(decodeURIComponent(a.hash.slice(1)));
+      if (i >= 0) { e.preventDefault(); location.hash = '#' + (i + 1); }
+    }, true);
+  })();
+</script>
+<script src="../assets/course.js"></script>
+<script>
+  // Copy buttons on code examples.
+  document.querySelectorAll('.codebox').forEach(box => {
+    const label = box.querySelector('.code-label'); const pre = box.querySelector('pre'); if (!label || !pre) return;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy'; button.textContent = 'Copy'; label.append(button);
+    button.addEventListener('click', async () => {
+      try { if (!navigator.clipboard) throw Error(); await navigator.clipboard.writeText(pre.textContent); button.textContent = 'Copied'; }
+      catch { const range = document.createRange(); range.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); button.textContent = 'Selected · Ctrl+C'; }
+      setTimeout(() => { button.textContent = 'Copy'; }, 2500);
+    });
+  });
+</script>
 </body>
 </html>
-
-

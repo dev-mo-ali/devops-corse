@@ -1,48 +1,1625 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-course="docker">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#091424"><title>Docker Commands | Cheat Sheet</title>
-<style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark;--bg:#0a1423;--panel:#112238;--panel2:#162d46;--line:#29435b;--text:#f2f8ff;--muted:#9bb4c8;--aqua:#65dbec;--green:#9bedbb}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 78% 0,#164057,transparent 35rem),var(--bg);color:var(--text);line-height:1.5}a{color:var(--aqua)}button,input{font:inherit}button{cursor:pointer}.wrap{max-width:1390px;margin:auto;padding:0 28px}.top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:18px 0}.logo{font-weight:850;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}.logo b{display:inline-grid;place-items:center;background:var(--aqua);color:#06202b;border-radius:9px;width:32px;height:32px;margin-right:10px;font-size:1.2rem}.top button,.workflow button{border:1px solid var(--line);background:#ffffff0a;color:var(--text);padding:8px 12px;border-radius:9px}.top button:hover,.workflow button:hover{border-color:var(--aqua)}.hero{display:grid;grid-template-columns:1.5fr 1fr;align-items:end;gap:55px;padding:65px 0 45px}.eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.19em;color:var(--green);font-weight:850}.hero h1{font-size:clamp(2.7rem,5vw,5rem);line-height:1.04;letter-spacing:-.065em;margin:13px 0 18px}.hero h1 span{color:var(--aqua)}.hero p{color:var(--muted);font-size:1.08rem;margin:0;max-width:620px}.terminal{background:linear-gradient(130deg,#164659,#102035);border:1px solid #3b6d7b;border-radius:18px;padding:24px;box-shadow:0 20px 45px #030c1b88}.terminal small{color:var(--green);font-weight:700}.terminal pre{font:.87rem/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;margin:12px 0}.terminal p{font-size:.8rem}.searchbar{position:sticky;top:0;z-index:5;background:#0a1423ed;backdrop-filter:blur(16px);border-block:1px solid var(--line);padding:12px 0}.searchbar .wrap{display:flex;align-items:center;gap:15px}.searchbar input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:13px 16px;border-radius:11px;outline:0}.searchbar input:focus{border-color:var(--aqua);box-shadow:0 0 0 3px #65dbec25}.searchbar span{font-size:.8rem;color:var(--muted);white-space:nowrap}.layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:32px;padding-top:32px}.sidebar{position:sticky;top:86px;align-self:start}.sidebar h2{font-size:.7rem;text-transform:uppercase;letter-spacing:.17em;color:var(--muted)}.nav{display:flex;flex-direction:column;gap:3px}.nav button{text-align:left;border:0;background:transparent;color:var(--muted);border-radius:8px;padding:9px 11px}.nav button:hover,.nav button.active{color:var(--text);background:var(--panel2)}.nav button.active{box-shadow:inset 3px 0 var(--aqua)}.nav span{float:right;opacity:.65}.aside-note{border-top:1px solid var(--line);margin-top:25px;padding-top:17px;color:var(--muted);font-size:.8rem}.aside-note code{color:var(--green)}main{min-width:0;padding-bottom:60px}.workflow{background:linear-gradient(125deg,#133d4a,#11243d);border:1px solid #35717b;border-radius:17px;padding:23px;margin-bottom:36px}.workflow header{display:flex;justify-content:space-between;gap:10px;align-items:center}.workflow h2{margin:0;font-size:1.25rem}.workflow p{font-size:.83rem;color:#b9d2dd;margin:5px 0 13px}.workflow pre{white-space:pre-wrap;overflow:auto;font:.82rem/1.8 ui-monospace,Consolas,monospace;margin:0}.group{margin-bottom:40px;scroll-margin-top:95px}.group h2{font-size:1.5rem;letter-spacing:-.04em;margin:2px 0 0}.group .desc{font-size:.84rem;color:var(--muted);margin:0 0 17px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;display:flex;flex-direction:column}.card:hover{border-color:#508498}.head{display:flex;align-items:start;justify-content:space-between;gap:7px}.card h3{margin:0;font-size:.94rem}.badge{font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;font-weight:800;background:#1c493d;color:var(--green);padding:4px 6px;border-radius:6px;white-space:nowrap}.badge.removes{color:#ffb6b5;background:#563039}.badge.caution{color:#ffd18e;background:#51402e}.card p{color:var(--muted);font-size:.82rem;margin:9px 0 14px;flex:1}.code{display:flex;gap:8px;align-items:center;background:#091827;border:1px solid #29445b;border-radius:9px;padding:7px 7px 7px 11px;min-height:46px}.code code{font:.79rem/1.5 ui-monospace,Consolas,monospace;color:#baf2df;overflow-wrap:anywhere;flex:1;min-width:0}.copy{border:1px solid #3b5f70;background:#1a394d;color:#d4edf4;border-radius:7px;padding:5px 8px;font-size:.72rem;white-space:nowrap}.copy:hover{background:#266078}.note{margin-top:9px;color:#afcad7;font-size:.75rem}.doc{margin-top:9px;font-size:.75rem;align-self:start;text-decoration:none}.doc:hover{text-decoration:underline}.empty{padding:50px;border:1px dashed var(--line);text-align:center;color:var(--muted);border-radius:14px}.concepts{border-top:1px solid var(--line);padding-top:25px}.concepts h2{font-size:1.35rem}.concept-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.concept{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px}.concept h3{margin:0 0 6px;font-size:.95rem}.concept p{margin:0;font-size:.8rem;color:var(--muted)}.sources{border-top:1px solid var(--line);margin-top:40px;padding:25px 0;color:var(--muted);font-size:.83rem}.sources h2{color:var(--text);font-size:1rem}.sources ul{display:flex;flex-wrap:wrap;gap:8px 22px;padding-left:20px}.footer{color:var(--muted);font-size:.75rem;padding-bottom:24px}
-body.light{color-scheme:light;--bg:#f3f8fa;--panel:#fff;--panel2:#e6f2f5;--line:#d1e2e9;--text:#142d40;--muted:#526a79;--aqua:#087d94;--green:#08744b;background:radial-gradient(circle at 78% 0,#d6eff3,transparent 35rem),var(--bg)}body.light .searchbar{background:#f3f8faed}body.light .code{background:#edf5f7}body.light .code code{color:#085a51}body.light .copy{background:#e0f1f2;color:#19536a}body.light .badge{background:#dff2e9}body.light .badge.removes{background:#ffe3e3;color:#953337}body.light .badge.caution{background:#fff0d7;color:#835014}body.light .terminal,body.light .workflow{color:#fff}body.light .terminal p,body.light .workflow p{color:#c2d7df}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}.sidebar{position:static}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap}.nav span,.sidebar h2,.aside-note{display:none}}@media(max-width:700px){.wrap{padding:0 17px}.hero{display:block;padding:43px 0 30px}.terminal{display:none}.cards,.concept-grid{grid-template-columns:1fr}.searchbar span{display:none}.workflow{padding:17px}.top button{padding:6px}.hero p{font-size:1rem}}
-@media print{body{background:white!important;color:black!important}.top,.searchbar,.sidebar,.terminal,.copy,.doc,.sources,.footer{display:none!important}.wrap{padding:0;max-width:none}.hero{display:block;padding:0 0 15px}.hero h1{font-size:29px}.hero p{color:#333;font-size:12px}.layout{display:block;padding:0}.workflow,.card,.concept{background:white;border:1px solid #aaa;color:black;break-inside:avoid}.workflow p,.card p,.concept p{color:#333}.workflow pre,.code code{color:black}.cards{gap:6px}.card{padding:9px}.code{background:#f3f3f3}.group{margin-bottom:17px}}
-</style></head>
-<body><div class="wrap"><header class="top"><div class="logo"><b>▣</b> Container field guide / Docker</div><div><button id="theme" type="button">◐ Theme</button> <button type="button" onclick="window.print()">↧ Print / PDF</button></div></header>
-<section class="hero"><div><div class="eyebrow">Reference / Docker CLI</div><h1>Docker commands,<br><span>without the guessing.</span></h1><p>A practical command map for building images, running containers, managing storage and networks, and troubleshooting Compose stacks. Search a task, copy the command, and check what it changes.</p></div><div class="terminal"><small>$ A good first run</small><pre>docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine</pre><p>Open http://localhost:8080. Binding to 127.0.0.1 keeps this example local to the host.</p></div></section></div>
-<div class="searchbar"><div class="wrap"><input id="search" type="search" placeholder="Search commands, tasks, or flags… (press /)" aria-label="Search Docker commands"><span id="count"></span></div></div>
-<div class="wrap layout"><aside class="sidebar"><h2>Explore commands</h2><nav id="nav" class="nav" aria-label="Command categories"></nav><div class="aside-note"><strong>Syntax key</strong><br><code>&lt;value&gt;</code> means replace it. Most examples are single-line and work in Bash or PowerShell.</div></aside>
-<main><section class="workflow"><header><h2>One minute workflow</h2><button type="button" data-copy="docker pull nginx:alpine&#10;docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine&#10;docker ps&#10;docker logs -f web&#10;docker stop web&#10;docker rm web">Copy steps</button></header><p>Pull → run → inspect → read logs → stop → remove. Each line is a separate command.</p><pre>01  docker pull nginx:alpine
-02  docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine
-03  docker ps
-04  docker logs -f web
-05  docker stop web
-06  docker rm web</pre></section><div id="results"></div>
-<section class="concepts"><div class="eyebrow">Read before you run</div><h2>Three distinctions that save time</h2><div class="concept-grid"><div class="concept"><h3>Image → container</h3><p>An image is a packaged template. <code>docker run</code> creates a new container; <code>docker start</code> restarts an existing stopped one.</p></div><div class="concept"><h3>EXPOSE ≠ publish</h3><p>Dockerfile <code>EXPOSE 80</code> documents a port. <code>-p 8080:80</code> publishes host port 8080 to container port 80. Add <code>127.0.0.1:</code> to bind locally.</p></div><div class="concept"><h3>Stop ≠ delete</h3><p><code>stop</code> keeps the container; <code>rm</code> removes it. Named volumes are managed separately. Check cleanup flags before deleting data.</p></div></div></section>
-<section class="sources"><h2>References</h2><p>Command syntax follows Docker's official reference. The other guides informed the selection of common tasks. Each card links to its official command page.</p><ul><li><a href="https://docs.docker.com/reference/cli/docker/">Docker CLI</a></li><li><a href="https://docs.docker.com/reference/">Docker reference</a></li><li><a href="https://www.coursera.org/collections/docker-cheat-sheet">Coursera</a></li><li><a href="https://www.datacamp.com/blog/docker-commands">DataCamp</a></li><li><a href="https://medium.com/@ravipatel.it/mastering-docker-top-50-important-commands-explained-with-examples-98bcf77e0169">Ravi Patel</a></li><li><a href="https://www.geeksforgeeks.org/devops/docker-instruction-commands/">GeeksforGeeks</a></li></ul></section></main></div><div class="wrap footer">Docker commands · Educational quick reference · Verify removal targets before cleanup.</div>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Docker commands cheat sheet written with full commands: every docker image and docker container subcommand, plus networks, volumes, Compose and cleanup, with copyable examples and two practice labs.">
+  <title>Docker Commands — Cheat Sheet</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #0877c9; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every command family carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child, .sheet table.nw2 td:nth-child(2) { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .toc-link.dim { opacity: .35; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .searchbar, .cp, .lab-reset, .lab input { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-24 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply scroll-mt-24 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-6 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      .alias { @apply my-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-(--line) bg-(--panel-2) py-1 pr-3 pl-3 text-xs font-semibold text-(--muted); }
+      .sheet ul.list { @apply my-3 list-disc space-y-1 pl-6 text-(--text-2); }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cmd.hit { @apply bg-amber-300/15; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+
+      /* practice labs */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--line) px-4 py-2.5 text-sm text-(--text-2); }
+      .lab li.done .lab-text { @apply text-(--muted) line-through; }
+      .lab-text { @apply min-w-0 flex-1 basis-56; }
+      .lab li > code { @apply rounded-md border border-[#1e293b] bg-[#0f172a] px-2 py-1 font-mono text-xs break-all text-slate-100; }
+      .lab li .cp { @apply border-(--line) text-(--muted) hover:bg-(--panel-2); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams */
+      .dg { @apply my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .nd { @apply min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint); }
+      .nd-good { @apply border-(--green) bg-(--green-tint); }
+      .ar { @apply inline-block rotate-90 text-lg leading-none font-extrabold text-(--accent) sm:rotate-0; }
+      .arl { @apply flex shrink-0 flex-col items-center self-center font-mono text-[10px] font-bold text-(--accent); }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+    }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Cheat sheet navigation">
+  <div class="sb-head">
+    <div class="sb-mark">$_</div>
+    <div style="min-width:0">
+      <p class="sb-title">Docker Commands</p>
+      <p class="sb-sub">Cheat sheet · full commands</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="docker.html"><span aria-hidden="true">▤</span> Docker course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="docker-commands.html"><span class="n">&gt;_</span><span class="t">Docker commands · lessons</span></a>
+    <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
+    <a class="toc-link" href="docker-architecture.html"><span class="n">⬡</span><span class="t">Docker architecture</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>/</kbd> search · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Docker · Reference</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Docker commands, written in full.</h1>
+    <p class="lead mt-5!">Every command is shown in its full form first, such as <code>docker image ls</code> and <code>docker container ls</code>, because the object name tells you what you are working on. The short form is listed next to it.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" id="family-chips" aria-label="Command families"></nav>
+  </header>
+
+  <!-- search -->
+  <div class="searchbar sticky top-0 z-20 -mx-5 mt-8 border-y border-(--line) bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+    <div class="flex items-center gap-3 pr-24 sm:pr-28">
+      <input id="search" type="search" placeholder="Search a command, flag, or task…  (press /)" aria-label="Search the cheat sheet" class="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-4 text-sm text-(--text) outline-none placeholder:text-(--muted) focus:border-(--accent)">
+      <span id="count" class="hidden text-xs whitespace-nowrap text-(--muted) sm:block" aria-live="polite"></span>
+    </div>
+  </div>
+  <p id="empty" class="mt-10 rounded-2xl border border-dashed border-(--line) p-10 text-center text-(--muted)!" hidden>No section matches. Try a shorter word, such as <code>prune</code> or <code>logs</code>.</p>
+
+  <!-- ============================== 00 START ============================== -->
+  <section class="family" id="start" style="--accent-l:#0877c9" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">docker</p><h2>Start here</h2><p class="fam-desc">How a Docker command is built, how to check your installation, and one complete run.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="start-anatomy" data-t="Command structure">
+        <h3><span class="sn">1</span> Command structure</h3>
+        <p>Modern Docker commands name the object first, then the action.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="nd"><span class="nd-t font-mono">docker</span><span class="nd-s">the CLI</span></div>
+            <div class="nd nd-accent"><span class="nd-t font-mono">container</span><span class="nd-s">object: image · container · network · volume · system · compose</span></div>
+            <div class="nd"><span class="nd-t font-mono">run</span><span class="nd-s">command</span></div>
+            <div class="nd"><span class="nd-t font-mono">-d --name web</span><span class="nd-s">options</span></div>
+            <div class="nd"><span class="nd-t font-mono">nginx</span><span class="nd-s">target: image or container</span></div>
+          </div>
+          <figcaption class="dg-cap">Full form: <code>docker container run -d --name web nginx</code>. Short form: <code>docker run -d --name web nginx</code>. Both do the same thing.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Full command</th><th>Short command</th><th>What it does</th></tr></thead><tbody>
+          <tr><td><code>docker image ls</code></td><td><code>docker images</code></td><td>List local images</td></tr>
+          <tr><td><code>docker image pull</code></td><td><code>docker pull</code></td><td>Download an image</td></tr>
+          <tr><td><code>docker image build</code></td><td><code>docker build</code></td><td>Build an image from a Dockerfile</td></tr>
+          <tr><td><code>docker image rm</code></td><td><code>docker rmi</code></td><td>Remove an image</td></tr>
+          <tr><td><code>docker container run</code></td><td><code>docker run</code></td><td>Create and start a container</td></tr>
+          <tr><td><code>docker container ls</code></td><td><code>docker ps</code></td><td>List containers</td></tr>
+          <tr><td><code>docker container exec</code></td><td><code>docker exec</code></td><td>Run a command in a running container</td></tr>
+          <tr><td><code>docker container logs</code></td><td><code>docker logs</code></td><td>Show container logs</td></tr>
+          <tr><td><code>docker container rm</code></td><td><code>docker rm</code></td><td>Remove a container</td></tr>
+          <tr><td><code>docker system info</code></td><td><code>docker info</code></td><td>Show Engine information</td></tr>
+        </tbody></table></div>
+        <p><strong>Syntax key:</strong> <code>&lt;value&gt;</code> means replace it with your own value. <code>web</code>, <code>myapp</code> and <code>username</code> are placeholder names. Examples are single-line and work in Bash and PowerShell unless a block says otherwise.</p>
+      </section>
+
+      <section class="sec" id="start-check" data-t="Check the installation">
+        <h3><span class="sn">2</span> Check the installation</h3>
+<pre class="cmds">
+# CLI version only
+docker --version
+# Client and server (Engine) versions
+docker version
+# Engine details: storage driver, resources, plugins
+docker system info
+# Built-in help for any object or command
+docker image --help
+docker container run --help
+</pre>
+        <p class="alias">Short form <code>docker info</code></p>
+        <p>If <code>docker version</code> prints the client but fails on the server part, the Engine is not running. Start Docker Desktop, or the <code>docker</code> service on Linux.</p>
+      </section>
+
+      <section class="sec" id="start-workflow" data-t="One-minute workflow">
+        <h3><span class="sn">3</span> One-minute workflow</h3>
+        <p>Pull, run, list, read logs, stop, remove. Each line is a separate command.</p>
+<pre class="cmds">
+# 1 · Download the image
+docker image pull nginx:alpine
+# 2 · Create and start a container, published on localhost:8080
+docker container run -d --name web -p 127.0.0.1:8080:80 nginx:alpine
+# 3 · Confirm it is running
+docker container ls
+# 4 · Read its logs
+docker container logs web
+# 5 · Stop it
+docker container stop web
+# 6 · Remove it
+docker container rm web
+</pre>
+        <p>Open <code>http://localhost:8080</code> after step 2. Binding to <code>127.0.0.1</code> keeps the example reachable from your machine only.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 IMAGES ============================== -->
+  <section class="family" id="images" style="--accent-l:#7c3aed" data-name="Images">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">docker image</p><h2>Image commands</h2><p class="fam-desc">An image is a read-only template with everything needed to create a container: application code, libraries, dependencies, runtime and configuration.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="img-all" data-t="All image commands">
+        <h3><span class="sn">1</span> All image commands <code>docker image --help</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker image ls</code></td><td>List local images</td></tr>
+          <tr><td><code>docker image pull</code></td><td>Download an image from a registry</td></tr>
+          <tr><td><code>docker image push</code></td><td>Upload an image to a registry</td></tr>
+          <tr><td><code>docker image build</code></td><td>Build an image from a Dockerfile</td></tr>
+          <tr><td><code>docker image inspect</code></td><td>Display detailed image information</td></tr>
+          <tr><td><code>docker image history</code></td><td>Display image layers and history</td></tr>
+          <tr><td><code>docker image tag</code></td><td>Assign another name or tag to an image</td></tr>
+          <tr><td><code>docker image rm</code></td><td>Remove images</td></tr>
+          <tr><td><code>docker image prune</code></td><td>Remove unused images</td></tr>
+          <tr><td><code>docker image save</code></td><td>Save images to a TAR archive</td></tr>
+          <tr><td><code>docker image load</code></td><td>Load images from a TAR archive</td></tr>
+          <tr><td><code>docker image import</code></td><td>Create an image from a filesystem archive</td></tr>
+        </tbody></table></div>
+        <p>These are all 12 official <code>docker image</code> subcommands.</p>
+      </section>
+
+      <section class="sec" id="img-lifecycle" data-t="Image lifecycle">
+        <h3><span class="sn">2</span> Image lifecycle</h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Dockerfile</span><span class="nd-s">build instructions</span></div>
+            <span class="arl"><i>build</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Local image</span><span class="nd-s">myapp:1.0</span></div>
+            <span class="arl"><i>tag · push</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Registry</span><span class="nd-s">Docker Hub, ECR, GHCR…</span></div>
+            <span class="arl"><i>pull</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Image on another host</span><span class="nd-s">same layers</span></div>
+            <span class="arl"><i>run</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Container</span><span class="nd-s">running instance</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>inspect · history</b> look inside an image</span>
+            <span class="chip"><b>save · load</b> move an image as a TAR file, no registry</span>
+            <span class="chip"><b>rm · prune</b> delete local copies</span>
+          </div>
+        </figure>
+      </section>
+
+      <section class="sec" id="img-ls" data-t="List images">
+        <h3><span class="sn">3</span> List images <code>docker image ls</code></h3>
+        <p>Display the images stored on your Docker host.</p>
+<pre class="cmds">
+docker image ls
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>REPOSITORY</th><th>TAG</th><th>IMAGE ID</th><th>SIZE</th></tr></thead><tbody>
+          <tr><td>nginx</td><td>latest</td><td>a1b2c3d4e5f6</td><td>192 MB</td></tr>
+          <tr><td>ubuntu</td><td>24.04</td><td>b2c3d4e5f6a1</td><td>78 MB</td></tr>
+          <tr><td>mysql</td><td>8.0</td><td>c3d4e5f6a1b2</td><td>590 MB</td></tr>
+        </tbody></table></div>
+        <h4>Common options</h4>
+<pre class="cmds">
+# List all images, intermediate ones included
+docker image ls -a
+# List only image IDs
+docker image ls -q
+# List images with digests
+docker image ls --digests
+# List only nginx images
+docker image ls nginx
+# List dangling images
+docker image ls -f dangling=true
+# List images created after nginx
+docker image ls -f since=nginx
+# Customize the output
+docker image ls --format "{{.Repository}}:{{.Tag}}"
+</pre>
+        <p class="alias">Short form <code>docker images</code></p>
+      </section>
+
+      <section class="sec" id="img-pull" data-t="Download images">
+        <h3><span class="sn">4</span> Download images <code>docker image pull</code></h3>
+        <p>Download an image from a container registry to your Docker host.</p>
+<pre class="cmds">
+# Pull the latest tag
+docker image pull nginx
+# Pull a specific version
+docker image pull nginx:1.28
+# Pull Ubuntu
+docker image pull ubuntu:24.04
+# Pull all tags
+docker image pull --all-tags nginx
+# Pull a specific architecture
+docker image pull --platform linux/amd64 nginx
+# Pull quietly
+docker image pull -q nginx
+</pre>
+        <p class="alias">Short form <code>docker pull nginx</code></p>
+      </section>
+
+      <section class="sec" id="img-build" data-t="Build images">
+        <h3><span class="sn">5</span> Build images <code>docker image build</code></h3>
+        <p>Create your own image from a Dockerfile.</p>
+<pre class="code" data-label="Dockerfile">
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+EXPOSE 80
+</pre>
+<pre class="cmds">
+# Build the image from the current directory
+docker image build -t myapp:1.0 .
+</pre>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Dockerfile</span><span class="nd-s">instructions</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">BuildKit</span><span class="nd-s">build process</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Image</span><span class="nd-s">myapp:1.0</span></div>
+          </div>
+        </figure>
+        <h4>Common options</h4>
+<pre class="cmds">
+# Build with a tag
+docker image build -t myapp:1.0 .
+# Build without cache
+docker image build --no-cache -t myapp:1.0 .
+# Use a specific Dockerfile
+docker image build -f Dockerfile.prod -t myapp:prod .
+# Build with multiple tags
+docker image build -t myapp:1.0 -t myapp:latest .
+# Build with an argument
+docker image build --build-arg APP_ENV=production -t myapp .
+# Check for an updated base image
+docker image build --pull -t myapp .
+# Build for a specific platform
+docker image build --platform linux/amd64 -t myapp .
+</pre>
+        <p class="alias">Short form <code>docker build -t myapp .</code></p>
+        <div class="callout"><p><b>Important:</b> the dot (<code>.</code>) is the build context: the directory whose files the build can use.</p></div>
+      </section>
+
+      <section class="sec" id="img-inspect" data-t="Inspect images">
+        <h3><span class="sn">6</span> Inspect images <code>docker image inspect</code></h3>
+        <p>Display image metadata as JSON: image ID, architecture, operating system, environment variables, entrypoint, default command, exposed ports and filesystem layers.</p>
+<pre class="cmds">
+docker image inspect nginx
+
+# Get the image ID
+docker image inspect --format '{{.Id}}' nginx
+# Get the architecture
+docker image inspect --format '{{.Architecture}}' nginx
+# Get the operating system
+docker image inspect --format '{{.Os}}' nginx
+# Get environment variables
+docker image inspect --format '{{json .Config.Env}}' nginx
+# Get the entrypoint
+docker image inspect --format '{{json .Config.Entrypoint}}' nginx
+# Get exposed ports
+docker image inspect --format '{{json .Config.ExposedPorts}}' nginx
+# Get image layers
+docker image inspect --format '{{json .RootFS.Layers}}' nginx
+</pre>
+        <p class="alias">Short form <code>docker inspect nginx</code> · works for any Docker object, not only images</p>
+      </section>
+
+      <section class="sec" id="img-history" data-t="Image history">
+        <h3><span class="sn">7</span> Image history <code>docker image history</code></h3>
+        <p>See how an image was built and how much space each build step added.</p>
+<pre class="cmds">
+docker image history nginx
+</pre>
+        <figure class="dg">
+          <span class="dg-label">Example layers · illustrative custom Nginx image</span>
+          <div class="mt-3 flex flex-col gap-1.5">
+            <div class="nd nd-accent flex items-center justify-between gap-3 text-left"><span class="nd-t font-mono">COPY index.html</span><span class="nd-s mt-0!">Application files</span></div>
+            <div class="nd flex items-center justify-between gap-3 text-left"><span class="nd-t font-mono">RUN apk add curl</span><span class="nd-s mt-0!">Additional dependencies</span></div>
+            <div class="nd flex items-center justify-between gap-3 text-left"><span class="nd-t">Nginx installation</span><span class="nd-s mt-0!">Web server files</span></div>
+            <div class="nd flex items-center justify-between gap-3 text-left"><span class="nd-t">Alpine Linux filesystem</span><span class="nd-s mt-0!">Base layer</span></div>
+          </div>
+          <figcaption class="dg-cap">The newest layer is on top. Each instruction that changes files adds a layer.</figcaption>
+        </figure>
+<pre class="cmds">
+# Show the complete history without truncation
+docker image history --no-trunc nginx
+# Show only IDs
+docker image history -q nginx
+# Customize the output
+docker image history --format "{{.CreatedBy}} {{.Size}}" nginx
+</pre>
+        <p class="alias">Short form <code>docker history nginx</code></p>
+        <p>Useful for troubleshooting image size and optimizing Dockerfiles.</p>
+      </section>
+
+      <section class="sec" id="img-tag" data-t="Tag images">
+        <h3><span class="sn">8</span> Tag images <code>docker image tag</code></h3>
+        <p>Assign another reference to an existing image.</p>
+<pre class="code" data-label="Syntax">
+docker image tag SOURCE_IMAGE TARGET_IMAGE
+</pre>
+<pre class="cmds">
+docker image tag nginx:latest nginx:v1
+docker image tag myapp:latest myapp:1.0
+# Add a registry namespace, ready to push
+docker image tag myapp:1.0 username/myapp:1.0
+</pre>
+        <p class="alias">Short form <code>docker tag myapp:latest myapp:1.0</code></p>
+        <div class="callout"><p><b>Important:</b> tagging does not copy the image or its layers. Several tags can point at the same image ID.</p></div>
+      </section>
+
+      <section class="sec" id="img-push" data-t="Push images">
+        <h3><span class="sn">9</span> Push images <code>docker image push</code></h3>
+        <p>Upload a local image to a container registry.</p>
+<pre class="cmds">
+# Authenticate
+docker login
+# Tag the image
+docker image tag myapp:1.0 username/myapp:1.0
+# Push the image
+docker image push username/myapp:1.0
+# Push all tags
+docker image push --all-tags username/myapp
+</pre>
+        <p class="alias">Short form <code>docker push username/myapp:1.0</code></p>
+        <p>Common registries include Docker Hub, AWS ECR, GitHub Container Registry, Azure ACR and Harbor.</p>
+      </section>
+
+      <section class="sec" id="img-rm" data-t="Remove images">
+        <h3><span class="sn">10</span> Remove images <code>docker image rm</code></h3>
+        <p>Remove images or image references from the local Docker host.</p>
+<pre class="cmds">
+# Remove by name
+docker image rm nginx
+# Remove by tag
+docker image rm nginx:1.28
+# Remove by image ID
+docker image rm a1b2c3d4e5f6
+# Remove multiple images
+docker image rm nginx ubuntu
+# Force removal
+docker image rm -f nginx
+# Remove without deleting untagged parent images
+docker image rm --no-prune nginx
+</pre>
+        <p class="alias">Short form <code>docker rmi nginx</code></p>
+        <p>Removing a local image does not delete it from Docker Hub or any other remote registry.</p>
+      </section>
+
+      <section class="sec" id="img-prune" data-t="Clean up images">
+        <h3><span class="sn">11</span> Clean up images <code>docker image prune</code></h3>
+        <p>Remove unnecessary images to reclaim disk space.</p>
+<pre class="cmds">
+# Remove dangling images
+docker image prune
+# Remove all unused images
+docker image prune -a
+# Skip confirmation
+docker image prune -f
+# Remove unused images created more than 24 hours ago
+docker image prune -a --filter "until=24h"
+</pre>
+        <h4>Dangling vs unused images</h4>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="nd text-left"><span class="nd-t">Dangling image</span><span class="nd-s">No tag, usually left behind when a rebuild reuses the tag.</span><span class="nd-s">Repository: &lt;none&gt; · Tag: &lt;none&gt;</span><span class="mt-2 block"><code>docker image prune</code></span></div>
+          <div class="nd text-left"><span class="nd-t">Unused image</span><span class="nd-s">Tagged, but no container references it.</span><span class="nd-s">Repository: nginx · Tag: latest</span><span class="mt-2 block"><code>docker image prune -a</code></span></div>
+        </div>
+        <div class="callout warn"><p><b>Be careful with <code>-a</code> on production servers.</b> It can remove images you meant to keep for future deployments or rollbacks.</p></div>
+      </section>
+
+      <section class="sec" id="img-save" data-t="Save images">
+        <h3><span class="sn">12</span> Save images <code>docker image save</code></h3>
+        <p>Export images into a TAR archive.</p>
+<pre class="cmds">
+# Save one image
+docker image save -o nginx.tar nginx:latest
+# Save multiple images
+docker image save -o images.tar nginx ubuntu mysql
+</pre>
+<pre class="cmds" data-label="Linux · Bash">
+# Save and compress
+docker image save nginx | gzip &gt; nginx.tar.gz
+</pre>
+        <p class="alias">Short form <code>docker save -o nginx.tar nginx</code></p>
+      </section>
+
+      <section class="sec" id="img-load" data-t="Load images">
+        <h3><span class="sn">13</span> Load images <code>docker image load</code></h3>
+        <p>Restore images from an archive created with <code>docker image save</code>.</p>
+<pre class="cmds">
+docker image load -i nginx.tar
+# Load a compressed archive
+docker image load -i nginx.tar.gz
+</pre>
+        <p class="alias">Short form <code>docker load -i nginx.tar</code></p>
+        <h4>Save and load use case</h4>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Connected machine</span><span class="nd-s">image pull, then image save</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">nginx.tar</span><span class="nd-s">copied by USB drive or scp</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Offline server</span><span class="nd-s">image load, then container run</span></div>
+          </div>
+          <figcaption class="dg-cap">Especially useful for on-premises infrastructure, offline servers and air-gapped environments.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="img-import" data-t="Import images">
+        <h3><span class="sn">14</span> Import images <code>docker image import</code></h3>
+        <p>Create a new image from a filesystem archive, not from a Docker image archive.</p>
+<pre class="cmds">
+docker image import rootfs.tar myimage:1.0
+
+# Export a container filesystem, then import it as an image
+docker container export mycontainer -o rootfs.tar
+docker image import rootfs.tar myimage:1.0
+
+# Set a default command while importing
+docker image import --change 'CMD ["/bin/sh"]' rootfs.tar myimage:1.0
+</pre>
+        <p class="alias">Short form <code>docker import rootfs.tar myimage:1.0</code></p>
+        <h4>Save / load vs export / import</h4>
+        <div class="table-wrap"><table><thead><tr><th>Feature</th><th>Save / Load</th><th>Export / Import</th></tr></thead><tbody>
+          <tr><td>Source</td><td>Image</td><td>Container filesystem</td></tr>
+          <tr><td>Original layers</td><td>Preserved</td><td>Flattened</td></tr>
+          <tr><td>Image history</td><td>Preserved</td><td>Lost</td></tr>
+          <tr><td>Original tags</td><td>Preserved</td><td>Not preserved</td></tr>
+          <tr><td>Image configuration</td><td>Preserved</td><td>Not preserved automatically</td></tr>
+          <tr><td>Volume data</td><td>Not included</td><td>Not included</td></tr>
+          <tr><td>Typical usage</td><td>Image transfer</td><td>Filesystem snapshot</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="img-related" data-t="Related commands">
+        <h3><span class="sn">15</span> Additional image-related commands</h3>
+        <p>Not part of the <code>docker image</code> group, but important for image management.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker search nginx</code></td><td>Search Docker Hub</td></tr>
+          <tr><td><code>docker login</code></td><td>Authenticate with a registry</td></tr>
+          <tr><td><code>docker logout</code></td><td>Log out from a registry</td></tr>
+          <tr><td><code>docker system df</code></td><td>Check Docker disk usage</td></tr>
+          <tr><td><code>docker system df -v</code></td><td>Detailed disk usage</td></tr>
+          <tr><td><code>docker container commit</code></td><td>Create an image from a container</td></tr>
+          <tr><td><code>docker manifest inspect</code></td><td>Inspect a registry manifest</td></tr>
+          <tr><td><code>docker buildx build</code></td><td>Advanced image building</td></tr>
+          <tr><td><code>docker buildx imagetools inspect</code></td><td>Inspect registry images and platforms</td></tr>
+          <tr><td><code>docker builder prune</code></td><td>Remove build cache</td></tr>
+          <tr><td><code>docker scout quickview nginx</code></td><td>View image security information</td></tr>
+          <tr><td><code>docker scout cves nginx</code></td><td>Check image vulnerabilities</td></tr>
+        </tbody></table></div>
+        <p>Docker Scout and Buildx commands need their components installed. Docker Desktop includes both.</p>
+      </section>
+
+      <section class="sec" id="img-lab" data-t="Practice lab">
+        <h3><span class="sn">16</span> Practice lab · image management</h3>
+        <p>Run these in order on Docker Desktop or an Ubuntu Docker Engine installation. Tick each step as you go; progress is saved in this browser.</p>
+        <ol class="lab" data-lab="images" data-title="Docker image lab">
+          <li>Download an image <code>docker image pull nginx:alpine</code></li>
+          <li>List local images <code>docker image ls</code></li>
+          <li>Inspect image metadata <code>docker image inspect nginx:alpine</code></li>
+          <li>Examine image history <code>docker image history nginx:alpine</code></li>
+          <li>Create a new tag <code>docker image tag nginx:alpine training-nginx:1.0</code></li>
+          <li>Save the image <code>docker image save -o training-nginx.tar training-nginx:1.0</code></li>
+          <li>Remove the new tag <code>docker image rm training-nginx:1.0</code></li>
+          <li>Restore the saved image <code>docker image load -i training-nginx.tar</code></li>
+          <li>Verify the restored image <code>docker image ls</code></li>
+          <li>Check disk usage <code>docker system df</code></li>
+          <li>Remove the training image tag <code>docker image rm training-nginx:1.0</code></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="img-short" data-t="Full vs short commands">
+        <h3><span class="sn">17</span> Full vs short image commands</h3>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Full command</th><th>Short command</th></tr></thead><tbody>
+          <tr><td><code>docker image ls</code></td><td><code>docker images</code></td></tr>
+          <tr><td><code>docker image pull</code></td><td><code>docker pull</code></td></tr>
+          <tr><td><code>docker image push</code></td><td><code>docker push</code></td></tr>
+          <tr><td><code>docker image build</code></td><td><code>docker build</code></td></tr>
+          <tr><td><code>docker image inspect</code></td><td><code>docker inspect</code> *</td></tr>
+          <tr><td><code>docker image history</code></td><td><code>docker history</code></td></tr>
+          <tr><td><code>docker image tag</code></td><td><code>docker tag</code></td></tr>
+          <tr><td><code>docker image rm</code></td><td><code>docker rmi</code></td></tr>
+          <tr><td><code>docker image prune</code></td><td>—</td></tr>
+          <tr><td><code>docker image save</code></td><td><code>docker save</code></td></tr>
+          <tr><td><code>docker image load</code></td><td><code>docker load</code></td></tr>
+          <tr><td><code>docker image import</code></td><td><code>docker import</code></td></tr>
+        </tbody></table></div>
+        <p>* <code>docker inspect</code> supports several Docker object types, not only images.</p>
+        <p>Official reference: <a href="https://docs.docker.com/reference/cli/docker/image/" target="_blank" rel="noopener noreferrer">docker image ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 CONTAINERS ============================== -->
+  <section class="family" id="containers" style="--accent-l:#0d8478" data-name="Containers">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">docker container</p><h2>Container commands</h2><p class="fam-desc">Create, run, manage, monitor, troubleshoot and remove containers. Syntax: <code>docker container &lt;command&gt; [OPTIONS] [CONTAINER]</code>.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="ctr-lifecycle" data-t="Container lifecycle">
+        <h3><span class="sn">1</span> Container lifecycle</h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Image</span><span class="nd-s">template</span></div>
+            <span class="arl"><i>create</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Created</span><span class="nd-s">exists, not started</span></div>
+            <span class="arl"><i>start</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Running</span><span class="nd-s">main process alive</span></div>
+            <span class="arl"><i>stop · kill</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Exited</span><span class="nd-s">stopped, still on disk</span></div>
+            <span class="arl"><i>rm</i><b class="ar">→</b></span>
+            <div class="nd nd-bad"><span class="nd-t">Removed</span><span class="nd-s">writable layer deleted</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>run</b> = create + start</span>
+            <span class="chip"><b>pause · unpause</b> Running ⇄ Paused</span>
+            <span class="chip"><b>start · restart</b> Exited → Running again</span>
+          </div>
+          <figcaption class="dg-cap">From image to container removal.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="ctr-all" data-t="All container commands">
+        <h3><span class="sn">2</span> All container commands <code>docker container --help</code></h3>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Command</th><th>Short version</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker container create</code></td><td><code>docker create</code></td><td>Create a container without starting it</td></tr>
+          <tr><td><code>docker container run</code></td><td><code>docker run</code></td><td>Create and start a container</td></tr>
+          <tr><td><code>docker container start</code></td><td><code>docker start</code></td><td>Start an existing container</td></tr>
+          <tr><td><code>docker container stop</code></td><td><code>docker stop</code></td><td>Gracefully stop a container</td></tr>
+          <tr><td><code>docker container restart</code></td><td><code>docker restart</code></td><td>Restart a container</td></tr>
+          <tr><td><code>docker container kill</code></td><td><code>docker kill</code></td><td>Send a signal to a container</td></tr>
+          <tr><td><code>docker container pause</code></td><td><code>docker pause</code></td><td>Suspend container processes</td></tr>
+          <tr><td><code>docker container unpause</code></td><td><code>docker unpause</code></td><td>Resume container processes</td></tr>
+          <tr><td><code>docker container ls</code></td><td><code>docker ps</code></td><td>List containers</td></tr>
+          <tr><td><code>docker container inspect</code></td><td><code>docker inspect</code></td><td>Display detailed information</td></tr>
+          <tr><td><code>docker container logs</code></td><td><code>docker logs</code></td><td>Display container logs</td></tr>
+          <tr><td><code>docker container stats</code></td><td><code>docker stats</code></td><td>Monitor resource usage</td></tr>
+          <tr><td><code>docker container top</code></td><td><code>docker top</code></td><td>Display running processes</td></tr>
+          <tr><td><code>docker container port</code></td><td><code>docker port</code></td><td>Display port mappings</td></tr>
+          <tr><td><code>docker container exec</code></td><td><code>docker exec</code></td><td>Execute a command inside a running container</td></tr>
+          <tr><td><code>docker container attach</code></td><td><code>docker attach</code></td><td>Attach to the main container process</td></tr>
+          <tr><td><code>docker container cp</code></td><td><code>docker cp</code></td><td>Copy files between host and container</td></tr>
+          <tr><td><code>docker container diff</code></td><td><code>docker diff</code></td><td>Inspect filesystem changes</td></tr>
+          <tr><td><code>docker container commit</code></td><td><code>docker commit</code></td><td>Create an image from a container</td></tr>
+          <tr><td><code>docker container export</code></td><td><code>docker export</code></td><td>Export the container filesystem</td></tr>
+          <tr><td><code>docker container rename</code></td><td><code>docker rename</code></td><td>Rename a container</td></tr>
+          <tr><td><code>docker container update</code></td><td><code>docker update</code></td><td>Update container configuration</td></tr>
+          <tr><td><code>docker container wait</code></td><td><code>docker wait</code></td><td>Wait until a container stops</td></tr>
+          <tr><td><code>docker container rm</code></td><td><code>docker rm</code></td><td>Remove containers</td></tr>
+          <tr><td><code>docker container prune</code></td><td>—</td><td>Remove all stopped containers</td></tr>
+        </tbody></table></div>
+        <p>The table covers all 25 official <code>docker container</code> subcommands.</p>
+      </section>
+
+      <section class="sec" id="ctr-run" data-t="Create and run">
+        <h3><span class="sn">3</span> Create and run <code>docker container run</code></h3>
+<pre class="cmds">
+# Create a container without starting it
+docker container create --name web nginx
+
+# Create and immediately start a new container
+docker container run nginx
+# Run in the background
+docker container run -d --name web nginx
+# Run with port mapping, then open http://localhost:8080
+docker container run -d --name web -p 8080:80 nginx
+# Run an interactive Ubuntu container
+docker container run -it ubuntu bash
+# Remove the container automatically after exiting
+docker container run --rm -it ubuntu bash
+</pre>
+        <p class="alias">Short forms <code>docker create</code> <code>docker run</code></p>
+        <h4>Important run options</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>-d</code></td><td>Detached mode (background)</td></tr>
+          <tr><td><code>-i</code></td><td>Keep standard input open</td></tr>
+          <tr><td><code>-t</code></td><td>Allocate a terminal</td></tr>
+          <tr><td><code>-it</code></td><td>Interactive terminal</td></tr>
+          <tr><td><code>--name</code></td><td>Assign a container name</td></tr>
+          <tr><td><code>-p</code></td><td>Publish ports</td></tr>
+          <tr><td><code>-P</code></td><td>Publish exposed ports to automatically assigned host ports</td></tr>
+          <tr><td><code>-e</code></td><td>Set environment variables</td></tr>
+          <tr><td><code>--env-file</code></td><td>Load environment variables from a file</td></tr>
+          <tr><td><code>-v</code></td><td>Mount a volume or directory</td></tr>
+          <tr><td><code>--mount</code></td><td>Configure a mount explicitly</td></tr>
+          <tr><td><code>--network</code></td><td>Connect to a network</td></tr>
+          <tr><td><code>--restart</code></td><td>Configure restart policy</td></tr>
+          <tr><td><code>--rm</code></td><td>Automatically remove on exit</td></tr>
+          <tr><td><code>--memory</code></td><td>Limit memory</td></tr>
+          <tr><td><code>--cpus</code></td><td>Limit CPU usage</td></tr>
+          <tr><td><code>-u</code></td><td>Specify the execution user</td></tr>
+          <tr><td><code>-w</code></td><td>Specify the working directory</td></tr>
+          <tr><td><code>--hostname</code></td><td>Set container hostname</td></tr>
+          <tr><td><code>--entrypoint</code></td><td>Override image entrypoint</td></tr>
+          <tr><td><code>--read-only</code></td><td>Make root filesystem read-only</td></tr>
+          <tr><td><code>--privileged</code></td><td>Grant extended privileges</td></tr>
+          <tr><td><code>--pull</code></td><td>Configure image pull policy</td></tr>
+          <tr><td><code>--health-cmd</code></td><td>Configure a health check</td></tr>
+          <tr><td><code>--platform</code></td><td>Specify target platform</td></tr>
+          <tr><td><code>--init</code></td><td>Run an init process</td></tr>
+          <tr><td><code>--cap-add</code></td><td>Add Linux capabilities</td></tr>
+          <tr><td><code>--cap-drop</code></td><td>Remove Linux capabilities</td></tr>
+          <tr><td><code>--pids-limit</code></td><td>Limit number of processes</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-label="Example · several options together">
+docker container run -d --name web --hostname web-server -p 8080:80 --memory 512m --cpus 1.5 --restart unless-stopped nginx
+</pre>
+<pre class="code" data-label="Same command on several lines · Bash (PowerShell uses a backtick instead of \)">
+docker container run -d \
+  --name web \
+  --hostname web-server \
+  -p 8080:80 \
+  --memory 512m \
+  --cpus 1.5 \
+  --restart unless-stopped \
+  nginx
+</pre>
+      </section>
+
+      <section class="sec" id="ctr-ls" data-t="List containers">
+        <h3><span class="sn">4</span> List containers <code>docker container ls</code></h3>
+<pre class="cmds">
+# Running containers
+docker container ls
+# All containers
+docker container ls -a
+# Container IDs only
+docker container ls -q
+# All container IDs
+docker container ls -aq
+# Latest created container
+docker container ls -l
+# Last 5 created containers
+docker container ls -n 5
+# Display container sizes
+docker container ls -s
+# Display full IDs
+docker container ls --no-trunc
+</pre>
+        <p class="alias">Short form <code>docker ps</code></p>
+        <h4>Filtering</h4>
+<pre class="cmds">
+# Only exited containers
+docker container ls -a --filter status=exited
+# By name
+docker container ls --filter name=web
+# By the image they were created from
+docker container ls --filter ancestor=nginx
+</pre>
+        <h4>Custom output format</h4>
+<pre class="cmds">
+docker container ls --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAMES</th><th>IMAGE</th><th>STATUS</th></tr></thead><tbody>
+          <tr><td>web</td><td>nginx</td><td>Up 10 minutes</td></tr>
+          <tr><td>database</td><td>mysql</td><td>Up 2 hours</td></tr>
+          <tr><td>cache</td><td>redis</td><td>Up 1 hour</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="ctr-manage" data-t="Start, stop, pause">
+        <h3><span class="sn">5</span> Manage the lifecycle</h3>
+        <div class="table-wrap"><table class="nw2"><thead><tr><th>Operation</th><th>Full command</th><th>Short</th></tr></thead><tbody>
+          <tr><td>Start</td><td><code>docker container start web</code></td><td><code>docker start web</code></td></tr>
+          <tr><td>Stop</td><td><code>docker container stop web</code></td><td><code>docker stop web</code></td></tr>
+          <tr><td>Restart</td><td><code>docker container restart web</code></td><td><code>docker restart web</code></td></tr>
+          <tr><td>Kill</td><td><code>docker container kill web</code></td><td><code>docker kill web</code></td></tr>
+          <tr><td>Pause</td><td><code>docker container pause web</code></td><td><code>docker pause web</code></td></tr>
+          <tr><td>Resume</td><td><code>docker container unpause web</code></td><td><code>docker unpause web</code></td></tr>
+          <tr><td>Wait</td><td><code>docker container wait web</code></td><td><code>docker wait web</code></td></tr>
+          <tr><td>Rename</td><td><code>docker container rename web new-web</code></td><td><code>docker rename web new-web</code></td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Stop with a custom grace period of 30 seconds
+docker container stop -t 30 web
+# Send a specific signal
+docker container kill --signal=HUP web
+</pre>
+        <h4>Stop vs kill vs pause</h4>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div class="nd text-left"><span class="nd-t">Stop</span><span class="nd-s">Asks for a graceful shutdown, then forces termination if the timeout expires.</span></div>
+          <div class="nd nd-bad text-left"><span class="nd-t">Kill</span><span class="nd-s">Sends SIGKILL by default, ending the main process immediately.</span></div>
+          <div class="nd text-left"><span class="nd-t">Pause</span><span class="nd-s">Freezes processes without ending them or discarding their memory.</span></div>
+        </div>
+        <h4>Create vs run vs start vs restart</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Creates container?</th><th>Starts container?</th></tr></thead><tbody>
+          <tr><td><code>docker container create</code></td><td>Yes</td><td>No</td></tr>
+          <tr><td><code>docker container run</code></td><td>Yes</td><td>Yes</td></tr>
+          <tr><td><code>docker container start</code></td><td>No</td><td>Yes</td></tr>
+          <tr><td><code>docker container restart</code></td><td>No</td><td>Stops and starts</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>Remember:</b> <code>docker container run</code> creates a <b>new container every time</b>. To bring back an existing one, use <code>docker container start</code>.</p></div>
+      </section>
+
+      <section class="sec" id="ctr-exec" data-t="Run commands inside">
+        <h3><span class="sn">6</span> Run commands inside <code>docker container exec</code></h3>
+        <p>Start an additional process inside a running container.</p>
+<pre class="cmds">
+docker container exec web ls
+docker container exec web hostname
+# Open an interactive shell
+docker container exec -it web bash
+# For images without Bash
+docker container exec -it web sh
+# Execute as root
+docker container exec -u root -it web sh
+# Choose the working directory
+docker container exec -w /etc/nginx web ls
+# Execute several commands
+docker container exec web sh -c "hostname &amp;&amp; pwd &amp;&amp; ls"
+</pre>
+        <p class="alias">Short form <code>docker exec -it web sh</code></p>
+<pre class="cmds" data-label="Example · a Laravel container named app">
+docker container exec app php artisan migrate
+docker container exec app php artisan optimize:clear
+docker container exec app php artisan queue:restart
+</pre>
+        <h4>Attach to the main process <code>docker container attach</code></h4>
+<pre class="cmds">
+docker container attach web
+</pre>
+        <p>Detach without stopping the container with <kbd>Ctrl</kbd> + <kbd>P</kbd> followed by <kbd>Ctrl</kbd> + <kbd>Q</kbd>.</p>
+        <h4>Exec vs attach</h4>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="nd nd-good text-left"><span class="nd-t">exec</span><span class="nd-s">Starts a <b>new</b> process next to the main one, for example a shell. Leaving it does not stop the container.</span></div>
+          <div class="nd text-left"><span class="nd-t">attach</span><span class="nd-s">Connects your terminal to the <b>existing</b> main process. <kbd>Ctrl</kbd> + <kbd>C</kbd> can stop the container.</span></div>
+        </div>
+        <p>For troubleshooting, normally use <code>exec</code>, not <code>attach</code>.</p>
+      </section>
+
+      <section class="sec" id="ctr-logs" data-t="Logs">
+        <h3><span class="sn">7</span> Logs <code>docker container logs</code></h3>
+<pre class="cmds">
+# All available logs
+docker container logs web
+# Follow logs in real time
+docker container logs -f web
+# Last 100 lines
+docker container logs --tail 100 web
+# Include timestamps
+docker container logs -t web
+# Logs from the last 30 minutes
+docker container logs --since 30m web
+# Combine options
+docker container logs -f --tail 100 -t web
+</pre>
+        <p class="alias">Short form <code>docker logs -f web</code></p>
+      </section>
+
+      <section class="sec" id="ctr-stats" data-t="Stats and processes">
+        <h3><span class="sn">8</span> Stats and processes <code>docker container stats</code></h3>
+        <p>Monitor CPU, memory, network and disk I/O.</p>
+<pre class="cmds">
+# Live view of all running containers
+docker container stats
+# Only specific containers
+docker container stats web database
+# A single snapshot
+docker container stats --no-stream
+</pre>
+        <figure class="dg">
+          <span class="dg-label">Illustrative resource usage</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <div class="nd text-left"><span class="nd-t">web</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>12%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-[12%] rounded-full bg-(--accent)"></span></span>
+              <span class="nd-s flex justify-between"><span>RAM</span><span>25%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-1/4 rounded-full bg-(--accent)"></span></span></div>
+            <div class="nd text-left"><span class="nd-t">database</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>35%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-[35%] rounded-full bg-(--accent)"></span></span>
+              <span class="nd-s flex justify-between"><span>RAM</span><span>68%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-[68%] rounded-full bg-(--accent)"></span></span></div>
+            <div class="nd text-left"><span class="nd-t">cache</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>4%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-[4%] rounded-full bg-(--accent)"></span></span>
+              <span class="nd-s flex justify-between"><span>RAM</span><span>10%</span></span><span class="block h-1.5 rounded-full bg-(--panel-2)"><span class="block h-1.5 w-[10%] rounded-full bg-(--accent)"></span></span></div>
+          </div>
+        </figure>
+        <h4>Processes <code>docker container top</code></h4>
+<pre class="cmds">
+docker container top web
+# With ps options
+docker container top web aux
+</pre>
+        <p class="alias">Short forms <code>docker stats</code> <code>docker top web</code></p>
+      </section>
+
+      <section class="sec" id="ctr-inspect" data-t="Inspect, ports, changes">
+        <h3><span class="sn">9</span> Inspect <code>docker container inspect</code></h3>
+        <p>Display the full configuration as JSON, or extract one value with <code>-f</code>.</p>
+<pre class="cmds">
+docker container inspect web
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>Information</th><th>Command</th></tr></thead><tbody>
+          <tr><td>Status</td><td><code>docker container inspect -f '{{.State.Status}}' web</code></td></tr>
+          <tr><td>Process ID</td><td><code>docker container inspect -f '{{.State.Pid}}' web</code></td></tr>
+          <tr><td>Exit code</td><td><code>docker container inspect -f '{{.State.ExitCode}}' web</code></td></tr>
+          <tr><td>Image</td><td><code>docker container inspect -f '{{.Config.Image}}' web</code></td></tr>
+          <tr><td>Environment</td><td><code>docker container inspect -f '{{json .Config.Env}}' web</code></td></tr>
+          <tr><td>Network</td><td><code>docker container inspect -f '{{json .NetworkSettings.Networks}}' web</code></td></tr>
+          <tr><td>Mounts</td><td><code>docker container inspect -f '{{json .Mounts}}' web</code></td></tr>
+          <tr><td>Restart policy</td><td><code>docker container inspect -f '{{json .HostConfig.RestartPolicy}}' web</code></td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Container IP addresses
+docker container inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' web
+</pre>
+        <h4>Published ports <code>docker container port</code></h4>
+<pre class="cmds">
+docker container port web
+docker container port web 80
+</pre>
+        <h4>Filesystem changes <code>docker container diff</code></h4>
+<pre class="cmds">
+docker container diff web
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Path</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>A</td><td><code>/app/test.txt</code></td><td>Added</td></tr>
+          <tr><td>C</td><td><code>/etc/nginx</code></td><td>Changed</td></tr>
+          <tr><td>D</td><td><code>/app/old.txt</code></td><td>Deleted</td></tr>
+        </tbody></table></div>
+        <p class="alias">Short forms <code>docker inspect web</code> <code>docker port web</code> <code>docker diff web</code></p>
+      </section>
+
+      <section class="sec" id="ctr-cp" data-t="Copy files">
+        <h3><span class="sn">10</span> Copy files <code>docker container cp</code></h3>
+<pre class="cmds">
+# From host to container
+docker container cp index.html web:/usr/share/nginx/html/index.html
+# From container to host
+docker container cp web:/etc/nginx/nginx.conf ./nginx.conf
+# An entire directory
+docker container cp web:/etc/nginx ./nginx-backup
+</pre>
+        <p class="alias">Short form <code>docker cp</code></p>
+        <p>Works with both running and stopped containers.</p>
+      </section>
+
+      <section class="sec" id="ctr-update" data-t="Update configuration">
+        <h3><span class="sn">11</span> Update configuration <code>docker container update</code></h3>
+<pre class="cmds">
+# CPU limit
+docker container update --cpus 2 web
+# Memory limit
+docker container update --memory 512m --memory-swap 512m web
+# Restart policy
+docker container update --restart unless-stopped web
+# Several settings at once
+docker container update --cpus 2 --memory 1g --memory-swap 1g web
+</pre>
+        <p class="alias">Short form <code>docker update</code></p>
+        <h4>Restart policies</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Policy</th><th>Behaviour</th></tr></thead><tbody>
+          <tr><td><code>no</code></td><td>Do not restart automatically</td></tr>
+          <tr><td><code>always</code></td><td>Restart automatically, including after daemon restarts</td></tr>
+          <tr><td><code>unless-stopped</code></td><td>Restart automatically unless it was stopped manually</td></tr>
+          <tr><td><code>on-failure</code></td><td>Restart after a non-zero exit code</td></tr>
+          <tr><td><code>on-failure:5</code></td><td>Retry up to five times after a failure</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>Important:</b> <code>update</code> cannot change published ports, environment variables or volume mounts. To change those, recreate the container.</p></div>
+      </section>
+
+      <section class="sec" id="ctr-commit" data-t="Commit and export">
+        <h3><span class="sn">12</span> Commit and export</h3>
+        <h4>Image from a container <code>docker container commit</code></h4>
+<pre class="cmds">
+docker container commit web my-nginx:v1
+docker container commit -m "Updated nginx configuration" web my-nginx:v2
+</pre>
+        <h4>Filesystem archive <code>docker container export</code></h4>
+<pre class="cmds">
+# Export the container filesystem to a TAR archive
+docker container export -o web-backup.tar web
+# Import that filesystem as an image
+docker image import web-backup.tar my-nginx:imported
+</pre>
+        <p class="alias">Short forms <code>docker commit</code> <code>docker export</code></p>
+        <div class="table-wrap"><table><thead><tr><th>Feature</th><th>Commit</th><th>Export</th></tr></thead><tbody>
+          <tr><td>Output</td><td>Docker image</td><td>TAR archive</td></tr>
+          <tr><td>Image layers</td><td>Preserved</td><td>Flattened</td></tr>
+          <tr><td>Image configuration</td><td>Preserved</td><td>Not preserved</td></tr>
+          <tr><td>Mounted volume data</td><td>Not included</td><td>Not included</td></tr>
+        </tbody></table></div>
+        <p>For production applications, prefer a reproducible Dockerfile over committing containers by hand.</p>
+      </section>
+
+      <section class="sec" id="ctr-rm" data-t="Remove containers">
+        <h3><span class="sn">13</span> Remove containers <code>docker container rm</code></h3>
+<pre class="cmds">
+# Remove a stopped container
+docker container rm web
+# Remove several containers
+docker container rm web database cache
+# Force-remove a running container
+docker container rm -f web
+# Remove a container and its anonymous volumes
+docker container rm -v web
+</pre>
+        <p class="alias">Short form <code>docker rm web</code></p>
+        <h4>All stopped containers <code>docker container prune</code></h4>
+<pre class="cmds">
+docker container prune
+# Skip confirmation
+docker container prune -f
+# Only those created more than 24 hours ago
+docker container prune --filter "until=24h"
+</pre>
+        <h4>Bulk operations</h4>
+<pre class="cmds" data-label="Works in PowerShell and Bash">
+# Stop all running containers
+docker container stop $(docker container ls -q)
+# Remove all containers, running ones included
+docker container rm -f $(docker container ls -aq)
+</pre>
+        <div class="callout warn"><p><b>Warning:</b> removing a container deletes its writable layer. Data in named volumes and bind mounts is generally kept.</p></div>
+      </section>
+
+      <section class="sec" id="ctr-related" data-t="Related commands">
+        <h3><span class="sn">14</span> Additional container-related commands</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker system events</code></td><td>Watch Docker events as they happen</td></tr>
+          <tr><td><code>docker system df</code></td><td>Check Docker disk usage</td></tr>
+          <tr><td><code>docker system prune</code></td><td>Clean unused Docker resources</td></tr>
+          <tr><td><code>docker network connect</code></td><td>Connect a container to a network</td></tr>
+          <tr><td><code>docker network disconnect</code></td><td>Disconnect a container from a network</td></tr>
+          <tr><td><code>docker debug</code></td><td>Open a debugging environment</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+docker system events --filter type=container
+docker debug web
+</pre>
+        <p>Docker Debug provides debugging tools even when the image has no shell. It depends on your Docker Desktop version and subscription.</p>
+      </section>
+
+      <section class="sec" id="ctr-lab" data-t="Practice lab">
+        <h3><span class="sn">15</span> Practice lab · container lifecycle</h3>
+        <p>Run these in order in PowerShell with Docker Desktop running, or on a Linux Docker host. The lab assumes Linux containers and that port 8085 is free.</p>
+        <ol class="lab" data-lab="containers" data-title="Docker container lab">
+          <li>Download the Nginx image <code>docker image pull nginx</code></li>
+          <li>Create a container <code>docker container create --name web-lab -p 8085:80 nginx</code></li>
+          <li>Check the created container <code>docker container ls -a</code></li>
+          <li>Start the container <code>docker container start web-lab</code></li>
+          <li>Verify it is running <code>docker container ls</code></li>
+          <li>Check port mapping <code>docker container port web-lab</code></li>
+          <li>Inspect configuration <code>docker container inspect web-lab</code></li>
+          <li>View logs <code>docker container logs web-lab</code></li>
+          <li>Enter the container, then type exit to return <code>docker container exec -it web-lab sh</code></li>
+          <li>Inspect running processes <code>docker container top web-lab</code></li>
+          <li>Monitor resource usage <code>docker container stats --no-stream web-lab</code></li>
+          <li>Freeze the container <code>docker container pause web-lab</code></li>
+          <li>Resume the container <code>docker container unpause web-lab</code></li>
+          <li>Update CPU limits <code>docker container update --cpus 1 web-lab</code></li>
+          <li>Restart the container <code>docker container restart web-lab</code></li>
+          <li>Stop the container <code>docker container stop web-lab</code></li>
+          <li>Remove the container <code>docker container rm web-lab</code></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="ctr-help" data-t="Help and documentation">
+        <h3><span class="sn">16</span> Help and documentation</h3>
+        <p>You do not need to memorize every option. Docker documents each command in the CLI.</p>
+<pre class="cmds">
+docker container --help
+docker container run --help
+docker container inspect --help
+docker container update --help
+</pre>
+        <p>Official references: <a href="https://docs.docker.com/reference/cli/docker/container/" target="_blank" rel="noopener noreferrer">docker container ↗</a> · <a href="https://docs.docker.com/reference/cli/docker/container/run/" target="_blank" rel="noopener noreferrer">docker container run ↗</a> · <a href="https://docs.docker.com/get-started/docker_cheatsheet.pdf" target="_blank" rel="noopener noreferrer">Docker CLI cheat sheet (PDF) ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 NETWORKS ============================== -->
+  <section class="family" id="networks" style="--accent-l:#2563eb" data-name="Networks">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">docker network</p><h2>Network commands</h2><p class="fam-desc">Connect containers to each other and publish their ports. These commands have no short form.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="net-all" data-t="All network commands">
+        <h3><span class="sn">1</span> All network commands <code>docker network --help</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker network ls</code></td><td>List networks</td></tr>
+          <tr><td><code>docker network create</code></td><td>Create a network</td></tr>
+          <tr><td><code>docker network inspect</code></td><td>Show settings and connected containers</td></tr>
+          <tr><td><code>docker network connect</code></td><td>Connect a container to a network</td></tr>
+          <tr><td><code>docker network disconnect</code></td><td>Disconnect a container from a network</td></tr>
+          <tr><td><code>docker network rm</code></td><td>Remove networks</td></tr>
+          <tr><td><code>docker network prune</code></td><td>Remove all unused networks</td></tr>
+        </tbody></table></div>
+        <h4>Network drivers</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Driver</th><th>Behaviour</th></tr></thead><tbody>
+          <tr><td><code>bridge</code> (default)</td><td>Private network on one host. On the default bridge, containers reach each other by IP address only.</td></tr>
+          <tr><td>user-defined <code>bridge</code></td><td>Same, plus automatic DNS: containers find each other by name.</td></tr>
+          <tr><td><code>host</code></td><td>The container shares the host's network stack. No port publishing.</td></tr>
+          <tr><td><code>none</code></td><td>No networking.</td></tr>
+          <tr><td><code>overlay</code></td><td>Spans several hosts. Used with Swarm.</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="net-create" data-t="Create and inspect">
+        <h3><span class="sn">2</span> Create and inspect <code>docker network create</code></h3>
+<pre class="cmds">
+# Create a user-defined bridge network
+docker network create app-net
+# Choose the subnet and gateway yourself
+docker network create --subnet 172.28.0.0/16 --gateway 172.28.0.1 lab-net
+# List networks
+docker network ls
+# Inspect one network
+docker network inspect app-net
+# Names of the containers attached to it
+docker network inspect --format '{{range .Containers}}{{.Name}} {{end}}' app-net
+</pre>
+      </section>
+
+      <section class="sec" id="net-connect" data-t="Connect containers">
+        <h3><span class="sn">3</span> Connect containers <code>docker network connect</code></h3>
+<pre class="cmds">
+# Start a container on a network
+docker container run -d --name web --network app-net nginx:alpine
+# Attach a running container to another network
+docker network connect app-net api
+# Attach with an extra DNS name
+docker network connect --alias db app-net mysql-1
+# Detach
+docker network disconnect app-net api
+# Prove name resolution: ping web from a temporary container
+docker container run --rm --network app-net alpine:3 ping -c 2 web
+</pre>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Your browser</span><span class="nd-s">localhost:8080</span></div>
+            <span class="arl"><i>-p 8080:80</i><b class="ar">→</b></span>
+            <div class="flex flex-[3] flex-col gap-2 rounded-xl border border-dashed border-(--accent) p-3">
+              <span class="dg-label">app-net · user-defined bridge</span>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <div class="nd nd-accent"><span class="nd-t">web</span><span class="nd-s">port 80</span></div>
+                <span class="arl"><i>http://api:3000</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t">api</span><span class="nd-s">port 3000, not published</span></div>
+                <span class="arl"><i>db:3306</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t">db</span><span class="nd-s">reachable only inside app-net</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Containers on the same user-defined network reach each other by name. Only published ports are reachable from the host.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="net-ports" data-t="Publish ports">
+        <h3><span class="sn">4</span> Publish ports <code>-p</code></h3>
+        <p>The format is <code>-p HOST_PORT:CONTAINER_PORT</code>, set when the container is created.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Result</th></tr></thead><tbody>
+          <tr><td><code>-p 8080:80</code></td><td>Host port 8080 to container port 80, on all host interfaces</td></tr>
+          <tr><td><code>-p 127.0.0.1:8080:80</code></td><td>Same, reachable from this machine only</td></tr>
+          <tr><td><code>-p 8080:80/udp</code></td><td>Publish a UDP port</td></tr>
+          <tr><td><code>-p 80</code></td><td>Container port 80 on a random free host port</td></tr>
+          <tr><td><code>-P</code></td><td>Every port the image exposes, each on a random host port</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+docker container run -d --name web -p 127.0.0.1:8080:80 nginx:alpine
+# Check what was published
+docker container port web
+</pre>
+        <div class="callout"><p><b>EXPOSE is not publish.</b> <code>EXPOSE 80</code> in a Dockerfile only documents the port. <code>-p</code> is what opens it on the host.</p></div>
+      </section>
+
+      <section class="sec" id="net-rm" data-t="Remove networks">
+        <h3><span class="sn">5</span> Remove networks <code>docker network rm</code></h3>
+<pre class="cmds">
+docker network rm app-net
+# Remove every network no container uses
+docker network prune
+# Skip confirmation, only networks older than 24 hours
+docker network prune -f --filter "until=24h"
+</pre>
+        <p>A network cannot be removed while containers are attached to it. Disconnect or remove them first.</p>
+        <p>Official reference: <a href="https://docs.docker.com/reference/cli/docker/network/" target="_blank" rel="noopener noreferrer">docker network ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 04 VOLUMES ============================== -->
+  <section class="family" id="volumes" style="--accent-l:#b45309" data-name="Volumes">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">docker volume</p><h2>Volume commands</h2><p class="fam-desc">Keep data outside the container's writable layer so it survives when the container is replaced. These commands have no short form.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="vol-all" data-t="All volume commands">
+        <h3><span class="sn">1</span> All volume commands <code>docker volume --help</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker volume create</code></td><td>Create a volume</td></tr>
+          <tr><td><code>docker volume ls</code></td><td>List volumes</td></tr>
+          <tr><td><code>docker volume inspect</code></td><td>Show volume details</td></tr>
+          <tr><td><code>docker volume rm</code></td><td>Remove volumes</td></tr>
+          <tr><td><code>docker volume prune</code></td><td>Remove unused volumes</td></tr>
+          <tr><td><code>docker volume update</code></td><td>Update a cluster volume (Swarm only)</td></tr>
+        </tbody></table></div>
+        <h4>Three mount types</h4>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div class="nd nd-accent text-left"><span class="nd-t">Volume</span><span class="nd-s">Storage managed by Docker. The usual choice for databases and application data.</span></div>
+          <div class="nd text-left"><span class="nd-t">Bind mount</span><span class="nd-s">A folder from the host. Handy for source code in development.</span></div>
+          <div class="nd text-left"><span class="nd-t">tmpfs</span><span class="nd-s">Memory only, gone when the container stops. Linux containers.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="vol-create" data-t="Create and inspect">
+        <h3><span class="sn">2</span> Create and inspect <code>docker volume create</code></h3>
+<pre class="cmds">
+docker volume create app-data
+# List volumes
+docker volume ls
+# Only volumes no container uses
+docker volume ls -f dangling=true
+# Details
+docker volume inspect app-data
+# Where the data lives on the Docker host
+docker volume inspect --format '{{.Mountpoint}}' app-data
+</pre>
+        <p>With Docker Desktop the mountpoint is inside Desktop's Linux environment, not directly on your Windows or macOS disk.</p>
+      </section>
+
+      <section class="sec" id="vol-mount" data-t="Mount into a container">
+        <h3><span class="sn">3</span> Mount into a container <code>--mount</code></h3>
+<pre class="cmds">
+# Named volume, explicit syntax
+docker container run -d --name web --mount type=volume,src=app-data,dst=/usr/share/nginx/html nginx
+# The same with the short -v syntax
+docker container run -d --name web -v app-data:/usr/share/nginx/html nginx
+# Read-only volume
+docker container run -d --name web --mount type=volume,src=app-data,dst=/usr/share/nginx/html,readonly nginx
+# Bind mount the current folder
+docker container run --rm --mount type=bind,src="${PWD}",dst=/work alpine:3 ls /work
+# In-memory tmpfs
+docker container run --rm --mount type=tmpfs,dst=/cache alpine:3 df -h /cache
+# Which mounts does a container have?
+docker container inspect -f '{{json .Mounts}}' web
+</pre>
+        <p><code>${PWD}</code> works in both Bash and PowerShell. The first three examples are alternatives: each creates a container named <code>web</code>.</p>
+        <div class="callout warn"><p><b>Bind mounts are writable by default.</b> The container can change or delete the host files. Add <code>,readonly</code> when it only needs to read them.</p></div>
+      </section>
+
+      <section class="sec" id="vol-backup" data-t="Back up and restore">
+        <h3><span class="sn">4</span> Back up and restore</h3>
+        <p>There is no backup subcommand. Use a temporary container that mounts the volume and a host folder.</p>
+<pre class="cmds">
+# Back up app-data into app-data.tar.gz in the current folder
+docker container run --rm --mount type=volume,src=app-data,dst=/data,readonly --mount type=bind,src="${PWD}",dst=/backup alpine:3 tar czf /backup/app-data.tar.gz -C /data .
+# Restore the archive into the volume
+docker container run --rm --mount type=volume,src=app-data,dst=/data --mount type=bind,src="${PWD}",dst=/backup alpine:3 tar xzf /backup/app-data.tar.gz -C /data
+</pre>
+        <p>Stop the application that writes to the volume first, so the copy is consistent.</p>
+      </section>
+
+      <section class="sec" id="vol-rm" data-t="Remove volumes">
+        <h3><span class="sn">5</span> Remove volumes <code>docker volume rm</code></h3>
+<pre class="cmds">
+docker volume rm app-data
+# Remove unused anonymous volumes
+docker volume prune
+# Remove all unused volumes, named ones included
+docker volume prune -a
+</pre>
+        <div class="callout warn"><p><b>This deletes the data.</b> There is no undo. A volume used by any container, even a stopped one, cannot be removed until that container is.</p></div>
+        <p>Official reference: <a href="https://docs.docker.com/reference/cli/docker/volume/" target="_blank" rel="noopener noreferrer">docker volume ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 05 COMPOSE ============================== -->
+  <section class="family" id="compose" style="--accent-l:#c02675" data-name="Compose">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">docker compose</p><h2>Compose commands</h2><p class="fam-desc">Run several containers as one project described in <code>compose.yaml</code>. Run these commands in the folder that holds that file.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="cmp-all" data-t="Common Compose commands">
+        <h3><span class="sn">1</span> Common Compose commands <code>docker compose --help</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker compose up</code></td><td>Create and start the services</td></tr>
+          <tr><td><code>docker compose down</code></td><td>Stop and remove containers and networks</td></tr>
+          <tr><td><code>docker compose ps</code></td><td>List the project's containers</td></tr>
+          <tr><td><code>docker compose logs</code></td><td>Show service logs</td></tr>
+          <tr><td><code>docker compose exec</code></td><td>Run a command in a running service</td></tr>
+          <tr><td><code>docker compose run</code></td><td>Run a one-off command in a new container</td></tr>
+          <tr><td><code>docker compose build</code></td><td>Build or rebuild service images</td></tr>
+          <tr><td><code>docker compose pull</code></td><td>Pull service images</td></tr>
+          <tr><td><code>docker compose push</code></td><td>Push service images</td></tr>
+          <tr><td><code>docker compose config</code></td><td>Validate and print the resolved configuration</td></tr>
+          <tr><td><code>docker compose start</code></td><td>Start existing containers</td></tr>
+          <tr><td><code>docker compose stop</code></td><td>Stop containers without removing them</td></tr>
+          <tr><td><code>docker compose restart</code></td><td>Restart services</td></tr>
+          <tr><td><code>docker compose rm</code></td><td>Remove stopped service containers</td></tr>
+          <tr><td><code>docker compose top</code></td><td>Show running processes</td></tr>
+          <tr><td><code>docker compose images</code></td><td>List images used by the project</td></tr>
+          <tr><td><code>docker compose cp</code></td><td>Copy files to or from a service container</td></tr>
+          <tr><td><code>docker compose ls</code></td><td>List running Compose projects</td></tr>
+          <tr><td><code>docker compose watch</code></td><td>Rebuild or sync when source files change</td></tr>
+        </tbody></table></div>
+        <p>The most used commands, not the complete list. Run <code>docker compose --help</code> for the rest.</p>
+<pre class="code" data-label="compose.yaml · the example used below">
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - db
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: example
+    volumes:
+      - db-data:/var/lib/mysql
+
+volumes:
+  db-data:
+</pre>
+      </section>
+
+      <section class="sec" id="cmp-up" data-t="Start a project">
+        <h3><span class="sn">2</span> Start a project <code>docker compose up</code></h3>
+<pre class="cmds">
+# Validate the file and print the resolved configuration
+docker compose config
+# Create and start everything in the background
+docker compose up -d
+# Rebuild images first, then start
+docker compose up -d --build
+# Start one service and what it depends on
+docker compose up -d app
+# Run three containers of one service
+docker compose up -d --scale worker=3
+# Use another file and project name
+docker compose -f compose.prod.yaml -p shop up -d
+</pre>
+      </section>
+
+      <section class="sec" id="cmp-observe" data-t="Observe and debug">
+        <h3><span class="sn">3</span> Observe and debug <code>docker compose logs</code></h3>
+<pre class="cmds">
+# Containers of this project
+docker compose ps
+# Stopped ones too
+docker compose ps -a
+# Follow the last 100 log lines of one service
+docker compose logs -f --tail 100 app
+# Processes in each service
+docker compose top
+# Open a shell in a running service
+docker compose exec app sh
+# Run a one-off command in a new, temporary container
+docker compose run --rm app php artisan migrate
+# Copy a file out of a service container
+docker compose cp app:/var/log/nginx/error.log ./error.log
+# All Compose projects running on this host
+docker compose ls
+</pre>
+      </section>
+
+      <section class="sec" id="cmp-build" data-t="Build and images">
+        <h3><span class="sn">4</span> Build and images <code>docker compose build</code></h3>
+<pre class="cmds">
+# Build every service that has a build section
+docker compose build
+# Rebuild one service without cache
+docker compose build --no-cache app
+# Download newer versions of the images
+docker compose pull
+# Images the project uses
+docker compose images
+# Rebuild or sync automatically while you edit
+docker compose watch
+</pre>
+      </section>
+
+      <section class="sec" id="cmp-down" data-t="Stop and remove">
+        <h3><span class="sn">5</span> Stop and remove <code>docker compose down</code></h3>
+<pre class="cmds">
+# Stop, keep the containers for later
+docker compose stop
+# Start them again
+docker compose start
+# Restart one service
+docker compose restart app
+# Remove containers and networks, keep named volumes
+docker compose down
+# Also delete named volumes
+docker compose down -v
+# Also remove the images the project used
+docker compose down --rmi all
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Containers</th><th>Networks</th><th>Named volumes</th></tr></thead><tbody>
+          <tr><td><code>docker compose stop</code></td><td>Stopped, kept</td><td>Kept</td><td>Kept</td></tr>
+          <tr><td><code>docker compose down</code></td><td>Removed</td><td>Removed</td><td>Kept</td></tr>
+          <tr><td><code>docker compose down -v</code></td><td>Removed</td><td>Removed</td><td>Deleted</td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b><code>down -v</code> deletes database data</b> stored in the project's named volumes. Use it only when you want a clean start.</p></div>
+        <p>Official reference: <a href="https://docs.docker.com/reference/cli/docker/compose/" target="_blank" rel="noopener noreferrer">docker compose ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 06 SYSTEM ============================== -->
+  <section class="family" id="system" style="--accent-l:#52607a" data-name="System and cleanup">
+    <header class="fam-head"><span class="fam-badge">06</span><div><p class="fam-kicker">docker system</p><h2>System, registry and cleanup</h2><p class="fam-desc">Check disk usage, watch events, sign in to registries, and reclaim space safely.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="sys-all" data-t="System commands">
+        <h3><span class="sn">1</span> System commands <code>docker system --help</code></h3>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Full command</th><th>Short command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>docker system df</code></td><td>—</td><td>Disk used by images, containers, volumes and build cache</td></tr>
+          <tr><td><code>docker system info</code></td><td><code>docker info</code></td><td>Engine configuration and status</td></tr>
+          <tr><td><code>docker system events</code></td><td><code>docker events</code></td><td>Live stream of Engine events</td></tr>
+          <tr><td><code>docker system prune</code></td><td>—</td><td>Remove unused data</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+docker system df
+# Per image, container and volume
+docker system df -v
+# Watch container events only
+docker system events --filter type=container
+# Events from the last 30 minutes, then keep watching
+docker system events --since 30m
+</pre>
+      </section>
+
+      <section class="sec" id="sys-prune" data-t="Cleanup">
+        <h3><span class="sn">2</span> Cleanup <code>docker system prune</code></h3>
+        <p>Check usage first, then remove the narrowest thing that solves the problem.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Removes</th><th>With more flags</th></tr></thead><tbody>
+          <tr><td><code>docker container prune</code></td><td>Stopped containers</td><td></td></tr>
+          <tr><td><code>docker image prune</code></td><td>Dangling images</td><td><code>-a</code> every unused image</td></tr>
+          <tr><td><code>docker network prune</code></td><td>Unused networks</td><td></td></tr>
+          <tr><td><code>docker volume prune</code></td><td>Unused anonymous volumes</td><td><code>-a</code> named volumes too</td></tr>
+          <tr><td><code>docker builder prune</code></td><td>Dangling build cache</td><td><code>-a</code> all build cache</td></tr>
+          <tr><td><code>docker system prune</code></td><td>Stopped containers, unused networks, dangling images, unused build cache</td><td><code>-a</code> every unused image · <code>--volumes</code> anonymous volumes too</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# The standard cleanup, asks for confirmation
+docker system prune
+# Also remove every image no container uses
+docker system prune -a
+# Also remove unused anonymous volumes
+docker system prune --volumes
+# Only things older than 24 hours, no prompt
+docker system prune -f --filter "until=24h"
+</pre>
+        <div class="callout warn"><p><b>Read the confirmation prompt.</b> Prune commands list what they will delete. On a shared or production host, prefer the object-specific commands over <code>docker system prune -a</code>.</p></div>
+      </section>
+
+      <section class="sec" id="sys-registry" data-t="Registry sign-in and search">
+        <h3><span class="sn">3</span> Registry sign-in and search <code>docker login</code></h3>
+<pre class="cmds">
+# Sign in to Docker Hub interactively
+docker login
+# Sign in to another registry
+docker login ghcr.io
+# Sign out
+docker logout
+# Search Docker Hub
+docker search nginx
+# Official images only
+docker search --filter is-official=true nginx
+</pre>
+<pre class="cmds" data-label="Automation · pass a token on standard input">
+echo "$TOKEN" | docker login -u username --password-stdin
+</pre>
+        <p>Use an access token, not your account password, in scripts and CI. <code>--password-stdin</code> keeps it out of the shell history.</p>
+      </section>
+
+      <section class="sec" id="sys-context" data-t="Versions and contexts">
+        <h3><span class="sn">4</span> Versions and contexts <code>docker context</code></h3>
+        <p>A context is the Docker host your CLI talks to. Docker Desktop adds its own.</p>
+<pre class="cmds">
+# Client and Engine versions
+docker version
+# Which hosts can this CLI talk to?
+docker context ls
+# Switch host
+docker context use default
+# Which one is active?
+docker context show
+</pre>
+        <p>Official references: <a href="https://docs.docker.com/reference/cli/docker/system/" target="_blank" rel="noopener noreferrer">docker system ↗</a> · <a href="https://docs.docker.com/reference/cli/docker/" target="_blank" rel="noopener noreferrer">Docker CLI ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Educational quick reference. Commands follow Docker's official CLI reference; outputs are illustrative. Some options depend on your Docker version. Check what a removal command targets before running it.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-search" title="Search (/)">⌕ Search</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
 <script>
-const groups=[
-['Start here','Check the installation and discover options',[
-['CLI version','docker --version','Show the installed CLI version.','version'],['Client and server versions','docker version','Show both versions when the Engine is available.','version'],['Engine information','docker info','Inspect daemon, storage driver, and resources.','info'],['Command help','docker run --help','See the usage and flags for a command.','container/run']]],
-['Containers','Create, list, start, stop, and remove containers',[
-['Run an image','docker run nginx:alpine','Create and start a new container; attached by default.','container/run'],['Background container','docker run -d --name web nginx:alpine','-d detaches and --name assigns a convenient name.','container/run'],['Publish a local port','docker run -d --name web -p 127.0.0.1:8080:80 nginx:alpine','Map host 8080 to container 80, bound to localhost.','container/run','Basic','Without 127.0.0.1, Docker publishes on all interfaces by default.'],['Temporary shell','docker run --rm -it alpine:3 sh','Interactive shell; remove the container on exit.','container/run'],['Running containers','docker ps','List running containers.','container/ls'],['All containers','docker ps -a','Include stopped containers.','container/ls'],['Start existing','docker start web','Start a stopped container without creating another.','container/start'],['Stop gracefully','docker stop web','Request a graceful stop, then force after the timeout.','container/stop'],['Restart','docker restart web','Restart the same container.','container/restart'],['Remove stopped container','docker rm web','Remove the container object; named volumes are separate.','container/rm','Removes'],['Restart policy','docker run -d --restart unless-stopped --name web nginx:alpine','Restart after failures or host restarts.','container/run']]],
-['Inspect & debug','Logs, processes, metadata, and files',[
-['Follow recent logs','docker logs -f --tail 100 web','Stream new logs after the latest 100 lines.','container/logs'],['Shell in container','docker exec -it web sh','Run sh inside a running container; bash may be absent.','container/exec'],['Run a command','docker exec web nginx -v','Launch one process in a running container.','container/exec'],['Inspect metadata','docker inspect web','JSON details for state, mounts, and networks.','inspect'],['Live resource usage','docker stats','Watch CPU, memory, and network use.','container/stats'],['Processes','docker top web','Show running processes.','container/top'],['Copy file out','docker cp web:/etc/nginx/nginx.conf ./nginx.conf','Copy a container file to the current directory.','container/cp'],['Port mapping','docker port web','Show published ports.','container/port'],['Changed files','docker diff web','Show changes in the writable container layer.','container/diff']]],
-['Images & registry','Pull, build, tag, and publish images',[
-['Pull image','docker pull nginx:alpine','Download an image and tag.','image/pull'],['List images','docker image ls','Show local images.','image/ls'],['Build image','docker build -t myapp:dev .','Build from the current directory and assign a tag.','image/build'],['Rebuild without cache','docker build --no-cache -t myapp:dev .','Do not reuse cached build layers.','image/build','Caution'],['Tag image','docker tag myapp:dev myuser/myapp:v1','Add a reference for registry publishing.','image/tag'],['Log in','docker login','Authenticate interactively; automation should use a token via --password-stdin.','login'],['Push image','docker push myuser/myapp:v1','Upload the tagged image.','image/push'],['Image history','docker image history myapp:dev','Show image layers and sizes.','image/history'],['Remove image','docker image rm myapp:dev','Remove a local image reference.','image/rm','Removes']]],
-['Networks & ports','Connect and inspect containers on networks',[
-['List networks','docker network ls','See existing Docker networks.','network/ls'],['Create network','docker network create app-net','Make a user-defined bridge network.','network/create'],['Run on network','docker run -d --name web --network app-net nginx:alpine','Attach a new container to the network.','container/run'],['Connect existing','docker network connect app-net web','Attach an existing container to another network.','network/connect'],['Inspect network','docker network inspect app-net','See settings and connected containers.','network/inspect'],['Remove network','docker network rm app-net','Remove an unused network.','network/rm','Removes']]],
-['Volumes & mounts','Keep data outside the container writable layer',[
-['Create named volume','docker volume create app-data','Create Docker-managed persistent storage.','volume/create'],['Mount named volume','docker run --rm --mount type=volume,src=app-data,dst=/data alpine:3 ls /data','Mount a volume at /data in a temporary container.','container/run'],['List volumes','docker volume ls','Show local volumes.','volume/ls'],['Inspect volume','docker volume inspect app-data','See volume details and host mountpoint.','volume/inspect'],['Remove volume','docker volume rm app-data','Delete an unused volume and its data.','volume/rm','Removes'],['Bind mount folder','docker run --rm --mount type=bind,src="${PWD}",dst=/work alpine:3 ls /work','Share the current host folder; ${PWD} works in Bash and PowerShell.','container/run','Caution','Review writable bind mounts carefully: the container can change host files.']]],
-['Docker Compose','Manage services in compose.yaml',[
-['Validate configuration','docker compose config','Render and validate the resolved Compose model.','compose/config'],['Start stack','docker compose up -d','Create and start services in background.','compose/up'],['Rebuild and start','docker compose up -d --build','Build images before starting.','compose/up'],['List project containers','docker compose ps','Show containers in this project.','compose/ps'],['Follow service logs','docker compose logs -f --tail 100 app','Follow recent logs for service app.','compose/logs'],['Service shell','docker compose exec app sh','Run a shell in the running app service.','compose/exec'],['Stop services','docker compose stop','Keep containers for a later start.','compose/stop'],['Remove stack','docker compose down','Remove project containers and networks; declared named volumes stay.','compose/down','Removes'],['Remove stack and volumes','docker compose down -v','Also delete declared named and attached anonymous volumes; database data may be lost.','compose/down','Removes']]],
-['Cleanup & transfer','Inspect disk use, then target unused resources',[
-['Disk use','docker system df','Summarize image, container, and volume disk use.','system/df'],['Prune stopped containers','docker container prune','Remove all stopped containers after confirmation.','container/prune','Removes'],['Prune unused images','docker image prune -a','Remove images not used by containers.','image/prune','Removes'],['Prune unused volumes','docker volume prune','Delete unused volumes and their data.','volume/prune','Removes'],['System cleanup','docker system prune','Remove stopped containers, unused networks, dangling images, and build cache; volumes excluded by default.','system/prune','Removes'],['Save image archive','docker image save -o myapp.tar myapp:dev','Export an image to tar.','image/save'],['Load image archive','docker image load -i myapp.tar','Restore a saved image tar.','image/load']]]];
-const slug=s=>s.toLowerCase().replace(/[^a-z]+/g,'-').replace(/-$/,'');const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const nav=document.getElementById('nav'),results=document.getElementById('results'),search=document.getElementById('search');let active='all';const total=groups.reduce((n,g)=>n+g[2].length,0);
-function render(){const q=search.value.trim().toLowerCase();nav.innerHTML='<button type="button" data-group="all" class="'+(active==='all'?'active':'')+'" aria-pressed="'+(active==='all')+'">All commands <span>'+total+'</span></button>'+groups.map(g=>'<button type="button" data-group="'+slug(g[0])+'" class="'+(active===slug(g[0])?'active':'')+'" aria-pressed="'+(active===slug(g[0]))+'">'+esc(g[0])+' <span>'+g[2].length+'</span></button>').join('');let count=0;results.innerHTML=groups.map((g,i)=>{if(active!=='all'&&active!==slug(g[0]))return '';const items=g[2].filter(x=>!q||[...x,g[0]].join(' ').toLowerCase().includes(q));count+=items.length;if(!items.length)return '';return '<section class="group" id="'+slug(g[0])+'"><div class="eyebrow">'+String(i+1).padStart(2,'0')+' / command group</div><h2>'+esc(g[0])+'</h2><p class="desc">'+esc(g[1])+' · '+items.length+' commands</p><div class="cards">'+items.map(x=>'<article class="card"><div class="head"><h3>'+esc(x[0])+'</h3><span class="badge '+(x[4]||'Basic').toLowerCase()+'">'+esc(x[4]||'Basic')+'</span></div><p>'+esc(x[2])+'</p><div class="code"><code>'+esc(x[1])+'</code><button type="button" class="copy" data-copy="'+esc(x[1])+'" aria-label="Copy '+esc(x[0])+' command">Copy</button></div>'+(x[5]?'<div class="note">Note: '+esc(x[5])+'</div>':'')+'<a class="doc" href="https://docs.docker.com/reference/cli/docker/'+esc(x[3])+'/" target="_blank" rel="noopener">Official docs ↗</a></article>').join('')+'</div></section>'}).join('')||'<div class="empty">No matching commands. Try a shorter search or select All commands.</div>';document.getElementById('count').textContent=count+' / '+total+' commands'}
-nav.addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b)return;active=b.dataset.group;render();document.querySelector('main').scrollIntoView({behavior:'smooth'})});search.addEventListener('input',render);document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();search.focus()}if(e.key==='Escape'&&document.activeElement===search){search.value='';render();search.blur()}});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(b.dataset.copy);else{const t=document.createElement('textarea');t.value=b.dataset.copy;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();if(!document.execCommand('copy'))throw Error();t.remove()}const previous=b.textContent;b.textContent='Copied ✓';setTimeout(()=>b.textContent=previous,1500)}catch{b.textContent='Select text';setTimeout(()=>b.textContent='Copy',1500)}});
-const theme=document.getElementById('theme');try{if(localStorage.getItem('docker-theme')==='light')document.body.classList.add('light')}catch{}theme.addEventListener('click',()=>{document.body.classList.toggle('light');try{localStorage.setItem('docker-theme',document.body.classList.contains('light')?'light':'dark')}catch{}});render();
-</script></body></html>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then flags
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb');
+    if (pre.dataset.label) box.append(el('div', 'cb-label', pre.dataset.label));
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.dataset.text = line.toLowerCase();
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: files and multi-line snippets, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb');
+    const label = el('div', 'cb-label'); label.append(el('span', '', pre.dataset.label || 'Code'), copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(label, body); pre.replaceWith(box);
+  });
+
+  // ---------- practice labs: checklist with saved progress ----------
+  $$('ol.lab').forEach(ol => {
+    const key = 'docker-sheet-lab-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$('li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset lab'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Lab'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' completed'; fill.style.width = (done.size / items.length * 100) + '%';
+    };
+    items.forEach((li, i) => {
+      const code = li.querySelector('code'); const cmd = code.textContent;
+      const text = el('span', 'lab-text', (i + 1) + '. ' + li.firstChild.textContent.trim());
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      li.textContent = ''; li.append(box, text, code, copyBtn(cmd, 'step ' + (i + 1)));
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    ol.prepend(head, bar); paint();
+  });
+
+  // ---------- sidebar table of contents + family chips ----------
+  const toc = $('#sheet-toc'), chips = $('#family-chips');
+  const families = $$('.family'), secs = $$('.sec'), links = new Map();
+  families.forEach(f => {
+    const part = el('p', 'toc-part', f.dataset.name); toc.append(part); f._part = part;
+    const chip = el('a', 'chip no-underline hover:border-(--accent) hover:text-(--accent)', f.dataset.name); chip.href = '#' + f.id; chips.append(chip);
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id;
+      a.append(el('span', 'n', String(i + 1).padStart(2, '0')), el('span', 't', s.dataset.t || s.querySelector('h3').textContent));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-15% 0px -75% 0px' });
+  secs.forEach(s => spy.observe(s));
+
+  // ---------- search ----------
+  const search = $('#search'), countEl = $('#count'), empty = $('#empty');
+  secs.forEach(s => { s._text = s.textContent.toLowerCase(); });
+  function filter() {
+    const q = search.value.trim().toLowerCase(); let shown = 0;
+    secs.forEach(s => { const hit = !q || s._text.includes(q); s.hidden = !hit; links.get(s).classList.toggle('dim', !hit); if (hit) shown++; });
+    families.forEach(f => { const any = $$('.sec', f).some(s => !s.hidden); f.hidden = !any; });
+    $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    empty.hidden = shown > 0;
+    countEl.textContent = q ? shown + ' of ' + secs.length + ' sections' : secs.length + ' sections';
+  }
+  search.addEventListener('input', filter);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); search.focus(); }
+    if (e.key === 'Escape' && document.activeElement === search) { search.value = ''; filter(); search.blur(); }
+  });
+  $('#hud-search').addEventListener('click', () => { search.focus(); search.scrollIntoView({ block: 'center' }); });
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  // a search can be shared as a link: docker-commands-cheat-sheet.html?q=prune
+  const q0 = new URLSearchParams(location.search).get('q'); if (q0) search.value = q0;
+  filter();
+})();
+</script>
+</body>
+</html>
