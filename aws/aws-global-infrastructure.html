@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AWS Global Infrastructure explained: Regions, Availability Zones, Local Zones, Wavelength Zones, Outposts, Dedicated Local Zones, Direct Connect and the CloudFront edge, with illustrated diagrams, a Laravel example and a quiz.">
+  <title>AWS Global Infrastructure — AWS Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/aws-course.css">
+  <style>:root{--accent-l:#0369a1}</style>
+  <style type="text/tailwindcss">
+    /* Tailwind colour names alias the shared course tokens, so every utility follows light / dark mode. */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --color-ink: var(--bg); --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-line: var(--line);
+      --color-fg: var(--text); --color-fg-2: var(--text-2); --color-muted: var(--muted); --color-heading: var(--heading);
+      --color-accent: var(--accent); --color-accent-tint: var(--accent-tint); --color-accent-line: var(--accent-line);
+      --color-cyan: var(--cyan); --color-green: var(--green); --color-purple: var(--purple); --color-red: var(--red);
+      --color-amber: #d97706;
+    }
+    :root[data-theme="dark"] { --amber-dark: #fbbf24; }
+    :root[data-theme="dark"] .text-amber { color: #fbbf24; }
+    .section { @apply scroll-mt-6 border-b border-line/70 py-14 last:border-0; }
+    .kicker { @apply text-accent font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-heading; }
+    .lead { @apply mt-3 max-w-3xl text-base sm:text-lg text-muted; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 shadow-[var(--shadow)]; }
+    .card h3 { @apply text-lg font-bold text-heading; }
+    .card p { @apply text-[15px] leading-relaxed text-fg-2; }
+    .tip { @apply my-5 max-w-3xl rounded-xl border-l-4 border-green bg-green/10 px-4 py-3 text-[15px] text-fg; }
+    .warn { @apply my-5 max-w-3xl rounded-xl border-l-4 border-red bg-red/10 px-4 py-3 text-[15px] text-fg; }
+    .note { @apply my-5 max-w-3xl rounded-xl border-l-4 border-accent bg-accent-tint px-4 py-3 text-[15px] text-fg; }
+    .code { @apply rounded bg-panel-2 px-1.5 py-0.5 font-mono text-[.85em] text-accent; }
+    .detail { @apply mt-3 space-y-1.5 text-sm leading-6 text-fg-2; }
+    .detail strong { @apply text-heading; }
+    /* diagram primitives */
+    .fig { @apply mt-6 overflow-x-auto rounded-3xl border border-line bg-panel p-4 sm:p-7 shadow-[var(--shadow)]; }
+    .fig-note { @apply mt-3 text-xs text-muted; }
+    .node { @apply rounded-xl border px-3 py-2 text-center text-sm font-semibold leading-tight; }
+    .node small { @apply block text-[11px] font-medium opacity-80; }
+    .vline { @apply mx-auto h-6 w-px bg-line; }
+    .bracket { @apply mx-auto h-6 border-x border-t border-line rounded-t-xl; }
+    .n-net { @apply border-accent-line bg-accent-tint text-heading; }
+    .n-region { @apply border-cyan/50 bg-cyan/10 text-heading; }
+    .n-az { @apply border-cyan/60 bg-cyan/15 text-heading; }
+    .n-lz { @apply border-amber/50 bg-amber/10 text-heading; }
+    .n-wl { @apply border-purple/60 bg-purple/15 text-heading; }
+    .n-edge { @apply border-green/60 bg-green/15 text-heading; }
+    .n-dx { @apply border-amber/60 bg-amber/15 text-heading; }
+    .n-dark { @apply border-line bg-panel-2 text-heading; }
+    .quiz-btn { @apply block w-full rounded-xl border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-accent; }
+    .quiz-btn.right { @apply border-green bg-green/15 text-heading; }
+    .quiz-btn.wrong { @apply border-red bg-red/10; }
+    .toc-link.active { font-weight: 600; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="sb-head">
+    <div class="sb-mark">aws</div>
+    <div style="min-width:0">
+      <p class="sb-title">AWS Course</p>
+      <p class="sb-sub">Reference · Global Infrastructure</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="aws.html"><span aria-hidden="true">▤</span> AWS course index</a>
+  <nav class="sb-nav" id="toc">
+    <p class="toc-part">In this lesson</p>
+    <a class="toc-link" href="#overview"><span class="n">01</span><span class="t">Overview &amp; footprint</span></a>
+    <a class="toc-link" href="#glance"><span class="n">02</span><span class="t">What each location does</span></a>
+    <a class="toc-link" href="#hierarchy"><span class="n">03</span><span class="t">Diagram · Hierarchy</span></a>
+    <a class="toc-link" href="#region"><span class="n">04</span><span class="t">Diagram · Inside a Region</span></a>
+    <a class="toc-link" href="#components"><span class="n">05</span><span class="t">Building blocks</span></a>
+    <a class="toc-link" href="#multiaz"><span class="n">06</span><span class="t">Diagram · Multi-AZ</span></a>
+    <a class="toc-link" href="#laravel"><span class="n">07</span><span class="t">Laravel example</span></a>
+    <a class="toc-link" href="#compare"><span class="n">08</span><span class="t">Don't confuse them</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">09</span><span class="t">Quiz</span></a>
+    <a class="toc-link" href="#sources"><span class="n">10</span><span class="t">Sources</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="aws-foundations.html#5"><span class="n">01</span><span class="t">Cloud Foundations · Global infrastructure slide</span></a>
+    <a class="toc-link" href="aws-vpc.html"><span class="n">07</span><span class="t">Amazon VPC</span></a>
+    <a class="toc-link" href="aws-services-map.html"><span class="n">◎</span><span class="t">AWS Services Map</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<div class="hub">
+  <header class="hub-top">
+    <button type="button" class="sb-close" data-sidebar-toggle aria-label="Toggle navigation" style="margin:0">☰</button>
+    <a class="brand" href="aws.html"><span class="sb-mark">aws</span><span>AWS Course<small>Global Infrastructure</small></span></a>
+    <nav aria-label="Course links"><a href="aws.html">← AWS index</a><a href="../index.html">All courses</a></nav>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-5 pb-24 sm:px-10 md:px-14">
+
+    <!-- 01 Overview -->
+    <section class="section" id="overview">
+      <span class="kicker">01 · AWS architecture · beginner to intermediate</span>
+      <h2>AWS <span class="text-accent">Global Infrastructure</span></h2>
+      <p class="lead">Understand where AWS runs your infrastructure, and why Regions, Availability Zones, Local Zones, Wavelength Zones, Outposts, Direct Connect and the CloudFront edge each serve a different purpose.</p>
+
+      <div class="mt-8 grid gap-5 lg:grid-cols-[1fr_1.1fr] lg:items-start">
+        <div class="card">
+          <h3>The one-sentence model</h3>
+          <p class="mt-2">AWS builds <strong class="text-heading">Regions</strong> in separate geographic areas. Each Region holds several isolated <strong class="text-heading">Availability Zones</strong>, which are clusters of data centres joined by private fibre. Everything else, from Local Zones to CloudFront, either <em>extends</em> a Region toward users or <em>connects</em> users and offices to it.</p>
+          <p class="mt-3 text-sm text-muted">AWS states that new Regions launch with at least three independent, physically separate AZs, and that its network runs on nearly 20 million kilometres of fibre.</p>
+          <div class="note mt-5 !my-0"><strong>Remember this distinction:</strong> not every AWS location is a Region, and not every location lets you launch EC2 or RDS. Regions host the broad service catalogue, edge locations deliver content, and Direct Connect locations provide private connectivity.</div>
+        </div>
+        <div class="card">
+          <div class="mb-3 flex items-center justify-between gap-3"><h3>Global footprint</h3><span class="rounded-full bg-green/15 px-2.5 py-1 text-xs font-semibold text-green">Official AWS figures · checked 28 Nov 2026</span></div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">39</div><div class="mt-1 text-sm text-muted">Geographic Regions</div></div>
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">124</div><div class="mt-1 text-sm text-muted">Availability Zones</div></div>
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">+2 / +7</div><div class="mt-1 text-sm text-muted">Regions / AZs announced (Saudi Arabia, Chile)</div></div>
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">30+</div><div class="mt-1 text-sm text-muted">metros with Local Zones (41 zones live, 6 announced)</div></div>
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">33</div><div class="mt-1 text-sm text-muted">Wavelength Zones</div></div>
+            <div class="rounded-2xl bg-panel-2 p-4"><div class="text-3xl font-extrabold text-heading">15</div><div class="mt-1 text-sm text-muted">CloudFront regional edge caches</div></div>
+            <div class="col-span-2 rounded-2xl border border-accent-line bg-accent-tint p-4 sm:col-span-3"><div class="text-3xl font-extrabold text-accent">750+</div><div class="mt-1 text-sm text-fg-2">CloudFront points of presence in 100+ cities across 50+ countries, plus 1,140+ embedded PoPs inside ISP networks</div></div>
+          </div>
+          <p class="mt-3 text-xs text-muted">Direct Connect location counts change often and are published separately; see the sources at the end.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 At a glance -->
+    <section class="section" id="glance">
+      <span class="kicker">02 · At a glance</span>
+      <h2>What each location actually does</h2>
+      <p class="lead">Different layers of the same global network. Choose by what you need: availability, latency, residency, or connectivity.</p>
+      <div class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="card"><div class="node n-region mb-3 inline-block">Region</div><h3>Regions</h3><p>Choose the geography where your main infrastructure runs. Each Region is isolated from the others.</p></div>
+        <div class="card"><div class="node n-az mb-3 inline-block">AZ</div><h3>Availability Zones</h3><p>Distribute workloads across independent locations inside a Region to survive a data-centre failure.</p></div>
+        <div class="card"><div class="node n-lz mb-3 inline-block">Local Zone</div><h3>Local Zones</h3><p>Extend core services such as compute, storage and databases to a metro far from the parent Region.</p></div>
+        <div class="card"><div class="node n-wl mb-3 inline-block">Wavelength</div><h3>Wavelength Zones</h3><p>Run compute and storage inside telecom partners' 5G networks for ultra-low latency to mobile devices.</p></div>
+        <div class="card"><div class="node n-dark mb-3 inline-block">Outposts</div><h3>AWS Outposts</h3><p>Run AWS infrastructure and services in your own premises for a consistent hybrid experience.</p></div>
+        <div class="card"><div class="node n-dark mb-3 inline-block">Dedicated LZ</div><h3>Dedicated Local Zones</h3><p>Infrastructure built specifically for one customer or community to meet regulatory and digital-sovereignty needs.</p></div>
+        <div class="card"><div class="node n-dx mb-3 inline-block">Direct Connect</div><h3>Direct Connect</h3><p>Dedicated private network connectivity from your site into AWS, directly or through a partner.</p></div>
+        <div class="card"><div class="node n-edge mb-3 inline-block">Edge / PoP</div><h3>CloudFront edge</h3><p>Deliver cached content securely, close to viewers, with low latency and high transfer speeds.</p></div>
+      </div>
+    </section>
+
+    <!-- 03 Diagram 1: hierarchy -->
+    <section class="section" id="hierarchy">
+      <span class="kicker">03 · Visual learning</span>
+      <h2>Diagram 1 · The global infrastructure hierarchy</h2>
+      <p class="lead">The global network joins the Regions. Each Region contains independent Availability Zones. Local Zones, Wavelength Zones and Outposts extend a Region toward users, while CloudFront and Direct Connect are network services rather than places to run a full stack.</p>
+      <div class="fig">
+        <div class="min-w-[720px]">
+          <div class="node n-net mx-auto w-80 py-3 text-base">AWS Global Network<small>private backbone · nearly 20 million km of fibre</small></div>
+          <div class="bracket w-1/2"></div>
+          <div class="grid grid-cols-2 gap-6">
+            <!-- Region A -->
+            <div>
+              <div class="node n-region py-3">AWS Region · Malaysia<small><code class="font-mono">ap-southeast-5</code> · a separate geographic area</small></div>
+              <div class="relative"><div class="bracket w-2/3"></div><div class="absolute left-1/2 top-0 h-6 w-px bg-line"></div></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="node n-az">AZ a<small>independent</small></div>
+                <div class="node n-az">AZ b<small>independent</small></div>
+                <div class="node n-az">AZ c<small>independent</small></div>
+              </div>
+              <p class="mt-2 text-center text-[11px] text-muted">at least three AZs · connected by dedicated metro fibre</p>
+            </div>
+            <!-- Region B -->
+            <div>
+              <div class="node n-dark py-3">Another Region · Singapore<small><code class="font-mono">ap-southeast-1</code> · isolated from Malaysia</small></div>
+              <div class="relative"><div class="bracket w-2/3"></div><div class="absolute left-1/2 top-0 h-6 w-px bg-line"></div></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="node n-az">AZ a</div>
+                <div class="node n-az">AZ b</div>
+                <div class="node n-az">AZ c</div>
+              </div>
+              <p class="mt-2 text-center text-[11px] text-muted">same model in every Region</p>
+            </div>
+          </div>
+
+          <!-- extensions of a Region -->
+          <div class="mt-7 grid grid-cols-[auto_1fr] items-center gap-4">
+            <div class="text-xs font-bold uppercase tracking-widest text-muted">Extends a<br>parent Region</div>
+            <div class="grid grid-cols-3 gap-3 rounded-2xl border border-dashed border-line p-3">
+              <div class="node n-lz">Local Zone<small>core services in a metro · subnet in your Regional VPC</small></div>
+              <div class="node n-wl">Wavelength Zone<small>inside a telco's 5G network</small></div>
+              <div class="node n-dark">Outposts<small>AWS racks in your data centre</small></div>
+            </div>
+          </div>
+
+          <!-- network services -->
+          <div class="mt-4 grid grid-cols-[auto_1fr] items-center gap-4">
+            <div class="text-xs font-bold uppercase tracking-widest text-muted">Network services<br>(not AZs)</div>
+            <div class="grid grid-cols-2 gap-3 rounded-2xl border border-dashed border-line p-3">
+              <div class="node n-edge">CloudFront edge locations<small>750+ PoPs cache and deliver content near viewers · 15 regional edge caches sit inside Regions</small></div>
+              <div class="node n-dx">Direct Connect locations<small>dedicated private links from your site into the AWS backbone</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="fig-note">Conceptual illustration. Service availability varies by Region and zone; this is not a physical or network topology map.</p>
+    </section>
+
+    <!-- 04 Diagram 2: inside a Region -->
+    <section class="section" id="region">
+      <span class="kicker">04 · Zoom in</span>
+      <h2>Diagram 2 · Inside one Region</h2>
+      <p class="lead">An Availability Zone is not a single building. AWS describes each AZ as one or more discrete data centres, each with redundant power, networking and connectivity, housed in separate facilities, and linked to the other AZs by low-latency, high-bandwidth, highly redundant networking over dedicated metro fibre.</p>
+      <div class="fig">
+        <div class="min-w-[680px] rounded-2xl border-2 border-dashed border-cyan/50 p-4">
+          <div class="mb-3 flex items-center justify-between"><span class="text-sm font-bold text-heading">AWS Region · <code class="font-mono text-accent">ap-southeast-5</code></span><span class="rounded-full bg-cyan/15 px-2.5 py-1 text-[11px] font-semibold text-cyan">isolated from every other Region</span></div>
+          <div class="grid grid-cols-3 gap-4">
+            <div class="rounded-2xl border border-cyan/60 bg-cyan/10 p-3">
+              <div class="text-sm font-bold text-heading">Availability Zone a</div>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <div class="node n-dark text-xs">Data centre<small>redundant power · network</small></div>
+                <div class="node n-dark text-xs">Data centre<small>separate facility</small></div>
+              </div>
+            </div>
+            <div class="rounded-2xl border border-cyan/60 bg-cyan/10 p-3">
+              <div class="text-sm font-bold text-heading">Availability Zone b</div>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <div class="node n-dark text-xs">Data centre<small>redundant power · network</small></div>
+                <div class="node n-dark text-xs">Data centre<small>separate facility</small></div>
+              </div>
+            </div>
+            <div class="rounded-2xl border border-cyan/60 bg-cyan/10 p-3">
+              <div class="text-sm font-bold text-heading">Availability Zone c</div>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <div class="node n-dark text-xs">Data centre<small>redundant power · network</small></div>
+                <div class="node n-dark text-xs">Data centre<small>separate facility</small></div>
+              </div>
+            </div>
+          </div>
+          <!-- fibre ring -->
+          <div class="relative mt-4 h-8">
+            <div class="absolute inset-x-[16%] top-1/2 border-t-2 border-dashed border-accent-line"></div>
+            <div class="absolute left-[16%] top-0 h-4 w-px bg-accent-line"></div><div class="absolute left-1/2 top-0 h-4 w-px bg-accent-line"></div><div class="absolute right-[16%] top-0 h-4 w-px bg-accent-line"></div>
+            <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-accent-line bg-panel px-3 py-1 text-[11px] font-semibold text-accent">dedicated metro fibre · low latency · high bandwidth · highly redundant</span>
+          </div>
+          <div class="mt-3 grid grid-cols-3 gap-4 text-center text-[11px] text-muted">
+            <span>Physically separate: a fire, tornado or flood affects one AZ only</span>
+            <span>Synchronous replication across AZs is practical because latency is low</span>
+            <span>AZ letters (a, b, c) are mapped per account; use AZ IDs to compare accounts</span>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>AWS best practice:</strong> deploy your application in multiple Availability Zones, so it remains available even if one Availability Zone fails. If all your EC2 instances sit in one AZ and that AZ fails, none of them is available.</div>
+    </section>
+
+    <!-- 05 Building blocks -->
+    <section class="section" id="components">
+      <span class="kicker">05 · Key concepts</span>
+      <h2>The building blocks explained</h2>
+      <p class="lead">Six core constructs you must know, plus two hybrid and sovereignty options that AWS lists alongside them.</p>
+      <div class="mt-8 grid gap-5 lg:grid-cols-2">
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">01 / Compute geography</span><h3 class="mt-1">AWS Region</h3><p class="mt-3">A separate geographic area where AWS operates multiple Availability Zones. Each Region is designed to be isolated from the other Regions, which AWS says gives the greatest possible fault tolerance and stability. Most services are selected and deployed per Region.</p><ul class="detail"><li><strong>Examples:</strong> Malaysia <code class="code">ap-southeast-5</code>, Singapore <code class="code">ap-southeast-1</code>.</li><li><strong>Use it for:</strong> proximity to users, data-residency planning, and service availability.</li><li><strong>Watch out:</strong> prices and service availability differ by Region; check the "AWS Capabilities by Region" tool.</li></ul></article>
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">02 / Failure isolation</span><h3 class="mt-1">Availability Zone (AZ)</h3><p class="mt-3">One or more discrete data centres with redundant power, networking and connectivity, housed in separate facilities. AZs in a Region are connected through low-latency, high-bandwidth, highly redundant networking over dedicated metro fibre.</p><ul class="detail"><li><strong>Example:</strong> EC2 instances in two AZs behind an Application Load Balancer; RDS Multi-AZ.</li><li><strong>Use it for:</strong> high availability and fault isolation inside one Region.</li><li><strong>Watch out:</strong> the letter in <code class="code">ap-southeast-1a</code> maps differently per account; AZ IDs such as <code class="code">apse1-az1</code> are stable.</li></ul></article>
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">03 / Metro computing</span><h3 class="mt-1">Local Zone</h3><p class="mt-3">An infrastructure deployment that extends core AWS services (compute, storage, networking, analytics, AI/ML, database) to a metro area. You create a subnet in your Regional VPC and associate it with the Local Zone, exactly as you would with an AZ. Local Zones have local internet ingress and egress to reduce latency.</p><ul class="detail"><li><strong>Use it for:</strong> latency-sensitive apps, media, gaming, and keeping data in a particular country or city.</li><li><strong>Relation:</strong> every Local Zone has a parent Region, for example Athens → Europe (Frankfurt), Lagos → Africa (Cape Town).</li><li><strong>Watch out:</strong> a subset of services only; not a replacement for a Region.</li></ul></article>
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">04 / Mobile computing</span><h3 class="mt-1">Wavelength Zone</h3><p class="mt-3">Deploys standard AWS compute and storage services to the edge of telecommunication carriers' 5G networks, so applications can deliver ultra-low latency to 5G devices and end users.</p><ul class="detail"><li><strong>Use it for:</strong> 5G apps with strict latency, data residency, or resiliency needs.</li><li><strong>Relation:</strong> associated with a parent Region and a telco partner.</li><li><strong>Watch out:</strong> coverage and instance types are limited; 33 zones today.</li></ul></article>
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">05 / Private networking</span><h3 class="mt-1">Direct Connect location</h3><p class="mt-3">A physical facility where you establish dedicated network connectivity into AWS, directly or through a partner, instead of crossing the public internet.</p><ul class="detail"><li><strong>Example:</strong> connect a corporate data centre to private resources in a VPC.</li><li><strong>Use it for:</strong> predictable network paths, hybrid architectures, high throughput.</li><li><strong>Watch out:</strong> a Direct Connect circuit is not encrypted by itself; add a VPN or MACsec where required.</li></ul></article>
+        <article class="card"><span class="text-xs font-bold uppercase tracking-widest text-accent">06 / Edge delivery</span><h3 class="mt-1">CloudFront point of presence (PoP)</h3><p class="mt-3">A location in the AWS edge network. CloudFront runs 750+ PoPs in 100+ cities across 50+ countries, 15 regional edge caches inside Regions, and 1,140+ embedded PoPs placed inside ISP networks.</p><ul class="detail"><li><strong>Example:</strong> serve images, CSS and JavaScript from the nearest PoP.</li><li><strong>Use it for:</strong> content delivery, fewer origin requests, and DDoS absorption at the edge.</li><li><strong>Watch out:</strong> edge caching does not move your application backend to that location.</li></ul></article>
+        <article class="card border-dashed"><span class="text-xs font-bold uppercase tracking-widest text-muted">07 / Hybrid</span><h3 class="mt-1">AWS Outposts</h3><p class="mt-3">AWS-managed racks and servers installed in your own facility, running AWS infrastructure and services on premises for a consistent hybrid experience, connected back to a parent Region.</p><ul class="detail"><li><strong>Use it for:</strong> workloads that must stay on site for latency or local data processing.</li></ul></article>
+        <article class="card border-dashed"><span class="text-xs font-bold uppercase tracking-widest text-muted">08 / Sovereignty</span><h3 class="mt-1">Dedicated Local Zones</h3><p class="mt-3">Cloud infrastructure built specifically for one customer or community to address regulatory and digital-sovereignty requirements, operated by AWS.</p><ul class="detail"><li><strong>Use it for:</strong> public sector and regulated industries with strict residency and control rules.</li></ul></article>
+      </div>
+    </section>
+
+    <!-- 06 Diagram 3: multi-AZ -->
+    <section class="section" id="multiaz">
+      <span class="kicker">06 · Reliability diagram</span>
+      <h2>Diagram 3 · Multi-AZ high availability</h2>
+      <p class="lead">An Application Load Balancer routes to healthy EC2 targets in several AZs. RDS Multi-AZ keeps a standby in another AZ and fails over automatically. This is the simplest production pattern that survives the loss of one AZ.</p>
+      <div class="fig">
+        <div class="min-w-[640px]">
+          <div class="node n-dark mx-auto w-64 py-3">Users · Internet</div>
+          <div class="vline"></div>
+          <div class="node mx-auto w-80 border-amber/60 bg-amber/15 py-3 text-heading">Application Load Balancer<small>health checks · spreads traffic across AZs</small></div>
+          <div class="bracket w-1/2"></div>
+          <div class="rounded-2xl border-2 border-dashed border-line p-4">
+            <p class="mb-3 text-xs font-bold uppercase tracking-widest text-muted">One AWS Region</p>
+            <div class="grid grid-cols-2 gap-6">
+              <div class="rounded-2xl border border-cyan/60 bg-cyan/10 p-4">
+                <div class="text-sm font-bold text-heading">Availability Zone A</div>
+                <div class="node mt-3 border-cyan/60 bg-cyan/20 text-heading">EC2 · Laravel<small>healthy target</small></div>
+                <div class="vline !h-4 border-l border-dashed border-line !bg-transparent"></div>
+                <div class="node n-dark">RDS primary<small>writes + reads</small></div>
+              </div>
+              <div class="rounded-2xl border border-green/60 bg-green/10 p-4">
+                <div class="text-sm font-bold text-heading">Availability Zone B</div>
+                <div class="node mt-3 border-green/60 bg-green/20 text-heading">EC2 · Laravel<small>healthy target</small></div>
+                <div class="vline !h-4 border-l border-dashed border-line !bg-transparent"></div>
+                <div class="node n-dark">RDS standby<small>automatic failover</small></div>
+              </div>
+            </div>
+            <div class="relative mx-auto mt-4 h-6 w-1/2"><div class="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-purple"></div><span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border border-purple/50 bg-panel px-3 py-0.5 text-[11px] font-semibold text-purple">synchronous replication · primary → standby</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="fig-note">Educational simplification. Multi-AZ RDS failover is managed by the database service; backups, routing, health checks and networking are omitted.</p>
+    </section>
+
+    <!-- 07 Laravel example -->
+    <section class="section" id="laravel">
+      <span class="kicker">07 · AWS + DevOps</span>
+      <h2>A practical Laravel deployment</h2>
+      <div class="mt-6 grid gap-8 lg:grid-cols-[.9fr_1.1fr] lg:items-start">
+        <div>
+          <p class="text-[15px] leading-relaxed text-fg-2">Suppose you serve customers in Malaysia and Singapore. Deploy the API in a Region that fits latency, compliance, cost and availability. Then design for zone failure, and push static assets through the CloudFront edge so viewers anywhere get them from a nearby PoP.</p>
+          <div class="note"><strong>Design principle:</strong> Multi-AZ protects against an Availability Zone outage. It does not protect against a whole-Region outage. A regional-disaster strategy needs a separately designed backup or multi-Region recovery plan.</div>
+          <div class="overflow-hidden rounded-2xl border border-line">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-panel-2 text-heading"><tr><th class="px-4 py-3">Requirement</th><th class="px-4 py-3">Infrastructure choice</th><th class="px-4 py-3">Reason</th></tr></thead>
+              <tbody class="divide-y divide-line bg-panel text-fg-2">
+                <tr><td class="px-4 py-3 font-semibold text-heading">Host the API</td><td class="px-4 py-3">Region</td><td class="px-4 py-3">Location of the primary workload</td></tr>
+                <tr><td class="px-4 py-3 font-semibold text-heading">Survive an AZ outage</td><td class="px-4 py-3">Multiple AZs</td><td class="px-4 py-3">Fault-isolated instances and databases</td></tr>
+                <tr><td class="px-4 py-3 font-semibold text-heading">Fast assets worldwide</td><td class="px-4 py-3">CloudFront PoPs</td><td class="px-4 py-3">Cache delivery close to visitors</td></tr>
+                <tr><td class="px-4 py-3 font-semibold text-heading">Hybrid company network</td><td class="px-4 py-3">Direct Connect</td><td class="px-4 py-3">Dedicated on-premises connectivity</td></tr>
+                <tr><td class="px-4 py-3 font-semibold text-heading">City or 5G latency</td><td class="px-4 py-3">Local / Wavelength Zone</td><td class="px-4 py-3">Compute placed near those users</td></tr>
+                <tr><td class="px-4 py-3 font-semibold text-heading">Data must stay in-country</td><td class="px-4 py-3">Local Zone or Dedicated LZ</td><td class="px-4 py-3">Residency without leaving the AWS toolset</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="fig !mt-0">
+          <p class="mb-4 text-xs font-bold uppercase tracking-widest text-muted">Request flow · illustrative</p>
+          <div class="space-y-3 text-center">
+            <div class="node n-dark py-3">Customers · Malaysia / Singapore</div>
+            <div class="bracket w-1/2"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="node n-edge py-3">CloudFront<small>static assets from the nearest PoP</small></div>
+              <div class="node border-amber/60 bg-amber/15 py-3 text-heading">ALB<small>dynamic API traffic</small></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3"><div class="vline"></div><div class="vline"></div></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="node n-az py-3">AZ A<small>Laravel on EC2 / ECS</small></div>
+              <div class="node n-az py-3">AZ B<small>Laravel on EC2 / ECS</small></div>
+            </div>
+            <div class="bracket w-1/2 rotate-180 rounded-t-none rounded-b-xl border-t-0 border-b"></div>
+            <div class="node n-wl py-3">Amazon RDS Multi-AZ<small>primary + standby in different AZs</small></div>
+            <div class="rounded-xl border border-dashed border-line p-2 text-[11px] text-muted">Everything above runs in one Region, <code class="font-mono">ap-southeast-5</code>; only CloudFront reaches outside it.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 Compare -->
+    <section class="section" id="compare">
+      <span class="kicker">08 · Don't confuse them</span>
+      <h2>Availability vs latency vs connectivity vs residency</h2>
+      <div class="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="rounded-2xl border border-cyan/50 bg-cyan/10 p-5"><div class="text-xs font-bold uppercase tracking-wider text-cyan">Availability</div><h3 class="mt-2 text-lg font-bold text-heading">Multiple AZs</h3><p class="mt-2 text-sm leading-6 text-fg-2">Keep the service running even if one zone is disrupted.</p></div>
+        <div class="rounded-2xl border border-green/50 bg-green/10 p-5"><div class="text-xs font-bold uppercase tracking-wider text-green">Latency</div><h3 class="mt-2 text-lg font-bold text-heading">Edge, Local and Wavelength Zones</h3><p class="mt-2 text-sm leading-6 text-fg-2">Bring content or compute closer to the people using it.</p></div>
+        <div class="rounded-2xl border border-amber/50 bg-amber/10 p-5"><div class="text-xs font-bold uppercase tracking-wider text-amber">Connectivity</div><h3 class="mt-2 text-lg font-bold text-heading">Direct Connect</h3><p class="mt-2 text-sm leading-6 text-fg-2">Join enterprise networks to AWS over dedicated links.</p></div>
+        <div class="rounded-2xl border border-purple/50 bg-purple/10 p-5"><div class="text-xs font-bold uppercase tracking-wider text-purple">Residency &amp; sovereignty</div><h3 class="mt-2 text-lg font-bold text-heading">Region choice, Local Zones, Dedicated LZ, Outposts</h3><p class="mt-2 text-sm leading-6 text-fg-2">Keep data in a country, city, or even your own building.</p></div>
+      </div>
+    </section>
+
+    <!-- 09 Quiz -->
+    <section class="section" id="quiz">
+      <span class="kicker">09 · Knowledge check</span>
+      <h2>Test your understanding</h2>
+      <div class="mt-7 space-y-5">
+        <div class="card" data-quiz="q1">
+          <p class="text-xs font-bold uppercase tracking-widest text-accent">Question 1 of 3</p>
+          <h3 class="mt-2">Which AWS construct keeps a web application running if one isolated data-centre group fails?</h3>
+          <div class="mt-4 grid gap-2">
+            <button type="button" class="quiz-btn" data-answer="false">A. A single EC2 instance in one AZ</button>
+            <button type="button" class="quiz-btn" data-answer="true">B. Workloads distributed across multiple AZs</button>
+            <button type="button" class="quiz-btn" data-answer="false">C. A CloudFront edge cache alone</button>
+          </div>
+          <p class="feedback mt-3 min-h-6 text-sm font-semibold" aria-live="polite"></p>
+        </div>
+        <div class="card" data-quiz="q2">
+          <p class="text-xs font-bold uppercase tracking-widest text-accent">Question 2 of 3</p>
+          <h3 class="mt-2">What is a CloudFront point of presence primarily useful for?</h3>
+          <div class="mt-4 grid gap-2">
+            <button type="button" class="quiz-btn" data-answer="true">A. Delivering cached content near viewers</button>
+            <button type="button" class="quiz-btn" data-answer="false">B. Becoming a new AWS Region</button>
+            <button type="button" class="quiz-btn" data-answer="false">C. Replacing a company's data-centre network circuit</button>
+          </div>
+          <p class="feedback mt-3 min-h-6 text-sm font-semibold" aria-live="polite"></p>
+        </div>
+        <div class="card" data-quiz="q3">
+          <p class="text-xs font-bold uppercase tracking-widest text-accent">Question 3 of 3</p>
+          <h3 class="mt-2">Your users in Athens need compute with single-city latency and their data must stay in Greece, but there is no Region in Greece. What fits best?</h3>
+          <div class="mt-4 grid gap-2">
+            <button type="button" class="quiz-btn" data-answer="false">A. A second AZ in Europe (Frankfurt)</button>
+            <button type="button" class="quiz-btn" data-answer="true">B. The Athens Local Zone, parented to Europe (Frankfurt)</button>
+            <button type="button" class="quiz-btn" data-answer="false">C. A CloudFront distribution with a Frankfurt origin</button>
+          </div>
+          <p class="feedback mt-3 min-h-6 text-sm font-semibold" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 Sources -->
+    <section class="section" id="sources">
+      <span class="kicker">10 · Sources</span>
+      <h2>Continue with the official pages</h2>
+      <p class="lead">Figures on this page were checked against these AWS pages on 28 Nov 2026. Counts change often; the official pages are the source of truth.</p>
+      <div class="mt-6 grid gap-3 sm:grid-cols-2">
+        <a class="card hover:border-accent" target="_blank" rel="noopener noreferrer" href="https://aws.amazon.com/about-aws/global-infrastructure/"><h3>AWS Global Infrastructure ↗</h3><p>Headline counts: Regions, AZs, announced Regions, Wavelength Zones, regional edge caches.</p></a>
+        <a class="card hover:border-accent" target="_blank" rel="noopener noreferrer" href="https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions-availability-zones.html"><h3>Regions and Availability Zones (docs) ↗</h3><p>Definitions of Regions and AZs, data-centre design, and the multi-AZ best practice.</p></a>
+        <a class="card hover:border-accent" target="_blank" rel="noopener noreferrer" href="https://aws.amazon.com/about-aws/global-infrastructure/localzones/locations/"><h3>Local Zones locations ↗</h3><p>Every Local Zone with its parent Region and status.</p></a>
+        <a class="card hover:border-accent" target="_blank" rel="noopener noreferrer" href="https://aws.amazon.com/cloudfront/features/"><h3>CloudFront features ↗</h3><p>PoP, regional edge cache and embedded PoP counts.</p></a>
+        <a class="card hover:border-accent" target="_blank" rel="noopener noreferrer" href="https://aws.amazon.com/directconnect/locations/"><h3>Direct Connect locations ↗</h3><p>Current list of Direct Connect facilities by Region.</p></a>
+        <a class="card hover:border-accent" href="aws.html"><h3>← Back to the AWS course index</h3><p>Continue with Cloud Foundations, IAM, EC2 and the other topics.</p></a>
+      </div>
+    </section>
+  </main>
+  <footer class="hub-foot">AWS Course · Global Infrastructure reference · educational diagrams, not physical topology maps.</footer>
+</div>
+
+<script src="assets/aws-course.js"></script>
+<script>
+(() => {
+  // Quiz
+  document.querySelectorAll('[data-quiz]').forEach(group => {
+    const feedback = group.querySelector('.feedback');
+    const buttons = group.querySelectorAll('.quiz-btn');
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+      buttons.forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = btn.dataset.answer === 'true';
+      btn.classList.add(ok ? 'right' : 'wrong');
+      feedback.textContent = ok ? 'Correct.' : 'Not quite. Think about which construct answers this exact need.';
+      feedback.className = 'feedback mt-3 min-h-6 text-sm font-semibold ' + (ok ? 'text-green' : 'text-red');
+    }));
+  });
+  // Scrollspy for the sidebar
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+  // Close the overlay sidebar after choosing a section on small screens
+  const sidebar = document.getElementById('sidebar'), scrim = document.getElementById('scrim');
+  links.forEach(a => a.addEventListener('click', () => { sidebar.classList.remove('open'); scrim.classList.remove('show'); }));
+})();
+</script>
+</body>
+</html>

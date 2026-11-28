@@ -10,9 +10,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
   <style>
-    :root{color-scheme:light;--bg:#f7fafc;--text:#102033;--muted:#607084;--line:#e7edf2}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 'DM Sans',sans-serif;min-height:100dvh;display:flex;flex-direction:column}h1,h2,.brand{font-family:'Space Grotesk',sans-serif}header{min-height:72px;padding:16px 28px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.02em}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#eff6ff;color:#2563eb}.brand small{display:block;font:11px 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--muted);margin-top:3px}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px}main{width:100%;max-width:1180px;margin:auto;padding:64px 48px 72px;flex:1}.eyebrow{color:#2563eb;font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin:0 0 16px}h1{font-size:clamp(38px,5.4vw,68px);line-height:1.05;letter-spacing:-.045em;margin:0 0 20px;max-width:850px}.lead{font-size:21px;color:var(--muted);max-width:740px;margin:0 0 38px}.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.course{--accent:#b86a00;--tint:#fff7ed;display:flex;flex-direction:column;color:inherit;text-decoration:none;background:#fff;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:20px;padding:30px;box-shadow:0 10px 30px rgba(26,53,78,.06);transition:transform .18s,box-shadow .18s,border-color .18s}.course.terraform{--accent:#7352a6;--tint:#f2ecf9}.course.git{--accent:#d94b32;--tint:#fff0eb}.course.github{--accent:#24292f;--tint:#edf2f7}.course:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 16px 36px rgba(26,53,78,.12)}.course:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.course-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.icon{display:grid;place-items:center;width:52px;height:52px;background:var(--tint);color:var(--accent);border-radius:14px;font-weight:800;font-size:18px}.course-number{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--accent)}h2{font-size:30px;letter-spacing:-.025em;line-height:1.15;margin:0 0 12px}.description{margin:0;color:var(--muted);font-size:16px;line-height:1.7}.topics{display:flex;flex-wrap:wrap;gap:7px;margin:24px 0 30px}.topics span{background:var(--tint);color:var(--accent);border-radius:999px;padding:6px 11px;font-size:12px}.open{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;border-top:1px solid var(--line);padding-top:20px;color:var(--accent);font-size:14px;font-weight:700}.open span:last-child{font-size:22px}.hint{font-size:14px;color:var(--muted);margin:28px 0 0}footer{background:#fff;border-top:1px solid var(--line);padding:18px 28px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px}
+    /* Light theme (default). Dark overrides the same tokens via data-theme on <html>. */
+    :root{color-scheme:light;--bg:#f7fafc;--surface:#fff;--surface-2:#eef3f8;--text:#102033;--muted:#607084;--line:#e7edf2;--brand:#2563eb;--brand-tint:#eff6ff;--shadow:0 10px 30px rgba(26,53,78,.06);--shadow-hover:0 16px 36px rgba(26,53,78,.12)}
+    :root[data-theme=dark]{color-scheme:dark;--bg:#0b1020;--surface:#111833;--surface-2:#171f3f;--text:#f1f5f9;--muted:#9aa5c7;--line:#27315c;--brand:#60a5fa;--brand-tint:#1e2a4d;--shadow:0 10px 30px rgba(0,0,0,.35);--shadow-hover:0 16px 36px rgba(0,0,0,.5)}
+    /* Each card keeps its own --accent/--tint; --ac/--tn are the theme-adjusted versions actually painted. */
+    .course{--ac:var(--accent);--tn:var(--tint)}
+    :root[data-theme=dark] .course{--ac:color-mix(in oklab,var(--accent) 60%,#fff);--tn:color-mix(in oklab,var(--accent) 22%,var(--surface))}
+    body{transition:background-color .2s,color .2s}
+    .theme-btn{font:600 12px 'DM Sans',sans-serif;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.theme-btn:hover{background:var(--surface-2)}.theme-btn:focus-visible{outline:3px solid var(--brand);outline-offset:3px}.header-right{display:flex;align-items:center;gap:10px}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 'DM Sans',sans-serif;min-height:100dvh;display:flex;flex-direction:column}h1,h2,.brand{font-family:'Space Grotesk',sans-serif}header{position:sticky;top:0;z-index:10;min-height:72px;padding:16px 28px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.02em}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--brand-tint);color:var(--brand)}.brand small{display:block;font:11px 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--muted);margin-top:3px}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px}main{width:100%;max-width:1180px;margin:auto;padding:64px 48px 72px;flex:1}.eyebrow{color:var(--brand);font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin:0 0 16px}h1{font-size:clamp(38px,5.4vw,68px);line-height:1.05;letter-spacing:-.045em;margin:0 0 20px;max-width:850px}.lead{font-size:21px;color:var(--muted);max-width:740px;margin:0 0 38px}.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.course{--accent:#b86a00;--tint:#fff7ed;display:flex;flex-direction:column;color:inherit;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--ac);border-radius:20px;padding:30px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s,border-color .18s}.course.terraform{--accent:#7352a6;--tint:#f2ecf9}.course.git{--accent:#d94b32;--tint:#fff0eb}.course.github{--accent:#24292f;--tint:#edf2f7}.course:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:var(--shadow-hover)}.course:focus-visible{outline:3px solid var(--ac);outline-offset:4px}.course-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.icon{display:grid;place-items:center;width:52px;height:52px;background:var(--tn);color:var(--ac);border-radius:14px;font-weight:800;font-size:18px}.course-number{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--ac)}h2{font-size:30px;letter-spacing:-.025em;line-height:1.15;margin:0 0 12px}.description{margin:0;color:var(--muted);font-size:16px;line-height:1.7}.topics{display:flex;flex-wrap:wrap;gap:7px;margin:24px 0 30px}.topics span{background:var(--tn);color:var(--ac);border-radius:999px;padding:6px 11px;font-size:12px}.open{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;border-top:1px solid var(--line);padding-top:20px;color:var(--ac);font-size:14px;font-weight:700}.open span:last-child{font-size:22px}.hint{font-size:14px;color:var(--muted);margin:28px 0 0}footer{background:var(--surface);border-top:1px solid var(--line);padding:18px 28px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px}
     @media(max-width:700px){main{padding:40px 22px 48px}.courses{grid-template-columns:1fr;gap:20px}.course{padding:24px}.lead{font-size:18px}header{padding:14px 20px}.tag{display:none}footer{padding:18px 22px;flex-wrap:wrap}}
     @media(prefers-reduced-motion:reduce){.course{transition:none}.course:hover{transform:none}}
   </style>
@@ -20,35 +31,45 @@
 <body>
   <header>
     <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><div>COURSE LIBRARY<small>Cloud & development</small></div></div>
-    <span class="tag">10 learning paths</span>
+    <div class="header-right">
+      <span class="tag">10 learning paths</span>
+      <button id="theme-toggle" type="button" class="theme-btn" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+    </div>
   </header>
   <main>
     <p class="eyebrow">Explore the courses</p>
     <h1>Build your cloud<br>and development skills.</h1>
     <p class="lead">Choose a course to explore clear explanations, architecture diagrams and practical examples, at your own pace.</p>
     <nav class="courses" aria-label="Choose a course">
-      <a class="course aws" href="aws.html">
+      <a class="course linux-devops" href="linux/linux.html" style="--accent:#b7791f;--tint:#fdf6e3">
+        <div class="course-top"><span class="icon" aria-hidden="true">&gt;_</span><span class="course-number">00 · START HERE · LINUX</span></div>
+        <h2>Linux for DevOps</h2>
+        <p class="description">A 30-slide course on Ubuntu Server: the shell, files, users and permissions, packages, systemd, storage, networking, SSH, Bash scripting and security, with hands-on labs.</p>
+        <div class="topics"><span>Shell &amp; files</span><span>Permissions</span><span>systemd</span><span>SSH &amp; networking</span><span>Bash scripting</span></div>
+        <div class="open"><span>Open Linux slides</span><span aria-hidden="true">→</span></div>
+      </a>
+      <a class="course aws" href="aws/aws.html">
         <div class="course-top"><span class="icon" aria-hidden="true">AWS</span><span class="course-number">01 · CLOUD PLATFORM</span></div>
-        <h2>AWS Cloud Foundations</h2>
+        <h2>AWS</h2>
         <p class="description">Understand the AWS platform and connect its core services: identity, compute, storage, networking, databases and monitoring.</p>
         <div class="topics"><span>IAM & EC2</span><span>S3 & RDS</span><span>VPC</span><span>Monitoring</span></div>
         <div class="open"><span>Open AWS course</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course terraform" href="terraform.html">
+      <a class="course terraform" href="terraform/terraform.html">
         <div class="course-top"><span class="icon" aria-hidden="true">TF</span><span class="course-number">02 · INFRASTRUCTURE AS CODE</span></div>
         <h2>Terraform</h2>
         <p class="description">Learn to write, plan and manage infrastructure with HCL, reusable modules, protected state and a guided AWS lab.</p>
         <div class="topics"><span>HCL & workflow</span><span>State</span><span>Modules</span><span>AWS lab</span></div>
         <div class="open"><span>Open Terraform course</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course docker" href="docker.html" style="--accent:#0877c9;--tint:#e9f5ff">
+      <a class="course docker" href="docker/docker.html" style="--accent:#0877c9;--tint:#e9f5ff">
         <div class="course-top"><span class="icon" aria-hidden="true">D</span><span class="course-number">03 · CONTAINERS</span></div>
         <h2>Docker</h2>
         <p class="description">Learn why containers help, how Linux isolates them, and when to use a container or a virtual machine.</p>
         <div class="topics"><span>Why containers?</span><span>Images</span><span>Linux foundations</span><span>VM vs container</span></div>
         <div class="open"><span>Open Docker course</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course docker-cheatsheet" href="docker-commands-cheat-sheet.html" style="--accent:#0877c9;--tint:#e9f5ff">
+      <a class="course docker-cheatsheet" href="docker/docker-commands-cheat-sheet.html" style="--accent:#0877c9;--tint:#e9f5ff">
         <div class="course-top"><span class="icon" aria-hidden="true">CLI</span><span class="course-number">03A · DOCKER REFERENCE</span></div>
         <h2>Docker Commands Cheat Sheet</h2>
         <p class="description">Find and copy 61 practical Docker commands for containers, images, networking, volumes, Compose, and cleanup.</p>
@@ -62,13 +83,6 @@
         <div class="topics"><span>Node.js &amp; PHP</span><span>Container runtimes</span><span>Linux</span><span>Kubernetes</span></div>
         <div class="open"><span>Open runtime lesson</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course linux" href="linux-processes-lesson.html" style="--accent:#087c80;--tint:#e5f6f3">
-        <div class="course-top"><span class="icon" aria-hidden="true">LIN</span><span class="course-number">04 · LINUX FOUNDATIONS</span></div>
-        <h2>Linux Processes &amp; Isolation</h2>
-        <p class="description">Learn how processes, daemons, and services work, then explore memory protection, namespaces, and cgroups with practical Ubuntu examples.</p>
-        <div class="topics"><span>Processes</span><span>systemd</span><span>Namespaces</span><span>cgroups</span></div>
-        <div class="open"><span>Open Linux lesson</span><span aria-hidden="true">→</span></div>
-      </a>
       <a class="course terraform-atlas" href="https://terraform-atlas-moh-2026.aridgranola8.chatgpt.site" style="--accent:#28746f;--tint:#e9f5f2">
         <div class="course-top"><span class="icon" aria-hidden="true">TA</span><span class="course-number">05 · TERRAFORM REFERENCE</span></div>
         <h2>Terraform Atlas</h2>
@@ -76,14 +90,14 @@
         <div class="topics"><span>Interactive reference</span><span>Learning map</span><span>Terraform concepts</span></div>
         <div class="open"><span>Open Terraform Atlas</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course git" href="git.html">
+      <a class="course git" href="git/git.html">
         <div class="course-top"><span class="icon" aria-hidden="true">Git</span><span class="course-number">06 · VERSION CONTROL</span></div>
         <h2>Git</h2>
         <p class="description">Start with version control, Git’s snapshot model, installation, first-time setup, and command-line help.</p>
         <div class="topics"><span>Getting started</span><span>Snapshots</span><span>Setup</span><span>CLI help</span></div>
         <div class="open"><span>Open Git course</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course github" href="github.html">
+      <a class="course github" href="git/github.html">
         <div class="course-top"><span class="icon" aria-hidden="true">GH</span><span class="course-number">07 · COLLABORATION</span></div>
         <h2>GitHub</h2>
         <p class="description">Learn repositories, authentication, pull requests, Projects, Pages, Actions, Issues, and team collaboration.</p>
@@ -97,7 +111,7 @@
         <div class="topics"><span>Bash & PowerShell</span><span>Windows & Linux</span><span>PATH</span><span>Practical labs</span></div>
         <div class="open"><span>Open environment variables course</span><span aria-hidden="true">→</span></div>
       </a>
-      <a class="course aws-map" href="aws-services-map.html" style="--accent:#e58b27;--tint:#fff4e5">
+      <a class="course aws-map" href="aws/aws-services-map.html" style="--accent:#e58b27;--tint:#fff4e5">
         <div class="course-top"><span class="icon" aria-hidden="true">MAP</span><span class="course-number">09 · AWS REFERENCE</span></div>
         <h2>AWS Services Map</h2>
         <p class="description">Explore an interactive map of AWS services organized by practical cloud architecture categories.</p>
@@ -107,6 +121,37 @@
     </nav>
     <p class="hint">Choose any course to start. Git provides a useful foundation for GitHub and for keeping track of your work in the AWS and Terraform courses.</p>
   </main>
-  <footer><span>Cloud & Development · Learning collection</span><span>AWS · Terraform · Docker · Linux · Terraform Atlas · Git · GitHub · Environment variables</span></footer>
+  <footer><span>Cloud & Development · Learning collection</span><span>Linux · AWS · Terraform · Docker · Terraform Atlas · Git · GitHub · Environment variables</span></footer>
+<script>
+(() => {
+  // Light / dark theme: persisted choice (shared with the course pages), otherwise follows the system setting
+  const root = document.documentElement;
+  const btn = document.getElementById('theme-toggle');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const paint = () => {
+    const dark = root.dataset.theme === 'dark';
+    btn.textContent = dark ? '☀ Light' : '☾ Dark';
+    btn.setAttribute('aria-pressed', String(dark));
+    if (meta) meta.content = dark ? '#111833' : '#f7fafc';
+  };
+  const toggle = () => {
+    const t = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paint();
+  };
+  btn.addEventListener('click', toggle);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 't' || e.key === 'T') toggle();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'dark' : 'light';
+    paint();
+  });
+  paint();
+})();
+</script>
 </body>
 </html>

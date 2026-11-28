@@ -10,3 +10,10 @@ This directory is a local mirror of the ChatGPT project “AWS COURSE”.
 ## Project instructions
 
 This project has no custom instructions.
+
+
+## Styling
+always use tailwind v4
+
+## diagram
+always use tailwind v4 to draw necessary diagrams 

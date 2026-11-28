@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AWS course index: cloud foundations, IAM, EC2, Lambda, S3, RDS, VPC, load balancing, auto scaling, CloudWatch, EventBridge and CloudTrail, one page per topic.">
+  <title>AWS Course — Index</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/aws-course.css">
+  <style>:root{--accent-l:#c66f00}</style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">aws</div>
+    <div style="min-width:0">
+      <p class="sb-title">AWS Course</p>
+      <p class="sb-sub">Course index · SOA-C03</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <nav class="sb-nav">
+    <p class="toc-part">Topics</p>
+      <a class="toc-link" href="aws-foundations.html"><span class="n">01</span><span class="t">Cloud Foundations</span></a>
+      <a class="toc-link" href="aws-iam.html"><span class="n">02</span><span class="t">AWS Identity and Access Management</span></a>
+      <a class="toc-link" href="aws-ec2.html"><span class="n">03</span><span class="t">Amazon EC2</span></a>
+      <a class="toc-link" href="aws-lambda.html"><span class="n">04</span><span class="t">AWS Lambda</span></a>
+      <a class="toc-link" href="aws-s3.html"><span class="n">05</span><span class="t">Amazon S3</span></a>
+      <a class="toc-link" href="aws-rds.html"><span class="n">06</span><span class="t">Amazon RDS &amp; Aurora</span></a>
+      <a class="toc-link" href="aws-vpc.html"><span class="n">07</span><span class="t">Amazon VPC</span></a>
+      <a class="toc-link" href="aws-elb.html"><span class="n">08</span><span class="t">Elastic Load Balancing</span></a>
+      <a class="toc-link" href="aws-autoscaling.html"><span class="n">09</span><span class="t">Amazon EC2 Auto Scaling</span></a>
+      <a class="toc-link" href="aws-cloudwatch.html"><span class="n">10.1</span><span class="t">CloudWatch</span></a>
+      <a class="toc-link" href="aws-cloudwatch-logs.html"><span class="n">10.2</span><span class="t">CloudWatch Logs</span></a>
+      <a class="toc-link" href="aws-eventbridge.html"><span class="n">10.3</span><span class="t">Amazon EventBridge</span></a>
+      <a class="toc-link" href="aws-cloudtrail.html"><span class="n">11</span><span class="t">AWS CloudTrail</span></a>
+    <p class="toc-part">Related pages</p>
+      <a class="toc-link" href="aws-global-infrastructure.html"><span class="n">◎</span><span class="t">AWS Global Infrastructure</span></a>
+      <a class="toc-link" href="aws-services-map.html"><span class="n">◎</span><span class="t">AWS Services Map</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<div class="hub">
+  <header class="hub-top">
+    <button type="button" class="sb-close" data-sidebar-toggle aria-label="Toggle navigation" style="margin:0">☰</button>
+    <a class="brand" href="aws.html"><span class="sb-mark">aws</span><span>AWS Course<small>Cloud foundations · SOA-C03</small></span></a>
+    <nav aria-label="Course links"><a href="../index.html">All courses</a><a href="../terraform/terraform.html">Terraform course</a></nav>
+  </header>
+  <main class="hub-main">
+    <section aria-labelledby="hub-title">
+      <div class="slide-kicker">AWS COURSE • CONTENT INDEX</div>
+      <h1 id="hub-title">Explore the course <span class="accent">by topic</span></h1>
+      <p class="lead">Each topic is its own slide deck. Topic 10 groups CloudWatch, CloudWatch Logs, and Amazon EventBridge.</p>
+      <div class="hub-grid">
+        <a class="course-index-card" href="aws-foundations.html" style="--accent-l:#c66f00">
+          <span class="course-index-number">01 · 10 SLIDES</span><h2>Cloud Foundations</h2><p>Cloud computing, deployment models, AWS infrastructure, shared responsibility, services, and access.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-iam.html" style="--accent-l:#0891b2">
+          <span class="course-index-number">02 · 17 SLIDES</span><h2>AWS Identity and Access Management</h2><p>IAM foundations, identities, authentication, authorization, policies, roles, federation, and ABAC.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-ec2.html" style="--accent-l:#d97706">
+          <span class="course-index-number">03 · 96 SLIDES</span><h2>Amazon EC2</h2><p>Instances, AMIs, sizing, purchasing, launch and lifecycle, connectivity, networking, storage, security, and monitoring.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-lambda.html" style="--accent-l:#65a30d">
+          <span class="course-index-number">04 · 11 SLIDES</span><h2>AWS Lambda</h2><p>Serverless compute primitives, durable workflows, event execution, Web Functions, scaling, and integrations.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-s3.html" style="--accent-l:#197c75">
+          <span class="course-index-number">05 · 15 SLIDES</span><h2>Amazon S3</h2><p>Object storage, buckets, access, encryption, data protection, replication, monitoring, and website hosting.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-rds.html" style="--accent-l:#7352a6">
+          <span class="course-index-number">06 · 51 SLIDES</span><h2>Amazon RDS &amp; Aurora</h2><p>Database instances, classes, storage, connectivity, parameter groups, replicas, backups, recovery, and RDS Proxy.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-vpc.html" style="--accent-l:#2563eb">
+          <span class="course-index-number">07 · 53 SLIDES</span><h2>Amazon VPC</h2><p>Addressing, subnets, routing, DNS, network access controls, Flow Logs, security, and network design.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-elb.html" style="--accent-l:#c02675">
+          <span class="course-index-number">08 · 13 SLIDES</span><h2>Elastic Load Balancing</h2><p>Load balancer fundamentals, Application, Network, and Gateway Load Balancers, listeners, targets, and availability.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-autoscaling.html" style="--accent-l:#b91c1c">
+          <span class="course-index-number">09 · 8 SLIDES</span><h2>Amazon EC2 Auto Scaling</h2><p>Groups, launch templates, capacity limits, scaling benefits, instance lifecycle hooks, and quota planning.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <div class="course-index-group" role="group" aria-labelledby="topic-10-heading">
+          <div class="course-index-group-heading"><div><span class="course-index-group-kicker">59 SLIDES · THREE SUBTOPICS</span><h2 id="topic-10-heading">Topic 10</h2></div><p>Monitoring, log analysis, and event-driven applications.</p></div>
+          <div class="course-subtopic-grid">
+        <a class="course-index-card" href="aws-cloudwatch.html" style="--accent-l:#4f46e5">
+          <span class="course-index-number">10.1 · 25 SLIDES</span><h3>CloudWatch</h3><p>Metrics, logs, alarms, dashboards, automatic views, and collecting host telemetry with the CloudWatch agent.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-cloudwatch-logs.html" style="--accent-l:#a21caf">
+          <span class="course-index-number">10.2 · 21 SLIDES</span><h3>CloudWatch Logs</h3><p>Log events, streams, groups, classes, investigation, retention, and protection.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+        <a class="course-index-card" href="aws-eventbridge.html" style="--accent-l:#8a5a00">
+          <span class="course-index-number">10.3 · 13 SLIDES</span><h3>Amazon EventBridge</h3><p>Event-driven applications, event buses, pipes, and Scheduler.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+          </div>
+        </div>
+        <a class="course-index-card" href="aws-cloudtrail.html" style="--accent-l:#047857">
+          <span class="course-index-number">11 · 11 SLIDES</span><h2>AWS CloudTrail</h2><p>Account activity, event types, event history, trails, investigation, and permissions.</p><span class="course-index-arrow">Open topic →</span>
+        </a>
+      </div>
+      <p class="index-footnote">11 topics · 3 subtopics in Topic 10 · 344 learning slides · Open any card to begin</p>
+    </section>
+    <section class="hub-related" aria-labelledby="related-title">
+      <h2 id="related-title">Related pages</h2>
+      <div class="hub-grid">
+        <a class="course-index-card" href="aws-global-infrastructure.html" style="--accent-l:#0369a1"><span class="course-index-number">REFERENCE</span><h3>AWS Global Infrastructure</h3><p>Regions, Availability Zones, Local Zones, Wavelength, Direct Connect and the CloudFront edge, with architecture diagrams.</p><span class="course-index-arrow">Open page →</span></a>
+        <a class="course-index-card" href="aws-services-map.html" style="--accent-l:#e58b27"><span class="course-index-number">REFERENCE</span><h3>AWS Services Map</h3><p>An interactive map of AWS services organised by practical architecture categories.</p><span class="course-index-arrow">Open page →</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="hub-foot">AWS Course · Cloud foundations · one page per topic</footer>
+</div>
+<script src="assets/aws-course.js"></script>
+</body>
+</html>

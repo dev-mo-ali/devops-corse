@@ -1,0 +1,1672 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Linux for DevOps: an educational slide deck covering the shell, filesystem, users and permissions, packages, processes, systemd, storage, networking, SSH, scripting, security and the path to containers and automation.">
+  <title>Linux for DevOps — Slides</title>
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      /* Dark theme (default). Every colour on the page is one of these tokens. */
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+    }
+    :root { color-scheme: dark; }
+    /* Light theme: same tokens, new values. Selected by data-theme on <html>. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb;
+      --color-panel: #ffffff;
+      --color-panel-2: #e9edf6;
+      --color-line: #d3dae8;
+      --color-tux: #a16207;
+      --color-mint: #047857;
+      --color-sky: #1d4ed8;
+      --color-rose: #be123c;
+      --color-violet: #6d28d9;
+      --color-muted: #5b6886;
+      --color-fg: #0f172a;
+      --color-fg-2: #1e293b;
+      --color-fg-3: #334155;
+      --color-heading: #0b1020;
+      --color-code-bg: #111833;
+      --color-code-inline: #f3ebd3;
+    }
+    /* Terminal blocks stay dark in both themes, so keep their accents vivid. */
+    pre { --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-line: #27315c; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+    .slide { @apply hidden min-h-dvh flex-col px-6 pt-10 pb-28 sm:px-12 md:px-16 xl:px-24 max-w-7xl mx-auto w-full; }
+    .slide.active { @apply flex; }
+    #deck { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    body.sidebar-collapsed #sidebar { @apply lg:-translate-x-full; }
+    body.sidebar-collapsed #deck { @apply lg:ml-0; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+    .toc-link.done .n { @apply text-mint; }
+    .slide > header { @apply mb-8; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .slide h2 { @apply mt-2 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight; }
+    .lead { @apply mt-3 text-muted text-base sm:text-lg max-w-3xl; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply text-lg font-bold mb-2 text-heading; }
+    .card p, .card li { @apply text-sm sm:text-[15px] leading-relaxed text-fg-2; }
+    .card ul { @apply list-disc pl-5 space-y-1.5; }
+    pre { @apply rounded-xl bg-code-bg border border-line p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    code { @apply font-mono; }
+    .c { color: #6b7aa6; } /* comment */
+    .p { color: var(--color-mint); } /* prompt */
+    .k { color: var(--color-tux); } /* keyword / command */
+    .o { color: var(--color-sky); } /* output */
+    .tag { @apply inline-flex items-center rounded-full border border-line bg-panel-2 px-3 py-1 text-xs font-semibold text-fg-2; }
+    .tip { @apply rounded-xl border-l-4 border-mint bg-mint/10 px-4 py-3 text-sm text-fg; }
+    .warn { @apply rounded-xl border-l-4 border-rose bg-rose/10 px-4 py-3 text-sm text-fg; }
+    .lab { @apply rounded-xl border-l-4 border-sky bg-sky/10 px-4 py-3 text-sm text-fg; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2 pr-3 align-top text-fg-2; }
+    td code, li code, p code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux; }
+    kbd { @apply rounded border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs; }
+    .grid > *, .space-y-4 > *, .space-y-3 > * { min-width: 0; max-width: 100%; }
+    .slide { overflow-x: clip; }
+    @media (max-width: 48rem) {
+      table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+    @media print {
+      .slide { display: flex !important; break-after: page; min-height: auto; }
+      #hud, #progress, #sidebar, .theme-toggle { display: none !important; }
+      #deck { margin-left: 0 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-full">
+
+<div id="progress" class="fixed top-0 left-0 h-1 bg-tux z-50 transition-[width] duration-300" style="width:0%"></div>
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<aside id="sidebar" aria-label="Slide index">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-tux/15 text-tux font-mono font-bold">&gt;_</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Linux for DevOps</p>
+      <p class="truncate text-[11px] text-muted">Module 1 · Ubuntu Server LTS</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close index">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading">
+    <span aria-hidden="true">←</span> All courses
+  </a>
+  <a href="linux-processes-lesson.html" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-sky/40 bg-sky/10 px-3 py-2 text-[13px] font-semibold text-sky hover:bg-sky/20">
+    <span aria-hidden="true">◎</span> Deep dive: Processes &amp; Isolation
+  </a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4"></nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">
+    <span class="font-mono"><span id="toc-count">0/0</span></span> · <kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme
+  </div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<main id="deck" aria-live="polite">
+
+<!-- 1. Title -->
+<section class="slide justify-center" data-title="Title">
+  <div class="flex flex-col gap-6">
+    <span class="kicker">DevOps Foundations · Module 1</span>
+    <h1 class="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.05]">
+      Linux for <span class="text-tux">DevOps</span>
+    </h1>
+    <p class="text-muted text-lg sm:text-xl max-w-2xl">
+      From the terminal to production servers: the Linux skills every DevOps engineer uses daily, taught on Ubuntu Server LTS.
+    </p>
+    <div class="flex flex-wrap gap-2 mt-2">
+      <span class="tag">Shell &amp; filesystem</span><span class="tag">Users &amp; permissions</span><span class="tag">Packages</span>
+      <span class="tag">Processes &amp; systemd</span><span class="tag">Storage</span><span class="tag">Networking &amp; SSH</span>
+      <span class="tag">Bash scripting</span><span class="tag">Security</span><span class="tag">Containers &amp; automation</span>
+    </div>
+    <div class="card mt-6 max-w-2xl">
+      <h3>Course references</h3>
+      <ul>
+        <li><em>Linux Mastery for the Absolute Beginners</em> — Student Guide v1.1 (DolfinED).</li>
+        <li><em>Mastering Ubuntu Server</em>, 5th Edition — Ubuntu Server 26.04 LTS (Packt, 2026).</li>
+        <li>Official Ubuntu Server documentation — ubuntu.com/server/docs.</li>
+      </ul>
+    </div>
+    <p class="text-muted text-sm mt-4">Navigate with <kbd>→</kbd> <kbd>←</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>, or press <kbd>o</kbd> to toggle the sidebar.</p>
+  </div>
+</section>
+
+<!-- 2. Learning path -->
+<section class="slide" data-title="Learning path">
+  <header>
+    <span class="kicker">Roadmap</span>
+    <h2>A scaffolded learning path</h2>
+    <p class="lead">Each block builds on the one before it. We follow the same logical progression used in the beginner guide, then push into server administration and automation.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card">
+      <h3><span class="text-mint">01</span> Foundations</h3>
+      <ul>
+        <li>Introduction to Linux and distributions</li>
+        <li>Setting up a virtual lab environment</li>
+        <li>Terminal, shell, and the manual pages</li>
+        <li>Files and directories management</li>
+        <li>Editing text files (Nano, Vim)</li>
+        <li>Input/output redirection and pipes</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="text-sky">02</span> Administration</h3>
+      <ul>
+        <li>Users, groups, sudo, and permissions</li>
+        <li>Installing software packages (apt, snap)</li>
+        <li>Processes, daemons, and systemd services</li>
+        <li>Scheduling with cron and timers</li>
+        <li>Monitoring CPU, memory, disk, load</li>
+        <li>Disk management: partitions, filesystems, LVM</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="text-tux">03</span> DevOps</h3>
+      <ul>
+        <li>Networking, name resolution, Netplan</li>
+        <li>Secure Shell (SSH) and key management</li>
+        <li>Archiving and transferring files (tar, rsync, NFS)</li>
+        <li>Bash scripting for automation</li>
+        <li>Securing the server</li>
+        <li>Containers, Ansible, Terraform, Kubernetes</li>
+      </ul>
+    </div>
+  </div>
+  <p class="tip mt-6"><strong>Tip from the trainer:</strong> practice makes perfect. Every slide with a <span class="font-semibold text-sky">Lab</span> box is meant to be typed, not read.</p>
+</section>
+
+<!-- 3. Why Linux for DevOps -->
+<section class="slide" data-title="Why Linux for DevOps">
+  <header>
+    <span class="kicker">Context</span>
+    <h2>Why Linux is the DevOps operating system</h2>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card">
+      <h3>Where you will meet Linux</h3>
+      <ul>
+        <li><strong>Cloud instances</strong> — AWS EC2, Azure, GCP images are overwhelmingly Linux (Ubuntu is the most common).</li>
+        <li><strong>Containers</strong> — Docker and Kubernetes are built on Linux kernel features (namespaces, cgroups).</li>
+        <li><strong>CI/CD runners</strong> — GitHub Actions, GitLab CI, Jenkins agents run Linux shells.</li>
+        <li><strong>Configuration management</strong> — Ansible, Terraform provisioners, cloud-init all drive Linux commands.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>The Ubuntu philosophy</h3>
+      <ul>
+        <li><strong>Transparency and trust</strong> — open source code you can audit.</li>
+        <li><strong>Rapid ecosystem development</strong> — community plus Canonical engineering.</li>
+        <li><strong>Flexibility and portability</strong> — same OS on a Raspberry Pi, a laptop, a VM, or the cloud.</li>
+        <li><strong>Predictable platform evolution</strong> — LTS releases every two years, five years of standard support, extended support with Ubuntu Pro.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-4 mt-4">
+    <div class="card text-center"><p class="text-3xl font-extrabold text-tux">1991</p><p>Linus Torvalds publishes the Linux kernel</p></div>
+    <div class="card text-center"><p class="text-3xl font-extrabold text-tux">LTS</p><p>Long Term Support: 24.04, 26.04 … every April of even years</p></div>
+    <div class="card text-center"><p class="text-3xl font-extrabold text-tux">PID 1</p><p>systemd starts everything else on a modern server</p></div>
+    <div class="card text-center"><p class="text-3xl font-extrabold text-tux">#</p><p>Root prompt. <code>$</code> means a normal user</p></div>
+  </div>
+</section>
+
+<!-- 4. What is Linux -->
+<section class="slide" data-title="What is Linux?">
+  <header>
+    <span class="kicker">Introduction to Linux</span>
+    <h2>Kernel, shell, distribution</h2>
+    <p class="lead">An operating system is the software that lets applications use hardware. Linux splits that into layers you can see and swap.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+    <div class="card">
+      <div class="space-y-2 font-mono text-sm">
+        <div class="rounded-lg bg-sky/20 border border-sky/40 p-3">Applications &amp; services — nginx, docker, python, your scripts</div>
+        <div class="rounded-lg bg-mint/20 border border-mint/40 p-3">Shell — bash, zsh: a text interface that interprets your commands</div>
+        <div class="rounded-lg bg-tux/20 border border-tux/40 p-3">Kernel — process scheduling, memory, filesystems, drivers, networking</div>
+        <div class="rounded-lg bg-panel-2 border border-line p-3">Hardware — CPU, RAM, disks, NICs (physical or virtual)</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Distributions (distros)</h3>
+      <p>A distro bundles the kernel with a package manager, system tools, and defaults.</p>
+      <table class="mt-3">
+        <thead><tr><th>Family</th><th>Examples</th><th>Packages</th></tr></thead>
+        <tbody>
+          <tr><td>Debian</td><td>Ubuntu, Debian, Mint</td><td><code>apt</code> / .deb</td></tr>
+          <tr><td>Red Hat</td><td>RHEL, Fedora, Rocky, Alma</td><td><code>dnf</code> / .rpm</td></tr>
+          <tr><td>Independent</td><td>Arch, Alpine, SUSE</td><td><code>pacman</code>, <code>apk</code>, <code>zypper</code></td></tr>
+        </tbody>
+      </table>
+      <p class="mt-3 text-muted">We use Ubuntu Server. Concepts transfer to any distro; only package commands and a few paths change.</p>
+    </div>
+  </div>
+  <div class="card mt-4">
+    <h3>Core components of the modern Ubuntu Server stack</h3>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+      <p><strong class="text-tux">Subiquity + cloud-init</strong><br>Installer and first-boot automation (users, keys, packages).</p>
+      <p><strong class="text-tux">Netplan</strong><br>YAML network configuration rendered to systemd-networkd.</p>
+      <p><strong class="text-tux">apt + snap</strong><br>Debian packages for the base system, snaps for self-contained apps.</p>
+      <p><strong class="text-tux">LXD, Docker, KVM</strong><br>System containers, application containers, and virtual machines.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Lab setup -->
+<section class="slide" data-title="Lab setup">
+  <header>
+    <span class="kicker">Setting up the virtual environment</span>
+    <h2>Your lab: a disposable Ubuntu Server</h2>
+    <p class="lead">Break it, rebuild it. A DevOps engineer never experiments on production.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card">
+      <h3>Option A · Local VM</h3>
+      <ul>
+        <li>VirtualBox, VMware, Hyper-V, or Multipass.</li>
+        <li>Download the Ubuntu Server LTS ISO, verify the checksum.</li>
+        <li>2 vCPU, 2–4 GB RAM, 25 GB disk is plenty.</li>
+        <li>Snapshot after install so you can roll back.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Option B · Cloud instance</h3>
+      <ul>
+        <li>AWS EC2 <code>t3.micro</code> (free tier) with an Ubuntu AMI.</li>
+        <li>Open only port 22 in the security group.</li>
+        <li>Connect with your SSH key pair.</li>
+        <li>Terminate when finished to keep costs at zero.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Option C · WSL2 on Windows</h3>
+      <ul>
+        <li><code>wsl --install -d Ubuntu</code></li>
+        <li>Great for shell practice; no systemd by default on older builds.</li>
+        <li>Use a VM or cloud for storage, networking, and service labs.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <pre><code><span class="c"># Multipass: Ubuntu VM in one command (Windows/macOS/Linux)</span>
+<span class="p">$</span> <span class="k">multipass</span> launch --name devops --cpus 2 --memory 4G --disk 25G
+<span class="p">$</span> <span class="k">multipass</span> shell devops
+
+<span class="c"># Installer highlights (Subiquity)</span>
+<span class="c">- Guided storage with LVM (recommended)</span>
+<span class="c">- Create your admin user; install OpenSSH server</span>
+<span class="c">- Import SSH keys from GitHub/Launchpad</span></code></pre>
+    <div>
+      <div class="lab"><strong>Lab 1.</strong> Build the VM, log in, and run <code>hostnamectl</code>, <code>lsb_release -a</code>, and <code>uname -r</code>. Note the Ubuntu version and kernel version.</div>
+      <div class="tip mt-3"><strong>cloud-init</strong> is how cloud providers run your first-boot setup: create users, add SSH keys, install packages. Look at <code>/var/log/cloud-init.log</code> on any cloud VM.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Terminal & shell -->
+<section class="slide" data-title="Terminal & shell">
+  <header>
+    <span class="kicker">Linux terminal &amp; manual</span>
+    <h2>Talking to the shell</h2>
+    <p class="lead">The shell is a text-based interface used to input instructions to the computer. Learn to read the prompt and to find help without leaving the terminal.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">dev@web01:~$</span> <span class="k">pwd</span>
+<span class="o">/home/dev</span>
+<span class="p">dev@web01:~$</span> <span class="k">ls</span> -la /etc | <span class="k">head</span> -3
+<span class="p">dev@web01:~$</span> <span class="k">cd</span> /var/log   <span class="c"># cd alone = go home, cd - = go back</span>
+<span class="p">dev@web01:/var/log$</span> <span class="k">whoami</span>; <span class="k">id</span>; <span class="k">hostname</span>
+<span class="p">dev@web01:/var/log$</span> <span class="k">history</span> | <span class="k">tail</span> -5
+<span class="p">dev@web01:/var/log$</span> <span class="k">sudo</span> -i          <span class="c"># become root (prompt becomes #)</span>
+<span class="p">root@web01:~#</span> <span class="k">exit</span></code></pre>
+    <div class="card">
+      <h3>Anatomy of a command</h3>
+      <p class="font-mono text-sm mb-3"><span class="text-tux">command</span> <span class="text-sky">-options</span> <span class="text-mint">arguments</span> &nbsp;→&nbsp; <code>ls -lh /var/log</code></p>
+      <table>
+        <thead><tr><th>Need help?</th><th>Use</th></tr></thead>
+        <tbody>
+          <tr><td>Full manual</td><td><code>man ls</code> — <kbd>/</kbd> search, <kbd>n</kbd> next, <kbd>g</kbd>/<kbd>G</kbd> top/bottom, <kbd>q</kbd> quit</td></tr>
+          <tr><td>Quick usage</td><td><code>ls --help</code>, <code>tldr tar</code></td></tr>
+          <tr><td>Find a command</td><td><code>apropos partition</code>, <code>man -k ssh</code></td></tr>
+          <tr><td>What is it?</td><td><code>type ls</code>, <code>which docker</code>, <code>whatis grep</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-3 mt-4">
+    <div class="card"><h3>Productivity keys</h3><ul><li><kbd>Tab</kbd> completion, <kbd>Tab</kbd><kbd>Tab</kbd> list options</li><li><kbd>Ctrl</kbd>+<kbd>R</kbd> search history</li><li><kbd>Ctrl</kbd>+<kbd>A</kbd>/<kbd>E</kbd> line start/end, <kbd>Ctrl</kbd>+<kbd>L</kbd> clear</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> cancel, <kbd>Ctrl</kbd>+<kbd>D</kbd> end input</li></ul></div>
+    <div class="card"><h3>Bash history tricks</h3><ul><li><code>!!</code> repeat last command, <code>sudo !!</code></li><li><code>!$</code> last argument, <code>!apt</code> last apt command</li><li><code>HISTSIZE</code>, <code>HISTTIMEFORMAT</code> in <code>~/.bashrc</code></li></ul></div>
+    <div class="card"><h3>Shell config files</h3><ul><li><code>~/.bashrc</code> — aliases, PATH, prompt for interactive shells</li><li><code>~/.profile</code> — login shells</li><li><code>/etc/bash.bashrc</code>, <code>/etc/profile.d/</code> — system-wide</li></ul></div>
+  </div>
+</section>
+
+<!-- 7. Filesystem hierarchy -->
+<section class="slide" data-title="Filesystem hierarchy">
+  <header>
+    <span class="kicker">Understanding the Linux filesystem layout</span>
+    <h2>Everything is a file, and it all starts at <code class="text-tux">/</code></h2>
+    <p class="lead">There are no drive letters. Disks, devices, and even running processes appear as paths under one root tree.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <table>
+      <thead><tr><th>Path</th><th>Purpose</th><th>DevOps relevance</th></tr></thead>
+      <tbody>
+        <tr><td><code>/etc</code></td><td>System-wide configuration</td><td>nginx, ssh, netplan, fstab, systemd units</td></tr>
+        <tr><td><code>/var</code></td><td>Variable data: logs, caches, spool</td><td><code>/var/log</code>, <code>/var/lib/docker</code></td></tr>
+        <tr><td><code>/home</code>, <code>/root</code></td><td>User home directories</td><td>dotfiles, <code>~/.ssh</code></td></tr>
+        <tr><td><code>/usr</code></td><td>Installed programs and libraries</td><td><code>/usr/bin</code>, <code>/usr/local/bin</code> for your tools</td></tr>
+        <tr><td><code>/opt</code></td><td>Optional third-party software</td><td>vendor agents, custom apps</td></tr>
+        <tr><td><code>/tmp</code></td><td>Temporary files, cleared at boot</td><td>scratch space, sticky bit set</td></tr>
+        <tr><td><code>/dev</code></td><td>Device files</td><td><code>/dev/sda</code>, <code>/dev/null</code></td></tr>
+        <tr><td><code>/proc</code>, <code>/sys</code></td><td>Kernel and process info (virtual)</td><td><code>/proc/cpuinfo</code>, <code>/proc/&lt;pid&gt;</code></td></tr>
+        <tr><td><code>/boot</code></td><td>Kernel and bootloader</td><td>keep an eye on free space</td></tr>
+        <tr><td><code>/mnt</code>, <code>/media</code></td><td>Mount points</td><td>extra volumes, NFS shares</td></tr>
+      </tbody>
+    </table>
+    <div class="space-y-4">
+      <pre><code><span class="p">$</span> <span class="k">ls</span> /
+<span class="o">bin  boot  dev  etc  home  lib  media  mnt  opt  proc  root  run  sbin  snap  srv  sys  tmp  usr  var</span>
+<span class="p">$</span> <span class="k">tree</span> -L 1 /var
+<span class="p">$</span> <span class="k">cat</span> /proc/meminfo | <span class="k">head</span> -3
+<span class="p">$</span> <span class="k">ls</span> -l /dev/sda* /dev/null</code></pre>
+      <div class="card">
+        <h3>Paths</h3>
+        <ul>
+          <li><strong>Absolute</strong> starts at root: <code>/etc/ssh/sshd_config</code></li>
+          <li><strong>Relative</strong> starts where you are: <code>../logs/app.log</code></li>
+          <li><code>.</code> current dir, <code>..</code> parent, <code>~</code> home, <code>-</code> previous dir</li>
+          <li>Hidden files start with a dot: <code>ls -a</code> shows them</li>
+        </ul>
+      </div>
+      <div class="lab"><strong>Lab 2.</strong> Find where <code>sshd</code> keeps its config, where its log lines go, and which binary runs it. Hint: <code>/etc</code>, <code>journalctl -u ssh</code>, <code>which sshd</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Files & directories -->
+<section class="slide" data-title="Files & directories">
+  <header>
+    <span class="kicker">Files and directories management</span>
+    <h2>Create, copy, move, remove, link</h2>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <table>
+      <thead><tr><th>Activity</th><th>Command syntax</th></tr></thead>
+      <tbody>
+        <tr><td>Create an empty file / update timestamp</td><td><code>touch app.log</code></td></tr>
+        <tr><td>Create directories (with parents)</td><td><code>mkdir -p /opt/app/{bin,conf,logs}</code></td></tr>
+        <tr><td>Copy a file / a directory</td><td><code>cp file newfile</code> · <code>cp -r conf conf.bak</code></td></tr>
+        <tr><td>Preserve permissions and timestamps</td><td><code>cp -a src/ dest/</code></td></tr>
+        <tr><td>Move or rename</td><td><code>mv app.conf app.conf.old</code></td></tr>
+        <tr><td>Remove (no trash, no undo)</td><td><code>rm file</code> · <code>rm -r dir</code> · <code>rm -rf</code> only with care</td></tr>
+        <tr><td>Remove an empty directory</td><td><code>rmdir dir</code></td></tr>
+        <tr><td>Find files</td><td><code>find /var/log -name "*.log" -mtime +7</code></td></tr>
+        <tr><td>Count and size</td><td><code>wc -l file</code> · <code>du -sh dir</code> · <code>stat file</code></td></tr>
+      </tbody>
+    </table>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Hard links vs symbolic links</h3>
+        <pre class="mt-2"><code><span class="p">$</span> <span class="k">ln</span> data.db data-hard.db        <span class="c"># same inode, same data</span>
+<span class="p">$</span> <span class="k">ln</span> -s /opt/app/v2 /opt/app/current  <span class="c"># pointer by path</span>
+<span class="p">$</span> <span class="k">ls</span> -li                          <span class="c"># inode numbers and link count</span></code></pre>
+        <ul class="mt-3">
+          <li>Hard links only work with files, on the same filesystem. Deleting one name keeps the data while another name exists.</li>
+          <li>Symbolic links can point to directories and across filesystems; they break if the target moves.</li>
+          <li>DevOps pattern: <code>current → releaseN</code> symlink for zero-downtime deploys and instant rollback.</li>
+        </ul>
+      </div>
+      <div class="warn"><strong>Careful:</strong> <code>rm -rf $DIR/</code> with an unset variable becomes <code>rm -rf /</code>. In scripts use <code>set -u</code> and <code>"${DIR:?}"</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Viewing files & logs -->
+<section class="slide" data-title="Viewing files & logs">
+  <header>
+    <span class="kicker">Viewing the contents of files</span>
+    <h2>Read files and application logs</h2>
+    <p class="lead">Most troubleshooting is reading the right log at the right moment.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <table>
+      <thead><tr><th>Goal</th><th>Command</th></tr></thead>
+      <tbody>
+        <tr><td>Whole file</td><td><code>cat /etc/passwd</code> · <code>cat -n</code> line numbers</td></tr>
+        <tr><td>First / last 10 lines</td><td><code>head /etc/passwd</code> · <code>tail /etc/passwd</code></td></tr>
+        <tr><td>Follow a log live</td><td><code>tail -f /var/log/nginx/access.log</code></td></tr>
+        <tr><td>Page through a file</td><td><code>less /var/log/syslog</code> (<kbd>Space</kbd>, <kbd>/</kbd>, <kbd>F</kbd> follow, <kbd>q</kbd>)</td></tr>
+        <tr><td>Search inside files</td><td><code>grep -i error app.log</code> · <code>grep -rn "listen" /etc/nginx</code></td></tr>
+        <tr><td>Match with context</td><td><code>grep -C3 "Out of memory" /var/log/kern.log</code></td></tr>
+        <tr><td>Compare files</td><td><code>diff -u old.conf new.conf</code></td></tr>
+        <tr><td>Columns and sorting</td><td><code>cut -d: -f1 /etc/passwd | sort | uniq -c</code></td></tr>
+        <tr><td>Field extraction</td><td><code>awk '{print $1}' access.log | sort | uniq -c | sort -rn | head</code></td></tr>
+      </tbody>
+    </table>
+    <div class="space-y-4">
+      <pre><code><span class="c"># systemd journal: the central log on Ubuntu Server</span>
+<span class="p">$</span> <span class="k">journalctl</span> -u nginx --since "1 hour ago"
+<span class="p">$</span> <span class="k">journalctl</span> -f                 <span class="c"># follow everything</span>
+<span class="p">$</span> <span class="k">journalctl</span> -p err -b           <span class="c"># errors since boot</span>
+<span class="p">$</span> <span class="k">journalctl</span> --disk-usage
+
+<span class="c"># Classic text logs</span>
+<span class="p">$</span> <span class="k">sudo tail</span> -n 50 /var/log/auth.log     <span class="c"># sudo and ssh logins</span>
+<span class="p">$</span> <span class="k">sudo less</span> /var/log/dpkg.log           <span class="c"># package history</span>
+<span class="p">$</span> <span class="k">dmesg</span> -T | <span class="k">tail</span>                       <span class="c"># kernel ring buffer</span></code></pre>
+      <div class="lab"><strong>Lab 3.</strong> Open a second terminal, run <code>sudo tail -f /var/log/auth.log</code>, then in the first run <code>sudo ls</code>. Watch the log line appear. Now find the same event with <code>journalctl _COMM=sudo</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Editors -->
+<section class="slide" data-title="Editing text files">
+  <header>
+    <span class="kicker">Editing text files</span>
+    <h2>Nano for speed, Vim for everywhere</h2>
+    <p class="lead">Vim is on every server you will ever SSH into. Learn enough to edit a config and get out safely.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card">
+      <h3>Nano</h3>
+      <pre class="mt-2"><code><span class="p">$</span> <span class="k">sudo nano</span> /etc/hosts</code></pre>
+      <ul class="mt-3">
+        <li><kbd>Ctrl</kbd>+<kbd>O</kbd> write out, <kbd>Ctrl</kbd>+<kbd>X</kbd> exit</li>
+        <li><kbd>Ctrl</kbd>+<kbd>W</kbd> search, <kbd>Ctrl</kbd>+<kbd>K</kbd> cut line, <kbd>Ctrl</kbd>+<kbd>U</kbd> paste</li>
+        <li><kbd>Alt</kbd>+<kbd>U</kbd> undo, <kbd>Ctrl</kbd>+<kbd>_</kbd> go to line</li>
+        <li>Default editor on Ubuntu; change with <code>sudo update-alternatives --config editor</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Vim survival kit</h3>
+      <table class="mt-2">
+        <tbody>
+          <tr><td><kbd>i</kbd> / <kbd>Esc</kbd></td><td>enter insert mode / back to normal mode</td></tr>
+          <tr><td><kbd>:w</kbd> <kbd>:q</kbd> <kbd>:wq</kbd> <kbd>:q!</kbd></td><td>save, quit, save+quit, quit without saving</td></tr>
+          <tr><td><kbd>dd</kbd> <kbd>yy</kbd> <kbd>p</kbd> <kbd>u</kbd></td><td>delete line, copy line, paste, undo</td></tr>
+          <tr><td><kbd>/text</kbd> <kbd>n</kbd></td><td>search forward, next match</td></tr>
+          <tr><td><kbd>gg</kbd> <kbd>G</kbd> <kbd>:42</kbd></td><td>top, bottom, go to line 42</td></tr>
+          <tr><td><kbd>:%s/old/new/g</kbd></td><td>replace in whole file</td></tr>
+          <tr><td><kbd>:set nu</kbd> <kbd>:set paste</kbd></td><td>line numbers, paste without auto-indent</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="tip"><strong>Safer config edits:</strong> <code>sudo visudo</code> for sudoers, <code>sudoedit /etc/nginx/nginx.conf</code> to edit as root while keeping your own editor settings, then validate with <code>nginx -t</code> or <code>sshd -t</code> before restarting.</div>
+    <div class="lab"><strong>Lab 4.</strong> Run <code>vimtutor</code> for 15 minutes. Then in Vim create <code>~/notes.txt</code> with three lines, replace a word using <code>:%s</code>, save and quit.</div>
+  </div>
+</section>
+
+<!-- 11. Redirection & pipes -->
+<section class="slide" data-title="Redirection & pipes">
+  <header>
+    <span class="kicker">Input/output redirection</span>
+    <h2>Streams, redirection, and pipes</h2>
+    <p class="lead">Every process has three streams. Redirection re-wires them; pipes chain programs into tools you did not have to write.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+    <div class="space-y-4">
+      <div class="card">
+        <table>
+          <thead><tr><th>Stream</th><th>FD</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td>stdin</td><td>0</td><td>keyboard</td></tr>
+            <tr><td>stdout</td><td>1</td><td>terminal</td></tr>
+            <tr><td>stderr</td><td>2</td><td>terminal</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <table>
+        <thead><tr><th>Redirection sign</th><th>Use case</th></tr></thead>
+        <tbody>
+          <tr><td><code>&gt;</code></td><td>overwrite file with stdout</td></tr>
+          <tr><td><code>&gt;&gt;</code></td><td>append stdout to file</td></tr>
+          <tr><td><code>2&gt;</code></td><td>send stderr to file</td></tr>
+          <tr><td><code>&amp;&gt;</code> or <code>&gt; f 2&gt;&amp;1</code></td><td>both streams to one file</td></tr>
+          <tr><td><code>2&gt;/dev/null</code></td><td>discard errors</td></tr>
+          <tr><td><code>&lt;</code></td><td>read stdin from file</td></tr>
+          <tr><td><code>&lt;&lt;EOF</code></td><td>here-document (inline multi-line input)</td></tr>
+          <tr><td><code>|</code></td><td>stdout of left → stdin of right</td></tr>
+          <tr><td><code>| tee f</code></td><td>write to file and still show on screen</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="space-y-4">
+      <pre><code><span class="c"># Capture output and errors separately</span>
+<span class="p">$</span> <span class="k">find</span> / -name "*.conf" &gt; found.txt 2&gt; errors.txt
+
+<span class="c"># Append a line to a config as root (sudo does not apply to &gt;&gt;)</span>
+<span class="p">$</span> <span class="k">echo</span> "10.0.0.5 db01" | <span class="k">sudo tee</span> -a /etc/hosts
+
+<span class="c"># Classic log pipeline: top 5 IPs hitting nginx</span>
+<span class="p">$</span> <span class="k">awk</span> '{print $1}' /var/log/nginx/access.log \
+    | <span class="k">sort</span> | <span class="k">uniq</span> -c | <span class="k">sort</span> -rn | <span class="k">head</span> -5
+
+<span class="c"># Run a command for each line</span>
+<span class="p">$</span> <span class="k">cat</span> hosts.txt | <span class="k">xargs</span> -I{} ssh {} uptime
+
+<span class="c"># Here-doc to write a file in a script</span>
+<span class="p">$</span> <span class="k">cat</span> &lt;&lt;'EOT' | <span class="k">sudo tee</span> /etc/motd
+Managed by DevOps team. Changes via Ansible only.
+EOT
+
+<span class="c"># Exit status: 0 = success, anything else = failure</span>
+<span class="p">$</span> <span class="k">grep</span> -q root /etc/passwd; <span class="k">echo</span> $?
+<span class="p">$</span> <span class="k">systemctl</span> is-active nginx &amp;&amp; <span class="k">echo</span> up || <span class="k">echo</span> down</code></pre>
+      <div class="lab"><strong>Lab 5.</strong> Produce a file <code>/tmp/users.txt</code> containing only the usernames from <code>/etc/passwd</code> that have <code>/bin/bash</code> as their shell, sorted alphabetically. Use <code>grep</code>, <code>cut</code>, <code>sort</code>, and <code>&gt;</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Users & groups -->
+<section class="slide" data-title="Users & groups">
+  <header>
+    <span class="kicker">Managing users and permissions</span>
+    <h2>Users, groups, and the files behind them</h2>
+    <p class="lead">Every process runs as a user. Services get their own unprivileged accounts; humans get sudo, not the root password.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Ubuntu-friendly, interactive (creates home, asks for password)</span>
+<span class="p">$</span> <span class="k">sudo adduser</span> jsmith
+<span class="c"># Low-level, scriptable</span>
+<span class="p">$</span> <span class="k">sudo useradd</span> -m -s /bin/bash -G sudo,docker jsmith
+<span class="p">$</span> <span class="k">sudo passwd</span> jsmith
+<span class="c"># Service account: no login shell, no home</span>
+<span class="p">$</span> <span class="k">sudo useradd</span> -r -s /usr/sbin/nologin appsvc
+
+<span class="p">$</span> <span class="k">sudo groupadd</span> deployers
+<span class="p">$</span> <span class="k">sudo usermod</span> -aG deployers jsmith   <span class="c"># -a = append! never forget it</span>
+<span class="p">$</span> <span class="k">groups</span> jsmith; <span class="k">id</span> jsmith
+<span class="p">$</span> <span class="k">sudo deluser</span> --remove-home jsmith
+<span class="p">$</span> <span class="k">su</span> - jsmith                <span class="c"># switch user with a login shell</span>
+<span class="p">$</span> <span class="k">sudo chage</span> -l jsmith       <span class="c"># password aging info</span>
+<span class="p">$</span> <span class="k">sudo passwd</span> -l jsmith      <span class="c"># lock account; -u unlocks</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3><code>/etc/passwd</code> — one line per user</h3>
+        <pre class="mt-2"><code><span class="o">jsmith:x:1001:1001:Jane Smith:/home/jsmith:/bin/bash</span>
+<span class="c">name : pw(x→shadow) : UID : GID : comment : home : shell</span></code></pre>
+      </div>
+      <div class="card">
+        <h3><code>/etc/shadow</code> — hashed passwords, root-only</h3>
+        <pre class="mt-2"><code><span class="o">jsmith:$6$salt$hash…:19600:0:99999:7:::</span>
+<span class="c">name : hash : last change : min : max : warn : inactive : expire</span></code></pre>
+        <p class="mt-2">An <code>!</code> or <code>*</code> in the hash field means the account cannot log in with a password.</p>
+      </div>
+      <div class="card">
+        <h3>Also know</h3>
+        <ul>
+          <li><code>/etc/group</code> — group names, GIDs, members.</li>
+          <li><code>/etc/skel</code> — files copied into every new home directory (ship default <code>.bashrc</code>, company aliases).</li>
+          <li><code>/etc/login.defs</code> and PAM (<code>libpam-pwquality</code>) — password policy.</li>
+          <li>UID 0 = root. System accounts &lt; 1000, humans ≥ 1000.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. sudo -->
+<section class="slide" data-title="root & sudo">
+  <header>
+    <span class="kicker">Understanding when to use root</span>
+    <h2>Privilege with an audit trail: sudo</h2>
+    <p class="lead">On Ubuntu the root account is locked. Members of the <code>sudo</code> group run privileged commands, and every one of them is logged.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">$</span> <span class="k">sudo apt</span> update              <span class="c"># one command as root</span>
+<span class="p">$</span> <span class="k">sudo</span> -i                       <span class="c"># root login shell</span>
+<span class="p">$</span> <span class="k">sudo</span> -u postgres psql         <span class="c"># run as another user</span>
+<span class="p">$</span> <span class="k">sudo</span> -l                       <span class="c"># what am I allowed to run?</span>
+<span class="p">$</span> <span class="k">sudo visudo</span>                   <span class="c"># edit /etc/sudoers with syntax check</span>
+<span class="p">$</span> <span class="k">sudo visudo</span> -f /etc/sudoers.d/deployers
+
+<span class="c"># /etc/sudoers.d/deployers</span>
+<span class="o">%deployers ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart app, \
+                               /usr/bin/journalctl</span>
+
+<span class="c"># Who used sudo and for what?</span>
+<span class="p">$</span> <span class="k">sudo journalctl</span> _COMM=sudo --since today
+<span class="o">sudo[2210]: jsmith : TTY=pts/0 ; PWD=/home/jsmith ; USER=root ; COMMAND=/usr/bin/apt update</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Rules of thumb</h3>
+        <ul>
+          <li>Never share the root password; grant <code>sudo</code> per person so actions are attributable.</li>
+          <li>Prefer narrow rules in <code>/etc/sudoers.d/</code> over <code>ALL</code>; CI runners and automation get only the exact commands they need.</li>
+          <li>Always edit with <code>visudo</code>. A syntax error in sudoers can lock everyone out.</li>
+          <li>Stay a normal user by default; <code>sudo -i</code> only for sustained admin sessions.</li>
+          <li>Services must not run as root. Use dedicated users and systemd hardening.</li>
+        </ul>
+      </div>
+      <div class="warn"><strong>Cloud note:</strong> Ubuntu cloud images create the <code>ubuntu</code> user with passwordless sudo and SSH key login only. Add your own named users and consider disabling the default account on long-lived servers.</div>
+      <div class="lab"><strong>Lab 6.</strong> Create user <code>ops</code> who can restart <code>ssh</code> with sudo but nothing else. Verify with <code>sudo -l -U ops</code> and by trying <code>sudo apt update</code> as ops.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. Permissions -->
+<section class="slide" data-title="Permissions">
+  <header>
+    <span class="kicker">Setting permissions on files and directories</span>
+    <h2>rwx, owners, and the special bits</h2>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="space-y-4">
+      <pre><code><span class="p">$</span> <span class="k">ls</span> -l deploy.sh
+<span class="o">-rwxr-x---  1 jsmith deployers 1240 Nov 28 09:12 deploy.sh</span>
+<span class="c"> │└┬┘└┬┘└┬┘   owner  group</span>
+<span class="c"> │ u   g   o  (user / group / others)</span>
+<span class="c"> type: - file, d dir, l link, c/b device</span></code></pre>
+      <table>
+        <thead><tr><th>Permission</th><th>On a file</th><th>On a directory</th></tr></thead>
+        <tbody>
+          <tr><td><code>r</code> = 4</td><td>read contents</td><td>list names</td></tr>
+          <tr><td><code>w</code> = 2</td><td>modify contents</td><td>create/delete entries</td></tr>
+          <tr><td><code>x</code> = 1</td><td>execute</td><td>enter (cd) and access entries</td></tr>
+          <tr><td>SUID <code>u+s</code> (4000)</td><td>run as file owner (e.g. <code>passwd</code>)</td><td>no impact</td></tr>
+          <tr><td>SGID <code>g+s</code> (2000)</td><td>run as file group</td><td>new files inherit the dir group — shared team folders</td></tr>
+          <tr><td>Sticky <code>+t</code> (1000)</td><td>—</td><td>only owners can delete their files (<code>/tmp</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="space-y-4">
+      <pre><code><span class="c"># Symbolic and octal are equivalent</span>
+<span class="p">$</span> <span class="k">chmod</span> u+x deploy.sh          <span class="k">chmod</span> 750 deploy.sh
+<span class="p">$</span> <span class="k">chmod</span> -R g+rw,o-rwx shared/  <span class="k">chmod</span> 2770 shared/   <span class="c"># SGID dir</span>
+<span class="p">$</span> <span class="k">chmod</span> 600 ~/.ssh/id_ed25519  <span class="c"># ssh refuses looser keys</span>
+<span class="p">$</span> <span class="k">chmod</span> 644 /etc/nginx/nginx.conf
+
+<span class="c"># Ownership</span>
+<span class="p">$</span> <span class="k">sudo chown</span> -R www-data:www-data /var/www/app
+<span class="p">$</span> <span class="k">sudo chgrp</span> deployers /opt/app
+
+<span class="c"># Default mask for new files (022 → files 644, dirs 755)</span>
+<span class="p">$</span> <span class="k">umask</span>
+<span class="o">0022</span>
+<span class="c"># Find risky files</span>
+<span class="p">$</span> <span class="k">find</span> / -perm -4000 -type f 2&gt;/dev/null      <span class="c"># SUID binaries</span>
+<span class="p">$</span> <span class="k">find</span> /var/www -type f ! -perm 644</code></pre>
+      <div class="card">
+        <h3>Common octal values</h3>
+        <p><code>777</code> everything for everyone (almost always wrong) · <code>755</code> scripts, binaries, directories · <code>644</code> config and web files · <code>640</code> secrets readable by a group · <code>600</code> private keys, <code>.env</code> files · <code>700</code> private directories like <code>~/.ssh</code></p>
+      </div>
+      <div class="lab"><strong>Lab 7.</strong> Create <code>/srv/share</code> owned by group <code>deployers</code> with SGID so files created by any member belong to the group. Verify with <code>touch</code> as two different users.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 15. Packages -->
+<section class="slide" data-title="Package management">
+  <header>
+    <span class="kicker">Managing software packages</span>
+    <h2>apt, dpkg, and snap</h2>
+    <p class="lead">A package manager installs software, resolves dependencies, and tracks every file so updates and removals are clean.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Debian packages (.deb) via APT</span>
+<span class="p">$</span> <span class="k">sudo apt</span> update                 <span class="c"># refresh package index</span>
+<span class="p">$</span> <span class="k">sudo apt</span> upgrade                <span class="c"># apply updates</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install nginx htop     <span class="c"># -y for scripts</span>
+<span class="p">$</span> <span class="k">apt</span> search "^python3-" | <span class="k">less</span>
+<span class="p">$</span> <span class="k">apt</span> show docker.io
+<span class="p">$</span> <span class="k">sudo apt</span> remove nginx           <span class="c"># purge also drops config</span>
+<span class="p">$</span> <span class="k">sudo apt</span> autoremove             <span class="c"># clean orphaned dependencies</span>
+<span class="p">$</span> <span class="k">apt list</span> --upgradable
+<span class="p">$</span> <span class="k">dpkg</span> -l | <span class="k">grep</span> ssh              <span class="c"># installed packages</span>
+<span class="p">$</span> <span class="k">dpkg</span> -L openssh-server          <span class="c"># files from a package</span>
+<span class="p">$</span> <span class="k">dpkg</span> -S /usr/sbin/sshd          <span class="c"># which package owns a file</span>
+<span class="p">$</span> <span class="k">sudo dpkg</span> -i vendor-agent.deb &amp;&amp; <span class="k">sudo apt</span> -f install
+
+<span class="c"># Snap packages: self-contained, auto-updating</span>
+<span class="p">$</span> <span class="k">snap</span> find kubectl
+<span class="p">$</span> <span class="k">sudo snap</span> install microk8s --classic
+<span class="p">$</span> <span class="k">snap</span> list; <span class="k">snap</span> refresh --list</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Debian vs Snap packages</h3>
+        <table class="mt-2">
+          <thead><tr><th></th><th>.deb / apt</th><th>snap</th></tr></thead>
+          <tbody>
+            <tr><td>Dependencies</td><td>shared system libraries</td><td>bundled inside the snap</td></tr>
+            <tr><td>Updates</td><td>you run <code>apt upgrade</code></td><td>automatic, transactional, rollback</td></tr>
+            <tr><td>Isolation</td><td>none</td><td>confined by default</td></tr>
+            <tr><td>Typical use</td><td>base system, nginx, openssh</td><td>lxd, microk8s, kubectl, certbot</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Repositories</h3>
+        <ul>
+          <li>Sources live in <code>/etc/apt/sources.list.d/*.sources</code> (deb822 format).</li>
+          <li>Third-party repos (Docker, HashiCorp) add a signing key in <code>/etc/apt/keyrings/</code> plus a sources file.</li>
+          <li>PPAs: <code>sudo add-apt-repository ppa:owner/name</code> — convenient, but trust the owner.</li>
+          <li>Security: <code>unattended-upgrades</code> is enabled by default on Ubuntu Server for security patches.</li>
+        </ul>
+      </div>
+      <div class="lab"><strong>Lab 8.</strong> Install <code>htop</code> and <code>tree</code>, list every file <code>tree</code> installed, then remove it with <code>--purge</code> and confirm with <code>dpkg -l tree</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 16. Processes -->
+<section class="slide" data-title="Processes">
+  <header>
+    <span class="kicker">Controlling and managing processes</span>
+    <h2>Processes, jobs, priorities, signals</h2>
+    <p class="lead">A process is a running program with a PID, a parent, an owner, and a state. Containers are just processes with extra isolation.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">$</span> <span class="k">ps</span> aux | <span class="k">head</span>                <span class="c"># all processes, BSD style</span>
+<span class="p">$</span> <span class="k">ps</span> -ef --forest              <span class="c"># parent/child tree</span>
+<span class="p">$</span> <span class="k">ps</span> -o pid,ppid,user,%cpu,%mem,cmd -p 1234
+<span class="p">$</span> <span class="k">pgrep</span> -a nginx; <span class="k">pidof</span> sshd
+<span class="p">$</span> <span class="k">top</span>   <span class="c"># P sort by CPU, M by memory, k kill, q quit</span>
+<span class="p">$</span> <span class="k">htop</span>  <span class="c"># friendlier; F6 sort, F9 kill, t tree</span>
+
+<span class="c"># Jobs in the current shell</span>
+<span class="p">$</span> <span class="k">./backup.sh</span> &amp;              <span class="c"># run in background</span>
+<span class="p">$</span> <span class="k">jobs</span>; <span class="k">fg</span> %1; <span class="k">bg</span> %1       <span class="c"># Ctrl+Z suspends foreground job</span>
+<span class="p">$</span> <span class="k">nohup</span> ./long-task.sh &amp;     <span class="c"># survives logout; prefer tmux/systemd-run</span>
+
+<span class="c"># Priority: -20 (highest) … 19 (lowest)</span>
+<span class="p">$</span> <span class="k">nice</span> -n 10 tar czf backup.tgz /data
+<span class="p">$</span> <span class="k">sudo renice</span> -n -5 -p 1234
+
+<span class="c"># Signals</span>
+<span class="p">$</span> <span class="k">kill</span> 1234            <span class="c"># SIGTERM (15): please stop</span>
+<span class="p">$</span> <span class="k">kill</span> -9 1234         <span class="c"># SIGKILL: last resort</span>
+<span class="p">$</span> <span class="k">kill</span> -HUP $(pidof nginx)   <span class="c"># reload config</span>
+<span class="p">$</span> <span class="k">pkill</span> -f "python app.py"; <span class="k">killall</span> node</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Process states in <code>ps</code>/<code>top</code></h3>
+        <table class="mt-2">
+          <tbody>
+            <tr><td><code>R</code></td><td>running or runnable</td></tr>
+            <tr><td><code>S</code></td><td>sleeping (waiting for an event) — normal</td></tr>
+            <tr><td><code>D</code></td><td>uninterruptible sleep, usually I/O — many D = disk trouble</td></tr>
+            <tr><td><code>T</code></td><td>stopped (Ctrl+Z)</td></tr>
+            <tr><td><code>Z</code></td><td>zombie: finished, parent has not reaped it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Dealing with misbehaving processes</h3>
+        <ol class="list-decimal pl-5 space-y-1.5 text-sm">
+          <li>Identify: <code>top</code> → sort by CPU/MEM, note PID and owner.</li>
+          <li>Inspect: <code>ls -l /proc/PID/cwd</code>, <code>cat /proc/PID/cmdline</code>, <code>lsof -p PID</code>.</li>
+          <li>Ask nicely: <code>kill PID</code>. Wait a few seconds.</li>
+          <li>Force: <code>kill -9 PID</code>. If it is a service, use <code>systemctl restart</code> instead so the unit state stays consistent.</li>
+          <li>Check <code>dmesg</code> for the OOM killer if memory was the cause.</li>
+        </ol>
+      </div>
+      <div class="lab"><strong>Lab 9.</strong> Run <code>yes &gt; /dev/null &amp;</code>, find it with <code>top</code>, lower its priority with <code>renice</code>, then terminate it. Confirm with <code>jobs</code> and <code>pgrep yes</code>.</div>
+      <a href="linux-processes-lesson.html" class="tip block hover:bg-mint/20"><strong>Deep dive →</strong> <em>Linux Processes &amp; Isolation</em>: how services start, memory protection between processes, namespaces, cgroups, and where Docker and Kubernetes fit.</a>
+    </div>
+  </div>
+</section>
+
+<!-- 17. systemd -->
+<section class="slide" data-title="systemd services">
+  <header>
+    <span class="kicker">Daemons and services</span>
+    <h2>systemd: PID 1 and the unit model</h2>
+    <p class="lead">systemd is process ID 1. It activates system resources, daemons, and processes at boot and on a running system. Deploying an app on a server means writing a unit.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">$</span> <span class="k">systemctl status</span> nginx
+<span class="p">$</span> <span class="k">sudo systemctl</span> start|stop|restart|reload nginx
+<span class="p">$</span> <span class="k">sudo systemctl</span> enable --now nginx   <span class="c"># start at boot + now</span>
+<span class="p">$</span> <span class="k">sudo systemctl</span> disable nginx; <span class="k">sudo systemctl</span> mask nginx
+<span class="p">$</span> <span class="k">systemctl</span> is-active nginx; <span class="k">systemctl</span> is-enabled nginx
+<span class="p">$</span> <span class="k">systemctl</span> list-units --type=service --state=failed
+<span class="p">$</span> <span class="k">systemctl</span> list-timers
+<span class="p">$</span> <span class="k">systemctl cat</span> ssh                   <span class="c"># show the unit file</span>
+<span class="p">$</span> <span class="k">sudo systemctl</span> daemon-reload        <span class="c"># after editing units</span>
+<span class="p">$</span> <span class="k">journalctl</span> -u myapp -f
+<span class="p">$</span> <span class="k">systemd-analyze</span> blame | <span class="k">head</span>        <span class="c"># slow boot culprits</span>
+
+<span class="c"># /etc/systemd/system/myapp.service</span>
+<span class="o">[Unit]
+Description=My API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=appsvc
+WorkingDirectory=/opt/myapp
+EnvironmentFile=/etc/myapp/env
+ExecStart=/opt/myapp/venv/bin/python app.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Unit types you will touch</h3>
+        <ul>
+          <li><code>.service</code> — a daemon or one-shot task.</li>
+          <li><code>.timer</code> — scheduled activation (cron replacement).</li>
+          <li><code>.socket</code>, <code>.mount</code>, <code>.target</code> (groups, e.g. <code>multi-user.target</code>).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Where units live</h3>
+        <ul>
+          <li><code>/usr/lib/systemd/system/</code> — shipped by packages; do not edit.</li>
+          <li><code>/etc/systemd/system/</code> — yours; overrides via <code>systemctl edit nginx</code> → drop-in file.</li>
+          <li><code>~/.config/systemd/user/</code> — per-user units (<code>systemctl --user</code>).</li>
+        </ul>
+      </div>
+      <div class="tip"><strong>DevOps angle:</strong> Ansible's <code>systemd</code> module, Docker's <code>docker.service</code>, kubelet, and cloud agents are all just units. If you can read <code>systemctl status</code> and <code>journalctl -u</code>, you can debug any of them.</div>
+      <div class="lab"><strong>Lab 10.</strong> Write a unit for <code>python3 -m http.server 8080</code> running as a dedicated user from <code>/srv/www</code>. Enable it, reboot, confirm it is listening with <code>ss -tlnp</code>.</div>
+      <a href="linux-processes-lesson.html#service" class="tip block hover:bg-mint/20"><strong>Deep dive →</strong> what systemd does when a service starts, and how cgroups contain its processes (<em>Linux Processes &amp; Isolation</em>).</a>
+    </div>
+  </div>
+</section>
+
+<!-- 18. Scheduling -->
+<section class="slide" data-title="Scheduling">
+  <header>
+    <span class="kicker">Scheduling</span>
+    <h2>cron, anacron, at, and systemd timers</h2>
+    <p class="lead">Backups, log rotation, certificate renewal, health checks, snapshots: anything repeated is scheduled, never remembered.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="space-y-4">
+      <pre><code><span class="p">$</span> <span class="k">crontab</span> -e            <span class="c"># edit my crontab</span>
+<span class="p">$</span> <span class="k">crontab</span> -l            <span class="c"># list; -r removes (no confirmation!)</span>
+<span class="p">$</span> <span class="k">sudo crontab</span> -u backup -l
+
+<span class="c"># ┌ minute (0-59)</span>
+<span class="c"># │ ┌ hour (0-23)</span>
+<span class="c"># │ │ ┌ day of month (1-31)</span>
+<span class="c"># │ │ │ ┌ month (1-12)</span>
+<span class="c"># │ │ │ │ ┌ day of week (0-7, 0/7 = Sunday)</span>
+<span class="c"># │ │ │ │ │</span>
+<span class="o">  0 2 * * *   /usr/local/bin/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1
+*/5 * * * *   curl -fsS https://app/health || systemctl restart app
+  0 4 * * 0   apt update &amp;&amp; apt -y upgrade
+@reboot       /opt/app/warm-cache.sh
+@daily        find /tmp -mtime +3 -delete</span>
+
+<span class="c"># System-wide: /etc/crontab and /etc/cron.d/ include a user field</span>
+<span class="o">30 1 * * * root  /usr/sbin/logrotate /etc/logrotate.conf</span>
+<span class="c"># Drop scripts into /etc/cron.{hourly,daily,weekly,monthly}</span>
+<span class="c"># anacron runs missed daily/weekly/monthly jobs on machines not always on</span></code></pre>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>systemd timers: the modern alternative</h3>
+        <pre class="mt-2"><code><span class="c"># /etc/systemd/system/backup.timer</span>
+<span class="o">[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true      <span class="c"># run on boot if missed</span>
+[Install]
+WantedBy=timers.target</span>
+<span class="p">$</span> <span class="k">sudo systemctl</span> enable --now backup.timer
+<span class="p">$</span> <span class="k">systemctl</span> list-timers; <span class="k">journalctl</span> -u backup.service</code></pre>
+        <ul class="mt-3">
+          <li>Logs go to the journal automatically.</li>
+          <li>Dependencies, resource limits, and <code>Persistent=</code> catch-up built in.</li>
+          <li>Pairs with a <code>backup.service</code> of <code>Type=oneshot</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>One-off: <code>at</code></h3>
+        <pre class="mt-2"><code><span class="p">$</span> <span class="k">echo</span> "systemctl reboot" | <span class="k">sudo at</span> 03:00
+<span class="p">$</span> <span class="k">atq</span>; <span class="k">atrm</span> 3</code></pre>
+      </div>
+      <div class="warn"><strong>Cron gotchas:</strong> minimal <code>PATH</code> (use absolute paths), no interactive shell (<code>.bashrc</code> not loaded), <code>%</code> must be escaped, output is mailed or lost unless you redirect it. Test with <code>run-parts --test /etc/cron.daily</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 19. Monitoring -->
+<section class="slide" data-title="Monitoring resources">
+  <header>
+    <span class="kicker">Monitoring system resources</span>
+    <h2>Disk, memory, CPU, load</h2>
+    <p class="lead">Before you blame the application, check the four classic resources. These commands are the first five minutes of every incident.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Disk space and inodes</span>
+<span class="p">$</span> <span class="k">df</span> -hT                      <span class="c"># per filesystem, human-readable, with type</span>
+<span class="p">$</span> <span class="k">df</span> -i                       <span class="c"># inode exhaustion looks like "disk full"</span>
+<span class="p">$</span> <span class="k">sudo du</span> -xsh /var/* | <span class="k">sort</span> -rh | <span class="k">head</span>
+<span class="p">$</span> <span class="k">sudo ncdu</span> /var              <span class="c"># interactive explorer</span>
+<span class="p">$</span> <span class="k">sudo lsof</span> +L1               <span class="c"># deleted-but-open files still using space</span>
+
+<span class="c"># Memory</span>
+<span class="p">$</span> <span class="k">free</span> -h
+<span class="o">        total   used   free  shared  buff/cache  available
+Mem:    3.8Gi  1.1Gi  0.4Gi   12Mi       2.3Gi       2.5Gi
+Swap:   2.0Gi     0B  2.0Gi</span>
+<span class="c"># "available" is what matters; cache is reclaimable</span>
+<span class="p">$</span> <span class="k">swapon</span> --show; <span class="k">cat</span> /proc/sys/vm/swappiness
+
+<span class="c"># CPU and load</span>
+<span class="p">$</span> <span class="k">uptime</span>
+<span class="o"> 10:41:02 up 12 days,  load average: 0.52, 0.80, 1.90</span>
+<span class="p">$</span> <span class="k">nproc</span>; <span class="k">lscpu</span> | <span class="k">head</span>
+<span class="p">$</span> <span class="k">vmstat</span> 1 5; <span class="k">iostat</span> -xz 1 3   <span class="c"># sysstat package</span>
+<span class="p">$</span> <span class="k">htop</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Reading load average</h3>
+        <p>Three numbers: 1, 5, and 15 minute averages of runnable plus uninterruptible (I/O-waiting) processes. Compare to CPU count from <code>nproc</code>.</p>
+        <ul class="mt-2">
+          <li>4 cores, load 2.0 → half busy, fine.</li>
+          <li>4 cores, load 8.0 → tasks queueing; check CPU vs I/O wait (<code>top</code> shows <code>wa</code>).</li>
+          <li>Rising 1-min with falling 15-min → a spike just started.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Managing swap</h3>
+        <pre class="mt-2"><code><span class="p">$</span> <span class="k">sudo fallocate</span> -l 2G /swapfile &amp;&amp; <span class="k">sudo chmod</span> 600 /swapfile
+<span class="p">$</span> <span class="k">sudo mkswap</span> /swapfile &amp;&amp; <span class="k">sudo swapon</span> /swapfile
+<span class="p">$</span> <span class="k">echo</span> '/swapfile none swap sw 0 0' | <span class="k">sudo tee</span> -a /etc/fstab</code></pre>
+        <p class="mt-2">Cloud VMs often ship without swap. A little swap prevents the OOM killer from taking down your service during brief spikes.</p>
+      </div>
+      <div class="lab"><strong>Lab 11.</strong> Fill a file with <code>fallocate -l 1G /tmp/big</code>, see it in <code>df</code> and <code>du</code>, delete it while <code>tail -f /tmp/big</code> holds it open, and explain why <code>df</code> does not shrink until you stop <code>tail</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 20. Storage -->
+<section class="slide" data-title="Storage & LVM">
+  <header>
+    <span class="kicker">Disk management: partitions, filesystems and mounting</span>
+    <h2>From a raw disk to a mounted volume</h2>
+    <p class="lead">Attach a volume in the cloud and nothing happens until you partition, format, and mount it. LVM lets you grow it later without downtime.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">$</span> <span class="k">lsblk</span> -f                 <span class="c"># disks, partitions, filesystems, mountpoints</span>
+<span class="p">$</span> <span class="k">sudo fdisk</span> -l /dev/sdb   <span class="c"># fdisk (MBR/GPT), gdisk (GPT), parted (both)</span>
+
+<span class="c"># 1. Partition</span>
+<span class="p">$</span> <span class="k">sudo parted</span> /dev/sdb --script mklabel gpt mkpart primary 0% 100%
+<span class="c"># 2. Format</span>
+<span class="p">$</span> <span class="k">sudo mkfs.ext4</span> -L data /dev/sdb1     <span class="c"># or mkfs.xfs</span>
+<span class="c"># 3. Mount</span>
+<span class="p">$</span> <span class="k">sudo mkdir</span> -p /data &amp;&amp; <span class="k">sudo mount</span> /dev/sdb1 /data
+<span class="p">$</span> <span class="k">findmnt</span> /data; <span class="k">sudo umount</span> /data
+<span class="c"># 4. Persist across reboots: /etc/fstab (use UUIDs, not device names)</span>
+<span class="p">$</span> <span class="k">sudo blkid</span> /dev/sdb1
+<span class="o">UUID=3f1c…  /data  ext4  defaults,nofail  0  2</span>
+<span class="c">  device      mount  type  options         dump fsck-order</span>
+<span class="p">$</span> <span class="k">sudo mount</span> -a             <span class="c"># test fstab before rebooting!</span>
+<span class="p">$</span> <span class="k">sudo systemctl</span> daemon-reload</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>LVM: Logical Volume Manager</h3>
+        <p class="font-mono text-xs mt-1 mb-2">Physical Volume (disk) → Volume Group (pool) → Logical Volume (what you format)</p>
+        <pre><code><span class="p">$</span> <span class="k">sudo pvcreate</span> /dev/sdc
+<span class="p">$</span> <span class="k">sudo vgcreate</span> vg_data /dev/sdc
+<span class="p">$</span> <span class="k">sudo lvcreate</span> -n lv_app -L 20G vg_data
+<span class="p">$</span> <span class="k">sudo mkfs.ext4</span> /dev/vg_data/lv_app
+<span class="c"># Grow online after adding a disk</span>
+<span class="p">$</span> <span class="k">sudo vgextend</span> vg_data /dev/sdd
+<span class="p">$</span> <span class="k">sudo lvextend</span> -r -L +30G /dev/vg_data/lv_app   <span class="c"># -r resizes the filesystem too</span>
+<span class="c"># Snapshot before a risky upgrade</span>
+<span class="p">$</span> <span class="k">sudo lvcreate</span> -s -n lv_app_snap -L 5G /dev/vg_data/lv_app
+<span class="p">$</span> <span class="k">pvs</span>; <span class="k">vgs</span>; <span class="k">lvs</span></code></pre>
+      </div>
+      <div class="warn"><strong>fstab mistakes stop the boot.</strong> Use <code>nofail</code> for non-root volumes and always run <code>mount -a</code> after editing. Ubuntu's guided installer uses LVM by default; the root LV may not use the whole disk, so check <code>vgs</code> for free space.</div>
+      <div class="lab"><strong>Lab 12.</strong> Add a second virtual disk to your VM. Create an LVM volume, mount it at <code>/data</code> via fstab with a UUID, reboot, then extend it by 1G online.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 21. Networking -->
+<section class="slide" data-title="Networking">
+  <header>
+    <span class="kicker">Connecting to networks</span>
+    <h2>Interfaces, addresses, Netplan, name resolution</h2>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="p">$</span> <span class="k">ip</span> -br a               <span class="c"># addresses, brief</span>
+<span class="p">$</span> <span class="k">ip</span> r                   <span class="c"># routing table, default gateway</span>
+<span class="p">$</span> <span class="k">ip</span> -s link show eno1    <span class="c"># counters, errors</span>
+<span class="p">$</span> <span class="k">hostnamectl</span> set-hostname web01
+<span class="p">$</span> <span class="k">ss</span> -tulnp               <span class="c"># listening sockets + process (replaces netstat)</span>
+<span class="p">$</span> <span class="k">ping</span> -c3 1.1.1.1; <span class="k">traceroute</span> example.com; <span class="k">mtr</span> example.com
+<span class="p">$</span> <span class="k">curl</span> -I https://example.com; <span class="k">curl</span> -s ifconfig.me
+<span class="p">$</span> <span class="k">dig</span> +short api.internal; <span class="k">resolvectl</span> status
+<span class="p">$</span> <span class="k">getent</span> hosts db01       <span class="c"># resolve exactly as programs do</span>
+<span class="p">$</span> <span class="k">sudo tcpdump</span> -ni eth0 port 443 -c 20
+
+<span class="c"># Interface names: en = Ethernet, wl = WLAN, ww = WWAN</span>
+<span class="c"># eno1 (onboard), enp3s0 (PCI bus 3 slot 0), ens5 (cloud)</span>
+
+<span class="c"># Static IP with Netplan: /etc/netplan/01-netcfg.yaml</span>
+<span class="o">network:
+  version: 2
+  ethernets:
+    ens5:
+      dhcp4: false
+      addresses: [10.0.1.20/24]
+      routes:
+        - to: default
+          via: 10.0.1.1
+      nameservers:
+        addresses: [10.0.1.2, 1.1.1.1]</span>
+<span class="p">$</span> <span class="k">sudo netplan try</span>        <span class="c"># auto-reverts in 120 s if you lose access</span>
+<span class="p">$</span> <span class="k">sudo netplan apply</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Name resolution order</h3>
+        <ol class="list-decimal pl-5 space-y-1 text-sm">
+          <li><code>/etc/nsswitch.conf</code> decides: <code>files dns</code>.</li>
+          <li><code>/etc/hosts</code> — static entries, great for lab clusters.</li>
+          <li><code>systemd-resolved</code> stub at <code>127.0.0.53</code>; real servers come from Netplan/DHCP (<code>resolvectl status</code>).</li>
+          <li><code>/etc/resolv.conf</code> is a symlink managed by resolved; do not hand-edit.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Ports you must recognise</h3>
+        <p>22 SSH · 53 DNS · 80/443 HTTP/S · 25/587 SMTP · 123 NTP · 2049 NFS · 3306 MySQL · 5432 PostgreSQL · 6379 Redis · 2375/2376 Docker · 6443 Kubernetes API · 9100 node_exporter</p>
+      </div>
+      <div class="tip"><strong>Cloud reality:</strong> VMs get addresses from DHCP plus cloud-init; the security group or NSG is a second firewall outside the OS. When a port "does not work", check <code>ss -tlnp</code> (is it listening on 0.0.0.0?), <code>ufw status</code>, then the cloud firewall.</div>
+      <div class="lab"><strong>Lab 13.</strong> Add <code>127.0.0.1 myapp.local</code> to <code>/etc/hosts</code>, start <code>python3 -m http.server 8000</code>, and verify with <code>curl http://myapp.local:8000</code> and <code>ss -tlnp</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 22. SSH -->
+<section class="slide" data-title="SSH">
+  <header>
+    <span class="kicker">Secure Shell (SSH)</span>
+    <h2>SSH: the DevOps front door</h2>
+    <p class="lead">SSH is essential in modern IT. Keys replace passwords, the agent holds them, and the config file turns long commands into short names.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Server side</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install openssh-server; <span class="k">systemctl status</span> ssh
+<span class="c"># Client: generate a modern key (passphrase recommended)</span>
+<span class="p">$</span> <span class="k">ssh-keygen</span> -t ed25519 -C "jsmith@laptop"
+<span class="o">~/.ssh/id_ed25519      (private — never leaves your machine, mode 600)
+~/.ssh/id_ed25519.pub  (public — goes to servers)</span>
+<span class="p">$</span> <span class="k">ssh-copy-id</span> -i ~/.ssh/id_ed25519.pub jsmith@10.0.1.20
+<span class="c"># …which appends it to ~/.ssh/authorized_keys on the server</span>
+
+<span class="c"># Agent: unlock once per session</span>
+<span class="p">$</span> <span class="k">eval</span> "$(ssh-agent -s)"; <span class="k">ssh-add</span> ~/.ssh/id_ed25519
+<span class="p">$</span> <span class="k">ssh-keygen</span> -p -f ~/.ssh/id_ed25519   <span class="c"># change passphrase</span>
+
+<span class="c"># Use it</span>
+<span class="p">$</span> <span class="k">ssh</span> jsmith@10.0.1.20 'uptime; df -h /'   <span class="c"># run a command remotely</span>
+<span class="p">$</span> <span class="k">ssh</span> -J bastion web01                       <span class="c"># jump host</span>
+<span class="p">$</span> <span class="k">ssh</span> -L 5432:localhost:5432 db01            <span class="c"># local port forward</span>
+<span class="p">$</span> <span class="k">ssh</span> -vvv web01                              <span class="c"># debug a failing connection</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3><code>~/.ssh/config</code> — simplify connections</h3>
+        <pre class="mt-2"><code><span class="o">Host bastion
+    HostName 203.0.113.10
+    User ops
+    IdentityFile ~/.ssh/id_ed25519
+
+Host web*
+    User deploy
+    ProxyJump bastion
+    ServerAliveInterval 60
+
+Host *
+    AddKeysToAgent yes
+    IdentitiesOnly yes</span>
+<span class="p">$</span> <span class="k">ssh</span> web01     <span class="c"># that is all</span></code></pre>
+      </div>
+      <div class="card">
+        <h3>Harden <code>/etc/ssh/sshd_config</code> (or a drop-in in <code>sshd_config.d/</code>)</h3>
+        <pre class="mt-2"><code><span class="o">PasswordAuthentication no
+PermitRootLogin no
+PubkeyAuthentication yes
+AllowGroups sshusers
+MaxAuthTries 3</span>
+<span class="p">$</span> <span class="k">sudo sshd</span> -t &amp;&amp; <span class="k">sudo systemctl</span> reload ssh</code></pre>
+        <p class="mt-2">Keep your current session open while testing; open a second one to confirm you can still get in.</p>
+      </div>
+      <div class="lab"><strong>Lab 14.</strong> Generate an ed25519 key, copy it to your VM, disable password login, and connect with a one-word alias from <code>~/.ssh/config</code>. Check <code>/var/log/auth.log</code> for the accepted publickey line.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 23. Transfer & share -->
+<section class="slide" data-title="Archiving & transfer">
+  <header>
+    <span class="kicker">Archiving and transferring files</span>
+    <h2>tar, rsync, scp, NFS, Samba</h2>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Archive and compress</span>
+<span class="p">$</span> <span class="k">tar</span> czvf site-$(date +%F).tar.gz /var/www/site   <span class="c"># c create, z gzip, v verbose, f file</span>
+<span class="p">$</span> <span class="k">tar</span> tzf site.tar.gz                                <span class="c"># list</span>
+<span class="p">$</span> <span class="k">tar</span> xzvf site.tar.gz -C /restore                   <span class="c"># extract into dir</span>
+<span class="p">$</span> <span class="k">tar</span> cJf logs.tar.xz /var/log/app                   <span class="c"># xz: smaller, slower</span>
+<span class="p">$</span> <span class="k">gzip</span> -k big.log; <span class="k">gunzip</span> big.log.gz; <span class="k">zcat</span> big.log.gz | <span class="k">grep</span> ERROR
+<span class="p">$</span> <span class="k">zip</span> -r bundle.zip dir/; <span class="k">unzip</span> -l bundle.zip
+
+<span class="c"># Copy over SSH</span>
+<span class="p">$</span> <span class="k">scp</span> app.tar.gz deploy@web01:/tmp/
+<span class="p">$</span> <span class="k">scp</span> -r deploy@web01:/var/log/app ./logs/
+
+<span class="c"># rsync: incremental, resumable, the deploy workhorse</span>
+<span class="p">$</span> <span class="k">rsync</span> -avz --delete ./build/ deploy@web01:/var/www/site/
+<span class="c">  -a archive (perms, times, links)  -v verbose  -z compress</span>
+<span class="c">  --delete mirror deletions  -n dry run  --exclude '.git'</span>
+<span class="p">$</span> <span class="k">rsync</span> -a --progress /data/ /mnt/backup/data/   <span class="c"># local backup</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Trailing slash matters in rsync</h3>
+        <p><code>rsync -a src/ dest/</code> copies the <em>contents</em> of src into dest. <code>rsync -a src dest/</code> creates <code>dest/src</code>. Always test with <code>-n</code> first when <code>--delete</code> is involved.</p>
+      </div>
+      <div class="card">
+        <h3>NFS: share a directory with Linux hosts</h3>
+        <pre class="mt-2"><code><span class="c"># Server</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install nfs-kernel-server
+<span class="p">$</span> <span class="k">echo</span> "/srv/share 10.0.1.0/24(rw,sync,no_subtree_check)" | <span class="k">sudo tee</span> -a /etc/exports
+<span class="p">$</span> <span class="k">sudo exportfs</span> -ra; <span class="k">sudo exportfs</span> -v
+<span class="c"># Client</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install nfs-common
+<span class="p">$</span> <span class="k">sudo mount</span> -t nfs 10.0.1.5:/srv/share /mnt/share
+<span class="o">10.0.1.5:/srv/share /mnt/share nfs defaults,_netdev,nofail 0 0</span>  <span class="c"># fstab</span></code></pre>
+        <p class="mt-2">Autofs mounts on demand and unmounts when idle. Samba (<code>smb.conf</code>) serves the same idea to Windows clients.</p>
+      </div>
+      <div class="lab"><strong>Lab 15.</strong> Archive <code>/etc</code> to a timestamped tarball, rsync it to a second directory twice (observe that the second run transfers nothing), then restore a single file from the archive.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 24. Bash scripting -->
+<section class="slide" data-title="Bash scripting">
+  <header>
+    <span class="kicker">Scripting</span>
+    <h2>Bash scripting for automation</h2>
+    <p class="lead">If you typed it twice, script it. Scripts are the glue between the OS and your CI pipeline, Dockerfile, or Ansible task.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="o">#!/usr/bin/env bash
+<span class="c"># backup.sh — rsync a directory and prune old archives</span>
+set -Eeuo pipefail            <span class="c"># fail fast, catch unset vars, pipe errors</span>
+
+SRC="${1:-/var/www}"          <span class="c"># first argument, default /var/www</span>
+DEST="/backup/$(hostname -s)"
+KEEP_DAYS=14
+LOG=/var/log/backup.log
+
+log() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG"; }
+
+if [[ ! -d "$SRC" ]]; then
+  log "ERROR: $SRC does not exist"; exit 1
+fi
+
+mkdir -p "$DEST"
+log "Backing up $SRC → $DEST"
+rsync -a --delete "$SRC/" "$DEST/current/"
+tar czf "$DEST/site-$(date +%F).tar.gz" -C "$DEST" current
+
+for f in "$DEST"/site-*.tar.gz; do
+  if [[ $(find "$f" -mtime +"$KEEP_DAYS") ]]; then
+    log "Pruning $f"; rm -f "$f"
+  fi
+done
+
+case "$(df --output=pcent "$DEST" | tail -1 | tr -dc 0-9)" in
+  9[0-9]|100) log "WARN: backup disk above 90%";;
+esac
+log "Done"</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Building blocks</h3>
+        <table class="mt-1">
+          <tbody>
+            <tr><td>Variables</td><td><code>NAME="value"</code>, <code>"$NAME"</code>, <code>${NAME:-default}</code>, <code>$(command)</code></td></tr>
+            <tr><td>Arguments</td><td><code>$0 $1 $2 $# "$@"</code>, <code>$?</code> exit status, <code>$$</code> PID</td></tr>
+            <tr><td>Tests</td><td><code>[[ -f file ]]</code> <code>[[ -d dir ]]</code> <code>[[ -z "$s" ]]</code> <code>[[ $a -gt 5 ]]</code> <code>[[ $x == "y" ]]</code></td></tr>
+            <tr><td>Loops</td><td><code>for f in *.log; do …; done</code> · <code>while read -r line; do …; done &lt; file</code></td></tr>
+            <tr><td>Functions</td><td><code>name() { local v="$1"; …; return 0; }</code></td></tr>
+            <tr><td>Environment</td><td><code>export VAR</code>, <code>env</code>, <code>printenv PATH</code>, <code>~/.bashrc</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Make it run</h3>
+        <pre class="mt-2"><code><span class="p">$</span> <span class="k">chmod</span> +x backup.sh &amp;&amp; <span class="k">./backup.sh</span> /srv/app
+<span class="p">$</span> <span class="k">bash</span> -x backup.sh            <span class="c"># trace every command</span>
+<span class="p">$</span> <span class="k">shellcheck</span> backup.sh         <span class="c"># lint; apt install shellcheck</span>
+<span class="p">$</span> <span class="k">sudo install</span> -m 755 backup.sh /usr/local/bin/</code></pre>
+      </div>
+      <div class="tip"><strong>Quote every variable.</strong> <code>"$SRC"</code> survives spaces and empty values; <code>$SRC</code> does not. Use <code>set -euo pipefail</code> at the top of every script so failures stop the pipeline instead of hiding.</div>
+      <div class="lab"><strong>Lab 16.</strong> Write <code>healthcheck.sh</code> that takes a URL, curls it with a 5-second timeout, logs OK or FAIL with a timestamp, and exits non-zero on failure. Schedule it every 5 minutes with a systemd timer.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 25. Security -->
+<section class="slide" data-title="Securing the server">
+  <header>
+    <span class="kicker">Securing your server</span>
+    <h2>Lowering the attack surface</h2>
+    <p class="lead">Security is a habit, not a step. Every server you build should leave this checklist green before it gets a public IP.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># 1. Patch automatically</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install unattended-upgrades
+<span class="p">$</span> <span class="k">sudo dpkg-reconfigure</span> -plow unattended-upgrades
+<span class="p">$</span> <span class="k">sudo pro</span> attach &lt;token&gt;        <span class="c"># Ubuntu Pro: ESM, Livepatch (free for 5 machines)</span>
+
+<span class="c"># 2. Firewall: deny by default, allow what you serve</span>
+<span class="p">$</span> <span class="k">sudo ufw</span> default deny incoming; <span class="k">sudo ufw</span> default allow outgoing
+<span class="p">$</span> <span class="k">sudo ufw</span> allow OpenSSH; <span class="k">sudo ufw</span> allow 80,443/tcp
+<span class="p">$</span> <span class="k">sudo ufw</span> allow from 10.0.1.0/24 to any port 5432
+<span class="p">$</span> <span class="k">sudo ufw</span> enable; <span class="k">sudo ufw</span> status verbose
+
+<span class="c"># 3. Brute-force protection</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install fail2ban; <span class="k">sudo fail2ban-client</span> status sshd
+
+<span class="c"># 4. Remove what you do not need</span>
+<span class="p">$</span> <span class="k">ss</span> -tulnp                       <span class="c"># every listener needs a reason</span>
+<span class="p">$</span> <span class="k">sudo apt</span> purge telnet rsh-client; <span class="k">sudo apt</span> autoremove
+
+<span class="c"># 5. Audit who and what</span>
+<span class="p">$</span> <span class="k">last</span>; <span class="k">lastb</span>; <span class="k">who</span>; <span class="k">sudo journalctl</span> _COMM=sshd -p warning
+<span class="p">$</span> <span class="k">sudo aa-status</span>                  <span class="c"># AppArmor profiles (Ubuntu's MAC)</span>
+<span class="p">$</span> <span class="k">sudo lynis</span> audit system         <span class="c"># quick hardening report</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Baseline checklist</h3>
+        <ul>
+          <li>SSH keys only, root login off, non-default user, <code>AllowGroups</code>.</li>
+          <li>Every human has their own account and sudo rules; services run as system users.</li>
+          <li>Firewall on the host <em>and</em> at the cloud layer. Databases never listen on public interfaces.</li>
+          <li>Secrets in <code>600</code> files or a secret manager, never in Git or world-readable env files.</li>
+          <li>Security updates automatic; reboot windows scheduled for kernel updates (or Livepatch).</li>
+          <li>Logs shipped off the box (journald → remote syslog, Loki, CloudWatch).</li>
+          <li>Backups tested by restoring, not by existing.</li>
+          <li>Time synced (<code>timedatectl</code>, chrony/systemd-timesyncd) so logs and TLS make sense.</li>
+        </ul>
+      </div>
+      <div class="warn"><strong>Encryption at rest:</strong> LUKS for disks, TLS for every service you expose (Let's Encrypt via <code>certbot</code>). Internal does not mean trusted.</div>
+      <div class="lab"><strong>Lab 17.</strong> Enable ufw allowing only SSH, install fail2ban, then from another machine try three wrong passwords and watch the ban appear in <code>fail2ban-client status sshd</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 26. Containers and beyond -->
+<section class="slide" data-title="Containers & automation">
+  <header>
+    <span class="kicker">Virtualization, containers, automation</span>
+    <h2>Where Linux skills become DevOps tooling</h2>
+    <p class="lead">Every tool in the DevOps stack is Linux underneath. The commands you learned are what these tools run for you.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div class="card">
+      <h3>Virtual machines &amp; LXD</h3>
+      <p>KVM/QEMU is the Linux hypervisor; LXD manages system containers and VMs from one CLI.</p>
+      <pre class="mt-2"><code><span class="p">$</span> <span class="k">sudo snap</span> install lxd &amp;&amp; <span class="k">lxd</span> init
+<span class="p">$</span> <span class="k">lxc</span> launch ubuntu:24.04 test
+<span class="p">$</span> <span class="k">lxc</span> exec test -- bash</code></pre>
+    </div>
+    <div class="card">
+      <h3>Docker</h3>
+      <p>Application containers: one process, its libraries, nothing else. Built on kernel namespaces, cgroups, and overlay filesystems.</p>
+      <pre class="mt-2"><code><span class="p">$</span> <span class="k">sudo apt</span> install docker.io
+<span class="p">$</span> <span class="k">sudo usermod</span> -aG docker $USER
+<span class="p">$</span> <span class="k">docker</span> run -d -p 80:80 nginx
+<span class="p">$</span> <span class="k">docker</span> exec -it web bash</code></pre>
+      <p class="mt-2 text-muted">A Dockerfile is a shell script with a cache: <code>RUN apt-get install…</code></p>
+    </div>
+    <div class="card">
+      <h3>Kubernetes (MicroK8s)</h3>
+      <p>Orchestrates containers across nodes. Debugging a pod means debugging a Linux process on a node.</p>
+      <pre class="mt-2"><code><span class="p">$</span> <span class="k">sudo snap</span> install microk8s --classic
+<span class="p">$</span> <span class="k">microk8s kubectl</span> get nodes
+<span class="p">$</span> <span class="k">microk8s kubectl</span> create deploy web --image=nginx</code></pre>
+    </div>
+    <div class="card">
+      <h3>Ansible</h3>
+      <p>Agentless configuration management over SSH. Playbooks describe the state you want; modules run the apt, user, copy, systemd commands.</p>
+      <pre class="mt-2"><code><span class="o">- name: Web servers
+  hosts: web
+  become: true
+  tasks:
+    - apt: name=nginx state=present
+    - service: name=nginx enabled=yes state=started</span></code></pre>
+    </div>
+    <div class="card">
+      <h3>Terraform + cloud-init</h3>
+      <p>Terraform creates the EC2 instance, security group, and volume; cloud-init's <code>user_data</code> runs your first-boot shell commands; Ansible finishes configuration.</p>
+      <pre class="mt-2"><code><span class="o">#cloud-config
+users:
+  - name: deploy
+    groups: sudo
+    ssh_authorized_keys: [ssh-ed25519 AAAA…]
+packages: [nginx, fail2ban]</span></code></pre>
+    </div>
+    <div class="card">
+      <h3>The thread that ties it together</h3>
+      <ul>
+        <li>Users &amp; permissions → container <code>USER</code>, pod securityContext</li>
+        <li>systemd → <code>docker.service</code>, kubelet, restart policies</li>
+        <li>Storage → Docker volumes, Kubernetes PVs, EBS</li>
+        <li>Networking → bridges, iptables, Services, security groups</li>
+        <li>Bash → CI steps, entrypoints, Ansible shell tasks</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 27. Troubleshooting -->
+<section class="slide" data-title="Troubleshooting">
+  <header>
+    <span class="kicker">Putting it together</span>
+    <h2>A DevOps troubleshooting playbook</h2>
+    <p class="lead">"The site is down." Work top-down, change one thing at a time, and write down what you saw.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="space-y-3">
+      <div class="card"><h3>1 · Can I reach the box?</h3><pre class="mt-1"><code><span class="k">ping</span> host; <span class="k">ssh</span> -v host; cloud console / serial log</code></pre></div>
+      <div class="card"><h3>2 · Is the service running?</h3><pre class="mt-1"><code><span class="k">systemctl status</span> app; <span class="k">journalctl</span> -u app -n 100 --no-pager</code></pre></div>
+      <div class="card"><h3>3 · Is it listening, and where?</h3><pre class="mt-1"><code><span class="k">ss</span> -tlnp | <span class="k">grep</span> :8080; <span class="k">curl</span> -v localhost:8080/health</code></pre></div>
+      <div class="card"><h3>4 · Can traffic get in?</h3><pre class="mt-1"><code><span class="k">sudo ufw</span> status; <span class="k">sudo iptables</span> -L -n; cloud security group</code></pre></div>
+      <div class="card"><h3>5 · Resources?</h3><pre class="mt-1"><code><span class="k">df</span> -h; <span class="k">df</span> -i; <span class="k">free</span> -h; <span class="k">uptime</span>; <span class="k">top</span>; <span class="k">dmesg</span> -T | <span class="k">tail</span></code></pre></div>
+      <div class="card"><h3>6 · What changed?</h3><pre class="mt-1"><code><span class="k">last</span>; <span class="k">journalctl</span> _COMM=sudo --since -2h; <span class="k">tail</span> /var/log/dpkg.log; git log in config repo</code></pre></div>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Symptoms and their usual suspects</h3>
+        <table class="mt-1">
+          <tbody>
+            <tr><td>"No space left on device" but <code>df</code> shows space</td><td>inodes (<code>df -i</code>) or a deleted open file (<code>lsof +L1</code>)</td></tr>
+            <tr><td>Service dies randomly</td><td>OOM killer: <code>dmesg | grep -i kill</code>; add swap or limits</td></tr>
+            <tr><td>"Permission denied" as the service user</td><td><code>ls -l</code> path chain, <code>namei -l /path/to/file</code>, AppArmor denials in <code>dmesg</code></td></tr>
+            <tr><td>Works on localhost, not remotely</td><td>bound to 127.0.0.1, ufw, or cloud firewall</td></tr>
+            <tr><td>Cron job works manually, fails in cron</td><td>PATH, env vars, relative paths, no tty</td></tr>
+            <tr><td>Cannot SSH after config change</td><td>key perms (700/600), <code>sshd -t</code>, <code>AllowGroups</code>, use console</td></tr>
+            <tr><td>Clock skew / TLS failures</td><td><code>timedatectl</code>, enable NTP</td></tr>
+            <tr><td>Load high, CPU idle</td><td>I/O wait: <code>iostat -xz 1</code>, processes in state <code>D</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tip"><strong>Habit:</strong> after fixing anything by hand, put the fix into code (Ansible, Dockerfile, cloud-init) so the next server is born fixed.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 28. Capstone -->
+<section class="slide" data-title="Capstone lab">
+  <header>
+    <span class="kicker">Hands-on</span>
+    <h2>Capstone: build a production-style web server</h2>
+    <p class="lead">Everything from this module in one exercise. Do it by hand first; then automate it with a script or Ansible.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card">
+      <h3>Requirements</h3>
+      <ol class="list-decimal pl-5 space-y-2 text-sm">
+        <li>Fresh Ubuntu Server LTS VM named <code>web01</code> with a static IP via Netplan.</li>
+        <li>User <code>deploy</code> (key-only SSH, member of <code>deployers</code>) with sudo limited to <code>systemctl</code> for the app. Root login and password auth disabled.</li>
+        <li>Second disk as an LVM volume mounted at <code>/srv</code> via fstab (UUID, <code>nofail</code>).</li>
+        <li>nginx installed from apt, serving <code>/srv/www/current</code>, a symlink to a release directory owned by <code>deployers</code> with SGID.</li>
+        <li>A small Python API as a systemd service running as a system user, restarted on failure, logging to the journal.</li>
+        <li>A systemd timer that runs an rsync backup script of <code>/srv/www</code> nightly and prunes archives older than 14 days.</li>
+        <li>ufw allowing 22, 80, 443 only; fail2ban active; unattended-upgrades on.</li>
+        <li>A <code>healthcheck.sh</code> every 5 minutes that restarts the API if <code>/health</code> fails.</li>
+      </ol>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Acceptance tests</h3>
+        <pre class="mt-2"><code><span class="p">$</span> <span class="k">ssh</span> web01 'hostnamectl; ip -br a; lsblk -f; findmnt /srv'
+<span class="p">$</span> <span class="k">ssh</span> web01 'sudo -l; systemctl is-active nginx api; systemctl list-timers'
+<span class="p">$</span> <span class="k">ssh</span> web01 'ls -ld /srv/www /srv/www/current; sudo ufw status'
+<span class="p">$</span> <span class="k">curl</span> -fsS http://web01/ &amp;&amp; <span class="k">curl</span> -fsS http://web01/health
+<span class="p">$</span> <span class="k">ssh</span> web01 'sudo kill -9 $(pidof python3); sleep 6; systemctl is-active api'
+<span class="o">active</span>   <span class="c"># Restart=on-failure did its job</span></code></pre>
+      </div>
+      <div class="card">
+        <h3>Stretch goals</h3>
+        <ul>
+          <li>Rebuild the whole thing with cloud-init user-data on a cloud VM.</li>
+          <li>Convert the manual steps into an Ansible playbook; run it twice and prove it is idempotent.</li>
+          <li>Containerize the API with a Dockerfile and run it under systemd with <code>docker run --restart</code> or Podman quadlets.</li>
+          <li>Ship the journal to a central log server.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 29. Cheat sheet -->
+<section class="slide" data-title="Cheat sheet">
+  <header>
+    <span class="kicker">Quick reference</span>
+    <h2>The 60 commands you will use every week</h2>
+  </header>
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+    <div class="card"><h3>Navigate &amp; files</h3><p class="font-mono text-xs leading-6">pwd ls cd find locate<br>touch mkdir cp mv rm ln<br>cat less head tail grep<br>diff wc du stat tree</p></div>
+    <div class="card"><h3>Text &amp; streams</h3><p class="font-mono text-xs leading-6">cut sort uniq awk sed tr<br>tee xargs &gt; &gt;&gt; 2&gt; |<br>nano vim vimtutor<br>echo printf date</p></div>
+    <div class="card"><h3>Users &amp; perms</h3><p class="font-mono text-xs leading-6">adduser useradd usermod<br>passwd chage groups id<br>sudo visudo su<br>chmod chown chgrp umask</p></div>
+    <div class="card"><h3>Packages</h3><p class="font-mono text-xs leading-6">apt update upgrade install<br>apt remove purge autoremove<br>apt search show list<br>dpkg -l -L -S -i · snap</p></div>
+    <div class="card"><h3>Processes &amp; services</h3><p class="font-mono text-xs leading-6">ps top htop pgrep pidof<br>kill pkill nice renice<br>jobs fg bg nohup<br>systemctl journalctl</p></div>
+    <div class="card"><h3>Resources &amp; storage</h3><p class="font-mono text-xs leading-6">df du free uptime vmstat<br>lsblk blkid fdisk parted<br>mkfs mount umount fstab<br>pvcreate vgcreate lvcreate</p></div>
+    <div class="card"><h3>Network &amp; SSH</h3><p class="font-mono text-xs leading-6">ip ss ping dig curl<br>hostnamectl netplan resolvectl<br>ssh ssh-keygen ssh-copy-id<br>scp rsync tar ufw</p></div>
+    <div class="card"><h3>Scheduling &amp; scripts</h3><p class="font-mono text-xs leading-6">crontab at systemd timers<br>#!/usr/bin/env bash<br>set -euo pipefail<br>shellcheck bash -x</p></div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-3 mt-4">
+    <div class="tip"><strong>Stuck?</strong> <code>man</code>, <code>--help</code>, <code>tldr</code>, then the Ubuntu Server docs.</div>
+    <div class="tip"><strong>Before you hit Enter as root:</strong> read the line twice. There is no undo.</div>
+    <div class="tip"><strong>Golden rule:</strong> if you did it by hand, write it down; if you did it twice, automate it.</div>
+  </div>
+</section>
+
+<!-- 30. Summary -->
+<section class="slide justify-center" data-title="Summary">
+  <header>
+    <span class="kicker">Wrap-up</span>
+    <h2>What you can do now</h2>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card">
+      <h3>Skills unlocked</h3>
+      <ul>
+        <li>Navigate any Linux server and find its config and logs fast.</li>
+        <li>Manage users, groups, sudo, and permissions securely.</li>
+        <li>Install and track software with apt and snap.</li>
+        <li>Run, inspect, and control processes and systemd services.</li>
+        <li>Schedule work with cron and timers; monitor disk, memory, and load.</li>
+        <li>Partition, format, mount, and grow storage with LVM.</li>
+        <li>Configure networking, SSH with keys, and transfer files with rsync.</li>
+        <li>Write robust Bash scripts and harden a server.</li>
+      </ul>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Next modules</h3>
+        <ul>
+          <li><strong>Docker</strong> — images, containers, Dockerfiles, Compose.</li>
+          <li><strong>Git &amp; GitHub</strong> — branching, pull requests, CI triggers.</li>
+          <li><strong>Terraform</strong> — EC2, security groups, state.</li>
+          <li><strong>AWS</strong> — IAM, VPC, EC2, S3, and the Ubuntu AMIs you now understand.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Keep learning</h3>
+        <ul>
+          <li>Ubuntu Server documentation — ubuntu.com/server/docs</li>
+          <li><em>Mastering Ubuntu Server</em>, 5th ed. — chapters 3–11, 18–21, 23</li>
+          <li><em>Linux Mastery for Beginners</em> — labs on NFS, autofs, LVM, and cron</li>
+          <li>Canonical Academy and LPI / RHCSA objectives for structured practice</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p class="text-muted text-sm mt-8">Press <kbd>Home</kbd> to restart the deck · <kbd>o</kbd> to toggle the sidebar ·<kbd>Ctrl</kbd>+<kbd>P</kbd> prints every slide.</p>
+</section>
+
+</main>
+
+<!-- HUD -->
+<nav id="hud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-2 text-sm shadow-xl shadow-black/40 lg:left-[calc(50%+9rem)] transition-[left] duration-300" aria-label="Slide navigation">
+  <button id="menu" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Toggle slide index" title="Toggle index (o)">☰</button>
+  <button id="prev" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Previous slide">‹</button>
+  <span id="counter" class="px-2 font-mono tabular-nums whitespace-nowrap">1 / 1</span>
+  <button id="next" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Next slide">›</button>
+</nav>
+
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const tocCount = document.getElementById('toc-count');
+  const progress = document.getElementById('progress');
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const hud = document.getElementById('hud');
+  const toc = document.getElementById('toc');
+  const body = document.body;
+  const lg = window.matchMedia('(min-width: 64rem)');
+  let i = 0;
+
+  // Sidebar: grouped table of contents
+  const parts = [
+    { at: 0, label: 'Foundations' },
+    { at: 11, label: 'Administration' },
+    { at: 20, label: 'DevOps' },
+  ];
+  const links = [];
+  slides.forEach((s, n) => {
+    const part = parts.find(p => p.at === n);
+    if (part) {
+      const h = document.createElement('p');
+      h.className = 'toc-part'; h.textContent = part.label; toc.appendChild(h);
+    }
+    const b = document.createElement('button');
+    b.className = 'toc-link';
+    b.innerHTML = `<span class="n">${String(n + 1).padStart(2, '0')}</span><span class="truncate">${s.dataset.title || 'Slide ' + (n + 1)}</span>`;
+    b.addEventListener('click', () => { go(n); if (!lg.matches) closeSidebar(); });
+    toc.appendChild(b); links.push(b);
+  });
+
+  function go(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    links.forEach((l, k) => { l.classList.toggle('active', k === i); l.classList.toggle('done', k < i); });
+    links[i].scrollIntoView({ block: 'nearest' });
+    counter.textContent = `${i + 1} / ${slides.length}`;
+    tocCount.textContent = `${i + 1}/${slides.length}`;
+    progress.style.width = `${((i + 1) / slides.length) * 100}%`;
+    history.replaceState(null, '', `#${i + 1}`);
+    document.title = `${slides[i].dataset.title || 'Slide'} · Linux for DevOps`;
+    window.scrollTo({ top: 0 });
+  }
+
+  // Sidebar open/close: overlay on small screens, collapsible column on large
+  const openSidebar = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const closeSidebar = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  function toggleSidebar() {
+    if (lg.matches) {
+      body.classList.toggle('sidebar-collapsed');
+      hud.classList.toggle('lg:left-[calc(50%+9rem)]', !body.classList.contains('sidebar-collapsed'));
+    } else {
+      sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+    }
+  }
+  document.getElementById('menu').addEventListener('click', toggleSidebar);
+  document.getElementById('sidebar-close').addEventListener('click', closeSidebar);
+  scrim.addEventListener('click', closeSidebar);
+  lg.addEventListener('change', closeSidebar);
+
+  document.getElementById('prev').addEventListener('click', () => go(i - 1));
+  document.getElementById('next').addEventListener('click', () => go(i + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input,textarea')) return;
+    switch (e.key) {
+      case 'ArrowRight': case 'PageDown': case ' ': e.preventDefault(); go(i + 1); break;
+      case 'ArrowLeft': case 'PageUp': e.preventDefault(); go(i - 1); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(slides.length - 1); break;
+      case 'o': case 'O': toggleSidebar(); break;
+      case 't': case 'T': toggleTheme(); break;
+      case 'Escape': closeSidebar(); break;
+    }
+  });
+
+  // Light / dark theme: persisted choice, otherwise follows the system setting
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+
+  // touch swipe
+  let x0 = null;
+  document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 60) go(dx < 0 ? i + 1 : i - 1);
+  });
+
+  window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

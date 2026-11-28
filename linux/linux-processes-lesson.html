@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A visual lesson on Linux processes, daemons, services, memory isolation, namespaces and cgroups. Companion deep dive to the Linux for DevOps slides.">
+  <title>Linux Processes &amp; Isolation — Linux for DevOps</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      /* Dark theme (default). Every colour on the page is one of these tokens. */
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+    }
+    :root { color-scheme: dark; }
+    /* Light theme: same tokens, new values. Selected by data-theme on <html>. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb;
+      --color-panel: #ffffff;
+      --color-panel-2: #e9edf6;
+      --color-line: #d3dae8;
+      --color-tux: #a16207;
+      --color-mint: #047857;
+      --color-sky: #1d4ed8;
+      --color-rose: #be123c;
+      --color-violet: #6d28d9;
+      --color-muted: #5b6886;
+      --color-fg: #0f172a;
+      --color-fg-2: #1e293b;
+      --color-fg-3: #334155;
+      --color-heading: #0b1020;
+      --color-code-bg: #111833;
+      --color-code-inline: #f3ebd3;
+    }
+    /* Terminal blocks stay dark in both themes, so keep their accents vivid. */
+    pre { --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-line: #27315c; }
+    html { scroll-padding-top: 1.5rem; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+
+    /* Layout: same sidebar as the slide deck */
+    #content { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+
+    /* Components shared with the slide deck */
+    .section { @apply scroll-mt-6 border-b border-line/60 py-14 first:pt-10 last:border-0; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight; }
+    .section h3 { @apply text-lg font-bold text-heading; }
+    .lead { @apply mt-3 mb-6 text-muted text-base sm:text-lg max-w-3xl; }
+    .prose-p { @apply my-4 max-w-3xl text-[15px] sm:text-base leading-relaxed text-fg-2; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply mb-2; }
+    .card p { @apply text-sm sm:text-[15px] leading-relaxed text-fg-3; }
+    .tag { @apply text-[11px] font-extrabold tracking-[0.12em] text-mint; }
+    pre { @apply rounded-b-xl bg-code-bg p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    .code { @apply my-5 max-w-3xl rounded-xl border border-line overflow-hidden; }
+    .code > header { @apply px-4 py-2 text-xs font-semibold border-b; background: #171f3f; color: #9aa5c7; border-color: #27315c; }
+    .code pre { @apply rounded-none; }
+    .c { color: #6b7aa6; } .p { color: var(--color-mint); } .k { color: var(--color-tux); }
+    .tip, .warn, .lab { @apply my-5 max-w-3xl rounded-xl border-l-4 px-4 py-3 text-sm sm:text-[15px] text-fg; }
+    .tip { @apply border-mint bg-mint/10; }
+    .warn { @apply border-rose bg-rose/10; }
+    .lab { @apply border-sky bg-sky/10; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2.5 pr-3 align-top text-fg-2; }
+    tr:last-child td { @apply border-0; }
+    code { @apply font-mono; }
+    td code, p code, li code, span code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux; }
+    kbd { @apply rounded border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs; }
+    .slide-link { @apply inline-flex items-center gap-1.5 rounded-full border border-tux/40 bg-tux/10 px-3 py-1 text-xs font-semibold text-tux hover:bg-tux/20; }
+
+    .grid > * { min-width: 0; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+    @media print { #sidebar, #topbar, .theme-toggle { display: none !important; } #content { margin-left: 0 !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to lesson</a>
+
+<!-- Sidebar (same structure as linux.html) -->
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-tux/15 text-tux font-mono font-bold">&gt;_</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Linux for DevOps</p>
+      <p class="truncate text-[11px] text-muted">Deep dive · Processes &amp; Isolation</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close navigation">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading">
+    <span aria-hidden="true">←</span> All courses
+  </a>
+  <a href="linux.html#16" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-tux/40 bg-tux/10 px-3 py-2 text-[13px] font-semibold text-tux hover:bg-tux/20">
+    <span aria-hidden="true">▤</span> Back to Linux for DevOps slides
+  </a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4">
+    <p class="toc-part">Concepts</p>
+    <a class="toc-link" href="#concepts"><span class="n">01</span><span class="truncate">The three terms</span></a>
+    <a class="toc-link" href="#service"><span class="n">02</span><span class="truncate">Service lifecycle</span></a>
+    <p class="toc-part">Isolation</p>
+    <a class="toc-link" href="#memory"><span class="n">03</span><span class="truncate">Process memory</span></a>
+    <a class="toc-link" href="#sharing"><span class="n">04</span><span class="truncate">Sharing resources</span></a>
+    <a class="toc-link" href="#namespaces"><span class="n">05</span><span class="truncate">Namespaces</span></a>
+    <a class="toc-link" href="#cgroups"><span class="n">06</span><span class="truncate">cgroups</span></a>
+    <a class="toc-link" href="#containers"><span class="n">07</span><span class="truncate">Container connection</span></a>
+    <p class="toc-part">Practice</p>
+    <a class="toc-link" href="#labs"><span class="n">08</span><span class="truncate">Hands-on labs</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">09</span><span class="truncate">Quick check</span></a>
+    <p class="toc-part">Related slides</p>
+    <a class="toc-link" href="linux.html#16"><span class="n">16</span><span class="truncate">Processes</span></a>
+    <a class="toc-link" href="linux.html#17"><span class="n">17</span><span class="truncate">systemd services</span></a>
+    <a class="toc-link" href="linux.html#19"><span class="n">19</span><span class="truncate">Monitoring resources</span></a>
+    <a class="toc-link" href="linux.html#26"><span class="n">26</span><span class="truncate">Containers &amp; automation</span></a>
+  </nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">Companion to slides 16–17 · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<!-- Mobile top bar -->
+<div id="topbar" class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-panel/90 px-4 py-3 backdrop-blur lg:hidden">
+  <button id="menu" class="rounded-lg border border-line px-2.5 py-1 hover:bg-panel-2" aria-label="Open navigation">☰</button>
+  <span class="truncate text-sm font-bold">Processes &amp; Isolation</span>
+  <a href="linux.html#16" class="ml-auto shrink-0 text-xs font-semibold text-tux">Slides →</a>
+  <button type="button" class="theme-toggle shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+</div>
+<!-- Desktop: same top-right position as the course index -->
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 hidden lg:inline-flex rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<div id="content">
+  <!-- Hero -->
+  <header id="top" class="border-b border-line bg-gradient-to-br from-panel to-ink">
+    <div class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:px-12 md:px-16 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-20">
+      <div>
+        <span class="kicker">Deep dive · A practical visual lesson</span>
+        <h1 class="mt-3 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">What is a <span class="text-tux">Linux process?</span><br>And what can it see?</h1>
+        <p class="mt-5 max-w-2xl text-lg text-muted">Understand processes, daemons, and services. Then see how Linux protects memory, isolates system views with namespaces, and controls resources with cgroups.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#concepts" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
+          <a href="linux.html#16" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Review slide 16 first</a>
+        </div>
+      </div>
+      <div class="card">
+        <p class="text-[11px] font-extrabold tracking-[0.14em] text-muted">THE MENTAL MODEL</p>
+        <div class="mt-3 space-y-2.5 text-sm">
+          <div class="grid grid-cols-[6.5rem_1fr] items-center gap-3"><span class="text-muted">What runs</span><strong class="rounded-lg border-l-4 border-mint bg-panel-2 px-3 py-2">Process</strong></div>
+          <div class="grid grid-cols-[6.5rem_1fr] items-center gap-3"><span class="text-muted">Ongoing work</span><strong class="rounded-lg border-l-4 border-tux bg-panel-2 px-3 py-2">Daemon &amp; service</strong></div>
+          <div class="grid grid-cols-[6.5rem_1fr] items-center gap-3"><span class="text-muted">What it sees</span><strong class="rounded-lg border-l-4 border-violet bg-panel-2 px-3 py-2">Memory &amp; namespaces</strong></div>
+          <div class="grid grid-cols-[6.5rem_1fr] items-center gap-3"><span class="text-muted">What it uses</span><strong class="rounded-lg border-l-4 border-sky bg-panel-2 px-3 py-2">cgroups</strong></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-6xl px-6 pb-24 sm:px-12 md:px-16">
+
+    <!-- 01 -->
+    <section class="section" id="concepts">
+      <span class="kicker">01 · Foundation</span>
+      <h2>Three words, three viewpoints</h2>
+      <p class="lead">These terms overlap because they describe different aspects of the same application.</p>
+      <div class="grid gap-4 md:grid-cols-3">
+        <article class="card"><span class="tag">WHAT RUNS</span><h3 class="mt-1">Process</h3><p>A running instance of a program. It has a PID, memory, an owner, and a state. <code>php artisan migrate</code> creates a process that exits when done.</p></article>
+        <article class="card"><span class="tag">HOW IT WORKS</span><h3 class="mt-1">Daemon</h3><p>A program intended to do ongoing background work. It usually starts at boot and keeps running until shutdown or until it receives a signal. Nginx waits for HTTP requests; <code>sshd</code> waits for SSH connections.</p></article>
+        <article class="card"><span class="tag">HOW IT IS MANAGED</span><h3 class="mt-1">Service</h3><p>A function provided by the system. A manager such as <code>systemd</code> starts and monitors it using a unit such as <code>nginx.service</code>.</p></article>
+      </div>
+      <div class="tip"><strong>Nginx illustrates all three:</strong> its master and workers are processes. It behaves as a daemon. <code>nginx.service</code> is the unit that manages it.</div>
+      <p class="prose-p">In everyday admin conversation the words <em>service</em>, <em>daemon</em>, and <em>unit</em> are used almost interchangeably, and that is fine. The three viewpoints matter when you debug: a unit can be <em>enabled</em> but its process not <em>running</em>, or a daemon can run that no unit manages. One service can also be made of several daemons, such as the Nginx master plus its workers.</p>
+      <p class="prose-p">A Laravel queue worker is a useful edge case. <code>php artisan queue:work</code> is long-running, but when you start it in a terminal it remains attached to that terminal. Configure it under systemd and it becomes a managed background worker.</p>
+      <a class="slide-link" href="linux.html#16">▤ Slide 16 · Processes, jobs, priorities, signals</a>
+    </section>
+
+    <!-- 02 -->
+    <section class="section" id="service">
+      <span class="kicker">02 · Lifecycle</span>
+      <h2>What happens when you start a service?</h2>
+      <p class="lead">The service manager supervises the application; it does not run the application's business logic itself.</p>
+      <ol class="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <li class="rounded-lg border border-line bg-panel px-3 py-2"><code>systemctl start</code></li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="rounded-lg border border-line bg-panel px-3 py-2"><code>systemd</code> reads the unit</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="rounded-lg border border-line bg-panel px-3 py-2">Linux starts a process</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="rounded-lg border border-line bg-panel px-3 py-2">The process does the work</li>
+      </ol>
+      <p class="prose-p">For a Laravel queue service, systemd can start <code>php artisan queue:work</code> and track its main process. When the process exits, systemd sees its exit status or terminating signal. With <code>Restart=on-failure</code>, it can restart after a failure, subject to other restart settings.</p>
+      <div class="code"><header>Inspect a service</header><pre><code><span class="p">$</span> <span class="k">systemctl status</span> nginx
+<span class="p">$</span> <span class="k">systemctl show</span> nginx -p MainPID
+<span class="p">$</span> <span class="k">ps</span> aux | <span class="k">grep</span> '[n]ginx'</code></pre></div>
+      <p class="prose-p"><code>systemctl status</code> tells you three things at once: whether the unit is <strong>active</strong> (a process is running), whether it is <strong>enabled</strong> (it will start at boot), and its most recent log lines. The <code>.service</code> suffix is implied, so <code>systemctl status nginx</code> and <code>systemctl status nginx.service</code> are the same. Ubuntu packages normally enable and start their unit at install time; other distributions often do not, so check the status after every install.</p>
+      <p class="prose-p">Prefer <code>reload</code> over <code>restart</code> when a unit supports it: <code>restart</code> stops the process and starts a new one, dropping client connections, while <code>reload</code> asks the running process to re-read its configuration. Not every unit implements reload.</p>
+      <p class="prose-p">On Ubuntu Server, systemd is the init system and therefore always PID 1. Older systems used SysV <code>init</code> as PID 1; systemd replaced it with parallel start-up, on-demand activation, automatic dependency handling, and process tracking.</p>
+      <a class="slide-link" href="linux.html#17">▤ Slide 17 · systemd: PID 1 and the unit model</a>
+    </section>
+
+    <!-- 03 -->
+    <section class="section" id="memory">
+      <span class="kicker">03 · Protection</span>
+      <h2>Can process A read process B's memory?</h2>
+      <p class="lead">Ordinarily, no. Each process gets a separate virtual address space.</p>
+      <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
+        <div class="overflow-hidden rounded-xl border-2 border-sky/50 bg-panel">
+          <h3 class="bg-sky/15 px-4 py-2.5 text-base">Process A · Nginx</h3>
+          <div class="divide-y divide-line text-sm text-fg-3">
+            <p class="px-4 py-2.5">Its code and variables</p><p class="px-4 py-2.5">Its stack and private memory</p><p class="px-4 py-2.5">Virtual address <code>0x1000</code></p>
+          </div>
+        </div>
+        <div class="overflow-hidden rounded-xl border-2 border-violet/50 bg-panel">
+          <h3 class="bg-violet/15 px-4 py-2.5 text-base">Process B · PHP worker</h3>
+          <div class="divide-y divide-line text-sm text-fg-3">
+            <p class="px-4 py-2.5">Its code and job data</p><p class="px-4 py-2.5">Its stack and private memory</p><p class="px-4 py-2.5">Virtual address <code>0x1000</code></p>
+          </div>
+        </div>
+        <p class="rounded-lg bg-mint/15 px-4 py-2.5 text-center text-sm font-bold text-mint sm:col-span-2">Same Linux kernel · different memory mappings</p>
+      </div>
+      <p class="prose-p">The same virtual address can point to different physical memory in each process. The CPU's memory management unit uses page tables set up by the kernel to translate addresses and enforce read, write, and execute permissions. An invalid memory access often causes a segmentation fault.</p>
+      <div class="warn"><strong>Important boundary:</strong> separate private memory does not mean complete security isolation. Processes under the same user may access the same permitted files, credentials, or debugging interfaces.</div>
+    </section>
+
+    <!-- 04 -->
+    <section class="section" id="sharing">
+      <span class="kicker">04 · Communication</span>
+      <h2>What can processes share?</h2>
+      <p class="lead">Linux protects private memory while providing controlled ways to work together.</p>
+      <div class="card max-w-3xl">
+        <table>
+          <thead><tr><th>Resource</th><th>Can another process access it?</th><th>What decides?</th></tr></thead>
+          <tbody>
+            <tr><td>Private variables and stack</td><td>Normally no</td><td>Memory mappings and debugging permissions</td></tr>
+            <tr><td>Files and logs</td><td>Possibly</td><td>User, group, and file permissions</td></tr>
+            <tr><td>Network socket</td><td>Possibly</td><td>Reachability and the listening program</td></tr>
+            <tr><td>Signals</td><td>Possibly</td><td>Process permissions</td></tr>
+            <tr><td>Shared memory</td><td>Yes, when arranged</td><td>Explicit mapping and permissions</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose-p">For example, Nginx cannot directly read a Laravel worker's private PHP variable. Applications can still communicate through sockets, pipes, files, databases, or deliberately shared memory. Running applications under different users can reduce unwanted sharing.</p>
+      <a class="slide-link" href="linux.html#14">▤ Slide 14 · Permissions</a>
+    </section>
+
+    <!-- 05 -->
+    <section class="section" id="namespaces">
+      <span class="kicker">05 · Isolation of views</span>
+      <h2>Namespaces change what a process sees</h2>
+      <p class="lead">A namespace gives a group of processes a separate view of part of the system. It does not create a new kernel.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Namespace types">
+        <button type="button" role="tab" aria-selected="true" data-view="uts" class="ns-tab">UTS</button>
+        <button type="button" role="tab" aria-selected="false" data-view="pid" class="ns-tab">PID</button>
+        <button type="button" role="tab" aria-selected="false" data-view="net" class="ns-tab">NET</button>
+        <button type="button" role="tab" aria-selected="false" data-view="mnt" class="ns-tab">MNT</button>
+        <button type="button" role="tab" aria-selected="false" data-view="user" class="ns-tab">USER</button>
+      </div>
+      <div class="card mt-4 max-w-3xl" role="tabpanel" id="namespace-detail" aria-live="polite">
+        <h3>UTS · hostname</h3>
+        <p>Two processes on one server can see different hostnames.</p>
+        <p class="mt-3 border-l-4 border-mint pl-3 text-muted">Main shell: production-server · Isolated shell: testing-server</p>
+      </div>
+      <div class="tip"><strong>Remember:</strong> separate private address spaces already protect process memory. Namespaces add separate views of selected system resources.</div>
+    </section>
+
+    <!-- 06 -->
+    <section class="section" id="cgroups">
+      <span class="kicker">06 · Resource control</span>
+      <h2>cgroups control what processes use</h2>
+      <p class="lead">Control groups group processes to account for and limit resources such as CPU and memory.</p>
+      <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
+        <article class="card"><span class="tag">NAMESPACES</span><h3 class="mt-1">What can I see?</h3><p>A group can have its own view of hostnames, process IDs, networking, mounts, or user IDs.</p></article>
+        <article class="card"><span class="tag">CGROUPS</span><h3 class="mt-1">How much can I use?</h3><p>A group can have memory and CPU usage accounting and limits.</p></article>
+      </div>
+      <p class="prose-p">On a systemd server, services commonly belong to systemd-managed cgroups. <code>nginx.service</code> may contain a master and several workers. A service-level memory limit applies to processes in its cgroup.</p>
+      <div class="code"><header>Inspect control groups</header><pre><code><span class="p">$</span> <span class="k">systemd-cgls</span>
+<span class="p">$</span> <span class="k">systemd-cgtop</span>
+<span class="p">$</span> <span class="k">systemctl show</span> nginx -p ControlGroup</code></pre></div>
+      <p class="prose-p">A setting like <code>MemoryMax=1G</code> limits a service's cgroup memory to about 1 GiB. <code>CPUQuota=100%</code> corresponds to roughly one logical CPU of quota. A memory limit set too low can cause processes to be killed.</p>
+      <a class="slide-link" href="linux.html#19">▤ Slide 19 · Monitoring disk, memory, CPU, load</a>
+    </section>
+
+    <!-- 07 -->
+    <section class="section" id="containers">
+      <span class="kicker">07 · Putting it together</span>
+      <h2>Where do Docker and Kubernetes fit?</h2>
+      <div class="card mt-6 max-w-3xl">
+        <table>
+          <thead><tr><th>Layer</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td>Linux kernel</td><td>Implements process memory protection, namespaces, and cgroups.</td></tr>
+            <tr><td>systemd</td><td>Manages services and uses cgroups; it can also use namespaces for sandboxing.</td></tr>
+            <tr><td>LXD</td><td>Runs <em>system containers</em> (and VMs) on Ubuntu. A system container looks like a small VM: it boots its own systemd and runs several services, but still shares the host kernel.</td></tr>
+            <tr><td>Docker</td><td>Runs <em>application containers</em>: one process started by an <code>ENTRYPOINT</code>, built from layered, read-only images with a writable layer on top.</td></tr>
+            <tr><td>Kubernetes</td><td>Coordinates container workloads through container runtimes across machines.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose-p">A Linux container is not a special kernel process type. Its programs are ordinary Linux processes using a chosen combination of isolation and resource controls. Containers share the host Linux kernel, while a virtual machine normally runs its own guest operating system.</p>
+      <p class="prose-p">This explains a behaviour that surprises beginners: a Docker container is not inherently a background service. It is a collection of namespaces, and when the last process inside it exits, the namespaces are empty and the container stops. To keep one running like a daemon you start it detached (<code>docker run -d …</code>), which simply keeps its main process alive.</p>
+      <div class="tip"><strong>Memory aid:</strong> process = running program · daemon = ongoing background program · service = managed function · namespaces = isolated views · cgroups = resource control.</div>
+      <a class="slide-link" href="linux.html#26">▤ Slide 26 · Where Linux skills become DevOps tooling</a>
+    </section>
+
+    <!-- 08 -->
+    <section class="section" id="labs">
+      <span class="kicker">08 · Practice on Ubuntu</span>
+      <h2>See the concepts yourself</h2>
+      <p class="lead">Run these examples on a practice Linux machine where you have administrator access. The lab VM from <a href="linux.html#5" class="text-tux underline underline-offset-2">slide 5</a> is ideal.</p>
+
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div>
+          <h3>Lab 1 · Find a process and its service</h3>
+          <div class="code"><header>Read-only inspection</header><pre><code><span class="p">$</span> <span class="k">ps</span> -p 1 -o pid,comm
+<span class="p">$</span> <span class="k">systemctl status</span> nginx
+<span class="p">$</span> <span class="k">systemctl show</span> nginx -p MainPID
+<span class="p">$</span> <span class="k">ps</span> aux | <span class="k">grep</span> '[n]ginx'</code></pre></div>
+          <p class="prose-p">If Nginx is not installed, use <code>ssh</code> instead; OpenSSH is on almost every server. Compare the unit with its running PIDs. Note that <code>ps -p 1</code> reports <code>systemd</code>: the init system always holds PID 1.</p>
+        </div>
+        <div>
+          <h3>Lab 2 · Give one shell a different hostname</h3>
+          <ol class="my-4 list-decimal space-y-2 pl-5 text-[15px] text-fg-2">
+            <li>Run <code>hostname</code> in your normal terminal.</li>
+            <li>Run <code>sudo unshare --uts /bin/bash</code> to open a shell in a new UTS namespace.</li>
+            <li>In that shell, run <code>hostname testing-server</code>, then <code>hostname</code>.</li>
+            <li>In a second terminal, run <code>hostname</code>. It still shows the original name.</li>
+            <li>Type <code>exit</code> in the isolated shell to leave it.</li>
+          </ol>
+          <div class="code"><header>Inside a new UTS namespace</header><pre><code><span class="p">$</span> <span class="k">sudo unshare</span> --uts /bin/bash
+<span class="p">#</span> <span class="k">hostname</span> testing-server
+<span class="p">#</span> <span class="k">hostname</span>
+<span class="p">#</span> <span class="k">exit</span></code></pre></div>
+          <p class="prose-p">Both shells use the same Linux kernel. The UTS namespace changes their view of the hostname. Leaving the temporary shell ends this example.</p>
+          <div class="warn"><strong>Use <code>hostname</code>, not <code>hostnamectl</code>, inside the namespace.</strong> <code>hostnamectl set-hostname</code> is the right tool for a server's real name, but it talks to the <code>systemd-hostnamed</code> service, which lives in the host's namespace. Running it inside your isolated shell would rename the real server.</div>
+        </div>
+        <div>
+          <h3>Lab 3 · Create an isolated network view</h3>
+          <div class="code"><header>Temporary network namespace</header><pre><code><span class="p">$</span> <span class="k">sudo ip netns</span> add test-network
+<span class="p">$</span> <span class="k">sudo ip netns</span> list
+<span class="p">$</span> <span class="k">sudo ip netns</span> exec test-network ip addr
+<span class="p">$</span> <span class="k">sudo ip netns</span> delete test-network</code></pre></div>
+          <p class="prose-p">The new namespace has its own interfaces and routing table. It may initially show only a loopback interface. The last command cleans up the test namespace.</p>
+        </div>
+        <div>
+          <h3>Lab 4 · Inspect service resource groups</h3>
+          <div class="lab">Run <code>systemctl show nginx -p ControlGroup</code>, <code>systemd-cgls</code>, and <code>systemd-cgtop</code>. These show how systemd organizes services and reports their resource use.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section class="section" id="quiz">
+      <span class="kicker">09 · Check your understanding</span>
+      <h2>One question before you go</h2>
+      <div class="card mt-6 max-w-3xl">
+        <h3>Two PHP workers run as the same Linux user. Which statement is most accurate?</h3>
+        <div class="mt-4 space-y-2">
+          <button type="button" data-answer="a" class="quiz-opt">They can freely read each other's private PHP variables.</button>
+          <button type="button" data-answer="b" class="quiz-opt">Their private memory is separate, but they may access the same permitted files.</button>
+          <button type="button" data-answer="c" class="quiz-opt">Each worker automatically gets its own network namespace.</button>
+        </div>
+        <p id="feedback" role="status" class="mt-4 min-h-6 font-semibold"></p>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="linux.html#17" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Continue the slides: systemd →</a>
+        <a href="../index.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">All courses</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
+    <p>Linux for DevOps · Deep dive: processes, services, namespaces &amp; cgroups</p>
+    <p class="mt-2 text-xs">Sources: <em>Mastering Ubuntu Server</em>, 5th ed., ch. 8 (Controlling and Managing Processes) and ch. 17 (Running Containers); <em>Linux Mastery for the Absolute Beginners</em>, “Daemons and Services”. Memory-protection and namespace lab details follow the Linux kernel and systemd documentation.</p>
+  </footer>
+</div>
+
+<style type="text/tailwindcss">
+  .ns-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 font-mono text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+  .ns-tab[aria-selected="true"] { @apply border-tux bg-tux/15 text-tux; }
+  .quiz-opt { @apply block w-full rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-sky/60; }
+  .quiz-opt.right { @apply border-mint bg-mint/15 text-heading; }
+  .quiz-opt.wrong { @apply border-rose bg-rose/10; }
+</style>
+
+<script>
+(() => {
+  // Namespace explorer
+  const views = {
+    uts: ["UTS · hostname", "Two processes on one server can see different hostnames.", "Main shell: production-server · Isolated shell: testing-server"],
+    pid: ["PID · process IDs", "Processes can see a separate process-ID tree. Processes outside the namespace may be hidden from that view.", "Inside a namespace, a process may appear as PID 1; outside, it has another PID."],
+    net: ["NET · networking", "Processes can have separate network interfaces, IP addresses, routing tables, and port spaces.", "Example: sudo ip netns add test-network"],
+    mnt: ["MNT · mounts", "Processes can see different filesystem mount arrangements. File permissions still matter.", "Example: a sandboxed service can see selected mounts."],
+    user: ["USER · identities", "User and group IDs can be mapped differently inside and outside a namespace.", "UID 0 inside may map to an unprivileged UID outside."]
+  };
+  const panel = document.getElementById('namespace-detail');
+  document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    const [t, d, ex] = views[btn.dataset.view];
+    const h = document.createElement('h3'); h.textContent = t;
+    const p = document.createElement('p'); p.textContent = d;
+    const e = document.createElement('p'); e.className = 'mt-3 border-l-4 border-mint pl-3 text-muted'; e.textContent = ex;
+    panel.replaceChildren(h, p, e);
+  }));
+
+  // Quiz
+  const fb = document.getElementById('feedback');
+  document.querySelectorAll('[data-answer]').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-answer]').forEach(b => b.classList.remove('right', 'wrong'));
+    const ok = btn.dataset.answer === 'b';
+    btn.classList.add(ok ? 'right' : 'wrong');
+    fb.className = 'mt-4 min-h-6 font-semibold ' + (ok ? 'text-mint' : 'text-rose');
+    fb.textContent = ok
+      ? 'Correct. Separate memory does not prevent access to files both workers are permitted to read.'
+      : 'Try again. Think separately about private memory and file permissions.';
+  }));
+
+  // Sidebar open/close on small screens
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const open = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const close = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  document.getElementById('menu').addEventListener('click', open);
+  document.getElementById('sidebar-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 't' || e.key === 'T') toggleTheme();
+  });
+
+  // Light / dark theme: persisted choice, otherwise follows the system setting
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+  sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+
+  // Scrollspy: highlight the section in view
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+
+  // Tailwind's browser build styles the page after first paint, which shifts
+  // layout; re-apply the URL #anchor (e.g. from a slide link) once it settles.
+  // Keep re-pinning for ~2s while it settles, and stop as soon as the reader scrolls.
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    let userMoved = false;
+    const stop = () => { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
+    const pin = () => { if (!userMoved) target.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    new ResizeObserver(pin).observe(document.getElementById('main'));
+    [150, 600, 1200, 2000].forEach(ms => setTimeout(pin, ms));
+    setTimeout(stop, 2200);
+  }
+})();
+</script>
+</body>
+</html>
