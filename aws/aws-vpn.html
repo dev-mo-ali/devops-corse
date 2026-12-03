@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-topic="vpn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AWS course · AWS VPN: AWS Client VPN and AWS Site-to-Site VPN.">
+  <title>AWS VPN — AWS Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>:root{--accent-l:#7c3aed}</style>
+</head>
+<body>
+<div id="progress"></div>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">aws</div>
+    <div style="min-width:0">
+      <p class="sb-title">AWS Course</p>
+      <p class="sb-sub">Related page · AWS VPN</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="aws.html"><span aria-hidden="true">▤</span> AWS course index</a>
+  <nav class="sb-nav">
+    <p class="toc-part">On this page</p>
+    <div id="slide-toc"></div>
+    <p class="toc-part">All topics</p>
+      <a class="toc-link" href="aws-foundations.html"><span class="n">01</span><span class="t">Cloud Foundations</span></a>
+      <a class="toc-link" href="aws-iam.html"><span class="n">02</span><span class="t">AWS Identity and Access Management</span></a>
+      <a class="toc-link" href="aws-ec2.html"><span class="n">03</span><span class="t">Amazon EC2</span></a>
+      <a class="toc-link" href="aws-lambda.html"><span class="n">04</span><span class="t">AWS Lambda</span></a>
+      <a class="toc-link" href="aws-s3.html"><span class="n">05</span><span class="t">Amazon S3</span></a>
+      <a class="toc-link" href="aws-rds.html"><span class="n">06</span><span class="t">Amazon RDS &amp; Aurora</span></a>
+      <a class="toc-link" href="aws-vpc.html"><span class="n">07</span><span class="t">Amazon VPC</span></a>
+      <a class="toc-link" href="aws-elb.html"><span class="n">08</span><span class="t">Elastic Load Balancing</span></a>
+      <a class="toc-link" href="aws-autoscaling.html"><span class="n">09</span><span class="t">Amazon EC2 Auto Scaling</span></a>
+      <a class="toc-link" href="aws-cloudwatch.html"><span class="n">10.1</span><span class="t">CloudWatch</span></a>
+      <a class="toc-link" href="aws-cloudwatch-logs.html"><span class="n">10.2</span><span class="t">CloudWatch Logs</span></a>
+      <a class="toc-link" href="aws-eventbridge.html"><span class="n">10.3</span><span class="t">Amazon EventBridge</span></a>
+      <a class="toc-link" href="aws-cloudtrail.html"><span class="n">11</span><span class="t">AWS CloudTrail</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main id="deck" aria-live="polite">
+<section class="slide vpn-topic" aria-label="Slide 1 of 3" data-title="AWS VPN"><div class="slide-kicker">AWS COURSE • AWS VPN</div><h1>AWS <span class="accent">VPN</span></h1><div class="grid grid-cols-2 gap-5 mt-6"><div class="info-card"><h3>1 · AWS Client VPN</h3></div><div class="info-card"><h3>2 · AWS Site-to-Site VPN</h3></div></div></section>
+
+<!-- ============ 1 · AWS Client VPN ============ -->
+<section class="slide vpn-topic" aria-label="Slide 2 of 3" data-title="AWS Client VPN"><div class="slide-kicker">AWS VPN • CLIENT VPN</div><h1>AWS <span class="accent">Client VPN</span></h1></section>
+
+<!-- ============ 2 · AWS Site-to-Site VPN ============ -->
+<section class="slide vpn-topic" aria-label="Slide 3 of 3" data-title="AWS Site-to-Site VPN"><div class="slide-kicker">AWS VPN • SITE-TO-SITE VPN</div><h1>AWS <span class="accent">Site-to-Site VPN</span></h1></section>
+</main>
+
+<nav id="hud" aria-label="Slide navigation">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="prev" aria-label="Previous slide">‹</button>
+  <span class="counter" id="counter">1 / 3</span>
+  <button type="button" id="next" aria-label="Next slide">›</button>
+  <a class="next-topic" href="aws.html">Back to course index →</a>
+</nav>
+<script src="../assets/course.js"></script>
+</body>
+</html>

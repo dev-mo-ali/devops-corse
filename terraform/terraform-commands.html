@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform Commands — CLI Reference</title>
+  <meta name="description" content="Every Terraform CLI command with all of its options, examples, exit codes, environment variables and day-to-day recipes.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice (shared with the other course pages), else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+    /* Every colour is a token that flips with the theme, so the markup carries one set of classes. */
+    @theme inline {
+      --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --color-canvas: var(--canvas); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line);
+      --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint);
+      --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-accent-line: var(--accent-line);
+      --color-code: var(--code); --color-code-ink: var(--code-ink); --color-code-dim: var(--code-dim);
+      --color-ok: var(--ok); --color-ok-soft: var(--ok-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
+      --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-danger: var(--danger); --color-danger-soft: var(--danger-soft);
+    }
+    :root {
+      color-scheme: light;
+      --canvas:#f6f7fb; --panel:#ffffff; --sunk:#f1f3f9; --line:#e2e6ef; --ink:#101b2d; --muted:#56637a; --faint:#6b778d;
+      --accent:#6d3fd6; --accent-soft:#f2edfd; --accent-line:#d6c9f7;
+      --code:#171a2c; --code-ink:#e2e8f0; --code-dim:#8b93b5;
+      --ok:#047857; --ok-soft:#ecfdf5; --info:#1d4ed8; --info-soft:#eff6ff; --warn:#b45309; --warn-soft:#fffbeb; --danger:#be123c; --danger-soft:#fff1f2;
+    }
+    /* Dark tokens follow the shared course pages: navy panels, lighter violet accent. */
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas:#0b1020; --panel:#111833; --sunk:#171f3f; --line:#27315c; --ink:#f1f5f9; --muted:#c7cfe6; --faint:#9aa5c7;
+      --accent:#c4b5fd; --accent-soft:#2a2552; --accent-line:#4c3f8f;
+      --code:#090d1b; --code-ink:#e2e8f0; --code-dim:#7f89b0;
+      --ok:#86efac; --ok-soft:#052e16; --info:#bfdbfe; --info-soft:#172554; --warn:#fde68a; --warn-soft:#422006; --danger:#fecdd3; --danger-soft:#4c0519;
+    }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    summary::-webkit-details-marker { display: none; }
+
+    .card { @apply rounded-2xl border border-line bg-panel shadow-sm; }
+    .eyebrow { @apply text-xs font-bold uppercase tracking-wider text-accent; }
+    .chip { @apply inline-flex items-center rounded-md border border-line bg-sunk px-2 py-0.5 font-mono text-[12px] text-ink transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .tag { @apply ml-1 inline-block rounded border px-1.5 align-middle font-sans text-[10px] font-semibold uppercase leading-[1.15rem] tracking-wide; }
+    .btn { @apply rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-sunk hover:text-ink; }
+    .course-link { @apply flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .nav-a { @apply block truncate rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-accent-soft hover:text-accent; }
+    .nav-a.active { @apply bg-accent-soft font-semibold text-accent; }
+    .nav-h { @apply mt-5 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-faint; }
+    .opt.hit { @apply bg-accent-soft; }
+    main :not(pre) > code { @apply rounded bg-sunk px-1 py-0.5 font-mono text-[.86em] text-accent; }
+    /* One example line = one button; clicking copies the command without its trailing comment. */
+    .ex { @apply flex w-full cursor-pointer items-baseline px-4 py-0.5 text-left font-mono text-[12.5px] leading-6 text-code-ink hover:bg-white/10 focus-visible:bg-white/10; }
+    .ex .cp { @apply ml-auto pl-6 font-sans text-[10px] font-semibold uppercase tracking-wider text-code-dim opacity-0; }
+    .ex:hover .cp, .ex:focus-visible .cp, .ex.done .cp { @apply opacity-100; }
+    .ex.done .cp { color: #86efac; }
+    details[open] > summary .chev { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="bg-canvas font-sans text-ink antialiased">
+<div class="min-h-screen lg:flex">
+  <aside class="z-20 border-b border-line bg-panel lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col lg:border-r lg:border-b-0">
+    <div class="flex items-center gap-3 border-b border-line p-5">
+      <div class="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-700 font-mono text-lg font-bold text-white" aria-hidden="true">&gt;_</div>
+      <div><div class="font-extrabold tracking-tight">Terraform Commands</div><div class="text-[11px] uppercase tracking-[.17em] text-faint">CLI reference</div></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-1">
+      <a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+      <a class="course-link" href="terraform.html"><span aria-hidden="true">▤</span> Terraform course</a>
+      <a class="course-link" href="terraform-atlas.html"><span aria-hidden="true">◈</span> Terraform Atlas</a>
+      <a class="course-link" href="Collaborate with Terraform.html"><span aria-hidden="true">⇄</span> Enterprise</a>
+    </div>
+    <nav id="sidebar" class="hidden flex-1 overflow-y-auto px-4 pb-6 lg:block" aria-label="Reference navigation">
+      <p class="nav-h !mt-2">On this page</p>
+      <a class="nav-a" href="#workflow">Workflow map</a>
+      <a class="nav-a" href="#recipes">Recipes</a>
+      <a class="nav-a" href="#global">Global and shared options</a>
+      <a class="nav-a" href="#addresses">Resource addresses</a>
+      <a class="nav-a" href="#variables">Variable precedence</a>
+      <a class="nav-a" href="#env">Environment variables</a>
+      <a class="nav-a" href="#output">Plan symbols and exit codes</a>
+      <a class="nav-a" href="#files">Files and directories</a>
+      <a class="nav-a" href="#replacements">Modern replacements</a>
+      <a class="nav-a" href="#flags">Flag index A–Z</a>
+      <div id="cmd-nav"></div>
+    </nav>
+  </aside>
+
+  <main class="min-w-0 flex-1 lg:ml-72">
+    <header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur md:px-8">
+      <label class="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" aria-hidden="true">⌕</span>
+        <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search commands, flags and examples" placeholder="Search commands, flags, examples…  e.g. -lock-timeout, drift, state mv" class="w-full rounded-xl border border-line bg-panel py-2.5 pr-12 pl-10 text-sm text-ink outline-none placeholder:text-faint focus:border-accent-line focus:ring-2 focus:ring-accent/30">
+        <kbd class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11px] text-faint sm:block">/</kbd>
+      </label>
+      <span id="count" class="hidden text-xs text-faint tabular-nums sm:inline"></span>
+      <select id="jump" aria-label="Jump to a section or command" class="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink sm:max-w-52 lg:hidden"></select>
+      <div class="flex shrink-0 gap-2">
+        <button id="toggle-all" type="button" class="btn">Collapse all</button>
+        <button id="theme" type="button" class="btn" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+      </div>
+    </header>
+
+    <div class="mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+      <section id="hero" class="relative overflow-hidden rounded-3xl bg-[#17122b] p-6 text-white md:p-9">
+        <div class="absolute -top-28 -right-16 size-96 rounded-full bg-violet-500/20 blur-3xl" aria-hidden="true"></div>
+        <div class="relative">
+          <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-400/10 px-3 py-1 text-xs text-violet-200">CLI reference · options checked against Terraform v1.17.3</div>
+          <h1 class="text-3xl leading-[1.1] font-black tracking-tight md:text-5xl">Every Terraform command,<br><span class="text-[#b8a0ff]">every flag.</span></h1>
+          <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 md:text-base">What each command does, what it touches, all of its options, and examples you can copy. Flags come from the CLI's own <span class="font-mono text-violet-200">-help</span> output, so this page matches what your terminal accepts.</p>
+          <div class="mt-5 flex flex-wrap gap-2 text-xs text-slate-200">
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b id="stat-cmds" class="font-bold text-white">—</b> commands</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b id="stat-flags" class="font-bold text-white">—</b> distinct flags</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b id="stat-recipes" class="font-bold text-white">—</b> recipes</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5">Press <b class="font-mono text-white">/</b> to search · click an example line to copy it</span>
+          </div>
+        </div>
+      </section>
+
+      <span id="results-top" class="block scroll-mt-32"></span>
+
+      <!-- Workflow diagram: the six stages, then which commands read and write each of Terraform's three data sources. -->
+      <section id="workflow" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">How the commands fit together</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Workflow map</h2>
+        <ol class="mt-5 grid gap-2 md:grid-cols-3 md:gap-x-6 xl:grid-cols-6 xl:gap-x-5">
+          <li class="relative rounded-xl border border-line bg-sunk p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">01 · WRITE</div><div class="mt-2 flex flex-wrap gap-1" data-chips="fmt,validate,console"></div><p class="mt-2 text-xs leading-relaxed text-muted">Author HCL and check it locally.</p><span class="absolute top-1/2 -right-[17px] hidden -translate-y-1/2 text-faint xl:block" aria-hidden="true">→</span></li>
+          <li class="relative rounded-xl border border-line bg-sunk p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">02 · PREPARE</div><div class="mt-2 flex flex-wrap gap-1" data-chips="init,get,providers lock"></div><p class="mt-2 text-xs leading-relaxed text-muted">Backend, providers and modules.</p><span class="absolute top-1/2 -right-[17px] hidden -translate-y-1/2 text-faint xl:block" aria-hidden="true">→</span></li>
+          <li class="relative rounded-xl border border-accent-line bg-accent-soft p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">03 · PREVIEW</div><div class="mt-2 flex flex-wrap gap-1" data-chips="plan,show,graph"></div><p class="mt-2 text-xs leading-relaxed text-muted">Compare configuration, state and reality.</p><span class="absolute top-1/2 -right-[17px] hidden -translate-y-1/2 text-faint xl:block" aria-hidden="true">→</span></li>
+          <li class="relative rounded-xl border border-line bg-sunk p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">04 · CHANGE</div><div class="mt-2 flex flex-wrap gap-1" data-chips="apply,import,test"></div><p class="mt-2 text-xs leading-relaxed text-muted">Providers call APIs to change resources.</p><span class="absolute top-1/2 -right-[17px] hidden -translate-y-1/2 text-faint xl:block" aria-hidden="true">→</span></li>
+          <li class="relative rounded-xl border border-line bg-sunk p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">05 · OPERATE</div><div class="mt-2 flex flex-wrap gap-1" data-chips="output,state list,state mv,workspace select"></div><p class="mt-2 text-xs leading-relaxed text-muted">Read results, repair state, switch environment.</p><span class="absolute top-1/2 -right-[17px] hidden -translate-y-1/2 text-faint xl:block" aria-hidden="true">→</span></li>
+          <li class="relative rounded-xl border border-line bg-sunk p-3.5"><div class="font-mono text-[11px] font-semibold text-accent">06 · RETIRE</div><div class="mt-2 flex flex-wrap gap-1" data-chips="destroy,state rm"></div><p class="mt-2 text-xs leading-relaxed text-muted">Delete resources, or stop managing them.</p></li>
+        </ol>
+        <div class="mt-4 grid gap-3 md:grid-cols-3">
+          <div class="rounded-xl border border-info/25 bg-info-soft p-4">
+            <div class="text-sm font-bold text-info">Configuration</div><p class="mt-0.5 text-xs text-info">What you want · <span class="font-mono">*.tf</span>, <span class="font-mono">*.tfvars</span></p>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-info uppercase">Read by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="validate,plan,apply,console,graph,providers"></div>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-info uppercase">Written by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="fmt,plan,query"></div>
+            <p class="mt-1.5 text-[11px] text-info"><span class="font-mono">plan</span> and <span class="font-mono">query</span> write files only with <span class="font-mono">-generate-config-out</span>.</p>
+          </div>
+          <div class="rounded-xl border border-warn/25 bg-warn-soft p-4">
+            <div class="text-sm font-bold text-warn">State</div><p class="mt-0.5 text-xs text-warn">What Terraform tracks · <span class="font-mono">terraform.tfstate</span> or a backend</p>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-warn uppercase">Read by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="plan,show,output,console,state list,state show,state pull"></div>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-warn uppercase">Written by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="apply,destroy,import,refresh,state mv,state rm,state push,taint,untaint"></div>
+          </div>
+          <div class="rounded-xl border border-ok/25 bg-ok-soft p-4">
+            <div class="text-sm font-bold text-ok">Real infrastructure</div><p class="mt-0.5 text-xs text-ok">What exists · reached through provider APIs</p>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-ok uppercase">Read by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="plan,refresh,import,query"></div>
+            <div class="mt-3 text-[11px] font-bold tracking-wider text-ok uppercase">Changed by</div><div class="mt-1 flex flex-wrap gap-1" data-chips="apply,destroy,test"></div>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+          <span class="font-semibold text-ink">Badge on every command:</span>
+          <span><span class="rounded-full bg-ok-soft px-2 py-0.5 font-semibold text-ok">Read-only</span></span>
+          <span><span class="rounded-full bg-info-soft px-2 py-0.5 font-semibold text-info">Writes local files</span></span>
+          <span><span class="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn">Changes state</span></span>
+          <span><span class="rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger">Changes infrastructure</span></span>
+        </div>
+      </section>
+
+      <div id="commands" class="space-y-8"></div>
+
+      <section id="recipes" data-s data-nav class="scroll-mt-32 lg:scroll-mt-20">
+        <div class="eyebrow">Command sequences for common jobs</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Recipes</h2>
+        <div id="recipe-grid" class="mt-4 grid gap-4 xl:grid-cols-2"></div>
+      </section>
+
+      <section id="global" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Before and across subcommands</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Global and shared options</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">Global options go <b class="text-ink">before</b> the subcommand: <code>terraform -chdir=prod plan</code>. Everything else goes after it. Terraform accepts one or two leading dashes (<code>-out</code> and <code>--out</code> are the same), and a value can follow <code>=</code> or a space.</p>
+        <div id="ref-global" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="addresses" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Used by -target, -replace, import and every state command</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Resource addresses</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">An address names a resource, one instance of it, or a whole module. Get the exact spelling from <a class="text-accent underline underline-offset-2" href="#cmd-state-list">state list</a>. Addresses with <code>["key"]</code> need shell quoting, and the rule differs per shell.</p>
+        <div id="ref-addresses" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="variables" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Which value wins</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Variable precedence</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">Terraform loads values in this order and later sources override earlier ones. If a variable has no value anywhere, Terraform prompts for it, or fails when <code>-input=false</code> is set.</p>
+        <div id="ref-variables" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="env" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Change CLI behaviour without flags</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Environment variables</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">Set them for one shell session, or in the CI job. More background in the <a class="text-accent underline underline-offset-2" href="../environment-variables.html#terraform">environment variables course</a>.</p>
+        <div id="ref-env" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="output" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Reading results</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Plan symbols and exit codes</h2>
+        <div id="ref-output" class="mt-4 grid gap-4 xl:grid-cols-2"></div>
+      </section>
+
+      <section id="files" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">What lives in a working directory</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Files and directories</h2>
+        <div id="ref-files" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="replacements" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Old command, newer way</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Modern replacements</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">The older commands still work. The replacements go through a normal plan, so the change is previewed, reviewed in a pull request and applied the same way for everyone.</p>
+        <div id="ref-replacements" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="flags" data-s data-nav class="card scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20">
+        <div class="eyebrow">Which commands accept a flag</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Flag index A–Z</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">Built from the command entries above. Stacks subcommand flags are listed on the <a class="text-accent underline underline-offset-2" href="#cmd-stacks">stacks</a> entry.</p>
+        <div id="flag-index" class="mt-4 overflow-hidden rounded-xl border border-line"></div>
+      </section>
+
+      <div id="empty" hidden class="card p-10 text-center text-sm text-muted">Nothing matches that search. Try a command name, a flag such as <code>-refresh-only</code>, or a word like <code>drift</code>.</div>
+
+      <footer class="py-6 text-center text-xs text-faint">Terraform Commands · Independent reference, options taken from <span class="font-mono">terraform -help</span> on v1.17.3 · <a class="text-accent" href="terraform.html">Terraform course</a> · <a class="text-accent" href="terraform-atlas.html">Terraform Atlas</a> · <a class="text-accent" href="https://developer.hashicorp.com/terraform/cli/commands" target="_blank" rel="noopener noreferrer">Official CLI documentation ↗</a></footer>
+    </div>
+  </main>
+</div>
+<noscript><p style="padding:24px">This reference renders its command list with JavaScript. Enable JavaScript to view it.</p></noscript>
+
+<script id="data">
+/* ───────── Data. Option rows are [flag, description, tag?]; descriptions use `backticks` for inline code. ───────── */
+// Options that repeat across commands, written once.
+const V    = ["-var 'NAME=VALUE'", "Set one input variable of the root module. Repeat the flag to set several."];
+const VF   = ["-var-file=FILE", "Load variable values from a `.tfvars` or `.tfvars.json` file, in addition to `terraform.tfvars` and `*.auto.tfvars`. Repeatable."];
+const LOCK = ["-lock=false", "Don't hold a state lock during the operation. Dangerous if anyone else might run against the same workspace.", "care"];
+const LT   = ["-lock-timeout=DURATION", "Keep retrying to acquire the state lock for this long, for example `30s` or `5m`. The default `0s` fails immediately."];
+const NC   = ["-no-color", "Print output without colour codes. Use it in CI logs and when redirecting to a file."];
+const IN   = ["-input=false", "Never prompt; fail if a value or confirmation is needed. The default is `true` (prompt)."];
+const PAR  = ["-parallelism=N", "Limit the number of concurrent resource operations. Default `10`."];
+const CW   = ["-compact-warnings", "Show warnings as one-line summaries when no errors accompany them."];
+const IRV  = ["-ignore-remote-version", "Rare; HCP Terraform and the remote backend only. Skip the check that local and remote Terraform versions use compatible state formats."];
+const LEG  = ["-state=PATH · -state-out=PATH · -backup=PATH", "Local backend only: where to read state, where to write it, and where to write the backup.", "legacy"];
+const TD   = ["-test-directory=PATH", "Directory that holds test files. Default `tests`."];
+
+const groups = [
+  ["core", "Core workflow", "The five commands of the everyday loop."],
+  ["inspect", "Write and inspect", "Format code, evaluate expressions, read outputs, state and plans."],
+  ["state", "State", "Look inside state and, when you must, change it by hand."],
+  ["adopt", "Import and replace", "Bring existing resources under management, or force one to be recreated."],
+  ["ws", "Workspaces", "Several states for one configuration."],
+  ["deps", "Providers and modules", "Dependencies, lock file checksums and mirrors."],
+  ["test", "Test and discover", "Run module tests and search for existing infrastructure."],
+  ["hcp", "HCP Terraform", "Credentials and Stacks operations for HCP Terraform and Terraform Enterprise."]
+];
+
+const commands = [
+/* ── Core workflow ── */
+{ n:"init", g:"core", i:"local", doc:"init",
+  sum:"Prepare a working directory: configure the backend, install providers and modules, write the lock file.",
+  use:"terraform [global options] init [options]",
+  desc:["The first command to run in a new or freshly cloned configuration. Run it again whenever you change the `backend` block, add or change a module `source`, or change provider requirements.",
+        "It is safe to run repeatedly. It never deletes configuration or state, and it writes only local working files: `.terraform/` and `.terraform.lock.hcl`."],
+  opts:[
+    {t:"Backend and state", r:[
+      ["-backend=false", "Skip backend or HCP Terraform initialization and keep what was initialized before. Alias: `-cloud=false`."],
+      ["-backend-config=PATH|KEY=VALUE", "Merge extra settings into the `backend` block: a path to an HCL file of key/value pairs, or a single `key=value` pair. Repeatable. The backend type itself must stay in the configuration."],
+      ["-reconfigure", "Set the backend up from scratch and ignore any saved backend settings. Existing state is not migrated."],
+      ["-migrate-state", "Reconfigure the backend and try to copy existing state into it."],
+      ["-force-copy", "Answer `yes` to every state-migration prompt. Implies `-migrate-state`.", "care"],
+      LOCK, LT, IRV ]},
+    {t:"Providers and modules", r:[
+      ["-upgrade", "Install the newest provider and module versions the constraints allow, instead of the versions recorded in `.terraform.lock.hcl`."],
+      ["-lockfile=readonly", "Don't change the lock file; verify downloaded providers against the checksums already in it. `readonly` is the only mode. Cannot be combined with `-upgrade`."],
+      ["-get=false", "Don't download modules."],
+      ["-from-module=SOURCE", "Copy the given module into the target directory before initializing. Meant for an empty directory."],
+      ["-plugin-dir=PATH", "Use only the provider binaries in this directory and disable automatic installation. Repeatable."],
+      TD ]},
+    {t:"Input and output", r:[ IN, ["-json", "Print machine-readable JSON instead of text."], NC, V, VF ]},
+    {t:"Experimental", r:[
+      ["-enable-pluggable-state-storage-experiment", "Use the alternative init flow that supports pluggable state storage. Works only in builds with experiments enabled.", "exp"],
+      ["-state-provider-lock-file", "Lock file Terraform should trust for a provider before it initializes a state store for the first time. Needs `-input=false` and the experiment flag above.", "exp"] ]}
+  ],
+  ex:`terraform init
+terraform init -upgrade                                  # newest versions the constraints allow
+terraform init -backend-config=backend.hcl               # partial backend configuration
+terraform init -backend-config="bucket=my-tf-state" -backend-config="key=prod/terraform.tfstate"
+terraform init -migrate-state                            # backend block changed: move the state across
+terraform init -reconfigure                              # backend block changed: start clean, move nothing
+terraform init -backend=false                            # enough for validate, needs no credentials
+terraform init -input=false -lockfile=readonly           # CI: fail instead of editing the lock file`,
+  notes:[["tip", "Commit `.terraform.lock.hcl`. Never commit `.terraform/`."],
+         ["tip", "After changing a backend, `-migrate-state` carries the state across and `-reconfigure` starts the new backend empty. Choose deliberately."],
+         ["warn", "A checksum error on another operating system usually means the lock file only has hashes for the platform that ran `init`. Fix it with `providers lock`."]],
+  see:["providers lock", "get", "validate"] },
+
+{ n:"validate", g:"core", i:"ro", doc:"validate",
+  sum:"Check that the configuration is syntactically valid and internally consistent, without contacting anything remote.",
+  use:"terraform [global options] validate [options]",
+  desc:["Checks syntax, attribute names and value types. It does not read state, call provider APIs, or look at the values you will deploy with, so it is safe to run on every save and in CI without credentials.",
+        "It needs an initialized directory because it loads provider schemas and modules. `terraform init -backend=false` is enough."],
+  opts:[{r:[
+    ["-json", "Print the result as JSON for editors and CI. Always disables colour."],
+    NC,
+    ["-no-tests", "Don't validate test files (`*.tftest.hcl`)."],
+    TD,
+    ["-query", "Also validate `.tfquery.hcl` files."],
+    V, VF ]}],
+  ex:`terraform validate
+terraform init -backend=false && terraform validate      # CI, no cloud credentials needed
+terraform validate -json
+terraform validate -no-tests`,
+  notes:[["tip", "A passing `validate` does not guarantee a passing `plan`. Only `plan` evaluates real variable values, state and provider responses."]],
+  see:["fmt", "plan", "test"] },
+
+{ n:"plan", g:"core", i:"ro", doc:"plan",
+  sum:"Preview the changes Terraform would make. Optionally save them to a plan file for apply.",
+  use:"terraform [global options] plan [options]",
+  desc:["Reads state, refreshes it against real infrastructure in memory, compares the result with the configuration and prints the proposed actions. Nothing is changed.",
+        "With `-out` the plan is saved, and `terraform apply FILE` later performs exactly those actions. Every planning option below also works on `apply` when no saved plan is given."],
+  opts:[
+    {t:"Planning mode", r:[
+      ["-destroy", "Plan the destruction of every object this configuration manages."],
+      ["-refresh-only", "Only check whether remote objects still match state. Shows drift and proposes updating state and outputs, never the infrastructure."] ]},
+    {t:"Planning options", r:[
+      ["-refresh=false", "Skip checking remote objects for outside changes. Faster, but the plan may be based on stale state."],
+      ["-minimal-refresh", "Skip the remote check for objects an initial plan shows as unchanged since the last apply. Faster, with the same staleness risk for those objects."],
+      ["-replace=ADDRESS", "Plan to replace this resource instance even if it would otherwise be updated in place or left alone. Repeatable."],
+      ["-target=ADDRESS", "Limit planning to this module, resource or instance and everything it depends on. Repeatable. For exceptional use only.", "care"],
+      ["-invoke=ADDRESS", "Plan only the invocation of one action block, for example `action.aws_lambda_invoke.warm_up`. Accepted by v1.17.3 although `-help` doesn't list it.", "nohelp"],
+      V, VF ]},
+    {t:"Other options", r:[
+      ["-out=PATH", "Save the plan to this file so `apply` can execute exactly it."],
+      ["-detailed-exitcode", "Change the exit codes to `0` no changes, `1` error, `2` changes present."],
+      ["-generate-config-out=PATH", "When `import` blocks are present, write HCL for imported resources that have no `resource` block yet. PATH must not exist. Terraform may still write the file if the plan errors.", "exp"],
+      ["-json", "Print one JSON event per line instead of text. Implies `-input=false`.", "nohelp"],
+      IN, LOCK, LT, PAR, CW, NC,
+      ["-state=PATH", "Local backend only: state file to read.", "legacy"] ]}
+  ],
+  ex:`terraform plan
+terraform plan -out=tfplan                               # then: terraform apply tfplan
+terraform plan -var-file=prod.tfvars -var 'instance_type=t3.small'
+terraform plan -destroy                                  # preview a destroy
+terraform plan -refresh-only                             # show drift only
+terraform plan -replace='aws_instance.web[0]'            # force one instance to be recreated
+terraform plan -target=module.vpc                        # exceptional use
+terraform plan -detailed-exitcode -input=false -no-color # CI: exit 2 means changes
+terraform plan -generate-config-out=generated.tf         # with import blocks in the configuration`,
+  notes:[["warn", "A saved plan file holds every value in clear text, secrets included. Treat it like state: don't commit it or publish it as a public artifact."],
+         ["warn", "`-target` can leave the rest of the configuration out of date. Run a full plan afterwards."],
+         ["tip", "Symbols in the output are explained under Plan symbols and exit codes."]],
+  see:["apply", "show", "import"] },
+
+{ n:"apply", g:"core", i:"infra", doc:"apply",
+  sum:"Make the changes: either a fresh plan that you approve, or a saved plan file.",
+  use:"terraform [global options] apply [options] [PLAN]",
+  desc:["Without an argument Terraform builds a new plan, shows it and waits for you to type `yes`. With a plan file from `plan -out` it performs exactly those actions and does not prompt.",
+        "State is written as resources finish, so an interrupted or failed apply still records what was created."],
+  opts:[
+    {t:"Apply options", r:[
+      ["-auto-approve", "Skip the interactive approval of the plan.", "care"],
+      ["-destroy", "Destroy everything this configuration manages. `terraform destroy` is an alias for this."],
+      ["-replace=ADDRESS", "Replace this resource instance instead of updating it or leaving it alone. Repeatable."],
+      ["-json", "Print one JSON event per line. Needs `-auto-approve` or a saved plan.", "nohelp"],
+      IN, LOCK, LT, PAR, CW, NC, V, VF,
+      ["-state=PATH", "Local backend only: state file to read and write. Default `terraform.tfstate`.", "legacy"],
+      ["-state-out=PATH", "Local backend only: write the new state here instead of to `-state`, keeping the old file intact.", "legacy"],
+      ["-backup=PATH", "Local backend only: where to back up the existing state. Default is the `-state-out` path plus `.backup`; `-` disables the backup.", "legacy"] ]},
+    {t:"Planning options, only without a saved plan", r:[
+      ["-refresh-only", "Update state and outputs to match real infrastructure; change nothing remote."],
+      ["-refresh=false", "Skip checking remote objects for outside changes before planning."],
+      ["-minimal-refresh", "Skip the remote check for objects an initial plan shows as unchanged."],
+      ["-target=ADDRESS", "Limit the operation to this module, resource or instance and its dependencies. Repeatable.", "care"],
+      ["-invoke=ADDRESS", "Invoke only the given action block. Accepted by v1.17.3 although `-help` doesn't list it.", "nohelp"] ]}
+  ],
+  ex:`terraform apply
+terraform apply tfplan                                   # saved plan: no prompt
+terraform apply -auto-approve
+terraform apply -var-file=prod.tfvars
+terraform apply -refresh-only                            # accept drift into state
+terraform apply -replace=aws_instance.web
+terraform apply -target=aws_security_group.web
+terraform apply -parallelism=20`,
+  notes:[["tip", "With a saved plan you cannot pass `-var`, `-var-file` or planning options. They were fixed when the plan was made."],
+         ["tip", "If state changed after the plan was saved, apply rejects it as stale. Plan again."],
+         ["warn", "`-auto-approve` removes the only review step. Keep it for automation where the plan was reviewed elsewhere."]],
+  see:["plan", "destroy", "output"] },
+
+{ n:"destroy", g:"core", i:"infra", doc:"destroy",
+  sum:"Destroy everything this configuration manages in the current workspace. Alias for apply -destroy.",
+  use:"terraform [global options] destroy [options]",
+  desc:["Builds a destroy plan, shows it and asks for confirmation. It accepts the apply options and the planning options of `plan`.",
+        "Preview first with `terraform plan -destroy`. A resource with `lifecycle { prevent_destroy = true }` makes the whole run fail."],
+  opts:[{r:[
+    ["-auto-approve", "Skip the confirmation prompt.", "care"],
+    ["-target=ADDRESS", "Destroy only this resource or module, plus everything that depends on it. Repeatable.", "care"],
+    ["-refresh=false", "Skip checking remote objects before planning the destroy."],
+    ["-json", "Print one JSON event per line. Needs `-auto-approve`.", "nohelp"],
+    V, VF, IN, LOCK, LT, PAR, CW, NC, LEG ]}],
+  ex:`terraform plan -destroy                                  # preview first
+terraform destroy
+terraform destroy -target=aws_instance.web               # one resource and its dependents
+terraform destroy -var-file=staging.tfvars -auto-approve`,
+  notes:[["warn", "Check the workspace first with `workspace show`. Destroy acts on whichever state is currently selected."],
+         ["tip", "To stop managing a resource without deleting it, use a `removed` block or `state rm` instead."]],
+  see:["plan", "state rm", "workspace show"] },
+
+/* ── Write and inspect ── */
+{ n:"fmt", g:"inspect", i:"local", doc:"fmt",
+  sum:"Rewrite configuration files into the canonical Terraform style.",
+  use:"terraform [global options] fmt [options] [TARGET...]",
+  desc:["Formats `.tf`, `.tfvars` and `.tftest.hcl` files. JSON variants are left alone.",
+        "TARGET is a directory (default: the current one), a single file, or `-` to read from standard input and write to standard output."],
+  opts:[{r:[
+    ["-list=false", "Don't list the files whose formatting differs. Always off when reading standard input."],
+    ["-write=false", "Don't write changes back to the files. Always off with standard input or `-check`."],
+    ["-diff", "Show a diff of the formatting changes."],
+    ["-check", "Change nothing; exit `0` if everything is formatted and non-zero otherwise."],
+    NC,
+    ["-recursive", "Also process subdirectories. By default only the given directory is processed."] ]}],
+  ex:`terraform fmt
+terraform fmt -recursive
+terraform fmt -check -recursive -diff                    # CI gate
+terraform fmt main.tf
+cat main.tf | terraform fmt -                            # stdin to stdout`,
+  notes:[["tip", "Exit codes with `-check`, observed on v1.17.3: `0` formatted, `3` files need formatting, `2` a file could not be parsed."]],
+  see:["validate"] },
+
+{ n:"console", g:"inspect", i:"ro", doc:"console",
+  sum:"Interactive prompt for trying expressions and functions against your configuration and state.",
+  use:"terraform [global options] console [options]",
+  desc:["Loads the configuration and current state and evaluates whatever you type: variables, resource attributes, functions, `for` expressions. It never modifies state.",
+        "Pipe an expression in to use it non-interactively. Leave with `exit` or Ctrl-D."],
+  opts:[{r:[
+    ["-plan", "Create a plan first and evaluate against the planned state, so you can inspect changes that haven't been applied."],
+    ["-scope=MODULE", "Evaluate inside a module instance instead of the root module, for example `module.child`, `module.child[0]` or `module.child[\"key\"]`."],
+    V, VF,
+    ["-state=PATH", "Local backend only: state file to read.", "legacy"] ]}],
+  ex:`terraform console
+> var.region
+> cidrsubnet("10.0.0.0/16", 8, 2)
+> aws_instance.web.private_ip
+> [for s in aws_subnet.private : s.id]
+> exit
+
+echo 'cidrhost("10.0.1.0/24", 5)' | terraform console    # non-interactive
+terraform console -plan                                  # evaluate against planned values
+terraform console -scope=module.vpc`,
+  notes:[["tip", "The console holds the state lock while it is open, so close it before running `plan` or `apply` elsewhere."]],
+  see:["output", "metadata functions"] },
+
+{ n:"output", g:"inspect", i:"ro", doc:"output",
+  sum:"Print the output values of the root module from state.",
+  use:"terraform [global options] output [options] [NAME]",
+  desc:["With no NAME it prints every root-module output; with a NAME it prints just that one. Values come from state, so they reflect the last apply, not unapplied configuration."],
+  opts:[{r:[
+    ["-json", "Print as JSON, with each output's type and sensitivity."],
+    ["-raw", "Print a single string, number or bool value with no quotes or formatting. Requires NAME."],
+    NC,
+    ["-state=PATH", "Local backend only: state file to read. Default `terraform.tfstate`.", "legacy"] ]}],
+  ex:`terraform output
+terraform output vpc_id
+terraform output -raw db_endpoint                        # bare string for scripts
+terraform output -json
+terraform output -json | jq -r '.subnet_ids.value[]'`,
+  notes:[["warn", "The full list masks sensitive outputs as `<sensitive>`, but naming one, or using `-json` or `-raw`, prints the real value."]],
+  see:["show", "console"] },
+
+{ n:"show", g:"inspect", i:"ro", doc:"show",
+  sum:"Print the current state, a state file, or a saved plan in readable or JSON form.",
+  use:"terraform [global options] show [options] [PATH]",
+  desc:["With no PATH it shows the current state. Give it a plan file from `plan -out` to review that plan, or a state file to read it."],
+  opts:[{r:[
+    ["-json", "Print machine-readable JSON. This is the stable format that policy and cost tools read."],
+    NC,
+    ["-var 'NAME=VALUE'", "Set a root-module variable. Used only when Terraform must read the configuration, such as when showing state. Ignored for local plan files."],
+    ["-var-file=FILE", "Load variable values from a file. Same limits as `-var`."] ]}],
+  ex:`terraform show
+terraform show tfplan
+terraform show -json tfplan > plan.json                  # input for OPA, Checkov, Infracost
+terraform show -json | jq '.values.root_module.resources[].address'`,
+  notes:[["warn", "`-json` output contains sensitive values in plain text."]],
+  see:["plan", "state show", "output"] },
+
+{ n:"graph", g:"inspect", i:"ro", doc:"graph",
+  sum:"Print the dependency graph in DOT or Mermaid format.",
+  use:"terraform [global options] graph [options]",
+  desc:["By default it prints a simplified graph of the resources in the configuration. `-type` selects a full operation graph, which is more detailed and harder to read.",
+        "DOT output is meant for Graphviz: pipe it to `dot`."],
+  opts:[{r:[
+    ["-type=TYPE", "Operation graph to output: `plan`, `plan-refresh-only`, `plan-destroy` or `apply`."],
+    ["-plan=FILE", "Draw the graph from a saved plan file instead of the current configuration. Implies `-type=apply`."],
+    ["-draw-cycles", "Highlight cycles with coloured edges to help diagnose cycle errors. Works only with `-type`."],
+    ["-format=FORMAT", "Output format: `dot` (default) or `mermaid`."],
+    ["-module-depth=N", "In older versions, the depth of modules to show.", "dep"],
+    V, VF ]}],
+  ex:`terraform graph
+terraform graph | dot -Tsvg > graph.svg                  # needs Graphviz
+terraform graph -type=plan -draw-cycles | dot -Tpng > graph.png
+terraform graph -format=mermaid > graph.mmd
+terraform graph -plan=tfplan`,
+  see:["plan", "providers"] },
+
+{ n:"version", g:"inspect", i:"ro", doc:"version",
+  sum:"Show the Terraform version, the platform, and the provider versions selected for this directory.",
+  use:"terraform [global options] version [options]",
+  desc:["Provider versions come from the lock file of the current directory. The command also tells you when a newer Terraform release exists. `terraform -version` and `terraform -v` are aliases."],
+  opts:[{r:[["-json", "Print the version information as a JSON object."]]}],
+  ex:`terraform version
+terraform version -json`,
+  see:["providers"] },
+
+/* ── State ── */
+{ n:"state list", g:"state", i:"ro", doc:"state/list",
+  sum:"List the resource instances recorded in state.",
+  use:"terraform [global options] state list [options] [ADDRESS...]",
+  desc:["With no address it lists everything. Addresses filter the list to a resource or a module; an address that isn't in state is an error. The output is one address per line, which works well with `grep`."],
+  opts:[{r:[
+    ["-state=FILE", "State file to read instead of the state of the selected workspace."],
+    ["-id=ID", "Show only instances whose `id` attribute equals this value. Handy for finding the address of a known cloud ID."] ]}],
+  ex:`terraform state list
+terraform state list module.vpc
+terraform state list aws_instance.web
+terraform state list -id=i-0abc123def4567890
+terraform state list | grep aws_iam`,
+  see:["state show", "state mv", "state rm"] },
+
+{ n:"state show", g:"state", i:"ro", doc:"state/show",
+  sum:"Show the recorded attributes of one resource instance.",
+  use:"terraform [global options] state show [options] ADDRESS",
+  desc:["ADDRESS must identify a single instance. The values are what state holds from the last apply or refresh; this is not a live query of the cloud API."],
+  opts:[{r:[
+    ["-state=FILE", "State file to read. By default the state of the selected workspace."],
+    ["-json", "Print the instance as JSON."] ]}],
+  ex:`terraform state show aws_instance.web
+terraform state show 'aws_instance.web["api"]'
+terraform state show module.vpc.aws_vpc.this
+terraform state show -json aws_instance.web`,
+  see:["state list", "show"] },
+
+{ n:"state mv", g:"state", i:"state", doc:"state/mv",
+  sum:"Move an item to a new address in state, so a rename doesn't destroy and recreate it.",
+  use:"terraform [global options] state mv [options] SOURCE DESTINATION",
+  desc:["Use it after renaming a resource, moving it into or out of a module, switching from `count` to `for_each`, or renaming a module. Only the address in state changes; nothing is touched in the cloud.",
+        "A backup of the state is always written first and cannot be disabled."],
+  opts:[{r:[
+    ["-dry-run", "Print what would be moved without moving anything."],
+    LOCK, LT, IRV, V, VF, LEG ]}],
+  ex:`terraform state mv -dry-run aws_instance.web aws_instance.app
+terraform state mv aws_instance.web aws_instance.app                   # rename
+terraform state mv aws_instance.web module.compute.aws_instance.web    # into a module
+terraform state mv 'aws_instance.web[0]' 'aws_instance.web["a"]'       # count to for_each
+terraform state mv module.old module.new                               # whole module`,
+  notes:[["tip", "Prefer a `moved` block in configuration. It is reviewed in a pull request and applies automatically for everyone who shares the state."],
+         ["tip", "Change the configuration to the new address as well, then run `plan` and expect no changes."]],
+  see:["state list", "state rm"] },
+
+{ n:"state rm", g:"state", i:"state", doc:"state/rm",
+  sum:"Make Terraform forget resources without destroying them.",
+  use:"terraform [global options] state rm [options] ADDRESS...",
+  desc:["Removes the given instances from state. The real objects keep running. A module address removes everything in that module and its children; a resource with `count` or `for_each` loses all of its instances."],
+  opts:[{r:[
+    ["-dry-run", "Print what would be removed without removing anything."],
+    ["-backup=PATH", "Where to write the backup of the state."],
+    LOCK, LT,
+    ["-state=PATH", "Local backend only: state file to update.", "legacy"],
+    ["-ignore-remote-version", "Continue even if remote and local Terraform versions are incompatible. May leave the workspace unusable.", "care"],
+    V, VF ]}],
+  ex:`terraform state rm -dry-run aws_instance.web
+terraform state rm aws_instance.web
+terraform state rm 'aws_instance.web["api"]'
+terraform state rm module.legacy`,
+  notes:[["warn", "If the `resource` block stays in the configuration, the next plan proposes to create the object again. Remove the block too."],
+         ["tip", "Prefer a `removed` block with `lifecycle { destroy = false }`, which goes through plan and review."]],
+  see:["state list", "state mv", "import"] },
+
+{ n:"state pull", g:"state", i:"ro", doc:"state/pull",
+  sum:"Download the current state and print it to standard output.",
+  use:"terraform [global options] state pull [options]",
+  desc:["Mostly used with remote backends: to take a manual backup, or to inspect raw state with `jq`. The local copy is upgraded to the current state format on the way out."],
+  opts:[{r:[V, VF]}],
+  ex:`terraform state pull > backup.tfstate
+terraform state pull | jq '.serial, .lineage'
+terraform state pull | jq -r '.resources[].type' | sort | uniq -c`,
+  notes:[["warn", "The output is the full state, secrets included. Store the backup somewhere safe and delete it when you are done."]],
+  see:["state push", "show"] },
+
+{ n:"state push", g:"state", i:"state", doc:"state/push",
+  sum:"Overwrite the stored state with a local state file.",
+  use:"terraform [global options] state push [options] PATH",
+  desc:["A recovery tool: restore a backup, or upload a hand-repaired state. PATH `-` reads from standard input.",
+        "Terraform refuses the push when the file has a different lineage or a lower serial than the stored state, which protects against overwriting unrelated or newer state."],
+  opts:[{r:[
+    ["-force", "Write the state even if the lineage doesn't match or the remote serial is higher.", "care"],
+    LOCK, LT, V, VF ]}],
+  ex:`terraform state push backup.tfstate
+terraform state pull | terraform state push -            # from stdin`,
+  notes:[["warn", "Pull a backup of the current state before you push anything."]],
+  see:["state pull", "force-unlock"] },
+
+{ n:"state replace-provider", g:"state", i:"state", doc:"state/replace-provider",
+  sum:"Change which provider owns resources in state.",
+  use:"terraform [global options] state replace-provider [options] FROM_PROVIDER_FQN TO_PROVIDER_FQN",
+  desc:["Rewrites the provider source address on every matching resource. Use it when a provider moves to a different namespace or registry, or when you switch to a fork or an internal mirror."],
+  opts:[{r:[
+    ["-auto-approve", "Skip the confirmation prompt.", "care"],
+    LOCK, LT, IRV, V, VF, LEG ]}],
+  ex:`terraform state replace-provider hashicorp/aws registry.acme.corp/acme/aws
+terraform state replace-provider -auto-approve registry.terraform.io/-/aws hashicorp/aws`,
+  notes:[["tip", "Update `required_providers` to the new source and run `init` so the configuration and state agree."]],
+  see:["providers", "init"] },
+
+{ n:"state identities", g:"state", i:"ro", doc:null,
+  sum:"List the resource identities stored in state, as JSON.",
+  use:"terraform [global options] state identities [options] -json [ADDRESS...]",
+  desc:["Resource identity is the provider-defined set of attributes that uniquely identifies a remote object. Addresses filter the output to a resource or module, the same way as `state list`."],
+  opts:[{r:[
+    ["-json", "Required. Output is JSON only.", "req"],
+    ["-state=FILE", "State file to read instead of the state of the selected workspace."],
+    ["-id=ID", "Show only instances whose `id` attribute equals this value."] ]}],
+  ex:`terraform state identities -json
+terraform state identities -json module.vpc
+terraform state identities -json aws_instance.web`,
+  see:["state list", "import"] },
+
+{ n:"refresh", g:"state", i:"state", doc:"refresh",
+  sum:"Update state to match real infrastructure, without a review step. Superseded by apply -refresh-only.",
+  use:"terraform [global options] refresh [options]",
+  desc:["Reads every managed object through the provider and writes the result to state straight away. It does not change infrastructure, but the updated state can cause new changes in the next plan.",
+        "It behaves like `terraform apply -refresh-only -auto-approve`. Prefer `apply -refresh-only`, which shows what it found and asks before saving."],
+  opts:[{r:[
+    ["-target=ADDRESS", "Refresh only this resource and its dependencies. Repeatable.", "care"],
+    ["-json", "Print one JSON event per line.", "nohelp"],
+    V, VF, IN, LOCK, LT, PAR, CW, NC, LEG ]}],
+  ex:`terraform apply -refresh-only                            # preferred: shows drift, asks first
+terraform plan -refresh-only                             # look only
+terraform refresh`,
+  notes:[["warn", "With broken or wrong credentials a refresh can conclude that resources are gone and drop them from state. The reviewed form avoids that."]],
+  see:["plan", "apply"] },
+
+{ n:"force-unlock", g:"state", i:"state", doc:"force-unlock",
+  sum:"Remove a stuck lock from the state of the current workspace.",
+  use:"terraform [global options] force-unlock [options] LOCK_ID",
+  desc:["Use it when a run crashed or was killed and left the lock behind. LOCK_ID is the ID printed in the `Error acquiring the state lock` message. Infrastructure is not touched.",
+        "A local state file that another process still holds locked cannot be unlocked this way."],
+  opts:[{r:[["-force", "Don't ask for confirmation.", "care"]]}],
+  ex:`terraform force-unlock 6f1c2a9e-1b7d-4c3a-9e0f-2d5a8b7c4e11
+terraform force-unlock -force 6f1c2a9e-1b7d-4c3a-9e0f-2d5a8b7c4e11`,
+  notes:[["warn", "First make sure nobody, and no CI job, is still running against this state. Unlocking under a live run can corrupt it."]],
+  see:["state pull", "plan"] },
+
+/* ── Import and replace ── */
+{ n:"import", g:"adopt", i:"state", doc:"import",
+  sum:"Attach an existing remote object to a resource address in state.",
+  use:"terraform [global options] import [options] ADDR ID",
+  desc:["ADDR is the resource address to import into, and a matching `resource` block must already exist in the configuration. ID is whatever the provider uses to find the object: an instance ID, a bucket name, an ARN. The resource's documentation gives the format.",
+        "It writes state only: no configuration is generated and infrastructure is not changed, though the provider makes read requests. It imports one object per run."],
+  opts:[{r:[
+    ["-config=PATH", "Directory of configuration files used to configure the provider. Default: the current directory."],
+    IN, LOCK, LT, NC, V, VF, IRV, LEG ]}],
+  ex:`terraform import aws_instance.web i-0abc123def4567890
+terraform import aws_s3_bucket.logs my-logs-bucket
+terraform import 'aws_instance.web["api"]' i-0abc123def4567890
+terraform import module.network.aws_vpc.this vpc-0a1b2c3d
+terraform import -var-file=prod.tfvars aws_db_instance.main mydb`,
+  notes:[["tip", "Prefer an `import` block: it is previewed by `plan`, can import many resources at once, and `plan -generate-config-out` can write the HCL for you."],
+         ["tip", "Run `plan` afterwards and adjust the resource block until it shows no changes."]],
+  see:["plan", "query", "state rm"] },
+
+{ n:"taint", g:"adopt", i:"state", doc:"taint",
+  sum:"Mark a resource instance so the next apply replaces it. Superseded by -replace.",
+  use:"terraform [global options] taint [options] ADDRESS",
+  desc:["Writes a tainted flag into state. Nothing changes in the cloud until the next apply, which destroys the object and creates a new one.",
+        "Prefer `terraform apply -replace=ADDRESS`: it shows the replacement in a plan before anything is recorded."],
+  opts:[{r:[
+    ["-allow-missing", "Exit `0` even if the resource is not in state."],
+    LOCK, LT, IRV, V, VF, LEG ]}],
+  ex:`terraform apply -replace=aws_instance.web                # preferred
+terraform taint aws_instance.web
+terraform taint 'aws_instance.web[1]'
+terraform taint module.app.aws_instance.worker`,
+  see:["untaint", "apply"] },
+
+{ n:"untaint", g:"adopt", i:"state", doc:"untaint",
+  sum:"Clear the tainted flag so the instance is no longer scheduled for replacement.",
+  use:"terraform [global options] untaint [options] ADDRESS",
+  desc:["Terraform taints an instance itself when its creation fails part-way, for example when a provisioner errors. If you have checked the object and it is fine, untaint it to keep it."],
+  opts:[{r:[
+    ["-allow-missing", "Exit `0` even if the resource is not in state."],
+    LOCK, LT, IRV, LEG ]}],
+  ex:`terraform untaint aws_instance.web
+terraform untaint 'aws_instance.web[1]'`,
+  see:["taint", "plan"] },
+
+/* ── Workspaces ── */
+{ n:"workspace list", g:"ws", i:"ro", doc:"workspace/list",
+  sum:"List the workspaces of this configuration. The current one is marked with an asterisk.",
+  use:"terraform [global options] workspace list [options]",
+  desc:["Every configuration starts with one workspace called `default`. Each workspace has its own state under the same backend."],
+  opts:[{r:[["-json", "Print the list as JSON."]]}],
+  ex:`terraform workspace list
+terraform workspace list -json`,
+  notes:[["tip", "`terraform env` is an old alias for `terraform workspace`."]],
+  see:["workspace show", "workspace select"] },
+
+{ n:"workspace show", g:"ws", i:"ro", doc:"workspace/show",
+  sum:"Print the name of the current workspace.",
+  use:"terraform [global options] workspace show",
+  desc:["Useful in scripts and shell prompts, and as a check before a destructive command. Inside configuration the same value is available as `terraform.workspace`."],
+  ex:`terraform workspace show`,
+  see:["workspace list", "destroy"] },
+
+{ n:"workspace new", g:"ws", i:"state", doc:"workspace/new",
+  sum:"Create a workspace with empty state and switch to it.",
+  use:"terraform [global options] workspace new [options] NAME",
+  desc:["The new workspace starts with no resources, so the first plan proposes creating everything."],
+  opts:[{r:[
+    ["-state=PATH", "Copy this existing state file into the new workspace."],
+    LOCK, LT ]}],
+  ex:`terraform workspace new staging
+terraform workspace new -state=old.tfstate restored`,
+  see:["workspace select", "workspace delete"] },
+
+{ n:"workspace select", g:"ws", i:"local", doc:"workspace/select",
+  sum:"Switch to another workspace.",
+  use:"terraform [global options] workspace select [options] NAME",
+  desc:["The selection is stored in `.terraform/environment`, so it is per working directory. The `TF_WORKSPACE` environment variable overrides it."],
+  opts:[{r:[["-or-create", "Create the workspace if it doesn't exist. Default `false`."]]}],
+  ex:`terraform workspace select production
+terraform workspace select -or-create staging`,
+  see:["workspace show", "workspace new"] },
+
+{ n:"workspace delete", g:"ws", i:"state", doc:"workspace/delete",
+  sum:"Delete a workspace and its state.",
+  use:"terraform [global options] workspace delete [options] NAME",
+  desc:["You cannot delete the workspace you are in, and `default` can never be deleted. Terraform refuses when the workspace still tracks resources, unless forced."],
+  opts:[{r:[
+    ["-force", "Delete even though the workspace still tracks resources. They keep running, but Terraform can no longer manage them.", "care"],
+    LOCK, LT ]}],
+  ex:`terraform workspace select default
+terraform workspace delete staging`,
+  notes:[["warn", "Deleting a workspace does not destroy its infrastructure. Run `destroy` inside it first."]],
+  see:["destroy", "workspace list"] },
+
+/* ── Providers and modules ── */
+{ n:"providers", g:"deps", i:"ro", doc:"providers",
+  sum:"Show which providers each module in the configuration requires.",
+  use:"terraform [global options] providers [options] [DIR]",
+  desc:["Prints the module tree with every provider requirement and its version constraint, which explains why a provider is installed and why a particular version was selected. It also has three subcommands: `lock`, `mirror` and `schema`."],
+  opts:[{r:[TD, V, VF]}],
+  ex:`terraform providers`,
+  see:["providers lock", "providers mirror", "providers schema", "version"] },
+
+{ n:"providers lock", g:"deps", i:"local", doc:"providers/lock",
+  sum:"Add provider checksums to .terraform.lock.hcl, including for other platforms.",
+  use:"terraform [global options] providers lock [options] [PROVIDERS...]",
+  desc:["`init` records checksums only for the platform it runs on. This command fetches the official checksums from the origin registry for every platform you name, so the same lock file works on Windows laptops, macOS laptops and Linux CI runners.",
+        "With no provider arguments it updates every provider in the configuration; name source addresses such as `hashicorp/aws` to limit it."],
+  opts:[{r:[
+    ["-platform=OS_ARCH", "Target platform to record checksums for, such as `linux_amd64`, `darwin_arm64` or `windows_amd64`. Repeatable. Default: only the current platform."],
+    ["-fs-mirror=DIR", "Take the packages from this filesystem mirror instead of the origin registry. Checksums are limited to what the mirror contains."],
+    ["-net-mirror=URL", "Take the packages from this network mirror (base URL) instead of the origin registry."],
+    ["-enable-plugin-cache", "Use the global plugin cache. Faster, but the providers then don't come from an authoritative source."],
+    TD, V, VF ]}],
+  ex:`terraform providers lock -platform=windows_amd64 -platform=linux_amd64 -platform=darwin_arm64
+terraform providers lock -platform=linux_amd64 hashicorp/aws
+terraform providers lock -fs-mirror=./mirror -platform=linux_amd64`,
+  notes:[["tip", "This is the fix for errors saying a provider doesn't match the checksums recorded in the dependency lock file on another machine."]],
+  see:["init", "providers mirror"] },
+
+{ n:"providers mirror", g:"deps", i:"local", doc:"providers/mirror",
+  sum:"Download the required providers into a local directory to use as a mirror.",
+  use:"terraform [global options] providers mirror [options] TARGET-DIR",
+  desc:["Fills TARGET-DIR with the provider packages this configuration needs, plus JSON index files. Use the directory as a filesystem mirror, or serve it over HTTPS as a network mirror, for air-gapped or restricted networks."],
+  opts:[{r:[
+    ["-platform=OS_ARCH", "Platform to download packages for. Repeatable. Default: the current platform."],
+    ["-lock-file=false", "Ignore the lock file. By default the versions recorded in it are the ones mirrored."],
+    V, VF ]}],
+  ex:`terraform providers mirror ./mirror
+terraform providers mirror -platform=linux_amd64 -platform=windows_amd64 ./mirror`,
+  see:["providers lock", "init"] },
+
+{ n:"providers schema", g:"deps", i:"ro", doc:"providers/schema",
+  sum:"Print the schemas of every provider in use, as JSON.",
+  use:"terraform [global options] providers schema -json",
+  desc:["Lists every resource type, data source and attribute with its type and flags such as required, computed and sensitive. Editors, linters and code generators read this. The output is large."],
+  opts:[{r:[
+    ["-json", "Required. Output is JSON only.", "req"],
+    V, VF ]}],
+  ex:`terraform providers schema -json > schema.json
+terraform providers schema -json | jq '.provider_schemas | keys'`,
+  see:["providers", "metadata functions"] },
+
+{ n:"get", g:"deps", i:"local", doc:"get",
+  sum:"Download the modules the configuration references.",
+  use:"terraform [global options] get [options]",
+  desc:["Installs modules recursively into `.terraform/modules`. `init` already does this, so you rarely need it on its own; it is useful when you only added or changed a `module` block."],
+  opts:[{r:[
+    ["-update", "Check already-downloaded modules for newer versions and install them."],
+    NC, TD, V, VF ]}],
+  ex:`terraform get
+terraform get -update`,
+  see:["init", "modules"] },
+
+{ n:"modules", g:"deps", i:"ro", doc:null,
+  sum:"List every module the configuration declares, with its resolved version.",
+  use:"terraform [global options] modules [options]",
+  desc:["Shows each module call, its source and the version that was installed. Run `init` first so the modules are resolved."],
+  opts:[{r:[
+    ["-json", "Print the list as JSON."],
+    V, VF ]}],
+  ex:`terraform modules
+terraform modules -json`,
+  see:["get", "providers"] },
+
+{ n:"metadata functions", g:"deps", i:"ro", doc:null,
+  sum:"Print the signatures and descriptions of all built-in functions, as JSON.",
+  use:"terraform [global options] metadata functions -json",
+  desc:["Meant for editors and tooling. It needs no configuration or initialization."],
+  opts:[{r:[["-json", "Required. Output is JSON only.", "req"]]}],
+  ex:`terraform metadata functions -json
+terraform metadata functions -json | jq '.function_signatures | keys'`,
+  see:["console", "providers schema"] },
+
+/* ── Test and discover ── */
+{ n:"test", g:"test", i:"infra", doc:"test",
+  sum:"Run the module's .tftest.hcl tests.",
+  use:"terraform [global options] test [options]",
+  desc:["Finds `*.tftest.hcl` files in the configuration directory and the test directory, executes their `run` blocks in order and checks the assertions.",
+        "A `run` block applies by default, so tests create real infrastructure and then destroy it. Use `command = plan` or mock providers for tests that should create nothing."],
+  opts:[{r:[
+    ["-filter=FILE", "Run only this test file. Repeatable."],
+    ["-verbose", "Print the plan or state of each `run` block as it executes."],
+    ["-json", "Print machine-readable JSON."],
+    ["-junit-xml=PATH", "Also write a JUnit XML report to this file. Not compatible with `-cloud-run`."],
+    ["-cloud-run=SOURCE", "Run the tests remotely in HCP Terraform or Terraform Enterprise. SOURCE is the private-registry source of the module being tested."],
+    ["-parallelism=N", "Limit concurrent operations within each run's plan and apply. Default `10`."],
+    TD, V, VF, NC ]}],
+  ex:`terraform test
+terraform test -filter=tests/vpc.tftest.hcl
+terraform test -verbose
+terraform test -junit-xml=test-results.xml
+terraform test -var 'region=eu-west-1'`,
+  notes:[["warn", "Watch the end of the output. If cleanup fails, the test resources are left running and you must remove them yourself."],
+         ["tip", "Exit code `0` means every test passed; `1` means a failure or an error."]],
+  see:["validate", "plan"] },
+
+{ n:"query", g:"test", i:"ro", doc:null,
+  sum:"Search real infrastructure for existing resources using .tfquery.hcl files.",
+  use:"terraform [global options] query [options]",
+  desc:["Reads the `list` blocks in `.tfquery.hcl` files and asks the configured providers for matching remote objects. Results are printed, and can be turned into `import` and `resource` blocks so you can adopt what was found.",
+        "Infrastructure and state are not changed."],
+  opts:[
+    {t:"Query options", r:[
+      ["-policies=PATH", "Evaluate the policy set in this directory against the resources the query finds. Repeatable. `--policies=PATH` also works."],
+      ["-var 'NAME=VALUE'", "Set one input variable of the query file. Repeat the flag to set several."],
+      VF ]},
+    {t:"Other options", r:[
+      ["-generate-config-out=PATH", "Write `import` and `resource` blocks for every result to a new file at PATH, which must not exist. With `-json` the generated configuration is included in the JSON output instead."],
+      ["-json", "Print machine-readable JSON."],
+      NC ]}
+  ],
+  ex:`terraform query
+terraform query -generate-config-out=discovered.tf
+terraform query -json
+terraform validate -query                                # check the .tfquery.hcl files`,
+  see:["import", "plan", "validate"] },
+
+/* ── HCP Terraform ── */
+{ n:"login", g:"hcp", i:"local", doc:"login",
+  sum:"Get an API token for HCP Terraform or another host and save it locally.",
+  use:"terraform [global options] login [HOSTNAME]",
+  desc:["Opens a browser to create a token and stores it in `credentials.tfrc.json`: under `%APPDATA%\\terraform.d\\` on Windows and `~/.terraform.d/` elsewhere. HOSTNAME defaults to `app.terraform.io`.",
+        "The command has no options. In CI, set the `TF_TOKEN_app_terraform_io` environment variable instead of logging in."],
+  ex:`terraform login
+terraform login tfe.example.com`,
+  notes:[["warn", "The token is stored in plain text. Protect the file and never commit it."]],
+  see:["logout", "init"] },
+
+{ n:"logout", g:"hcp", i:"local", doc:"logout",
+  sum:"Remove the locally stored token for a host.",
+  use:"terraform [global options] logout [HOSTNAME]",
+  desc:["Deletes the token from the local credentials file only. HOSTNAME defaults to `app.terraform.io`. The command has no options."],
+  ex:`terraform logout
+terraform logout tfe.example.com`,
+  notes:[["warn", "The token stays valid on the server until you revoke it in the HCP Terraform user settings."]],
+  see:["login"] },
+
+{ n:"stacks", g:"hcp", i:"infra", doc:null,
+  sum:"Manage HCP Terraform Stacks: configuration, deployment groups, runs and steps.",
+  use:"terraform stacks [global options] <command> [args]",
+  desc:["A separate plugin with its own subcommands and its own help flag: `-usage` instead of `-help`. It works on Stacks configuration files (`.tfcomponent.hcl`, `.tfdeploy.hcl`) and talks to HCP Terraform.",
+        "Most subcommands need a target: `-stack-id`, or `-organization-name`, `-project-name` and `-stack-name` together. The three names can also come from `TF_STACKS_ORGANIZATION_NAME`, `TF_STACKS_PROJECT_NAME` and `TF_STACKS_STACK_NAME`."],
+  opts:[
+    {t:"Stacks global options", noIndex:true, r:[
+      ["-chdir=DIR", "Use DIR as the root configuration directory."],
+      ["-plugin-cache-dir=DIR", "Override the directory where the stacks plugin binary is cached."],
+      ["-stacks-version", "Alias for the `stacks version` subcommand."],
+      ["-no-color=BOOL", "Disable colour. Must be given an explicit `true` or `false`."],
+      ["-usage", "Show usage. Put it after the command: `terraform stacks create -usage`."] ]},
+    {t:"Local commands", noIndex:true, r:[
+      ["stacks init", "Download modules, substacks and providers into `.terraform` and create `.terraform.lock.hcl`. Options: `-upgrade`, `-json`."],
+      ["stacks providers-lock", "Create or update the lock file. By default it records checksums for `linux_amd64` (where HCP Terraform runs) and your machine. Options: `-platform=OS_ARCH` (repeatable), `-json`."],
+      ["stacks validate", "Validate the configuration without contacting remote services. Run `stacks init` and `stacks providers-lock` first. Option: `-json`."],
+      ["stacks fmt", "Format `.tfcomponent.hcl` and `.tfdeploy.hcl` files. Options: `-list`, `-write`, `-diff`, `-check`, `-recursive`."],
+      ["stacks version", "Show the version of the stacks plugin. Option: `-json`."] ]},
+    {t:"Stacks in HCP Terraform", noIndex:true, r:[
+      ["stacks create", "Create a stack. Required: `-organization-name`, `-project-name`, `-stack-name`. Optional: `-working-directory` (directory that contains the stack), `-with-template` (generate boilerplate configuration), `-json`."],
+      ["stacks list", "List stacks. Required: `-organization-name`. Optional: `-project-name`, `-json`."],
+      ["stacks diagnostics", "Show diagnostics for a configuration or a deployment step. Required: `-id`, with prefix `stc-` for a configuration or `sds-` for a step. Optional: `-json`."] ]},
+    {t:"stacks configuration", noIndex:true, r:[
+      ["configuration list", "List the configurations of a stack. Target: `-stack-id` or the three name flags. Option: `-json`."],
+      ["configuration upload", "Upload the configuration in the current directory. Target as above. Options: `-speculative` (don't trigger deployments), `-json`."],
+      ["configuration fetch", "Fetch the latest configuration from the VCS source. Target as above. Option: `-json`."],
+      ["configuration watch", "Follow the progress of a configuration and its deployment groups. Target: `-configuration-id`, or the three name flags for the latest configuration."],
+      ["configuration show", "Show the details of a configuration. Target as for watch. Option: `-json`."] ]},
+    {t:"stacks deployment-group", noIndex:true, r:[
+      ["deployment-group list", "List the deployment groups of a configuration. Target: `-configuration-id`, or the three name flags. Option: `-json`."],
+      ["deployment-group show", "Show one deployment group and its runs. Target: `-deployment-group-id`, or `-deployment-group-name` with the three name flags. Option: `-json`."],
+      ["deployment-group watch", "Follow the progress of a deployment group. Same target flags as show."],
+      ["deployment-group approve-all-plans", "Approve every pending plan in a deployment group. Same target flags as show."],
+      ["deployment-group rerun", "Rerun deployments in a group. Same target flags as show, plus the required `-deployment-names` (comma-separated)."] ]},
+    {t:"stacks deployment-run and deployment-step", noIndex:true, r:[
+      ["deployment-run list", "List the runs of a deployment group, with IDs and timestamps. Target: `-deployment-group-id`, or `-deployment-group-name` with the three name flags. Option: `-json`."],
+      ["deployment-run show", "Show one run and its steps. Required: `-deployment-run-id`. Option: `-json`."],
+      ["deployment-run watch", "Follow a run in real time. Required: `-deployment-run-id`."],
+      ["deployment-run approve-all-plans", "Approve all plans of a run. Required: `-deployment-run-id`."],
+      ["deployment-run cancel", "Cancel a run in progress. Required: `-deployment-run-id`."],
+      ["deployment-step show", "Show one deployment step. Required: `-deployment-step-id`. Option: `-json`."],
+      ["deployment-step artifacts", "Print the raw artifact of a step. Required: `-deployment-step-id` and `-artifact-name`, one of `plan-description`, `apply-description`, `plan-debug-log`, `apply-debug-log`."] ]}
+  ],
+  ex:`terraform stacks init
+terraform stacks providers-lock
+terraform stacks validate
+terraform stacks create -organization-name=acme -project-name=platform -stack-name=network
+terraform stacks configuration upload -organization-name=acme -project-name=platform -stack-name=network
+terraform stacks deployment-group list -organization-name=acme -project-name=platform -stack-name=network
+terraform stacks deployment-run watch -deployment-run-id=sdr-EXAMPLE
+terraform stacks create -usage                           # help for one stacks command`,
+  see:["login", "init"] }
+];
+
+/* ───────── Reference tables ───────── */
+const refGlobal = [
+  {t:"Global options", r:[
+    ["-chdir=DIR", "Switch to DIR before running the subcommand: `terraform -chdir=environments/prod plan`. Other relative paths on the command line, such as `-var-file` and `-out`, are then resolved from DIR. `path.cwd` still reports the directory you started in."],
+    ["-help", "Show help. `terraform -help` lists the commands and `terraform plan -help` shows one command's options. Works on every subcommand."],
+    ["-version", "Alias for the `version` subcommand."],
+    ["-install-autocomplete · -uninstall-autocomplete", "Add or remove tab completion for bash and zsh in your shell profile. Restart the shell afterwards."] ]},
+  {t:"Option families you meet on many commands", r:[
+    ["Variables", "`-var 'NAME=VALUE'` and `-var-file=FILE` set root-module input variables. Both are repeatable and have the highest precedence."],
+    ["Locking", "`-lock=false` skips the state lock and `-lock-timeout=DURATION` waits for a lock held by someone else. Prefer the timeout."],
+    ["Automation", "`-input=false` stops prompts, `-no-color` cleans up logs, `-json` gives machine-readable output, `-auto-approve` skips confirmation, `-detailed-exitcode` reports whether a plan has changes."],
+    ["Scope", "`-target=ADDRESS` narrows a run to part of the configuration and `-replace=ADDRESS` forces one instance to be recreated. Both take resource addresses."],
+    ["Speed", "`-parallelism=N` changes how many resources are handled at once (default 10). `-refresh=false` skips the remote check before planning."],
+    ["Legacy local backend", "`-state`, `-state-out` and `-backup` choose state file paths. They work only with the local backend; with any other backend, configure the backend instead."] ]}
+];
+
+const refAddressRows = [
+  {t:"Address forms", r:[
+    ["aws_instance.web", "A resource. If it uses `count` or `for_each`, this means all of its instances."],
+    ["aws_instance.web[0]", "One instance of a resource that uses `count`."],
+    ["aws_instance.web[\"api\"]", "One instance of a resource that uses `for_each`."],
+    ["module.vpc", "Everything inside a module, including its child modules."],
+    ["module.vpc.aws_subnet.private[2]", "A resource instance inside a module."],
+    ["module.app[\"eu\"].module.db.aws_db_instance.main", "A resource in a nested module, where the outer module uses `for_each`."],
+    ["data.aws_ami.ubuntu", "A data source, as it appears in `state list` and `state show`."] ]}
+];
+const refQuoting = String.raw`# bash, zsh, Git Bash: single quotes
+terraform state show 'aws_instance.web["api"]'
+# PowerShell 7.3 and later: single quotes
+terraform state show 'aws_instance.web["api"]'
+# Windows PowerShell 5.1: single quotes, with the inner double quotes backslash-escaped
+terraform state show 'aws_instance.web[\"api\"]'
+# cmd.exe: backslash-escape the double quotes, no outer quotes
+terraform state show aws_instance.web[\"api\"]`;
+
+const refVariables = [
+  {t:"Lowest to highest precedence", r:[
+    ["1 · default", "The `default` argument in the `variable` block."],
+    ["2 · TF_VAR_name", "Environment variables named `TF_VAR_` plus the variable name."],
+    ["3 · terraform.tfvars", "Loaded automatically if the file exists."],
+    ["4 · terraform.tfvars.json", "Loaded automatically if the file exists."],
+    ["5 · *.auto.tfvars", "Every `*.auto.tfvars` and `*.auto.tfvars.json` file, in lexical order of file name."],
+    ["6 · -var and -var-file", "In the order they appear on the command line. The last one wins."] ]}
+];
+
+const refEnv = [
+  {t:"Logging and debugging", r:[
+    ["TF_LOG", "Turn on detailed logs on stderr. Levels from most to least verbose: `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`. `JSON` gives TRACE-level logs in JSON format. Unset it, or use `off`, to disable."],
+    ["TF_LOG_CORE · TF_LOG_PROVIDER", "The same levels, set separately for Terraform itself and for provider plugins."],
+    ["TF_LOG_PATH", "Append the log to this file instead of the terminal. Needs one of the `TF_LOG` variables to be set."],
+    ["TF_IGNORE", "Set to `trace` to log which files `.terraformignore` excludes from uploads."] ]},
+  {t:"Input and arguments", r:[
+    ["TF_VAR_name", "Value for the input variable `name`. `TF_VAR_region=eu-west-1` sets `var.region`."],
+    ["TF_INPUT", "`false` or `0` behaves like `-input=false` on every command."],
+    ["TF_CLI_ARGS", "Extra arguments inserted after the subcommand for every command, for example `-no-color`."],
+    ["TF_CLI_ARGS_name", "Extra arguments for one subcommand only. `TF_CLI_ARGS_plan=\"-refresh=false\"` affects only `plan`."],
+    ["TF_IN_AUTOMATION", "Any non-empty value trims hints about which command to run next. Meant for CI wrappers."] ]},
+  {t:"Paths, workspaces and registries", r:[
+    ["TF_WORKSPACE", "Select the workspace, instead of `workspace select`. Takes precedence over the saved selection."],
+    ["TF_DATA_DIR", "Store per-directory working data here instead of `.terraform`."],
+    ["TF_CLI_CONFIG_FILE", "Path to the CLI configuration file, instead of `terraform.rc` or `~/.terraformrc`."],
+    ["TF_PLUGIN_CACHE_DIR", "Directory used as a shared provider cache across working directories. It must exist."],
+    ["TF_REGISTRY_DISCOVERY_RETRY", "Maximum number of retries for registry requests."],
+    ["TF_REGISTRY_CLIENT_TIMEOUT", "Timeout for registry requests, in seconds. Default `10`."],
+    ["TF_STATE_PERSIST_INTERVAL", "Seconds between state snapshots written to a remote backend during a long apply. Default and minimum `20`."],
+    ["CHECKPOINT_DISABLE", "Any non-empty value stops Terraform from checking for a newer release."] ]},
+  {t:"HCP Terraform", r:[
+    ["TF_TOKEN_hostname", "API token for a host, with dots written as underscores: `TF_TOKEN_app_terraform_io`."],
+    ["TF_CLOUD_ORGANIZATION", "Default `organization` for the `cloud` block."],
+    ["TF_CLOUD_HOSTNAME", "Default `hostname` for the `cloud` block."],
+    ["TF_CLOUD_PROJECT", "Default project for workspaces the `cloud` block creates."],
+    ["TF_STACKS_ORGANIZATION_NAME · TF_STACKS_PROJECT_NAME · TF_STACKS_STACK_NAME", "Defaults for the target flags of the `stacks` subcommands."] ]}
+];
+const refEnvShells = `# bash, zsh, Git Bash
+export TF_LOG=DEBUG
+# PowerShell
+$env:TF_LOG = 'DEBUG'
+# cmd.exe
+set TF_LOG=DEBUG`;
+
+const refOutput = [
+  {t:"Symbols in plan output", r:[
+    ["+", "Create."],
+    ["-", "Destroy."],
+    ["~", "Update in place."],
+    ["-/+", "Replace: destroy, then create."],
+    ["+/-", "Replace: create, then destroy (`create_before_destroy`)."],
+    ["<=", "Read a data source during apply."],
+    ["# forces replacement", "The attribute on this line is why the resource must be replaced."],
+    ["(known after apply)", "The value is not known until the resource exists."],
+    ["(sensitive value)", "The value is hidden because it is marked sensitive."] ]},
+  {t:"Exit codes", r:[
+    ["any command", "`0` success, `1` error."],
+    ["plan -detailed-exitcode", "`0` no changes, `1` error, `2` changes present."],
+    ["fmt -check", "`0` formatted, `3` files need formatting, `2` parse error (observed on v1.17.3)."],
+    ["validate", "`0` valid, `1` invalid."],
+    ["test", "`0` all tests passed, `1` a failure or an error."],
+    ["taint -allow-missing", "`0` even when the resource is not in state. Same for `untaint`."] ]}
+];
+
+const refFiles = [
+  {t:"Commit these", r:[
+    ["*.tf · *.tf.json", "Configuration. Terraform loads every file in the directory together."],
+    [".terraform.lock.hcl", "Selected provider versions and their checksums. Written by `init` and `providers lock`."],
+    ["*_override.tf · override.tf", "Override files, merged on top of the other configuration last."],
+    ["*.tftest.hcl", "Tests for `terraform test`, in the module root or the `tests/` directory."],
+    ["*.tfquery.hcl", "Queries for `terraform query`."],
+    [".terraformignore", "Paths to leave out of uploads to HCP Terraform."] ]},
+  {t:"Keep these out of version control", r:[
+    [".terraform/", "Downloaded providers and modules, backend settings and the selected workspace. Recreated by `init`."],
+    ["terraform.tfstate · terraform.tfstate.backup", "Local state and the previous version of it. Contains secrets."],
+    ["terraform.tfstate.d/", "Local state of every non-default workspace."],
+    [".terraform.tfstate.lock.info", "Marker that a local state file is locked."],
+    ["terraform.tfvars · *.auto.tfvars", "Variable values loaded automatically. Commit them only when they hold no secrets."],
+    ["tfplan (any -out file)", "Saved plans. Binary, and they contain secrets in clear text."],
+    ["crash.log", "Written when Terraform itself crashes."] ]},
+  {t:"Per-user files", r:[
+    ["terraform.rc · ~/.terraformrc", "CLI configuration: plugin cache, provider installation and mirrors, credentials helpers. `%APPDATA%\\terraform.rc` on Windows."],
+    ["credentials.tfrc.json", "Tokens saved by `terraform login`, in `%APPDATA%\\terraform.d\\` or `~/.terraform.d/`."] ]}
+];
+
+const refReplacements = [
+  {t:"Older command → current approach", r:[
+    ["terraform taint ADDRESS", "`terraform apply -replace=ADDRESS` (v0.15.2 and later)."],
+    ["terraform refresh", "`terraform apply -refresh-only` (v0.15.4 and later)."],
+    ["terraform state mv", "A `moved` block in configuration (v1.1 and later)."],
+    ["terraform import", "An `import` block, optionally with `plan -generate-config-out` (v1.5 and later)."],
+    ["terraform state rm", "A `removed` block with `lifecycle { destroy = false }` (v1.7 and later)."],
+    ["terraform env", "`terraform workspace`."] ]}
+];
+
+const recipes = [
+  {t:"Daily loop", d:"Format, check, save a plan, then apply exactly that plan.", ex:`terraform fmt -recursive
+terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan`},
+  {t:"CI pipeline", d:"No prompts, no colour, and the lock file must already be correct.", ex:`terraform init -input=false -lockfile=readonly
+terraform fmt -check -recursive
+terraform validate -no-color
+terraform plan -input=false -no-color -out=tfplan
+# JSON copy of the plan for policy and cost checks
+terraform show -json tfplan > plan.json
+terraform apply -input=false -no-color tfplan`},
+  {t:"Detect and accept drift", d:"Find changes made outside Terraform, then decide what to do with them.", ex:`# exit code 2 means drift was found
+terraform plan -refresh-only -detailed-exitcode
+# either accept reality into state
+terraform apply -refresh-only
+# or see what a normal apply would revert
+terraform plan`},
+  {t:"Move state to a new backend", d:"Edit the backend block first, then let init copy the state.", ex:`terraform state pull > backup.tfstate
+terraform init -migrate-state
+# confirm everything arrived
+terraform state list`},
+  {t:"Adopt an existing resource", d:"The import block is previewed by plan; the command form is quicker for a single object.", ex:`# 1. add an import block with "to" and "id" to the configuration
+terraform plan -generate-config-out=generated.tf
+terraform apply
+# or the one-off command, with the resource block already written
+terraform import aws_s3_bucket.logs my-logs-bucket
+# adjust the resource block until this shows no changes
+terraform plan`},
+  {t:"Recreate one resource", d:"Replace a broken instance without touching the rest.", ex:`terraform plan -replace='aws_instance.web[0]'
+terraform apply -replace='aws_instance.web[0]'`},
+  {t:"Rename without recreating", d:"Back up, dry-run, move, then prove nothing changes.", ex:`terraform state pull > backup.tfstate
+terraform state mv -dry-run aws_instance.old aws_instance.new
+terraform state mv aws_instance.old aws_instance.new
+# expect: no changes
+terraform plan`},
+  {t:"Stuck state lock", d:"Wait for a lock that is in use; unlock only one that is truly abandoned.", ex:`# wait up to five minutes for a lock that is in use
+terraform plan -lock-timeout=5m
+# abandoned lock: the ID is in the lock error message
+terraform force-unlock LOCK_ID`},
+  {t:"Upgrade providers and modules", d:"Upgrade, re-lock for every platform your team and CI use, review the plan.", ex:`terraform init -upgrade
+terraform providers lock -platform=windows_amd64 -platform=linux_amd64 -platform=darwin_arm64
+terraform plan
+git add .terraform.lock.hcl`},
+  {t:"Debug a failing run", d:"Write detailed logs to a file, then switch them off again.", ex:`# bash
+TF_LOG=DEBUG TF_LOG_PATH=tf.log terraform plan
+# PowerShell
+$env:TF_LOG = 'DEBUG'; $env:TF_LOG_PATH = 'tf.log'; terraform plan
+Remove-Item Env:TF_LOG, Env:TF_LOG_PATH`},
+  {t:"Use outputs in scripts", d:"Raw for one value, JSON for everything else.", ex:`terraform output -raw alb_dns_name
+aws s3 ls "s3://$(terraform output -raw bucket_name)"
+terraform output -json | jq -r '.subnet_ids.value[]'`},
+  {t:"Work in another environment", d:"Separate directories, or workspaces on one configuration.", ex:`terraform -chdir=environments/prod plan
+terraform workspace select -or-create staging
+terraform workspace show
+terraform apply -var-file=staging.tfvars`}
+];
+</script>
+
+<script>
+/* ───────── Rendering ───────── */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const slug = n => 'cmd-' + n.replace(/[^a-z0-9]+/g, '-');
+const byName = new Map(commands.map(c => [c.n, c]));
+const chip = n => `<a class="chip" href="#${slug(n)}">${esc(n)}</a>`;
+
+const TAG = {
+  legacy: ['legacy · local backend', 'border-line text-faint'],
+  exp:    ['experimental', 'border-warn/30 bg-warn-soft text-warn'],
+  dep:    ['deprecated', 'border-warn/30 bg-warn-soft text-warn'],
+  care:   ['use with care', 'border-danger/30 bg-danger-soft text-danger'],
+  nohelp: ['not in -help', 'border-info/30 bg-info-soft text-info'],
+  req:    ['required', 'border-info/30 bg-info-soft text-info']
+};
+const IMPACT = {
+  ro:    ['Read-only', 'bg-ok-soft text-ok'],
+  local: ['Writes local files', 'bg-info-soft text-info'],
+  state: ['Changes state', 'bg-warn-soft text-warn'],
+  infra: ['Changes infrastructure', 'bg-danger-soft text-danger']
+};
+
+// "-flag=VALUE" → flag name in ink, value part dimmed. Several flags in one cell are separated by " · ".
+const fmtFlag = f => f.split(' · ').map(p => { const m = p.match(/^(-[\w-]+)(.*)$/); return m ? `${esc(m[1])}<span class="font-normal text-faint">${esc(m[2])}</span>` : esc(p); }).join('<span class="font-normal text-faint"> · </span>');
+const rowsHTML = rows => rows.map(([f, d, t]) => `<div class="opt grid gap-x-5 gap-y-1 border-t border-line px-4 py-2.5 first:border-t-0 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]"><div class="flag font-mono text-[13px] leading-6 font-medium text-ink [overflow-wrap:anywhere]">${fmtFlag(f)}${t ? ` <span class="tag ${TAG[t][1]}">${TAG[t][0]}</span>` : ''}</div><div class="text-[13.5px] leading-6 text-muted">${md(d)}</div></div>`).join('');
+const groupHTML = g => `<div class="overflow-hidden rounded-xl border border-line">${g.t ? `<div class="bg-sunk px-4 py-2 text-[11px] font-bold tracking-wider text-faint uppercase">${esc(g.t)}</div>` : ''}${rowsHTML(g.r)}</div>`;
+
+// Examples: each command line is a button that copies itself (minus a trailing "# comment" and a console "> " prompt).
+const exHTML = ex => `<div class="overflow-x-auto rounded-xl bg-code py-2"><div class="min-w-max">${ex.trim().split('\n').map(line => {
+  if (!line.trim()) return '<div class="h-2"></div>';
+  if (/^\s*#/.test(line)) return `<div class="px-4 py-0.5 font-mono text-[12.5px] leading-6 whitespace-pre text-code-dim">${esc(line)}</div>`;
+  const m = line.match(/^(.*?)(\s+#\s.*)?$/);
+  return `<button type="button" class="ex" data-copy="${esc(m[1].replace(/^>\s/, ''))}" title="Click to copy"><span class="whitespace-pre">${esc(m[1])}</span>${m[2] ? `<span class="whitespace-pre text-code-dim">${esc(m[2])}</span>` : ''}<span class="cp">copy</span></button>`;
+}).join('')}</div></div>`;
+
+const docURL = c => 'https://developer.hashicorp.com/terraform/cli/commands' + (c.doc ? '/' + c.doc : '');
+const cardHTML = c => `<details id="${slug(c.n)}" data-s data-nav class="cmd card scroll-mt-32 lg:scroll-mt-20" open>
+  <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-5 py-4">
+    <span class="font-mono text-[17px] font-semibold text-ink"><span class="font-normal text-faint">terraform </span>${esc(c.n)}</span>
+    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold ${IMPACT[c.i][1]}">${IMPACT[c.i][0]}</span>
+    <span class="chev mr-1 ml-auto size-2.5 rotate-45 border-r-2 border-b-2 border-faint transition-transform" aria-hidden="true"></span>
+    <span class="basis-full text-sm leading-relaxed text-muted">${md(c.sum)}</span>
+  </summary>
+  <div class="space-y-4 border-t border-line px-5 pt-4 pb-5">
+    <div><div class="mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase">Usage</div><div class="overflow-x-auto rounded-lg bg-code px-4 py-2.5 font-mono text-[13px] whitespace-nowrap text-code-ink">${esc(c.use)}</div></div>
+    <div class="max-w-3xl space-y-2 text-sm leading-relaxed text-muted">${c.desc.map(p => `<p>${md(p)}</p>`).join('')}</div>
+    ${c.opts ? `<div class="space-y-3"><div class="text-[11px] font-bold tracking-wider text-faint uppercase">Options</div>${c.opts.map(groupHTML).join('')}</div>` : ''}
+    <div><div class="mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase">Examples</div>${exHTML(c.ex)}</div>
+    ${c.notes ? `<ul class="space-y-1.5">${c.notes.map(([k, t]) => `<li class="flex gap-2.5 rounded-lg px-3 py-2 text-[13.5px] leading-relaxed ${k === 'warn' ? 'bg-warn-soft text-warn' : 'bg-sunk text-muted'}"><span class="shrink-0 font-bold">${k === 'warn' ? 'Careful' : 'Note'}</span><span>${md(t)}</span></li>`).join('')}</ul>` : ''}
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1 text-xs text-faint">${c.see ? `<span>See also</span>${c.see.map(chip).join('')}` : ''}<a class="ml-auto font-semibold text-accent" href="${docURL(c)}" target="_blank" rel="noopener noreferrer">Official docs ↗</a></div>
+  </div>
+</details>`;
+
+// Commands, grouped.
+$('#commands').innerHTML = groups.map(([id, title, blurb]) => `<section class="cmd-group space-y-4"><div><div class="eyebrow">${esc(blurb)}</div><h2 class="mt-1 text-2xl font-extrabold">${esc(title)}</h2></div>${commands.filter(c => c.g === id).map(cardHTML).join('')}</section>`).join('');
+
+// Sidebar and mobile jump menu.
+$('#cmd-nav').innerHTML = groups.map(([id, title]) => `<div class="nav-g"><p class="nav-h">${esc(title)}</p>` + commands.filter(c => c.g === id).map(c => `<a class="nav-a font-mono" href="#${slug(c.n)}">${esc(c.n)}</a>`).join('') + '</div>').join('');
+$('#jump').innerHTML = '<option value="">Jump to…</option><optgroup label="On this page">' + $$('#sidebar > a.nav-a').map(a => `<option value="${a.getAttribute('href')}">${esc(a.textContent)}</option>`).join('') + '</optgroup>' + groups.map(([id, title]) => `<optgroup label="${esc(title)}">` + commands.filter(c => c.g === id).map(c => `<option value="#${slug(c.n)}">terraform ${esc(c.n)}</option>`).join('') + '</optgroup>').join('');
+
+// Chips in the workflow diagram, reference tables, recipes.
+$$('[data-chips]').forEach(el => { el.innerHTML = el.dataset.chips.split(',').map(chip).join(''); });
+$('#ref-global').innerHTML = refGlobal.map(groupHTML).join('');
+$('#ref-addresses').innerHTML = refAddressRows.map(groupHTML).join('') + `<div><div class="mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase">Quoting an address with a string key</div>${exHTML(refQuoting)}</div>`;
+$('#ref-variables').innerHTML = refVariables.map(groupHTML).join('');
+$('#ref-env').innerHTML = refEnv.map(groupHTML).join('') + `<div><div class="mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase">Setting one for the current shell</div>${exHTML(refEnvShells)}</div>`;
+$('#ref-output').innerHTML = refOutput.map(groupHTML).join('');
+$('#ref-files').innerHTML = refFiles.map(groupHTML).join('');
+$('#ref-replacements').innerHTML = refReplacements.map(groupHTML).join('');
+$('#recipe-grid').innerHTML = recipes.map(r => `<article class="card flex flex-col gap-3 p-5"><div><h3 class="text-base font-bold">${esc(r.t)}</h3><p class="mt-1 text-[13.5px] leading-relaxed text-muted">${md(r.d)}</p></div>${exHTML(r.ex)}</article>`).join('');
+
+// Flag index: flag → the commands that accept it, derived from the option rows.
+const flagIndex = new Map();
+commands.forEach(c => (c.opts || []).forEach(g => { if (g.noIndex) return; g.r.forEach(([f]) => f.split(' · ').forEach(p => { const m = p.match(/^-[\w-]+/); if (!m) return; if (!flagIndex.has(m[0])) flagIndex.set(m[0], []); if (!flagIndex.get(m[0]).includes(c.n)) flagIndex.get(m[0]).push(c.n); })); }));
+$('#flag-index').innerHTML = [...flagIndex.keys()].sort().map(f => `<div class="fi grid gap-x-5 gap-y-1.5 border-t border-line px-4 py-2 first:border-t-0 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]"><div class="font-mono text-[13px] leading-6 font-medium text-ink [overflow-wrap:anywhere]">${esc(f)}</div><div class="flex flex-wrap gap-1">${flagIndex.get(f).map(chip).join('')}</div></div>`).join('');
+$('#stat-cmds').textContent = commands.length; $('#stat-flags').textContent = flagIndex.size; $('#stat-recipes').textContent = recipes.length;
+
+/* ───────── Behaviour ───────── */
+// Copy on click.
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.ex'); if (!b) return;
+  const text = b.dataset.copy;
+  try { await navigator.clipboard.writeText(text); }
+  catch (err) { const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); }
+  const cp = $('.cp', b); b.classList.add('done'); cp.textContent = 'copied ✓';
+  setTimeout(() => { b.classList.remove('done'); cp.textContent = 'copy'; }, 1300);
+});
+
+// Search: every [data-s] block is matched on its full text; all terms must be present.
+const searchables = $$('[data-s]').map(el => ({ el, text: el.textContent.toLowerCase() }));
+const optRows = $$('.opt').map(el => ({ el, text: $('.flag', el).textContent.toLowerCase() }));
+const fiRows = $$('.fi').map(el => ({ el, text: el.textContent.toLowerCase() }));
+const input = $('#search'), countEl = $('#count');
+function applySearch() {
+  const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = t => terms.every(x => t.includes(x));
+  let cmds = 0, any = 0;
+  searchables.forEach(({ el, text }) => {
+    const ok = !terms.length || hit(text);
+    el.hidden = !ok; if (!ok) return; any++;
+    if (el.classList.contains('cmd')) { cmds++; if (terms.length) el.open = true; }
+  });
+  $$('.cmd-group').forEach(g => { g.hidden = !$$('.cmd', g).some(c => !c.hidden); });
+  $('#commands').hidden = cmds === 0;
+  // Highlight the option rows whose flag matches a term, so the reason for a match is visible.
+  optRows.forEach(({ el, text }) => el.classList.toggle('hit', terms.some(x => x.length > 1 && text.includes(x))));
+  const fiHits = fiRows.filter(r => terms.length && hit(r.text));
+  fiRows.forEach(r => { r.el.hidden = fiHits.length > 0 && !fiHits.includes(r); });
+  $$('#sidebar a.nav-a').forEach(a => { const t = document.getElementById(a.getAttribute('href').slice(1)); a.hidden = !!t && t.hidden; });
+  $$('#cmd-nav .nav-g').forEach(g => { g.hidden = !$$('a.nav-a', g).some(a => !a.hidden); });
+  $('#hero').hidden = terms.length > 0;
+  $('#empty').hidden = any > 0;
+  countEl.textContent = terms.length ? `${cmds} of ${commands.length} commands` : `${commands.length} commands · ${flagIndex.size} flags`;
+}
+input.addEventListener('input', () => { applySearch(); if (input.value.trim()) $('#results-top').scrollIntoView({ block: 'start' }); });
+
+// Collapse / expand every command.
+const toggleAll = $('#toggle-all');
+toggleAll.addEventListener('click', () => { const open = toggleAll.textContent.startsWith('Expand'); $$('details.cmd').forEach(d => { d.open = open; }); toggleAll.textContent = open ? 'Collapse all' : 'Expand all'; });
+
+// Deep links open their card. Links to a command hidden by the search clear the search first.
+function openTarget() {
+  const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (!el) return;
+  if (el.hidden) { input.value = ''; applySearch(); }
+  if (el.tagName === 'DETAILS') el.open = true;
+  el.scrollIntoView({ block: 'start' });
+}
+addEventListener('hashchange', openTarget);
+$('#jump').addEventListener('change', e => { if (e.target.value) { location.hash = e.target.value; e.target.value = ''; } });
+
+// Highlight the section in view in the sidebar.
+const navLinks = new Map($$('#sidebar a.nav-a').map(a => [a.getAttribute('href').slice(1), a]));
+// Everything currently inside the band is tracked, so a layout shift after load can't leave a stale highlight.
+const navTargets = $$('[data-nav]'), inBand = new Set();
+const spy = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) inBand.add(e.target); else inBand.delete(e.target); });
+  const cur = navTargets.filter(el => inBand.has(el)).pop(); if (!cur) return;
+  navLinks.forEach((a, id) => a.classList.toggle('active', id === cur.id));
+  const link = navLinks.get(cur.id); if (link && matchMedia('(min-width: 1024px)').matches) link.scrollIntoView({ block: 'nearest' });
+}, { rootMargin: '-12% 0px -78% 0px' });
+navTargets.forEach(el => spy.observe(el));
+
+// Theme toggle, sharing its localStorage key with the other course pages.
+const themeBtn = $('#theme');
+const paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = d ? '☀ Light' : '☾ Dark'; themeBtn.setAttribute('aria-pressed', String(d)); };
+themeBtn.addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} paintTheme(); });
+
+// Keys: "/" focuses the search, Esc clears it, "t" toggles the theme.
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.activeElement === input) { input.value = ''; applySearch(); input.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,button,a,summary')) return;
+  if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
+  if (e.key === 't' || e.key === 'T') themeBtn.click();
+});
+
+// A search can be linked: terraform-commands.html?q=-lock-timeout
+try { const q = new URLSearchParams(location.search).get('q'); if (q) input.value = q; } catch (e) {}
+paintTheme(); applySearch(); openTarget();
+// Tailwind styles the generated markup a moment after it is inserted, so settle the deep-link position once layout is final.
+addEventListener('load', () => requestAnimationFrame(openTarget));
+</script>
+</body>
+</html>
