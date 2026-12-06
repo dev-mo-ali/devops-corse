@@ -32,7 +32,7 @@
   <header>
     <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span><div>COURSE LIBRARY<small>Cloud & development</small></div></div>
     <div class="header-right">
-      <span class="tag">7 learning paths</span>
+      <span class="tag">9 learning paths</span>
       <button id="theme-toggle" type="button" class="theme-btn" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
     </div>
   </header>
@@ -44,7 +44,7 @@
       <a class="course linux-devops" href="linux/linux.html" style="--accent:#b7791f;--tint:#fdf6e3">
         <div class="course-top"><span class="icon" aria-hidden="true">&gt;_</span><span class="course-number">00 · START HERE · LINUX</span></div>
         <h2>Linux for DevOps</h2>
-        <p class="description">A 30-slide course on Ubuntu Server: the shell, files, users and permissions, packages, systemd, storage, networking, SSH, Bash scripting and security, with hands-on labs.</p>
+        <p class="description">A 32-slide course on Ubuntu Server: the shell, files, users and permissions, packages, systemd, storage, networking, SSH, Bash scripting and security, with hands-on labs.</p>
         <div class="topics"><span>Shell &amp; files</span><span>Permissions</span><span>systemd</span><span>SSH &amp; networking</span><span>Bash scripting</span></div>
         <div class="open"><span>Open Linux slides</span><span aria-hidden="true">→</span></div>
       </a>
@@ -68,6 +68,20 @@
         <p class="description">Learn why containers help, how Linux isolates them, and when to use a container or a virtual machine.</p>
         <div class="topics"><span>Why containers?</span><span>Images</span><span>Linux foundations</span><span>VM vs container</span><span>Commands cheat sheet</span></div>
         <div class="open"><span>Open Docker course</span><span aria-hidden="true">→</span></div>
+      </a>
+      <a class="course kubernetes" href="k8s.html" style="--accent:#2563eb;--tint:#eff6ff">
+        <div class="course-top"><span class="icon" aria-hidden="true">K8s</span><span class="course-number">04 · ORCHESTRATION</span></div>
+        <h2>Kubernetes (K8s)</h2>
+        <p class="description">Explore Kubernetes setup options for local learning, self-managed clusters, edge deployments, and managed cloud services.</p>
+        <div class="topics"><span>Local clusters</span><span>Self-managed</span><span>Edge</span><span>Managed cloud</span></div>
+        <div class="open"><span>Open Kubernetes page</span><span aria-hidden="true">→</span></div>
+      </a>
+      <a class="course yaml" href="yaml/yaml.html" style="--accent:#a21caf;--tint:#fbeafd">
+        <div class="course-top"><span class="icon" aria-hidden="true">YML</span><span class="course-number">05 · CONFIGURATION FILES</span></div>
+        <h2>YAML for DevOps</h2>
+        <p class="description">A 29-slide course on the language behind Compose, Kubernetes and CI pipelines: indentation, types, quoting, multi-line strings and anchors, with a live playground and hands-on labs.</p>
+        <div class="topics"><span>Indentation</span><span>Types &amp; quoting</span><span>Compose &amp; Kubernetes</span><span>Linting &amp; yq</span><span>Live playground</span></div>
+        <div class="open"><span>Open YAML slides</span><span aria-hidden="true">→</span></div>
       </a>
       <a class="course runtime" href="runtime.html" style="--accent:#087c80;--tint:#e5f6f3">
         <div class="course-top"><span class="icon" aria-hidden="true">RT</span><span class="course-number">10 · DEVELOPER FOUNDATIONS</span></div>
@@ -93,7 +107,7 @@
     </nav>
     <p class="hint">Choose any course to start. Git &amp; GitHub provides a useful foundation for keeping track of your work in the AWS and Terraform courses.</p>
   </main>
-  <footer><span>Cloud & Development · Learning collection</span><span>Linux · AWS · Terraform · Docker · Git · GitHub · Environment variables</span></footer>
+  <footer><span>Cloud & Development · Learning collection</span><span>Linux · AWS · Terraform · Docker · Kubernetes · YAML · Git · GitHub · Environment variables</span></footer>
 <script>
 (() => {
   // Light / dark theme: persisted choice (shared with the course pages), otherwise follows the system setting

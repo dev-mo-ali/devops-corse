@@ -1,0 +1,2209 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="YAML for DevOps: an educational slide deck covering indentation, scalars and types, quoting, multi-line strings, mappings, sequences, anchors, common gotchas, and how Docker Compose, Kubernetes, GitHub Actions, CloudFormation and Ansible use YAML, with a live playground and hands-on labs.">
+  <title>YAML for DevOps — Slides</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      /* Dark theme (default). Every colour on the page is one of these tokens. */
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-brand: #e879f9;   /* YAML accent: indicators such as - | > --- */
+      --color-sky: #60a5fa;     /* keys, mappings */
+      --color-mint: #34d399;    /* strings, tips */
+      --color-gold: #f8c035;    /* numbers, booleans, null */
+      --color-violet: #a78bfa;  /* anchors, aliases, tags */
+      --color-rose: #fb7185;    /* errors, warnings */
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+    }
+    :root { color-scheme: dark; }
+    /* Light theme: same tokens, new values. Selected by data-theme on <html>. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb;
+      --color-panel: #ffffff;
+      --color-panel-2: #e9edf6;
+      --color-line: #d3dae8;
+      --color-brand: #a21caf;
+      --color-sky: #1d4ed8;
+      --color-mint: #047857;
+      --color-gold: #a16207;
+      --color-violet: #6d28d9;
+      --color-rose: #be123c;
+      --color-muted: #5b6886;
+      --color-fg: #0f172a;
+      --color-fg-2: #1e293b;
+      --color-fg-3: #334155;
+      --color-heading: #0b1020;
+      --color-code-bg: #111833;
+      --color-code-inline: #f8e8fb;
+    }
+
+    @layer base {
+      body { @apply bg-ink text-fg font-sans antialiased; transition: background-color .2s, color .2s; }
+      /* Code blocks stay dark in both themes, so they keep the vivid accents. */
+      pre, .codebox, #pg-input {
+        --color-brand: #e879f9; --color-sky: #60a5fa; --color-mint: #34d399; --color-gold: #f8c035;
+        --color-violet: #a78bfa; --color-rose: #fb7185; --color-line: #27315c; --color-muted: #9aa5c7;
+      }
+      pre { @apply rounded-xl bg-code-bg border border-line p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+      code { @apply font-mono; }
+      /* No coding ligatures: learners must see |- , >- and <<: exactly as they are typed. */
+      pre, code, kbd, textarea, .codebox, .font-mono, .dk, .ds, .dn { font-variant-ligatures: none; }
+      table { @apply w-full text-sm border-collapse; }
+      th { @apply text-left font-semibold text-brand border-b border-line pb-2 pr-3; }
+      td { @apply border-b border-line/60 py-2 pr-3 align-top text-fg-2; }
+      :where(td, th, li, p, dd, .tip, .warn, .lab) code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-brand; }
+      kbd { @apply rounded border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs; }
+    }
+
+    @layer components {
+      /* Deck shell */
+      .slide { @apply hidden min-h-dvh flex-col px-6 pt-10 pb-28 sm:px-12 md:px-16 2xl:px-24 max-w-7xl mx-auto w-full; overflow-x: clip; }
+      .slide.active { @apply flex; }
+      #deck { @apply transition-[margin] duration-300 lg:ml-72; }
+      #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+      #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+      body.sidebar-collapsed #sidebar { @apply lg:-translate-x-full; }
+      body.sidebar-collapsed #deck { @apply lg:ml-0; }
+      .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+      .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+      .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+      .toc-link.active { @apply bg-brand/15 text-heading font-semibold; }
+      .toc-link.active .n { @apply text-brand; }
+      .toc-link.done .n { @apply text-mint; }
+
+      /* Slide typography and blocks */
+      .slide > header { @apply mb-8; }
+      .kicker { @apply text-brand font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+      .slide h2 { @apply mt-2 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-heading; }
+      .lead { @apply mt-3 text-muted text-base sm:text-lg max-w-3xl; }
+      .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+      .card h3 { @apply text-lg font-bold mb-2 text-heading; }
+      .card :where(p, li) { @apply text-sm sm:text-[15px] leading-relaxed text-fg-2; }
+      .card ul { @apply list-disc pl-5 space-y-1.5; }
+      .tag { @apply inline-flex items-center rounded-full border border-line bg-panel-2 px-3 py-1 text-xs font-semibold text-fg-2; }
+      .tip { @apply rounded-xl border-l-4 border-mint bg-mint/10 px-4 py-3 text-sm leading-relaxed text-fg; }
+      .warn { @apply rounded-xl border-l-4 border-rose bg-rose/10 px-4 py-3 text-sm leading-relaxed text-fg; }
+      .lab { @apply rounded-xl border-l-4 border-sky bg-sky/10 px-4 py-3 text-sm leading-relaxed text-fg; }
+      .link { @apply font-semibold text-brand underline underline-offset-2 hover:text-heading; }
+
+      /* Code: colours carry meaning. key / string / number-bool-null / indicator / anchor-tag / comment */
+      :is(pre, .codebox) .k { color: var(--color-sky); }
+      :is(pre, .codebox) .s { color: var(--color-mint); }
+      :is(pre, .codebox) .n { color: var(--color-gold); }
+      :is(pre, .codebox) .i { color: var(--color-brand); }
+      :is(pre, .codebox) .a { color: var(--color-violet); }
+      :is(pre, .codebox) .c { color: var(--color-comment); }
+      :is(pre, .codebox) .e { color: var(--color-rose); }
+      :is(pre, .codebox) .p { color: var(--color-mint); }   /* shell prompt */
+      :is(pre, .codebox) .cmd { color: var(--color-gold); } /* shell command */
+      :is(pre, .codebox) .o { color: var(--color-muted); }  /* shell output */
+      pre .hl { @apply inline-block w-full rounded bg-brand/20; }
+      pre[data-file]::before { content: attr(data-file); @apply sticky left-0 block -mx-4 -mt-4 mb-3 border-b border-line bg-white/5 px-4 py-1.5 text-[11px] font-medium text-muted; }
+      .pre-sm { @apply p-3 text-xs sm:text-xs; }
+      .pre-sm[data-file]::before { @apply -mx-3 -mt-3 px-3; }
+      /* Numbered callouts: (1) in a code comment pairs with the same number in the notes beside it */
+      .num, pre .mk { @apply inline-grid size-5 shrink-0 place-items-center rounded-full bg-brand/25 font-mono text-[11px] font-bold text-brand; }
+      .num { @apply mt-0.5; }
+      .notes { @apply list-none space-y-2.5 pl-0; }
+      .notes > li { @apply flex gap-2.5; }
+      .codecols td code { @apply whitespace-nowrap; }
+      .codebox { @apply rounded-xl border border-line bg-code-bg p-4 font-mono text-[13px] sm:text-sm leading-relaxed text-code-fg; }
+      .codebox .row { @apply flex items-center whitespace-pre; }
+      .codebox .ind { @apply border-l border-brand/60 text-muted/50 select-none; }
+      .codebox .lvl { @apply ml-auto pl-4 font-sans text-[11px] text-muted; }
+      .nl { color: var(--color-brand); @apply select-none; }
+
+      /* Diagram pieces */
+      .dlabel { @apply text-[10px] font-extrabold uppercase tracking-[0.14em]; }
+      .dk { @apply inline-flex items-center rounded-md border border-sky/40 bg-sky/10 px-2 py-0.5 font-mono text-xs text-sky; }
+      .ds { @apply inline-flex items-center rounded-md border border-mint/40 bg-mint/10 px-2 py-0.5 font-mono text-xs text-mint; }
+      .dn { @apply inline-flex items-center rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 font-mono text-xs text-gold; }
+      .dmap { @apply rounded-xl border border-sky/40 bg-sky/5 p-3; }
+      .dseq { @apply rounded-xl border border-brand/40 bg-brand/5 p-3; }
+      .darrow { @apply text-muted select-none; }
+      .step { @apply flex-1 rounded-xl border border-line bg-panel-2 p-3; }
+      .step-n { @apply mb-1.5 grid size-6 place-items-center rounded-full bg-brand/20 font-mono text-xs font-bold text-brand; }
+      .step-t { @apply font-bold text-heading; }
+      .step-arrow { @apply grid place-items-center text-lg text-muted rotate-90 md:rotate-0 select-none; }
+      .tile { @apply rounded-xl border border-line bg-panel-2 p-4; }
+
+      /* Playground */
+      .pg-btn { @apply rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-fg-2 hover:bg-panel-2 hover:text-heading; }
+      .pg-btn.active { @apply border-brand/60 bg-brand/15 text-heading; }
+      .pg-mode { @apply rounded-full px-3 py-1 text-xs font-semibold text-muted; }
+      .pg-mode[aria-pressed="true"] { @apply bg-brand/20 text-heading; }
+    }
+
+    .grid > *, .space-y-4 > *, .space-y-3 > * { min-width: 0; max-width: 100%; }
+    @media (max-width: 48rem) {
+      table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+    @media print {
+      .slide { display: flex !important; break-after: page; min-height: auto; }
+      #hud, #progress, #sidebar, .theme-toggle { display: none !important; }
+      #deck { margin-left: 0 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-full">
+
+<div id="progress" class="fixed top-0 left-0 h-1 bg-brand z-50 transition-[width] duration-300" style="width:0%"></div>
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+<p id="announce" class="sr-only" role="status" aria-live="polite"></p>
+
+<aside id="sidebar" aria-label="Slide index">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-brand/15 text-brand font-mono text-sm font-bold">---</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">YAML for DevOps</p>
+      <p class="truncate text-[11px] text-muted">Configuration files · YAML 1.2</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close index">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading">
+    <span aria-hidden="true">←</span> All courses
+  </a>
+  <button type="button" data-goto="playground" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-brand/40 bg-brand/10 px-3 py-2 text-left text-[13px] font-semibold text-brand hover:bg-brand/20">
+    <span aria-hidden="true">▶</span> Live playground: YAML → data
+  </button>
+  <nav id="toc" class="mt-3 flex-1 overflow-y-auto border-t border-line px-2 pb-4"></nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">
+    <span class="font-mono"><span id="toc-count">0/0</span></span> · <kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> index · <kbd>t</kbd> theme
+  </div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<main id="deck">
+
+<!-- ============================ PART 1 · FOUNDATIONS ============================ -->
+
+<!-- 1. Title -->
+<section class="slide justify-center" data-title="Title" data-part="Foundations">
+  <div class="grid items-center gap-10 xl:grid-cols-[1.2fr_1fr]">
+    <div class="flex flex-col gap-6">
+      <span class="kicker">DevOps Foundations · Configuration files</span>
+      <h1 class="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.05] text-heading">
+        YAML for <span class="text-brand">DevOps</span>
+      </h1>
+      <p class="text-muted text-lg sm:text-xl max-w-2xl">
+        Docker Compose, Kubernetes, GitHub Actions, CloudFormation and Ansible are all configured in YAML. Learn to read it, write it, and fix it when it breaks.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <span class="tag">Indentation</span><span class="tag">Types &amp; quoting</span><span class="tag">Multi-line strings</span>
+        <span class="tag">Lists &amp; mappings</span><span class="tag">Anchors</span><span class="tag">Gotchas</span>
+        <span class="tag">Compose</span><span class="tag">Kubernetes</span><span class="tag">CI/CD</span><span class="tag">Linting &amp; yq</span>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <pre data-lang="yaml" data-file="deploy.yaml"><code># Say what should run, not how to run it
+app: shop
+replicas: 3
+ports:
+  - 80
+  - 443
+owner:
+  team: platform
+  oncall: true</code></pre>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="rounded-lg border border-line bg-panel px-2 py-2"><p class="font-mono text-sky">key: value</p><p class="mt-1 text-muted">a mapping</p></div>
+        <div class="rounded-lg border border-line bg-panel px-2 py-2"><p class="font-mono text-brand">- item</p><p class="mt-1 text-muted">a sequence</p></div>
+        <div class="rounded-lg border border-line bg-panel px-2 py-2"><p class="font-mono text-fg-2">2 spaces</p><p class="mt-1 text-muted">nesting</p></div>
+      </div>
+    </div>
+  </div>
+  <p class="text-muted text-sm mt-10">Navigate with <kbd>→</kbd> <kbd>←</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>, or press <kbd>o</kbd> to toggle the sidebar. No install needed: the <button type="button" data-goto="playground" class="link">playground</button> parses YAML in your browser.</p>
+</section>
+
+<!-- 2. Learning path -->
+<section class="slide" data-title="Learning path">
+  <header>
+    <span class="kicker">Roadmap</span>
+    <h2>Syntax first, then the tools</h2>
+    <p class="lead">YAML has a small set of rules. Learn them once and every tool that uses YAML becomes easier to read.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card">
+      <h3><span class="text-mint">01</span> Foundations</h3>
+      <ul>
+        <li>What YAML is and why DevOps tools use it</li>
+        <li>Where you will meet it</li>
+        <li>YAML compared with JSON and XML</li>
+        <li>The three building blocks</li>
+        <li>Indentation: how structure is written</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="text-sky">02</span> Syntax in depth</h3>
+      <ul>
+        <li>Scalars and data types</li>
+        <li>Strings and quoting</li>
+        <li>Multi-line strings</li>
+        <li>Mappings, sequences, nesting</li>
+        <li>Comments and multiple documents</li>
+        <li>Anchors, aliases, merge keys</li>
+        <li>Gotchas, then the live playground</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="text-brand">03</span> YAML in DevOps</h3>
+      <ul>
+        <li>Docker Compose and Kubernetes</li>
+        <li>GitHub Actions and CloudFormation</li>
+        <li>Ansible, cloud-init, Netplan</li>
+        <li>Linting, validation, troubleshooting</li>
+        <li>Querying and editing with <code>yq</code></li>
+        <li>Best practices and a capstone lab</li>
+      </ul>
+    </div>
+  </div>
+  <p class="tip mt-6"><strong>How to study this deck:</strong> type every example instead of reading it. Slides with a <span class="font-semibold text-sky">Lab</span> box have an exercise, and most of them run in the playground without installing anything.</p>
+</section>
+
+<!-- 3. What is YAML -->
+<section class="slide" data-title="What is YAML?">
+  <header>
+    <span class="kicker">Introduction</span>
+    <h2>A data format made for people</h2>
+    <p class="lead">YAML (“YAML Ain’t Markup Language”) is a text format for structured data. You describe <em>what you want</em>. A tool reads the file and does the work.</p>
+  </header>
+  <div class="card">
+    <h3>From a text file to a running system</h3>
+    <ol class="flex flex-col gap-2 md:flex-row md:items-stretch">
+      <li class="step"><span class="step-n">1</span><p class="step-t">You write text</p><p><code>compose.yaml</code>, kept in Git like code.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step"><span class="step-n">2</span><p class="step-t">A parser reads it</p><p>Indentation and symbols become structure.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step"><span class="step-n">3</span><p class="step-t">Data in memory</p><p>Mappings, lists and single values.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step"><span class="step-n">4</span><p class="step-t">The tool checks it</p><p>Are these the keys and types it expects?</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step border-brand/50 bg-brand/10"><span class="step-n">5</span><p class="step-t">Something runs</p><p>Containers, pods, pipelines, servers.</p></li>
+    </ol>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card">
+      <h3>Key facts</h3>
+      <ul>
+        <li>Structure comes from <strong>indentation</strong>. There are no closing tags and few brackets.</li>
+        <li>It is a <strong>superset of JSON</strong>: since YAML 1.2, valid JSON is also valid YAML.</li>
+        <li>Files end in <code>.yaml</code> or <code>.yml</code>. Both work. Use the name the tool expects.</li>
+        <li>Comments are allowed, which is a main reason config files moved from JSON to YAML.</li>
+        <li>Two versions are in use: <strong>1.1</strong> (2005) and <strong>1.2</strong> (2009). They read a few values differently, as you will see in the Gotchas slide.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>YAML describes. It does not run.</h3>
+      <ul>
+        <li>YAML is <strong>data</strong>, not a programming language. It has no variables, loops, or conditions.</li>
+        <li>When you see <code>${VAR}</code>, <code>${{ … }}</code>, or <code>{{ … }}</code> in a YAML file, that is the <em>tool</em> (Compose, GitHub Actions, Ansible, Helm) adding its own features on top.</li>
+        <li>This style is called <strong>declarative</strong>: you state the result you want, and the tool works out the steps.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Where you meet YAML -->
+<section class="slide" data-title="Where you meet YAML">
+  <header>
+    <span class="kicker">Context</span>
+    <h2>One syntax, many tools</h2>
+    <p class="lead">Almost every tool in this course reads YAML. The syntax is always the same. Only the vocabulary of keys changes.</p>
+  </header>
+  <div class="card">
+    <div class="mx-auto w-fit rounded-xl border border-brand/50 bg-brand/10 px-6 py-3 text-center">
+      <p class="font-bold text-heading">YAML syntax</p>
+      <p class="font-mono text-xs text-brand">key: value · - item · indentation</p>
+    </div>
+    <div class="mx-auto hidden h-5 w-px bg-line lg:block"></div>
+    <div class="mx-[calc(12.5%-6px)] hidden h-px bg-line lg:block"></div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-4">
+      <div class="flex flex-col"><span class="mx-auto hidden h-5 w-px shrink-0 bg-line lg:block"></span>
+        <div class="tile flex-1"><p class="font-bold text-heading">Docker Compose</p><p class="font-mono text-xs text-brand">compose.yaml</p><p class="mt-2">Which containers run together, with their ports and volumes.</p></div></div>
+      <div class="flex flex-col"><span class="mx-auto hidden h-5 w-px shrink-0 bg-line lg:block"></span>
+        <div class="tile flex-1"><p class="font-bold text-heading">Kubernetes</p><p class="font-mono text-xs text-brand">deployment.yaml</p><p class="mt-2">The state the cluster should keep: pods, services, config.</p></div></div>
+      <div class="flex flex-col"><span class="mx-auto hidden h-5 w-px shrink-0 bg-line lg:block"></span>
+        <div class="tile flex-1"><p class="font-bold text-heading">GitHub Actions</p><p class="font-mono text-xs text-brand">.github/workflows/ci.yml</p><p class="mt-2">Pipelines: when to run, on which machine, which steps.</p></div></div>
+      <div class="flex flex-col"><span class="mx-auto hidden h-5 w-px shrink-0 bg-line lg:block"></span>
+        <div class="tile flex-1"><p class="font-bold text-heading">AWS CloudFormation</p><p class="font-mono text-xs text-brand">template.yaml</p><p class="mt-2">AWS resources as a template: buckets, roles, networks.</p></div></div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+      <span class="text-xs font-semibold text-muted">Also YAML:</span>
+      <span class="tag">Ansible playbooks</span><span class="tag">cloud-init user data</span><span class="tag">Netplan</span><span class="tag">Helm values</span><span class="tag">GitLab CI</span><span class="tag">OpenAPI specs</span><span class="tag">Prometheus</span>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card border-l-4 border-l-brand">
+      <p class="dlabel text-brand">Layer 1 · this course</p>
+      <h3 class="mt-1">Is it valid YAML?</h3>
+      <p>Indentation, colons, dashes, quotes. These rules are identical in every tool, and a linter can check them.</p>
+    </div>
+    <div class="card border-l-4 border-l-sky">
+      <p class="dlabel text-sky">Layer 2 · each tool’s documentation</p>
+      <h3 class="mt-1">Is it valid for this tool?</h3>
+      <p>Which keys exist and what type each value must have. <code>replica: 3</code> is perfect YAML, but Kubernetes rejects it because the key is <code>replicas</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. YAML vs JSON vs XML -->
+<section class="slide" data-title="YAML vs JSON vs XML">
+  <header>
+    <span class="kicker">Comparison</span>
+    <h2>The same data, three formats</h2>
+    <p class="lead">All three describe one server with a name, a port, a TLS flag and two tags. Compare how much you have to type, and how easy each one is to read.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-3">
+    <pre data-lang="yaml" data-file="YAML"><code># A web server
+server:
+  name: web01
+  port: 8080
+  tls: true
+  tags:
+    - prod
+    - eu</code></pre>
+    <pre data-lang="json" data-file="JSON · comments are not allowed"><code>{
+  "server": {
+    "name": "web01",
+    "port": 8080,
+    "tls": true,
+    "tags": ["prod", "eu"]
+  }
+}</code></pre>
+    <pre data-lang="xml" data-file="XML"><code>&lt;!-- A web server --&gt;
+&lt;server&gt;
+  &lt;name&gt;web01&lt;/name&gt;
+  &lt;port&gt;8080&lt;/port&gt;
+  &lt;tls&gt;true&lt;/tls&gt;
+  &lt;tags&gt;
+    &lt;tag&gt;prod&lt;/tag&gt;
+    &lt;tag&gt;eu&lt;/tag&gt;
+  &lt;/tags&gt;
+&lt;/server&gt;</code></pre>
+  </div>
+  <div class="card mt-4">
+    <table>
+      <thead><tr><th></th><th>YAML</th><th>JSON</th><th>XML</th></tr></thead>
+      <tbody>
+        <tr><td class="font-semibold">Structure shown by</td><td>Indentation</td><td>Braces and brackets</td><td>Opening and closing tags</td></tr>
+        <tr><td class="font-semibold">Comments</td><td><code>#</code></td><td>Not allowed</td><td><code>&lt;!-- --&gt;</code></td></tr>
+        <tr><td class="font-semibold">Quotes on strings</td><td>Usually optional</td><td>Always required</td><td>Not used</td></tr>
+        <tr><td class="font-semibold">Best for</td><td>Config files that people edit</td><td>Data sent between programs (APIs)</td><td>Documents and older enterprise systems</td></tr>
+        <tr><td class="font-semibold">Main risk</td><td>Indentation and type surprises</td><td>Noisy to edit by hand</td><td>Very verbose</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tip mt-4"><strong>JSON is YAML.</strong> You can paste JSON into a YAML file and it loads. That is why <code>kubectl</code> accepts both formats, and why tools can convert between them without losing data. Only comments are lost.</p>
+</section>
+
+<!-- 6. Building blocks -->
+<section class="slide" data-title="Three building blocks">
+  <header>
+    <span class="kicker">The data model</span>
+    <h2>Everything is one of three things</h2>
+    <p class="lead">Every YAML file, from five lines to five thousand, is built from scalars, mappings and sequences nested inside each other.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card border-t-4 border-t-gold">
+      <h3>Scalar</h3>
+      <p>A single value: text, a number, true/false, or nothing.</p>
+      <p class="mt-3 flex flex-wrap gap-1.5"><span class="ds">web01</span><span class="dn">8080</span><span class="dn">true</span><span class="dn">null</span></p>
+      <p class="mt-3 text-muted">Also called: string, number, boolean, null.</p>
+    </div>
+    <div class="card border-t-4 border-t-sky">
+      <h3>Mapping</h3>
+      <p>Named values. Each entry is a <code>key: value</code> pair.</p>
+      <p class="mt-3 flex flex-wrap items-center gap-1.5"><span class="dk">name</span><span class="darrow">→</span><span class="ds">web01</span></p>
+      <p class="mt-3 text-muted">Also called: dictionary, object, hash, map.</p>
+    </div>
+    <div class="card border-t-4 border-t-brand">
+      <h3>Sequence</h3>
+      <p>An ordered list. Each item starts with a dash and a space.</p>
+      <p class="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-xs"><span class="text-brand">-</span><span class="dn">80</span><span class="text-brand">-</span><span class="dn">443</span></p>
+      <p class="mt-3 text-muted">Also called: list, array.</p>
+    </div>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-[1fr_1.4fr] mt-4">
+    <div>
+      <p class="dlabel mb-1.5 text-muted">You write</p>
+      <pre data-lang="yaml"><code>app: shop
+replicas: 3
+ports:
+  - 80
+  - 443
+owner:
+  team: platform
+  oncall: true</code></pre>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-muted">The parser builds</p>
+      <div class="dmap">
+        <p class="dlabel text-sky">Mapping · 4 keys</p>
+        <div class="mt-2 space-y-2">
+          <div class="flex flex-wrap items-center gap-2"><span class="dk">app</span><span class="darrow">→</span><span class="ds">"shop"</span><span class="text-xs text-muted">string</span></div>
+          <div class="flex flex-wrap items-center gap-2"><span class="dk">replicas</span><span class="darrow">→</span><span class="dn">3</span><span class="text-xs text-muted">integer</span></div>
+          <div class="flex flex-wrap items-start gap-2"><span class="dk mt-2">ports</span><span class="darrow mt-2">→</span>
+            <div class="dseq py-2"><p class="dlabel text-brand">Sequence · 2 items</p><div class="mt-1.5 flex gap-1.5"><span class="dn">80</span><span class="dn">443</span></div></div></div>
+          <div class="flex flex-wrap items-start gap-2"><span class="dk mt-2">owner</span><span class="darrow mt-2">→</span>
+            <div class="dmap py-2"><p class="dlabel text-sky">Mapping · 2 keys</p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span class="flex items-center gap-1.5"><span class="dk">team</span><span class="darrow">→</span><span class="ds">"platform"</span></span>
+                <span class="flex items-center gap-1.5"><span class="dk">oncall</span><span class="darrow">→</span><span class="dn">true</span></span>
+              </div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Indentation -->
+<section class="slide" data-title="Indentation">
+  <header>
+    <span class="kicker">The one rule that matters most</span>
+    <h2>Indentation is the structure</h2>
+    <p class="lead">The spaces at the start of a line say which parent the line belongs to. Change the spaces and you change the meaning.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+    <div>
+      <p class="dlabel mb-1.5 text-muted">Each <span class="font-mono text-brand">··</span> is two spaces</p>
+      <div class="codebox overflow-x-auto" role="img" aria-label="A YAML file with its indentation shown. Lines at the same level start in the same column.">
+        <div class="row"><span class="k">server</span>:<span class="lvl">level 0 · top-level key</span></div>
+        <div class="row"><span class="ind">··</span><span class="k">host</span>: <span class="s">web01</span><span class="lvl">level 1 · belongs to server</span></div>
+        <div class="row"><span class="ind">··</span><span class="k">ports</span>:<span class="lvl">level 1</span></div>
+        <div class="row"><span class="ind">··</span><span class="ind">··</span><span class="i">- </span><span class="n">80</span><span class="lvl">level 2 · belongs to ports</span></div>
+        <div class="row"><span class="ind">··</span><span class="ind">··</span><span class="i">- </span><span class="n">443</span><span class="lvl">level 2</span></div>
+        <div class="row"><span class="ind">··</span><span class="k">tls</span>:<span class="lvl">level 1</span></div>
+        <div class="row"><span class="ind">··</span><span class="ind">··</span><span class="k">enabled</span>: <span class="n">true</span><span class="lvl">level 2 · belongs to tls</span></div>
+        <div class="row"><span class="k">region</span>: <span class="s">eu-west-1</span><span class="lvl">level 0 · sibling of server</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>The rules</h3>
+      <ul>
+        <li><strong>Spaces only.</strong> A tab character used for indentation is a syntax error.</li>
+        <li><strong>Children</strong> are indented more than their parent.</li>
+        <li><strong>Siblings</strong> start in exactly the same column.</li>
+        <li>Any number of spaces per level is legal if it is consistent. The convention is <strong>2</strong>.</li>
+        <li>Set your editor to insert spaces when you press <kbd>Tab</kbd>, and to show whitespace.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-3 mt-4">
+    <div>
+      <p class="dlabel mb-1.5 text-mint">What you meant</p>
+      <pre data-lang="yaml"><code>web:
+  image: nginx
+  ports:
+    - 80</code></pre>
+      <p class="mt-2 text-sm text-fg-2"><code>ports</code> belongs to <code>web</code>.</p>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-gold">Two spaces lost: still valid</p>
+      <pre data-lang="yaml"><code>web:
+  image: nginx
+ports:
+  - 80</code></pre>
+      <p class="mt-2 text-sm text-fg-2">Now <code>ports</code> is a top-level key next to <code>web</code>. No error. Wrong result.</p>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-rose">One space extra: error</p>
+      <pre><code><span class="k">web</span>:
+  <span class="k">image</span>: <span class="s">nginx</span>
+   <span class="e">ports:</span>
+    <span class="i">-</span> <span class="n">80</span></code></pre>
+      <p class="mt-2 text-sm text-fg-2">Three spaces match no level. The parser stops: <em>bad indentation of a mapping entry</em>.</p>
+    </div>
+  </div>
+  <div class="lab mt-4"><strong>Lab 1.</strong> Open the <button type="button" data-goto="playground" class="link">playground</button> and load the <em>Broken</em> example. Read the error, fix the indentation, then move <code>ports</code> to the top level and watch the JSON change.</div>
+</section>
+
+<!-- ============================ PART 2 · SYNTAX IN DEPTH ============================ -->
+
+<!-- 8. Scalars & types -->
+<section class="slide" data-title="Scalars & types" data-part="Syntax in depth">
+  <header>
+    <span class="kicker">Scalars</span>
+    <h2>The parser guesses the type</h2>
+    <p class="lead">You do not declare types in YAML. The parser looks at an unquoted value and decides what it is. Quotes switch the guessing off: a quoted value is always a string.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+    <div>
+      <pre data-lang="yaml"><code>name: web01          # string
+port: 8080           # integer
+ratio: 0.75          # float
+debug: true          # boolean
+owner: null          # null: "no value"
+backup:              # null too: no value
+mask: 0xFF           # integer 255 (hex)
+port_text: "8080"    # string: quotes win
+zip: "02134"         # string: zero kept</code></pre>
+      <div class="codebox mt-3 flex flex-wrap gap-x-5 gap-y-1 py-2.5 text-xs" aria-label="Colour legend for code in this deck">
+        <span class="k">■ key</span><span class="s">■ string</span><span class="n">■ number · boolean · null</span><span class="i">■ YAML symbol</span><span class="a">■ anchor · tag</span><span class="c">■ comment</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Core types (YAML 1.2)</h3>
+      <table>
+        <thead><tr><th>Type</th><th>Written as</th></tr></thead>
+        <tbody>
+          <tr><td>String</td><td>Anything that does not match the rows below, or anything in quotes</td></tr>
+          <tr><td>Integer</td><td><code>42</code> <code>-7</code> <code>0x1F</code> <code>0o17</code></td></tr>
+          <tr><td>Float</td><td><code>3.14</code> <code>1e6</code> <code>.inf</code> <code>.nan</code></td></tr>
+          <tr><td>Boolean</td><td><code>true</code> <code>false</code></td></tr>
+          <tr><td>Null</td><td><code>null</code>, <code>~</code>, or an empty value</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card">
+      <h3>Why the type matters</h3>
+      <p>Tools expect a specific type for each key. Kubernetes wants a number for <code>replicas</code> and a string for an environment variable’s <code>value</code>.</p>
+      <pre data-lang="yaml" class="mt-3"><code># Wrong: this must be a number
+replicas: "3"
+env:
+  - name: PORT
+    # Wrong: this must be text
+    value: 8080</code></pre>
+      <p class="mt-3">Kubernetes answers with <code>cannot unmarshal number into … of type string</code>. The fix is <code>replicas: 3</code> and <code>value: "8080"</code>.</p>
+    </div>
+    <div class="space-y-4">
+      <div class="lab"><strong>Lab 2.</strong> Before you check, write down the type of each value: <code>1.0</code>, <code>1.0.0</code>, <code>"true"</code>, <code>True</code>, <code>~</code>, <code>0x10</code>, <code>1e3</code>, <code>12abc</code>. Then paste them into the <button type="button" data-goto="playground" class="link">playground</button> as <code>a: 1.0</code>, <code>b: 1.0.0</code>, and so on.</div>
+      <div class="tip"><strong>Rule of thumb:</strong> if a value is meant to be text and it looks like a number, a boolean or null, put it in quotes. Quoting a string is never wrong.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Strings & quoting -->
+<section class="slide" data-title="Strings & quoting">
+  <header>
+    <span class="kicker">Scalars</span>
+    <h2>Three ways to write a string</h2>
+    <p class="lead">Most strings need no quotes. Use quotes when the text contains characters that YAML would otherwise read as syntax, or when it looks like another type.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+    <div class="space-y-4">
+      <pre data-lang="yaml"><code>plain: hello world        # no quotes needed
+single: 'C:\dev costs $5' # kept as typed
+double: "one\ntwo"        # \n becomes a newline
+apostrophe: 'it''s ready' # '' gives one '
+quoted: "say \"hi\""      # \" gives one "
+empty: ""                 # empty, but not null
+version: "3.10"           # text, not a number</code></pre>
+      <div class="card">
+        <table>
+          <thead><tr><th>Style</th><th>Escapes</th><th>Use it for</th></tr></thead>
+          <tbody>
+            <tr><td>Plain <code>abc</code></td><td>None</td><td>Simple words, names, paths, image tags</td></tr>
+            <tr><td>Single <code>'abc'</code></td><td>Only <code>''</code></td><td>Text with backslashes, <code>$</code>, <code>#</code>, <code>:</code>, regular expressions, Windows paths</td></tr>
+            <tr><td>Double <code>"abc"</code></td><td><code>\n</code> <code>\t</code> <code>\"</code> <code>\\</code> <code>\u00e9</code></td><td>Text that needs a newline, tab or Unicode escape</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Quote the value when it…</h3>
+        <ul>
+          <li>starts with a YAML symbol: <code>*</code> <code>&amp;</code> <code>!</code> <code>|</code> <code>&gt;</code> <code>%</code> <code>@</code> <code>`</code> <code>{</code> <code>[</code> <code>#</code></li>
+          <li>contains a colon followed by a space, or a space followed by <code>#</code></li>
+          <li>looks like a number, boolean or null but is text: <code>"3.10"</code> <code>"true"</code> <code>"null"</code> <code>"0644"</code> <code>"no"</code></li>
+          <li>is empty, or starts or ends with spaces</li>
+        </ul>
+      </div>
+      <pre data-lang="yaml"><code>msg: "Error: disk full"   # ": " inside
+glob: "*.log"             # starts with *
+user: "@devops"           # starts with @
+note: "ticket #42"        # " #" inside</code></pre>
+      <div class="tip"><strong>Single or double?</strong> Choose single quotes by default: what you type is what you get. Switch to double quotes only when you need an escape such as <code>\n</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Multi-line strings -->
+<section class="slide" data-title="Multi-line strings">
+  <header>
+    <span class="kicker">Block scalars</span>
+    <h2>Long text: keep the lines, or fold them</h2>
+    <p class="lead">Scripts, certificates and config files often live inside YAML. A block scalar starts with <code>|</code> or <code>&gt;</code>, and the indented lines under it are the text.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div class="card">
+      <h3><span class="font-mono text-brand">|</span> Literal: keep line breaks</h3>
+      <pre data-lang="yaml" class="pre-sm"><code>script: |
+  echo "build"
+  npm test</code></pre>
+      <p class="my-2 text-center text-muted" aria-hidden="true">↓ the program receives</p>
+      <div class="codebox p-3 text-xs"><p>echo "build"<span class="nl">↵</span></p><p>npm test<span class="nl">↵</span></p></div>
+      <p class="mt-3">Use it for shell scripts, config files, anything where each line matters.</p>
+    </div>
+    <div class="card">
+      <h3><span class="font-mono text-brand">&gt;</span> Folded: join into one line</h3>
+      <pre data-lang="yaml" class="pre-sm"><code>description: &gt;
+  This text is folded
+  into a single line.</code></pre>
+      <p class="my-2 text-center text-muted" aria-hidden="true">↓ the program receives</p>
+      <div class="codebox p-3 text-xs"><p>This text is folded into a single line.<span class="nl">↵</span></p></div>
+      <p class="mt-3">Line breaks become spaces. A blank line becomes a real line break. Use it for long sentences.</p>
+    </div>
+    <div class="card">
+      <h3><span class="font-mono text-brand">|-</span> <span class="font-mono text-brand">&gt;-</span> Strip the last newline</h3>
+      <pre data-lang="yaml" class="pre-sm"><code>token_hint: |-
+  first line
+  last line</code></pre>
+      <p class="my-2 text-center text-muted" aria-hidden="true">↓ the program receives</p>
+      <div class="codebox p-3 text-xs"><p>first line<span class="nl">↵</span></p><p>last line<span class="text-muted"> ← no newline</span></p></div>
+      <p class="mt-3">Add <code>-</code> when a trailing newline would break things, for example in a password or a single-line value.</p>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card">
+      <h3>The end of the text</h3>
+      <table>
+        <thead><tr><th>Header</th><th>Final newlines</th></tr></thead>
+        <tbody>
+          <tr><td><code>|</code> or <code>&gt;</code></td><td>Exactly one (the default)</td></tr>
+          <tr><td><code>|-</code> or <code>&gt;-</code></td><td>None</td></tr>
+          <tr><td><code>|+</code> or <code>&gt;+</code></td><td>All of them, including blank lines at the end</td></tr>
+        </tbody>
+      </table>
+      <ul class="mt-3">
+        <li>The block ends at the first line that is indented less than the text.</li>
+        <li>The indentation of the block is removed. It is not part of the string.</li>
+        <li>Inside a block, <code>#</code> is ordinary text. It is not a comment.</li>
+      </ul>
+    </div>
+    <div class="space-y-4">
+      <pre data-lang="yaml" data-file="Real use: a GitHub Actions step"><code>- name: Build and test
+  run: |
+    npm ci
+    npm run build
+    npm test</code></pre>
+      <div class="lab"><strong>Lab 3.</strong> In the <button type="button" data-goto="playground" class="link">playground</button>, load <em>Multi-line</em>. Change <code>|</code> to <code>&gt;</code>, then to <code>|-</code> and <code>|+</code>, and count the <code>\n</code> characters in the JSON each time.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Mappings -->
+<section class="slide" data-title="Mappings">
+  <header>
+    <span class="kicker">Collections</span>
+    <h2>Mappings: values with names</h2>
+    <p class="lead">A mapping is a set of <code>key: value</code> pairs. The value can be a scalar, a sequence, or another mapping, which is how YAML files get their depth.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre data-lang="yaml"><code># Block style: one pair per line
+database:
+  host: db.internal
+  port: 5432
+  options:
+    ssl: true
+    timeout: 30
+
+# Flow style: like JSON, for short mappings
+resources: { cpu: 500m, memory: 256Mi }
+
+# An empty mapping
+labels: {}</code></pre>
+    <div class="card">
+      <h3>The rules</h3>
+      <ul>
+        <li>The colon needs a <strong>space after it</strong> (or the end of the line). <code>port:5432</code> is one string, not a pair.</li>
+        <li>Keys in one mapping must be <strong>unique</strong>. With a duplicate, some parsers stop with an error and others silently keep the last one.</li>
+        <li>Keys are <strong>case-sensitive</strong>. <code>Image</code> and <code>image</code> are different keys.</li>
+        <li>The order of keys does not change the meaning.</li>
+        <li>To nest, put the child mapping on the next lines, indented.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card">
+      <h3>A colon without a space is just text</h3>
+      <p>Only <code>colon + space</code> separates a key from its value. That is why these need no quotes:</p>
+      <pre data-lang="yaml" class="mt-3"><code>image: nginx:1.27
+url: http://example.com:8080/health
+Type: AWS::S3::Bucket
+time_text: 12:30:00</code></pre>
+    </div>
+    <div class="card">
+      <h3>Common mistakes</h3>
+      <table>
+        <thead><tr><th>You wrote</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td><code>port:5432</code></td><td>The whole line is the string <code>"port:5432"</code></td></tr>
+          <tr><td><code>name: web</code> twice</td><td>An error, or the second value quietly replaces the first</td></tr>
+          <tr><td><code>Image: nginx</code></td><td>Valid YAML, but the tool does not know the key <code>Image</code></td></tr>
+          <tr><td><code>key : value</code></td><td>Works, but do not put a space before the colon</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Sequences -->
+<section class="slide" data-title="Sequences">
+  <header>
+    <span class="kicker">Collections</span>
+    <h2>Sequences: ordered lists</h2>
+    <p class="lead">Each item starts with a dash and a space. In DevOps files the items are usually mappings: a list of containers, steps, ports or tasks.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+    <pre data-lang="yaml"><code># Block style: one item per line
+packages:
+  - nginx
+  - git
+  - curl
+
+# Flow style: for short lists
+branches: [main, develop]
+
+# An empty list
+args: []
+
+# The dash may sit under the key or be
+# indented. Both are the same list.
+ports:
+- 80
+- 443</code></pre>
+    <div class="card">
+      <h3>A list of mappings: the pattern you will see most</h3>
+      <div class="grid gap-3 sm:grid-cols-[1.35fr_1fr]">
+        <pre data-lang="yaml" class="pre-sm"><code>containers:
+  - name: web
+    image: nginx:1.27
+    ports:
+      - containerPort: 80
+  - name: sidecar
+    image: busybox:1.36</code></pre>
+        <div class="dseq" role="img" aria-label="The containers list has two items. Item 0 has the keys name, image and ports. Item 1 has the keys name and image.">
+          <p class="dlabel text-brand">Sequence · 2 items</p>
+          <div class="dmap mt-2 p-2"><p class="dlabel text-sky">Item 0 · mapping</p>
+            <p class="mt-1 flex flex-wrap gap-1"><span class="dk">name</span><span class="dk">image</span><span class="dk">ports</span></p></div>
+          <div class="dmap mt-2 p-2"><p class="dlabel text-sky">Item 1 · mapping</p>
+            <p class="mt-1 flex flex-wrap gap-1"><span class="dk">name</span><span class="dk">image</span></p></div>
+        </div>
+      </div>
+      <ul class="mt-3">
+        <li>The <strong>dash starts a new item</strong>.</li>
+        <li>Keys that line up with the first key after the dash belong to the <strong>same item</strong>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div>
+      <p class="dlabel mb-1.5 text-rose">Mistake: key lined up with the dash</p>
+      <pre><code><span class="k">containers</span>:
+  <span class="i">-</span> <span class="k">name</span>: <span class="s">web</span>
+  <span class="e">image: nginx:1.27</span>     <span class="c"># not inside the item</span></code></pre>
+      <p class="mt-2 text-sm text-fg-2">Syntax error. <code>image</code> must start in the same column as <code>name</code>.</p>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-gold">Mistake: a dash on every line</p>
+      <pre data-lang="yaml"><code>containers:
+  - name: web
+  - image: nginx:1.27     # a second item</code></pre>
+      <p class="mt-2 text-sm text-fg-2">Valid YAML, wrong data: two containers, one with only a name and one with only an image.</p>
+    </div>
+  </div>
+  <div class="lab mt-4"><strong>Lab 4.</strong> In the <button type="button" data-goto="playground" class="link">playground</button>, load <em>List of maps</em>. Add a third container with two ports. Then reproduce both mistakes above and compare the output.</div>
+</section>
+
+<!-- 13. Nesting & paths -->
+<section class="slide" data-title="Nesting & paths">
+  <header>
+    <span class="kicker">Reading real files</span>
+    <h2>Follow the path</h2>
+    <p class="lead">Real files nest mappings and sequences many levels deep. Read them one level at a time, and describe any value by the path that leads to it.</p>
+  </header>
+  <div class="card">
+    <p class="dlabel text-muted">The path to the container image in the file below</p>
+    <div class="mt-3 flex flex-wrap items-start gap-x-1.5 gap-y-3 font-mono text-sm" role="img" aria-label="Path: spec, template, spec, containers, item 0, image, which holds the value nginx:1.27">
+      <span class="text-center"><span class="dk text-sm">spec</span><span class="mt-1 block font-sans text-[10px] text-muted">mapping</span></span><span class="darrow pt-0.5">›</span>
+      <span class="text-center"><span class="dk text-sm">template</span><span class="mt-1 block font-sans text-[10px] text-muted">mapping</span></span><span class="darrow pt-0.5">›</span>
+      <span class="text-center"><span class="dk text-sm">spec</span><span class="mt-1 block font-sans text-[10px] text-muted">mapping</span></span><span class="darrow pt-0.5">›</span>
+      <span class="text-center"><span class="dk text-sm">containers</span><span class="mt-1 block font-sans text-[10px] text-muted">sequence</span></span><span class="darrow pt-0.5">›</span>
+      <span class="text-center"><span class="inline-flex items-center rounded-md border border-brand/40 bg-brand/10 px-2 py-0.5 text-sm text-brand">[0]</span><span class="mt-1 block font-sans text-[10px] text-muted">first item</span></span><span class="darrow pt-0.5">›</span>
+      <span class="text-center"><span class="dk text-sm">image</span><span class="mt-1 block font-sans text-[10px] text-muted">key</span></span><span class="darrow pt-0.5">=</span>
+      <span class="text-center"><span class="ds text-sm">nginx:1.27</span><span class="mt-1 block font-sans text-[10px] text-muted">string</span></span>
+    </div>
+    <p class="mt-4">Written as one line: <code>.spec.template.spec.containers[0].image</code>. Sequences count from 0.</p>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+    <pre data-lang="yaml" data-file="web.yaml (shortened)" data-hl="5,7,8,9,11" class="self-start"><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  template:
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>How to read any YAML file</h3>
+        <ul>
+          <li>Start with the keys in column 0. They are the outline of the file.</li>
+          <li>For each key ask: is the value a single value, indented keys (a mapping), or dashes (a sequence)?</li>
+          <li>Go one level deeper and ask again.</li>
+          <li>In your editor, fold the levels you are not reading.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Path</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td><code>.kind</code></td><td>Deployment</td></tr>
+            <tr><td><code>.metadata.name</code></td><td>web</td></tr>
+            <tr><td><code>.spec.replicas</code></td><td>3</td></tr>
+            <tr><td class="break-all"><code>.spec.template.spec.containers[0].ports[0].containerPort</code></td><td>80</td></tr>
+          </tbody>
+        </table>
+        <p class="mt-3 text-muted">You will meet this notation in <code>yq</code>, <code>kubectl explain</code>, JSONPath, and in error messages.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. Comments & documents -->
+<section class="slide" data-title="Comments & documents">
+  <header>
+    <span class="kicker">File structure</span>
+    <h2>Comments, and many documents in one file</h2>
+    <p class="lead">A comment explains the file to the next person. A document separator lets one file carry several independent configurations.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="space-y-4">
+      <pre data-lang="yaml"><code># A comment on its own line
+replicas: 3   # needs a space before the #
+
+# No space before this #: part of the URL
+url: http://example.com/#top
+
+script: |
+  # inside a block, this is text
+  echo "hello"</code></pre>
+      <div class="card">
+        <h3>Comments</h3>
+        <ul>
+          <li><code>#</code> starts a comment that runs to the end of the line.</li>
+          <li>There is no block comment. Every commented line needs its own <code>#</code>.</li>
+          <li>The parser throws comments away. The tool never sees them, so <code>kubectl get -o yaml</code> will not give them back.</li>
+          <li>Write <em>why</em> a value was chosen. The file already says what it is.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3><span class="font-mono text-brand">---</span> starts a new document</h3>
+        <div class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center" role="img" aria-label="One file with three documents, separated by three dashes, creates three separate Kubernetes resources.">
+          <div class="flex-1 rounded-xl border border-line bg-panel-2 p-3">
+            <p class="font-mono text-xs text-muted">app.yaml</p>
+            <div class="mt-2 rounded-lg border border-sky/40 bg-sky/10 px-2 py-1.5 font-mono text-xs whitespace-nowrap text-sky">kind: ConfigMap</div>
+            <p class="my-1 text-center font-mono text-xs font-bold text-brand">---</p>
+            <div class="rounded-lg border border-sky/40 bg-sky/10 px-2 py-1.5 font-mono text-xs whitespace-nowrap text-sky">kind: Deployment</div>
+            <p class="my-1 text-center font-mono text-xs font-bold text-brand">---</p>
+            <div class="rounded-lg border border-sky/40 bg-sky/10 px-2 py-1.5 font-mono text-xs whitespace-nowrap text-sky">kind: Service</div>
+          </div>
+          <div class="text-center"><p class="font-mono text-xs whitespace-nowrap text-fg-2">kubectl<br>apply -f</p><p class="rotate-90 text-lg text-muted sm:rotate-0" aria-hidden="true">→</p></div>
+          <div class="flex-1 space-y-2">
+            <div class="rounded-lg border border-mint/40 bg-mint/10 px-3 py-2 text-xs font-semibold whitespace-nowrap text-mint">ConfigMap created</div>
+            <div class="rounded-lg border border-mint/40 bg-mint/10 px-3 py-2 text-xs font-semibold whitespace-nowrap text-mint">Deployment created</div>
+            <div class="rounded-lg border border-mint/40 bg-mint/10 px-3 py-2 text-xs font-semibold whitespace-nowrap text-mint">Service created</div>
+          </div>
+        </div>
+        <ul class="mt-4">
+          <li>Each document is parsed on its own. Nothing is shared between them.</li>
+          <li>The <code>---</code> before the first document is optional.</li>
+          <li>Kubernetes uses this a lot. Tools that expect one config, such as Compose, do not.</li>
+        </ul>
+      </div>
+      <pre data-lang="yaml" class="pre-sm"><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+data:
+  LOG_LEVEL: info
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 15. Anchors & aliases -->
+<section class="slide" data-title="Anchors & aliases">
+  <header>
+    <span class="kicker">Reuse</span>
+    <h2>Write it once, use it many times</h2>
+    <p class="lead">An anchor gives a value a name. An alias inserts that value somewhere else. A merge key copies the keys of one mapping into another.</p>
+  </header>
+  <div class="card">
+    <ol class="flex flex-col gap-2 md:flex-row md:items-stretch">
+      <li class="step border-violet/50 bg-violet/10"><p class="font-mono text-base font-bold text-violet">&amp;defaults</p><p class="step-t mt-1">Anchor: name a value</p><p>Put it in front of the value you want to reuse.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step border-violet/50 bg-violet/10"><p class="font-mono text-base font-bold text-violet">*defaults</p><p class="step-t mt-1">Alias: use the value</p><p>The parser puts a copy of the anchored value here.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step border-brand/50 bg-brand/10"><p class="font-mono text-base font-bold text-brand">&lt;&lt;: *defaults</p><p class="step-t mt-1">Merge: copy its keys</p><p>Adds the keys of that mapping to this one. Your own keys win.</p></li>
+    </ol>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+    <div>
+      <p class="dlabel mb-1.5 text-muted">You write</p>
+      <pre data-lang="yaml" data-file="compose.yaml"><code>x-defaults: &amp;defaults
+  restart: unless-stopped
+  environment:
+    TZ: UTC
+
+services:
+  api:
+    &lt;&lt;: *defaults
+    image: shop/api:1.4
+  worker:
+    &lt;&lt;: *defaults
+    image: shop/worker:1.4
+    restart: "no"       # your own key wins</code></pre>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-muted">The tool sees</p>
+      <pre data-lang="yaml" data-file="after parsing"><code>services:
+  api:
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+    image: shop/api:1.4
+  worker:
+    restart: "no"
+    environment:
+      TZ: UTC
+    image: shop/worker:1.4</code></pre>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="card">
+      <h3>The rules</h3>
+      <ul>
+        <li>Define the anchor <strong>before</strong> you use it, in the same document. Anchors do not cross <code>---</code> or files.</li>
+        <li>The merge is <strong>shallow</strong>. If you set <code>environment</code> yourself, it replaces the whole merged <code>environment</code>.</li>
+        <li><code>&lt;&lt;</code> is a widely supported extension, not part of the YAML 1.2 core. Compose, GitLab CI and Ansible accept it. Check before you rely on it elsewhere.</li>
+        <li>Compose ignores top-level keys that start with <code>x-</code>, which makes them a good place for anchors.</li>
+      </ul>
+    </div>
+    <div class="space-y-4">
+      <pre data-lang="yaml"><code># An alias works for any kind of value
+build_image: &amp;node node:22-alpine
+test_image: *node</code></pre>
+      <div class="lab"><strong>Lab 5.</strong> In the <button type="button" data-goto="playground" class="link">playground</button>, load <em>Anchors</em>. Add a <code>logging</code> mapping to the defaults and check that both services receive it. Then give <code>worker</code> its own <code>environment</code> and see what happens to <code>TZ</code>.</div>
+      <div class="warn"><strong>Use with care.</strong> Anchors remove repetition, but the reader has to jump around the file to see the final value. Two or three shared blocks are helpful. Ten are a puzzle.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 16. Gotchas -->
+<section class="slide" data-title="Gotchas">
+  <header>
+    <span class="kicker">Read this twice</span>
+    <h2>When YAML reads something you did not write</h2>
+    <p class="lead">A syntax error stops you immediately. The dangerous mistakes are the quiet ones: the file loads, but a value has a different type from the one you intended.</p>
+  </header>
+  <div class="card">
+    <h3>Quiet surprises: valid YAML, wrong data</h3>
+    <table class="codecols">
+      <thead><tr><th>You write</th><th>The parser may read</th><th>Who</th><th>Write instead</th></tr></thead>
+      <tbody>
+        <tr><td><code>country: no</code></td><td>The boolean <code>false</code>. Also <code>yes</code>, <code>on</code>, <code>off</code>. Known as the “Norway problem”.</td><td><span class="tag">1.1</span></td><td><code>country: "no"</code></td></tr>
+        <tr><td><code>python-version: 3.10</code></td><td>The number <code>3.1</code></td><td><span class="tag">all</span></td><td><code>"3.10"</code></td></tr>
+        <tr><td><code>mode: 0644</code></td><td>The number <code>420</code> (octal). A 1.2 parser reads <code>644</code>. Neither is the text <code>0644</code>.</td><td><span class="tag">all</span></td><td><code>mode: "0644"</code></td></tr>
+        <tr><td><code>- 22:22</code></td><td>The number <code>1342</code> (22 × 60 + 22, base 60)</td><td><span class="tag">1.1</span></td><td><code>- "22:22"</code></td></tr>
+        <tr><td><code>released: 2026-01-15</code></td><td>A date object instead of text</td><td><span class="tag">1.1</span></td><td><code>"2026-01-15"</code></td></tr>
+        <tr><td><code>password: abc #123</code></td><td><code>abc</code>. A space and <code>#</code> start a comment.</td><td><span class="tag">all</span></td><td><code>"abc #123"</code></td></tr>
+        <tr><td><code>on:</code> as a key</td><td>The key <code>true</code></td><td><span class="tag">1.1</span></td><td>Fine in GitHub Actions. Elsewhere <code>"on":</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr] mt-4">
+    <div class="card">
+      <h3>Loud errors: the file does not load</h3>
+      <table class="codecols">
+        <thead><tr><th>You write</th><th>Why it fails</th><th>Write instead</th></tr></thead>
+        <tbody>
+          <tr><td><code>msg: Error: disk full</code></td><td>A second colon + space inside the value</td><td><code>"Error: disk full"</code></td></tr>
+          <tr><td><code>glob: *.log</code></td><td><code>*</code> starts an alias</td><td><code>"*.log"</code></td></tr>
+          <tr><td><code>user: @admin</code></td><td><code>@</code> and <code>`</code> are reserved</td><td><code>"@admin"</code></td></tr>
+          <tr><td><code>path: {{ site_dir }}</code></td><td><code>{</code> starts a flow mapping</td><td><code>"{{ site_dir }}"</code></td></tr>
+          <tr><td><code>if: !cancelled()</code></td><td><code>!</code> starts a tag</td><td><code>${{ !cancelled() }}</code></td></tr>
+          <tr><td>A <kbd>Tab</kbd> as indentation</td><td>Tabs are not allowed there</td><td>Spaces</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Why “may”?</h3>
+        <p>Parsers follow different YAML versions. YAML 1.1 parsers, such as PyYAML (used by Ansible) and Ruby’s, apply the old rules marked <span class="tag">1.1</span>. Kubernetes also reads <code>yes</code> and <code>no</code> as booleans. YAML 1.2 parsers do not. You rarely know which one a tool uses.</p>
+      </div>
+      <div class="tip"><strong>One rule covers all of it:</strong> if a value is text and could be read as anything else, quote it.</div>
+      <div class="lab"><strong>Lab 6.</strong> In the <button type="button" data-goto="playground" class="link">playground</button>, load <em>Gotchas</em> and switch between <strong>YAML 1.2</strong> and <strong>YAML 1.1</strong>. Then add quotes until both versions give the same result.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 17. Playground -->
+<section class="slide" data-title="Playground" data-id="playground">
+  <header>
+    <span class="kicker">Practice</span>
+    <h2>Try it: what does the parser see?</h2>
+    <p class="lead">Type YAML on the left. The right side shows the data a program would receive, written as JSON so every type is visible. Everything runs in your browser.</p>
+  </header>
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <span class="mr-1 text-xs font-semibold text-muted">Examples</span>
+    <button type="button" class="pg-btn" data-preset="basics">Basics</button>
+    <button type="button" class="pg-btn" data-preset="list">List of maps</button>
+    <button type="button" class="pg-btn" data-preset="multiline">Multi-line</button>
+    <button type="button" class="pg-btn" data-preset="anchors">Anchors</button>
+    <button type="button" class="pg-btn" data-preset="gotchas">Gotchas</button>
+    <button type="button" class="pg-btn" data-preset="json">JSON</button>
+    <button type="button" class="pg-btn" data-preset="broken">Broken</button>
+    <span class="ml-auto inline-flex rounded-full border border-line bg-panel p-0.5" role="group" aria-label="YAML version used to parse">
+      <button type="button" class="pg-mode" data-mode="1.2" aria-pressed="true">YAML 1.2</button>
+      <button type="button" class="pg-mode" data-mode="1.1" aria-pressed="false">YAML 1.1</button>
+    </span>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div>
+      <label for="pg-input" class="dlabel mb-1.5 block text-muted">YAML · edit me</label>
+      <textarea id="pg-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" class="block h-80 w-full resize-y rounded-xl border border-line bg-code-bg p-4 font-mono text-[13px] leading-relaxed text-code-fg caret-brand outline-none focus:border-brand sm:text-sm" aria-describedby="pg-help"></textarea>
+    </div>
+    <div>
+      <p class="dlabel mb-1.5 text-muted">What the program receives · JSON</p>
+      <pre id="pg-output" class="h-80 overflow-auto" tabindex="0" aria-label="Parsed result"><code></code></pre>
+    </div>
+  </div>
+  <p id="pg-status" class="mt-3 rounded-xl border-l-4 border-mint bg-mint/10 px-4 py-2.5 font-mono text-xs text-fg sm:text-sm" role="status"></p>
+  <p id="pg-help" class="mt-2 text-xs text-muted"><kbd>Tab</kbd> inserts two spaces. Press <kbd>Esc</kbd> and then <kbd>Tab</kbd> to leave the editor. In the result, <span class="font-semibold text-mint">strings</span> are in quotes and <span class="font-semibold text-gold">numbers, booleans and null</span> are not.</p>
+  <div class="grid gap-4 md:grid-cols-3 mt-4">
+    <div class="card"><h3>Predict, then check</h3><p>Before you type, say what you expect: which values are strings, which are numbers, how deep the nesting goes. Then compare.</p></div>
+    <div class="card"><h3>Break it on purpose</h3><p>Remove a space, add a tab, delete a colon. Reading error messages here is cheaper than reading them during a deployment.</p></div>
+    <div class="card"><h3>Two versions</h3><p><strong>YAML 1.2</strong> is the current standard. <strong>YAML 1.1</strong> shows how older parsers read the same text. If the two results differ, add quotes.</p></div>
+  </div>
+</section>
+
+<!-- ============================ PART 3 · YAML IN DEVOPS ============================ -->
+
+<!-- 18. Docker Compose -->
+<section class="slide" data-title="Docker Compose" data-part="YAML in DevOps">
+  <header>
+    <span class="kicker">YAML at work</span>
+    <h2>Docker Compose: an application in one file</h2>
+    <p class="lead">A Compose file is one mapping. Its top-level keys are <code>services</code>, <code>volumes</code> and <code>networks</code>, and each service is a nested mapping.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+    <pre data-lang="yaml" data-file="compose.yaml" class="self-start"><code>name: shop
+
+services:                     # (1)
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"             # (2)
+    depends_on:
+      - api
+
+  api:
+    build: ./api
+    environment:              # (3)
+      DB_HOST: db
+      DEBUG: "false"          # (4)
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}   # (5)
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:                    # (6)</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>What to notice</h3>
+        <ul class="notes">
+          <li><span class="num">1</span><span>One key per service. <code>web</code>, <code>api</code> and <code>db</code> are names you choose, and they become host names on the Compose network.</span></li>
+          <li><span class="num">2</span><span>A list of strings. Port pairs are quoted so that <code>host:container</code> can never be read as a number.</span></li>
+          <li><span class="num">3</span><span>A mapping of variables. Compose also accepts a list: <code>- DB_HOST=db</code>. The tool’s schema decides that, not YAML.</span></li>
+          <li><span class="num">4</span><span>Quoted, because environment values are text. Without quotes, <code>false</code> would be a boolean.</span></li>
+          <li><span class="num">5</span><span><code>${…}</code> is filled in by Compose from your shell or <code>.env</code> file. To YAML it is just text.</span></li>
+          <li><span class="num">6</span><span>A key with no value is <code>null</code>. For a volume, that means “use the default settings”.</span></li>
+        </ul>
+      </div>
+      <pre data-lang="sh"><code># Check, and print the final file
+$ docker compose config
+# Check only: no output means OK
+$ docker compose config --quiet
+$ docker compose up -d</code></pre>
+      <div class="lab"><strong>Lab 7.</strong> Save the file, run <code>docker compose config</code>, and compare the output with what you wrote. Then misspell <code>ports</code> as <code>prts</code> and read the error. Is it a YAML error or a schema error?</div>
+    </div>
+  </div>
+</section>
+
+<!-- 19. Kubernetes -->
+<section class="slide" data-title="Kubernetes manifests">
+  <header>
+    <span class="kicker">YAML at work</span>
+    <h2>Kubernetes: every object has the same four parts</h2>
+    <p class="lead">A manifest describes the state you want. Kubernetes compares it with what is running and makes the changes needed to match.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
+    <pre data-lang="yaml" data-file="web.yaml"><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          env:
+            - name: LOG_LEVEL
+              value: "info"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Anatomy of a manifest</h3>
+        <div class="space-y-2">
+          <div class="rounded-lg border-l-4 border-sky bg-sky/10 px-3 py-2"><p class="font-mono text-sm font-bold text-sky">apiVersion</p><p>Which version of the Kubernetes API defines this object.</p></div>
+          <div class="rounded-lg border-l-4 border-brand bg-brand/10 px-3 py-2"><p class="font-mono text-sm font-bold text-brand">kind</p><p>What to create: Deployment, Service, ConfigMap…</p></div>
+          <div class="rounded-lg border-l-4 border-gold bg-gold/10 px-3 py-2"><p class="font-mono text-sm font-bold text-gold">metadata</p><p>Identity: name, namespace, labels.</p></div>
+          <div class="rounded-lg border-l-4 border-mint bg-mint/10 px-3 py-2"><p class="font-mono text-sm font-bold text-mint">spec</p><p>The desired state. Its keys depend on the kind.</p></div>
+        </div>
+        <p class="mt-3 text-muted">A fifth part, <code>status</code>, is written by Kubernetes. You only read it.</p>
+      </div>
+      <pre data-lang="sh" class="pre-sm"><code># Basic checks on your own machine
+$ kubectl apply --dry-run=client -f web.yaml
+# Full check by the cluster, nothing is created
+$ kubectl apply --dry-run=server -f web.yaml
+# Which keys does a field accept?
+$ kubectl explain pod.spec.containers.ports
+# Read an object back as YAML
+$ kubectl get deployment web -o yaml</code></pre>
+      <div class="warn"><strong>Most common manifest errors:</strong> <code>containers</code> written without a dash (it must be a list), a key one level too deep or too shallow, and numbers where strings are required. Labels, annotations and env values are always strings: write <code>version: "1.0"</code>.</div>
+      <div class="lab"><strong>Lab 8.</strong> Write the path to the Service’s <code>targetPort</code>. Then change <code>value: "info"</code> to <code>value: 3</code>, run the server dry-run, and read the message. Continue in the <a class="link" href="../k8s.html">Kubernetes course</a>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 20. GitHub Actions -->
+<section class="slide" data-title="GitHub Actions">
+  <header>
+    <span class="kicker">YAML at work</span>
+    <h2>GitHub Actions: a pipeline as data</h2>
+    <p class="lead">A workflow file says when to run, on what machine, and which steps. It uses almost every YAML feature from this course in about twenty lines.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+    <pre data-lang="yaml" data-file=".github/workflows/ci.yml" class="self-start"><code>name: CI
+
+on:                             # (1)
+  push:
+    branches: [main]            # (2)
+  pull_request:                 # (3)
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:                      # (4)
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"    # (5)
+
+      - name: Install and test
+        run: |                  # (6)
+          pip install -r requirements.txt
+          pytest</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>What to notice</h3>
+        <ul class="notes">
+          <li><span class="num">1</span><span>The events that start the workflow. <code>on</code> is the “Norway problem” as a key: GitHub reads it correctly, but <code>yamllint</code> warns until you configure its <code>truthy</code> rule.</span></li>
+          <li><span class="num">2</span><span>A short list, written in flow style.</span></li>
+          <li><span class="num">3</span><span>A key with no value: the event is on with default settings, so every pull request counts.</span></li>
+          <li><span class="num">4</span><span>A list of mappings. Each dash is one step, and <code>name</code>, <code>uses</code>, <code>with</code> and <code>run</code> are keys of that step.</span></li>
+          <li><span class="num">5</span><span>Quoted, or <code>3.10</code> becomes the number <code>3.1</code>. Version numbers are text.</span></li>
+          <li><span class="num">6</span><span>A literal block. <code>|</code> keeps each command on its own line for the shell.</span></li>
+        </ul>
+      </div>
+      <div class="tip"><strong><code>${{ … }}</code> is not YAML.</strong> GitHub evaluates these expressions after the file is parsed. YAML only sees a string, so the string must still be valid: <code>if: ${{ !cancelled() }}</code> works, <code>if: !cancelled()</code> does not.</div>
+      <div class="lab"><strong>Lab 9.</strong> Add a second job named <code>lint</code> that runs <code>yamllint .</code> and make <code>test</code> wait for it with <code>needs: lint</code>. Check your indentation: <code>lint</code> must be a sibling of <code>test</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 21. CloudFormation -->
+<section class="slide" data-title="AWS CloudFormation">
+  <header>
+    <span class="kicker">YAML at work</span>
+    <h2>CloudFormation: AWS resources, and YAML tags</h2>
+    <p class="lead">A template lists the AWS resources you want. CloudFormation adds its own functions, written with a YAML feature you have not used yet: the tag.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+    <pre data-lang="yaml" data-file="template.yaml" class="self-start"><code>AWSTemplateFormatVersion: "2010-09-09"   # (1)
+Description: Site bucket for one environment
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket                # (2)
+    Properties:
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment        # (3)
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-site"
+
+Outputs:
+  BucketArn:
+    Value: !GetAtt SiteBucket.Arn</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>What to notice</h3>
+        <ul class="notes">
+          <li><span class="num">1</span><span>Quoted, so no parser turns the version text into a date.</span></li>
+          <li><span class="num">2</span><span><code>AWS::S3::Bucket</code> needs no quotes. A colon only matters when a space follows it.</span></li>
+          <li><span class="num">3</span><span>A word that starts with <code>!</code> is a <strong>tag</strong>. It tells the program how to treat the value that follows.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Tags are short forms</h3>
+        <table>
+          <thead><tr><th>Short form</th><th>Means</th></tr></thead>
+          <tbody>
+            <tr><td><code>!Ref Environment</code></td><td><code>Ref: Environment</code></td></tr>
+            <tr><td><code>!Sub "…"</code></td><td><code>Fn::Sub: "…"</code></td></tr>
+            <tr><td><code>!GetAtt A.Arn</code></td><td><code>Fn::GetAtt: [A, Arn]</code></td></tr>
+          </tbody>
+        </table>
+        <p class="mt-3 text-muted">These tags belong to CloudFormation. A general YAML tool may stop with “unknown tag <code>!Ref</code>”, so check templates with a tool that knows them.</p>
+      </div>
+      <pre data-lang="sh"><code>$ cfn-lint template.yaml
+$ aws cloudformation validate-template \
+    --template-body file://template.yaml</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 22. Ansible, cloud-init, Netplan -->
+<section class="slide" data-title="Ansible, cloud-init, Netplan">
+  <header>
+    <span class="kicker">YAML at work</span>
+    <h2>Three more files you will edit on servers</h2>
+    <p class="lead">Each one teaches a detail of YAML that is easy to miss.</p>
+  </header>
+  <div class="grid gap-4 xl:grid-cols-3">
+    <div class="space-y-3">
+      <pre data-lang="yaml" data-file="Ansible · site.yml" class="pre-sm"><code>- name: Configure web servers
+  hosts: web
+  become: true
+  vars:
+    site_dir: /var/www/shop
+  tasks:
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Create the site dir
+      ansible.builtin.file:
+        path: "{{ site_dir }}"
+        state: directory
+        mode: "0755"</code></pre>
+      <div class="card">
+        <ul>
+          <li>The file starts with a dash: a playbook is a <strong>list</strong> of plays.</li>
+          <li><code>"{{ … }}"</code> must be quoted, because <code>{</code> would start a flow mapping.</li>
+          <li><code>mode</code> is quoted so it stays the text <code>0755</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <pre data-lang="yaml" data-file="cloud-init · EC2 user data" class="pre-sm"><code>#cloud-config
+package_update: true
+packages:
+  - nginx
+users:
+  - name: deploy
+    groups: sudo
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA... me@pc
+runcmd:
+  - systemctl enable --now nginx</code></pre>
+      <div class="card">
+        <ul>
+          <li>To YAML, the first line is a comment. To cloud-init, it is required: it says “this is cloud-config”.</li>
+          <li>Paste the file into <strong>User data</strong> when you launch an EC2 instance.</li>
+          <li>Check it with <code>cloud-init schema --config-file user-data.yaml</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <pre data-lang="yaml" data-file="Netplan · /etc/netplan/50-server.yaml" class="pre-sm"><code>network:
+  version: 2
+  ethernets:
+    eth0:
+      dhcp4: false
+      addresses:
+        - 10.0.1.20/24
+      routes:
+        - to: default
+          via: 10.0.1.1
+      nameservers:
+        addresses:
+          - 1.1.1.1
+          - 8.8.8.8</code></pre>
+      <div class="card">
+        <ul>
+          <li>IP addresses have more than one dot, so they are strings, not numbers.</li>
+          <li><code>version: 2</code> is a number. Netplan expects that.</li>
+          <li>Apply with <code>sudo netplan try</code>. It rolls back by itself if you lose the connection, so a typo cannot lock you out.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 23. Lint & validate -->
+<section class="slide" data-title="Lint & validate">
+  <header>
+    <span class="kicker">Tooling</span>
+    <h2>Check the file before the tool does</h2>
+    <p class="lead">There are two checks, for the two layers. A linter checks that the file is good YAML. The tool itself checks that the keys and types are what it expects.</p>
+  </header>
+  <div class="card">
+    <ol class="flex flex-col gap-2 md:flex-row md:items-stretch">
+      <li class="step"><span class="step-n">1</span><p class="step-t">Edit</p><p>An editor with a YAML extension marks errors while you type.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step border-brand/50 bg-brand/10"><span class="step-n">2</span><p class="step-t">Lint</p><p><code>yamllint</code> checks syntax and style.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step border-sky/50 bg-sky/10"><span class="step-n">3</span><p class="step-t">Validate</p><p>The tool checks keys and types, without changing anything.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step"><span class="step-n">4</span><p class="step-t">Commit</p><p>Only files that passed both checks.</p></li>
+      <li class="step-arrow" aria-hidden="true">→</li>
+      <li class="step"><span class="step-n">5</span><p class="step-t">CI</p><p>The pipeline repeats steps 2 and 3 on every push.</p></li>
+    </ol>
+  </div>
+  <pre data-lang="sh" data-file="Step 2 · yamllint" class="mt-4"><code>$ sudo apt install yamllint       # or: pip install yamllint
+$ yamllint .
+./compose.yaml
+  1:1    warning  missing document start "---"  (document-start)
+  9:5    error    wrong indentation: expected 6 but found 4  (indentation)
+  14:81  error    line too long (93 &gt; 80 characters)  (line-length)
+  21:3   error    duplication of key "ports" in mapping  (key-duplicates)</code></pre>
+  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Step 3 · each tool validates its own files</h3>
+        <table>
+          <thead><tr><th>File</th><th>Command</th></tr></thead>
+          <tbody>
+            <tr><td>Compose</td><td><code>docker compose config --quiet</code></td></tr>
+            <tr><td>Kubernetes</td><td><code>kubectl apply --dry-run=server -f web.yaml</code></td></tr>
+            <tr><td>GitHub Actions</td><td><code>actionlint</code></td></tr>
+            <tr><td>CloudFormation</td><td><code>cfn-lint template.yaml</code></td></tr>
+            <tr><td>Ansible</td><td><code>ansible-playbook --syntax-check site.yml</code></td></tr>
+            <tr><td>cloud-init</td><td><code>cloud-init schema --config-file user-data.yaml</code></td></tr>
+            <tr><td>Netplan</td><td><code>sudo netplan try</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tip"><strong>Read the rule name.</strong> The word in brackets at the end of each yamllint line, such as <code>indentation</code>, is the rule to look up or to adjust in <code>.yamllint</code>.</div>
+    </div>
+    <div class="space-y-4">
+      <pre data-lang="yaml" data-file=".yamllint (project settings)"><code>extends: default
+rules:
+  document-start: disable
+  line-length:
+    max: 120
+  truthy:
+    # allow "on:" in GitHub workflows
+    check-keys: false</code></pre>
+      <div class="card">
+        <h3>Step 1 · set up the editor once</h3>
+        <ul>
+          <li>VS Code: install the <strong>YAML</strong> extension by Red Hat. It knows the schemas of Compose, Kubernetes, GitHub Actions and many more, and completes keys for you.</li>
+          <li>Turn on “Render Whitespace” so tabs and trailing spaces are visible.</li>
+          <li>Add an <code>.editorconfig</code> with <code>indent_style = space</code> and <code>indent_size = 2</code> for <code>*.yaml</code> and <code>*.yml</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 24. Troubleshooting -->
+<section class="slide" data-title="Troubleshooting">
+  <header>
+    <span class="kicker">Tooling</span>
+    <h2>Decode the error message</h2>
+    <p class="lead">YAML errors look cryptic until you know the few sentences parsers use. First decide which layer failed: is the file bad YAML, or good YAML with the wrong content?</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+    <div class="space-y-4">
+      <div class="card border-l-4 border-l-brand">
+        <p class="dlabel text-brand">Layer 1 · the file is not valid YAML</p>
+        <table class="mt-2">
+          <thead><tr><th>The message says</th><th>Usual cause</th></tr></thead>
+          <tbody>
+            <tr><td><code>mapping values are not allowed in this context</code></td><td>Wrong indentation, or a colon + space inside an unquoted value</td></tr>
+            <tr><td><code>did not find expected key</code></td><td>A line starts in a column that matches no level, or a quote or bracket was never closed</td></tr>
+            <tr><td><code>found character that cannot start any token</code></td><td>A tab used as indentation, or a value that starts with <code>@</code> or <code>`</code></td></tr>
+            <tr><td><code>could not find expected ':'</code></td><td>A line inside a mapping has no <code>key:</code>. Often long text that should be quoted or in a block.</td></tr>
+            <tr><td><code>found undefined alias</code> · <code>unknown anchor</code></td><td>An unquoted value that starts with <code>*</code></td></tr>
+            <tr><td><code>found duplicate key</code></td><td>The same key twice in one mapping</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card border-l-4 border-l-sky">
+        <p class="dlabel text-sky">Layer 2 · valid YAML, wrong for the tool</p>
+        <table class="mt-2">
+          <thead><tr><th>The message says</th><th>Usual cause</th></tr></thead>
+          <tbody>
+            <tr><td><code>cannot unmarshal number into … of type string</code></td><td>Kubernetes wanted text. Quote the value.</td></tr>
+            <tr><td><code>unknown field "spec.replica"</code></td><td>Kubernetes: a misspelt key, or a key at the wrong indentation level</td></tr>
+            <tr><td><code>Additional property prts is not allowed</code></td><td>Compose: a misspelt key</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>A method that always works</h3>
+        <ol class="list-decimal space-y-1.5 pl-5">
+          <li>Go to the line number in the message, then look at the line <strong>above</strong> it. The mistake is often one line earlier.</li>
+          <li>Make whitespace visible. Look for tabs and for siblings that do not line up.</li>
+          <li>Run <code>yamllint</code> on the file.</li>
+          <li>Convert it to JSON with <code>yq -o=json</code> and read the structure. Is each value where you expected, with the type you expected?</li>
+          <li>Only then run the tool’s own validation.</li>
+        </ol>
+      </div>
+      <div class="tip"><strong>No error is not the same as correct.</strong> A lost indent or an unquoted <code>no</code> loads without complaint. Step 4, reading the parsed result, is the only check that catches those.</div>
+      <div class="warn"><strong>Copying from a web page or a chat?</strong> Pasted YAML often arrives with tabs, non-breaking spaces or broken indentation. Lint it before you trust it.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 25. yq -->
+<section class="slide" data-title="Query & edit with yq">
+  <header>
+    <span class="kicker">Tooling</span>
+    <h2><span class="font-mono">yq</span>: read and change YAML from the shell</h2>
+    <p class="lead">Use it to pull one value out of a large file, to change a value in a script, and to convert between YAML and JSON. It uses the path notation from the “Nesting &amp; paths” slide.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+    <pre data-lang="sh" class="self-start"><code># Read a value by its path
+$ yq '.spec.replicas' web.yaml
+3
+$ yq '.spec.template.spec.containers[0].image' web.yaml
+nginx:1.27
+
+# List the keys of a mapping
+$ yq '.services | keys' compose.yaml
+- web
+- api
+- db
+
+# Change a value in the file itself
+$ yq -i '.spec.replicas = 5' web.yaml
+
+# Convert: YAML to JSON, and JSON to YAML
+$ yq -o=json '.' compose.yaml
+$ yq -p=json -o=yaml '.' data.json
+
+# Pick one document from a multi-document file
+$ yq 'select(.kind == "Service")' web.yaml
+
+# Show the file with anchors and aliases expanded
+$ yq 'explode(.)' compose.yaml</code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Install the right one</h3>
+        <ul>
+          <li>These examples use the Go version by Mike Farah (version 4).</li>
+          <li>Ubuntu: <code>sudo snap install yq</code>. macOS: <code>brew install yq</code>.</li>
+          <li>On Ubuntu, <code>apt install yq</code> gives you a <strong>different</strong> program with the same name and other syntax.</li>
+          <li>Check with <code>yq --version</code>. It should mention <em>mikefarah</em>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Without yq: Python</h3>
+        <pre class="pre-sm"><code><span class="c"># show.py: print YAML as JSON</span>
+import sys, json, yaml
+data = yaml.safe_load(sys.stdin)
+print(json.dumps(data, indent=2))</code></pre>
+        <pre data-lang="sh" class="pre-sm mt-2"><code>$ python3 show.py &lt; compose.yaml</code></pre>
+        <p class="mt-3">In your own scripts, always load with <code>yaml.safe_load</code>. Plain <code>yaml.load</code> can run code hidden in a file you did not write.</p>
+      </div>
+      <div class="lab"><strong>Lab 10.</strong> With the manifest from the Kubernetes slide: print the Service’s port, set the Deployment’s replicas to 2 with <code>-i</code>, and convert the whole file to JSON. How many JSON documents do you get?</div>
+    </div>
+  </div>
+</section>
+
+<!-- 26. Best practices -->
+<section class="slide" data-title="Best practices">
+  <header>
+    <span class="kicker">Working habits</span>
+    <h2>YAML that your team can trust</h2>
+    <p class="lead">Config files are read far more often than they are written, usually by someone in a hurry during an incident.</p>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card border-t-4 border-t-brand">
+      <h3>Style</h3>
+      <ul>
+        <li>Two spaces per level. Never tabs.</li>
+        <li>One style for the whole repository, enforced by <code>yamllint</code> and <code>.editorconfig</code>.</li>
+        <li>Block style by default. Flow style only for short lists such as <code>[main, develop]</code>.</li>
+        <li>Lowercase <code>true</code> and <code>false</code>. Never <code>yes</code>, <code>on</code> or <code>True</code>.</li>
+        <li>Use <code>&gt;-</code> to keep long sentences inside the line length.</li>
+      </ul>
+    </div>
+    <div class="card border-t-4 border-t-rose">
+      <h3>Safety</h3>
+      <ul>
+        <li>Quote anything that could be misread: versions, <code>"8080:80"</code>, <code>"no"</code>, <code>"0644"</code>, values that start with a symbol.</li>
+        <li>No passwords or keys in YAML that goes to Git. Use the tool’s secret store: GitHub secrets, Kubernetes Secrets, AWS Secrets Manager.</li>
+        <li>Validate before you apply. Use a dry run where the tool has one.</li>
+        <li>Pin versions in the file: <code>nginx:1.27</code>, not <code>nginx:latest</code>.</li>
+      </ul>
+    </div>
+    <div class="card border-t-4 border-t-sky">
+      <h3>Structure</h3>
+      <ul>
+        <li>One resource per document, and related resources in one file separated by <code>---</code>.</li>
+        <li>Small files with clear names: <code>compose.yaml</code>, <code>k8s/web.yaml</code>.</li>
+        <li>Comments explain <em>why</em>: a link to a ticket, the reason for a limit.</li>
+        <li>Anchors only for real repetition, defined at the top of the file.</li>
+      </ul>
+    </div>
+    <div class="card border-t-4 border-t-mint">
+      <h3>Team</h3>
+      <ul>
+        <li>Lint and validate in CI, so a broken file cannot be merged.</li>
+        <li>Read indentation changes carefully in pull requests. Two spaces can move a key to another parent.</li>
+        <li>Share editor settings in the repository, so everyone gets schema checks and the same formatting.</li>
+        <li>When a file grows past a screen or two, split it or move to a templating tool such as Helm or Kustomize.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 27. Capstone lab -->
+<section class="slide" data-title="Capstone lab">
+  <header>
+    <span class="kicker">Hands-on</span>
+    <h2>Capstone: configure the shop application</h2>
+    <p class="lead">Write the configuration for a three-service application, check it at both layers, then break it on purpose and read every error.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="card">
+      <h3>A · Compose</h3>
+      <p>Create <code>compose.yaml</code> with three services:</p>
+      <ul class="mt-2">
+        <li><code>web</code>: image <code>nginx:1.27-alpine</code>, host port 8080 to container port 80.</li>
+        <li><code>api</code>: built from <code>./api</code>, with <code>DB_HOST</code> set to <code>db</code> and <code>DEBUG</code> set to the text <code>false</code>.</li>
+        <li><code>db</code>: image <code>postgres:17</code> with a named volume for its data.</li>
+        <li>Put <code>restart: unless-stopped</code> in an <code>x-defaults</code> anchor and merge it into all three.</li>
+      </ul>
+      <p class="mt-2">Check: <code>docker compose config --quiet</code> prints nothing.</p>
+    </div>
+    <div class="card">
+      <h3>B · Lint and inspect</h3>
+      <ul>
+        <li>Add a <code>.yamllint</code> file that extends <code>default</code> and allows 120 characters per line.</li>
+        <li>Run <code>yamllint .</code> and fix every finding.</li>
+        <li>Run <code>yq -o=json '.' compose.yaml</code>. Are the ports strings? Is <code>DEBUG</code> the string <code>"false"</code>?</li>
+        <li>Run <code>yq 'explode(.)' compose.yaml</code> and confirm each service has <code>restart</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>C · Kubernetes</h3>
+      <ul>
+        <li>Create <code>k8s/web.yaml</code> with a Deployment (2 replicas of <code>nginx:1.27</code>, container port 80, env <code>LOG_LEVEL</code> = <code>info</code>) and a Service for it, in one file.</li>
+        <li>Check: <code>kubectl apply --dry-run=client -f k8s/web.yaml</code> reports both objects.</li>
+        <li>No cluster yet? Paste the file into the <button type="button" data-goto="playground" class="link">playground</button> and confirm you get two documents.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>D · Break it, read it, fix it</h3>
+      <p>Make one change at a time. Write down the message and which layer reported it.</p>
+      <ul class="mt-2">
+        <li>Replace two spaces with a tab.</li>
+        <li>Remove the quotes from a <code>restart: "no"</code> that you add to <code>db</code>.</li>
+        <li>Move <code>ports</code> two spaces to the left.</li>
+        <li>Change the env value to the number <code>3</code>.</li>
+        <li>Rename <code>replicas</code> to <code>replica</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+    <div class="lab"><strong>Bonus · CI.</strong> Add <code>.github/workflows/lint.yml</code> that runs <code>pip install yamllint &amp;&amp; yamllint .</code> on every push. Push a broken file on a branch and watch the check fail.</div>
+    <div class="tip"><strong>You are done when:</strong> all checks pass, and for each of the five breaks in part D you can say whether it was a YAML error, a schema error, or a silent change of meaning.</div>
+  </div>
+</section>
+
+<!-- 28. Cheat sheet -->
+<section class="slide" data-title="Cheat sheet">
+  <header>
+    <span class="kicker">Quick reference</span>
+    <h2>YAML on one page</h2>
+  </header>
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <pre data-lang="yaml" data-file="Structure" class="pre-sm"><code>key: value
+parent:
+  child: value
+list:
+  - item
+  - item
+--- # next document</code></pre>
+    <pre data-lang="yaml" data-file="Types" class="pre-sm"><code>text: hello
+int: 42
+float: 3.14
+bool: true
+nothing: null
+also_nothing:
+forced_text: "42"</code></pre>
+    <pre data-lang="yaml" data-file="Strings" class="pre-sm"><code>a: plain text
+b: 'kept as typed: \n $x'
+c: "with escapes\n\t"
+d: 'it''s'
+e: ""</code></pre>
+    <pre data-lang="yaml" data-file="Multi-line" class="pre-sm"><code>keep_lines: |
+  line 1
+  line 2
+fold_lines: &gt;
+  one long
+  sentence
+no_last_newline: |-
+  text</code></pre>
+    <pre data-lang="yaml" data-file="Collections" class="pre-sm"><code>flow_list: [a, b, c]
+flow_map: { a: 1, b: 2 }
+empty_list: []
+empty_map: {}
+list_of_maps:
+  - name: a
+    port: 80
+  - name: b
+    port: 81</code></pre>
+    <pre data-lang="yaml" data-file="Reuse" class="pre-sm"><code>base: &amp;base
+  restart: always
+web:
+  &lt;&lt;: *base
+  image: nginx
+img: &amp;img node:22
+again: *img</code></pre>
+    <pre data-lang="yaml" data-file="Always quote" class="pre-sm"><code>- "no"
+- "3.10"
+- "8080:80"
+- "0644"
+- "*.log"
+- "{{ var }}"
+- "key: value"
+- "text #hash"</code></pre>
+    <pre data-lang="sh" data-file="Commands" class="pre-sm sm:col-span-2"><code>$ yamllint .                                # syntax and style
+$ yq '.a.b[0]' file.yaml                    # read one value
+$ yq -o=json '.' file.yaml                  # convert to JSON
+$ yq -i '.a = 1' file.yaml                  # change the file
+$ docker compose config --quiet             # validate Compose
+$ kubectl apply --dry-run=server -f x.yaml  # validate Kubernetes
+$ actionlint                                # validate workflows
+$ cfn-lint template.yaml                    # validate CloudFormation</code></pre>
+  </div>
+  <div class="grid gap-4 md:grid-cols-3 mt-4">
+    <div class="tip"><strong>Spaces, never tabs.</strong> Siblings in the same column, children further right.</div>
+    <div class="tip"><strong>Colon + space</strong> makes a pair. <strong>Dash + space</strong> makes an item.</div>
+    <div class="tip"><strong>In doubt?</strong> Quote the value, then read the parsed result.</div>
+  </div>
+</section>
+
+<!-- 29. Summary -->
+<section class="slide justify-center" data-title="Summary">
+  <header>
+    <span class="kicker">Wrap-up</span>
+    <h2>What you can do now</h2>
+  </header>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card">
+      <h3>Skills unlocked</h3>
+      <ul>
+        <li>Read any YAML file as scalars, mappings and sequences, and name the path to any value.</li>
+        <li>Write correct indentation, and see how a lost space changes the meaning.</li>
+        <li>Predict the type of a value, and quote it when the guess would be wrong.</li>
+        <li>Choose between <code>|</code>, <code>&gt;</code> and their <code>-</code> variants for long text.</li>
+        <li>Reuse blocks with anchors, aliases and merge keys.</li>
+        <li>Recognise the structure of Compose, Kubernetes, GitHub Actions, CloudFormation and Ansible files.</li>
+        <li>Lint, validate, query and convert YAML from the command line.</li>
+        <li>Tell a YAML error from a schema error, and find the cause.</li>
+      </ul>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Where to use it next</h3>
+        <ul>
+          <li><a class="link" href="../k8s.html">Kubernetes</a>: every object you create is a YAML manifest.</li>
+          <li><a class="link" href="../docker/docker.html">Docker</a>: describe multi-container apps with Compose.</li>
+          <li><a class="link" href="../git/git.html">Git &amp; GitHub</a>: automate checks with GitHub Actions workflows.</li>
+          <li><a class="link" href="../aws/aws.html">AWS</a>: CloudFormation templates and EC2 user data.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Keep learning</h3>
+        <ul>
+          <li>The YAML 1.2 specification: yaml.org/spec/1.2.2</li>
+          <li>yamllint rules: yamllint.readthedocs.io</li>
+          <li>yq manual: mikefarah.gitbook.io/yq</li>
+          <li>Compose file reference: docs.docker.com/reference/compose-file</li>
+          <li>Kubernetes objects: kubernetes.io/docs/concepts/overview/working-with-objects</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p class="text-muted text-sm mt-8">Press <kbd>Home</kbd> to restart the deck · <kbd>o</kbd> to toggle the sidebar · <kbd>Ctrl</kbd>+<kbd>P</kbd> prints every slide.</p>
+</section>
+
+</main>
+
+<!-- HUD -->
+<nav id="hud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-2 text-sm shadow-xl shadow-black/40 lg:left-[calc(50%+9rem)] transition-[left] duration-300" aria-label="Slide navigation">
+  <button id="menu" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Toggle slide index" title="Toggle index (o)">☰</button>
+  <button id="prev" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Previous slide">‹</button>
+  <span id="counter" class="px-2 font-mono tabular-nums whitespace-nowrap">1 / 1</span>
+  <button id="next" class="rounded-full px-3 py-1 hover:bg-panel-2" aria-label="Next slide">›</button>
+</nav>
+
+<!-- YAML parser for the playground slide (supports both YAML 1.2 and YAML 1.1 rules) -->
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@5.5.0/dist/browser/js-yaml.umd.min.js"></script>
+<script>
+(() => {
+  /* ------------------------------------------------------------------
+     Syntax colouring. Code blocks are written as plain text in the HTML:
+       <pre data-lang="yaml|json|xml|sh"><code>…</code></pre>
+     and coloured here, so examples stay easy to edit.
+     ------------------------------------------------------------------ */
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const span = (c, s) => s ? `<span class="${c}">${esc(s)}</span>` : '';
+
+  const NUM = /^[-+]?(?:0x[0-9a-fA-F]+|0o[0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|\.(?:inf|Inf|INF))$|^\.(?:nan|NaN|NAN)$/;
+  const WORD = /^(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|~)$/;
+  const scalar = s => span(NUM.test(s) || WORD.test(s) ? 'n' : 's', s);
+
+  function yaml(src) {
+    let block = -1;  // indentation that opened a block scalar (| or >); -1 = not inside one
+    let depth = 0;   // nesting depth of flow collections ([…] and {…})
+
+    // Colour everything that can follow "key: " or "- "
+    const value = (s, indent) => {
+      let out = '', m;
+      while (s) {
+        if ((m = /^\s+/.exec(s))) {
+          out += m[0]; s = s.slice(m[0].length);
+          if (s[0] === '#') { out += span('c', s); break; }
+          continue;
+        }
+        if ((m = /^"(?:[^"\\]|\\.)*"|^'(?:[^']|'')*'/.exec(s))) {
+          out += span(depth && /^\s*:(?:\s|$)/.test(s.slice(m[0].length)) ? 'k' : 's', m[0]);
+        } else if ((m = /^[&*][^\s,\[\]{}]+/.exec(s)) || (m = /^!{1,2}[^\s,\[\]{}]*/.exec(s))) {
+          out += span('a', m[0]);
+        } else if ((m = /^[\[{]/.exec(s))) {
+          depth++; out += span('i', m[0]);
+        } else if (depth && (m = /^[\]}]/.exec(s))) {
+          depth--; out += span('i', m[0]);
+        } else if (depth && (m = /^[,:]/.exec(s))) {
+          out += m[0];
+        } else if (!depth && (m = /^[|>][-+1-9]{0,2}(?=\s*(?:#.*)?$)/.exec(s))) {
+          block = indent; out += span('i', m[0]);
+        } else if (depth) {
+          m = /^[^,\[\]{}]+?(?=\s*(?:[,\]}]|$)|\s+#|:(?:\s|$))/.exec(s) || [s[0]];
+          out += s[m[0].length] === ':' ? span('k', m[0]) : scalar(m[0]);
+        } else {
+          m = /^.+?(?=\s+#|\s*$)/.exec(s) || [s];
+          out += scalar(m[0]);
+        }
+        s = s.slice(m[0].length);
+      }
+      return out;
+    };
+
+    return src.split('\n').map(line => {
+      const indent = line.search(/\S|$/);
+      if (block >= 0) {
+        if (!line.trim() || indent > block) return span('s', line);
+        block = -1;
+      }
+      if (depth) return value(line, indent);
+      if (/^\s*#/.test(line)) return span('c', line);
+      let m = /^(---|\.\.\.)(?=\s|$)/.exec(line);
+      if (m) return span('i', m[1]) + value(line.slice(3), 0);
+
+      // leading spaces, then any "- " markers, then the rest
+      m = /^(\s*)((?:-(?:\s+|$))*)(.*)$/.exec(line);
+      const [, ws, dashes, rest] = m;
+      let out = ws + dashes.replace(/-/g, '<span class="i">-</span>');
+      const key = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s?:,\[\]{}#&*!|>'"%@`-][^#]*?|-[^\s#][^#]*?)(\s*):(?=\s|$)/.exec(rest);
+      if (key) {
+        out += span(key[1] === '<<' ? 'i' : 'k', key[1]) + key[2] + ':';
+        out += value(rest.slice(key[0].length), ws.length + dashes.length);
+      } else {
+        out += value(rest, ws.length);
+      }
+      return out;
+    }).join('\n');
+  }
+
+  const json = src => esc(src).replace(
+    /("(?:[^"\\]|\\.)*")(\s*:)?|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b/g,
+    (m, str, colon) => str ? `<span class="${colon ? 'k' : 's'}">${str}</span>${colon || ''}` : `<span class="n">${m}</span>`);
+
+  const xml = src => esc(src).replace(/(&lt;!--.*?--&gt;)|(&lt;\/?[\w-]+&gt;)/g,
+    (m, comment, tag) => comment ? `<span class="c">${comment}</span>` : `<span class="k">${tag}</span>`);
+
+  function sh(src) {
+    let cont = false; // inside a command continued with a trailing backslash
+    return src.split('\n').map(line => {
+      if (cont) { cont = /\\$/.test(line); return esc(line); }
+      if (/^\s*#/.test(line)) return span('c', line);
+      const m = /^(\$) (\S+)(.*?)(\s+# .*)?$/.exec(line);
+      if (!m) return span('o', line);
+      cont = /\\$/.test(line);
+      return span('p', m[1]) + ' ' + span('cmd', m[2]) + esc(m[3]) + span('c', m[4] || '');
+    }).join('\n');
+  }
+
+  const HL = { yaml, json, xml, sh };
+  document.querySelectorAll('pre[data-lang] > code').forEach(el => {
+    const pre = el.parentElement, paint = HL[pre.dataset.lang];
+    if (!paint) return;
+    // data-hl="5,7-9" marks lines to emphasise
+    const marks = new Set();
+    (pre.dataset.hl || '').split(',').filter(Boolean).forEach(r => {
+      const [a, b] = r.split('-').map(Number);
+      for (let n = a; n <= (b || a); n++) marks.add(n);
+    });
+    el.innerHTML = paint(el.textContent.replace(/\s+$/, '')).split('\n')
+      .map((l, n) => marks.has(n + 1) ? `<span class="hl">${l || ' '}</span>` : l).join('\n')
+      // "# (1)" in a comment becomes a numbered badge that matches the notes beside the code
+      .replace(/<span class="c"># \((\d)\)<\/span>/g, '<span class="mk">$1</span>');
+  });
+
+  /* ------------------------------------------------------------------
+     Slide deck
+     ------------------------------------------------------------------ */
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const tocCount = document.getElementById('toc-count');
+  const progress = document.getElementById('progress');
+  const announce = document.getElementById('announce');
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const hud = document.getElementById('hud');
+  const toc = document.getElementById('toc');
+  const body = document.body;
+  const lg = window.matchMedia('(min-width: 64rem)');
+  let i = 0;
+
+  // Sidebar: table of contents, grouped by the data-part attribute on the first slide of each part
+  const links = [];
+  slides.forEach((s, n) => {
+    if (s.dataset.part) {
+      const h = document.createElement('p');
+      h.className = 'toc-part'; h.textContent = s.dataset.part; toc.appendChild(h);
+    }
+    const b = document.createElement('button');
+    b.className = 'toc-link';
+    b.innerHTML = `<span class="n">${String(n + 1).padStart(2, '0')}</span><span class="truncate">${esc(s.dataset.title || 'Slide ' + (n + 1))}</span>`;
+    b.addEventListener('click', () => { go(n); if (!lg.matches) closeSidebar(); });
+    toc.appendChild(b); links.push(b);
+  });
+
+  function go(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    links.forEach((l, k) => { l.classList.toggle('active', k === i); l.classList.toggle('done', k < i); });
+    links[i].scrollIntoView({ block: 'nearest' });
+    const title = slides[i].dataset.title || 'Slide';
+    counter.textContent = `${i + 1} / ${slides.length}`;
+    tocCount.textContent = `${i + 1}/${slides.length}`;
+    progress.style.width = `${((i + 1) / slides.length) * 100}%`;
+    announce.textContent = `Slide ${i + 1} of ${slides.length}: ${title}`;
+    history.replaceState(null, '', `#${i + 1}`);
+    document.title = `${title} · YAML for DevOps`;
+    window.scrollTo({ top: 0 });
+  }
+
+  // Buttons that jump to a named slide: <button data-goto="playground">
+  document.querySelectorAll('[data-goto]').forEach(el => el.addEventListener('click', () => {
+    const n = slides.findIndex(s => s.dataset.id === el.dataset.goto);
+    if (n >= 0) { go(n); if (!lg.matches) closeSidebar(); }
+  }));
+
+  // Sidebar open/close: overlay on small screens, collapsible column on large
+  const openSidebar = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const closeSidebar = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  function toggleSidebar() {
+    if (lg.matches) {
+      body.classList.toggle('sidebar-collapsed');
+      hud.classList.toggle('lg:left-[calc(50%+9rem)]', !body.classList.contains('sidebar-collapsed'));
+    } else {
+      sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+    }
+  }
+  document.getElementById('menu').addEventListener('click', toggleSidebar);
+  document.getElementById('sidebar-close').addEventListener('click', closeSidebar);
+  scrim.addEventListener('click', closeSidebar);
+  lg.addEventListener('change', closeSidebar);
+
+  document.getElementById('prev').addEventListener('click', () => go(i - 1));
+  document.getElementById('next').addEventListener('click', () => go(i + 1));
+
+  const inside = (e, sel) => e.target instanceof Element && e.target.closest(sel);
+  document.addEventListener('keydown', (e) => {
+    if (inside(e, 'input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' && inside(e, 'button,a,summary')) return; // let Space press the focused control
+    switch (e.key) {
+      case 'ArrowRight': case 'PageDown': case ' ': e.preventDefault(); go(i + 1); break;
+      case 'ArrowLeft': case 'PageUp': e.preventDefault(); go(i - 1); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(slides.length - 1); break;
+      case 'o': case 'O': toggleSidebar(); break;
+      case 't': case 'T': toggleTheme(); break;
+      case 'Escape': closeSidebar(); break;
+    }
+  });
+
+  // Light / dark theme: persisted choice (shared with the other course pages), otherwise follows the system setting
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+
+  // Touch swipe between slides (not while scrolling code, tables, or typing)
+  let x0 = null;
+  document.addEventListener('touchstart', e => { x0 = inside(e, 'pre,textarea,table,.codebox') ? null : e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 60) go(dx < 0 ? i + 1 : i - 1);
+  });
+
+  window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+
+  /* ------------------------------------------------------------------
+     Playground: parse the textarea with js-yaml and show the result as JSON
+     ------------------------------------------------------------------ */
+  const input = document.getElementById('pg-input');
+  const output = document.querySelector('#pg-output code');
+  const status = document.getElementById('pg-status');
+  const presetBtns = document.querySelectorAll('.pg-btn');
+  const modeBtns = document.querySelectorAll('.pg-mode');
+  let mode = '1.2';
+
+  const presets = {
+    basics: `# Change anything and watch the result
+app: shop
+replicas: 3
+debug: false
+owner:
+ports:
+  - 80
+  - 443
+`,
+    list: `containers:
+  - name: web
+    image: nginx:1.27
+    ports:
+      - containerPort: 80
+  - name: sidecar
+    image: busybox:1.36
+`,
+    multiline: `literal: |
+  line one
+  line two
+folded: >
+  these lines
+  become one line
+stripped: |-
+  no newline at the end
+`,
+    anchors: `x-defaults: &defaults
+  restart: unless-stopped
+  environment:
+    TZ: UTC
+
+services:
+  api:
+    <<: *defaults
+    image: shop/api:1.4
+  worker:
+    <<: *defaults
+    image: shop/worker:1.4
+    restart: "no"
+`,
+    gotchas: `# Switch between YAML 1.2 and YAML 1.1 (top right)
+country: no
+enabled: yes
+python: 3.10
+mode: 0644
+ports:
+  - 22:22
+released: 2026-01-15
+`,
+    json: `{"name": "web01", "ports": [80, 443], "tls": true}
+`,
+    broken: `web:
+  image: nginx
+   ports:
+    - "8080:80"
+`,
+  };
+
+  const setStatus = (ok, text) => {
+    status.textContent = text;
+    status.classList.toggle('border-mint', ok); status.classList.toggle('bg-mint/10', ok);
+    status.classList.toggle('border-rose', !ok); status.classList.toggle('bg-rose/10', !ok);
+  };
+
+  function render() {
+    const Y = window.jsyaml;
+    if (!Y) {
+      output.innerHTML = span('c', '// The YAML parser could not be loaded.\n// Check your internet connection and reload the page.');
+      setStatus(false, 'Parser not available (offline?)');
+      return;
+    }
+    // Both modes understand the "<<" merge key, as most real parsers do.
+    const schema = mode === '1.1' ? Y.YAML11_SCHEMA : Y.CORE_SCHEMA.withTags([Y.mergeTag]);
+    try {
+      const docs = Y.loadAll(input.value, { schema });
+      if (!docs.length) {
+        output.innerHTML = span('c', '// Nothing to parse yet: the file is empty or has only comments.');
+        setStatus(true, 'Empty document');
+        return;
+      }
+      // Show values that JSON cannot represent, so they are not mistaken for strings or null
+      const show = function (k, v) {
+        if (this[k] instanceof Date) return `<date ${v}>`;
+        if (typeof v === 'number' && !isFinite(v)) return `<${v}>`;
+        return v;
+      };
+      output.innerHTML = docs.map(d => json(JSON.stringify(d === undefined ? null : d, show, 2)))
+        .join('\n' + span('c', '// ---------- next document ----------') + '\n');
+      setStatus(true, `✓ Valid YAML ${mode} · ${docs.length} document${docs.length > 1 ? 's' : ''}`);
+    } catch (e) {
+      output.innerHTML = span('e', e.message || String(e));
+      const at = e.mark ? ` at line ${e.mark.line + 1}, column ${e.mark.column + 1}` : '';
+      setStatus(false, `✗ ${e.reason || 'Invalid YAML'}${at}`);
+    }
+  }
+
+  const load = name => {
+    input.value = presets[name];
+    presetBtns.forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+    render();
+  };
+  presetBtns.forEach(b => b.addEventListener('click', () => load(b.dataset.preset)));
+  modeBtns.forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    modeBtns.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    render();
+  }));
+  input.addEventListener('input', () => { presetBtns.forEach(b => b.classList.remove('active')); render(); });
+
+  // Tab inserts two spaces (YAML forbids tabs). Esc, then Tab, leaves the editor.
+  let release = false;
+  input.addEventListener('focus', () => { release = false; });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { release = true; return; }
+    if (e.key !== 'Tab' || e.shiftKey || release) return;
+    e.preventDefault();
+    input.setRangeText('  ', input.selectionStart, input.selectionEnd, 'end');
+    render();
+  });
+
+  load('basics');
+})();
+</script>
+</body>
+</html>

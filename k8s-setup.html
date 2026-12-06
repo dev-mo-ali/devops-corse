@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fafc">
+  <meta name="description" content="Compare local, self-managed, edge, managed cloud, and enterprise Kubernetes setup options.">
+  <title>Kubernetes Setup Options</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <a href="k8s.html" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">← Kubernetes (K8s)</a>
+      <a href="index.html" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">All courses</a>
+    </div>
+  </header>
+  <main class="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+    <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">Kubernetes · Setup guide</p>
+    <h1 class="mt-3 max-w-4xl font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Choose a way to set up Kubernetes</h1>
+    <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">There is no single way to set up Kubernetes. The right tool depends on whether you are testing locally, running lightweight edge or IoT nodes, bootstrapping a cluster on raw VMs or bare metal, or handing control-plane operations to a cloud provider.</p>
+
+    <div class="mt-12 space-y-12">
+      <section aria-labelledby="local-title">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="local-title" class="font-display text-2xl font-bold text-slate-950">1. Local development &amp; testing</h2><p class="text-sm text-slate-500">For laptops, quick experiments, and CI pipelines</p></div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">minikube</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs a single-node or multi-node cluster locally inside a VM, container, or on bare metal, with add-ons such as Ingress, a dashboard, and metrics.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">kind (Kubernetes in Docker)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs Kubernetes nodes as Docker containers. It is quick to start and widely used in CI/CD and upstream Kubernetes testing.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k3d</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs k3s inside Docker containers to create fast local, multi-node clusters.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Docker Desktop</h3><p class="mt-2 text-sm leading-6 text-slate-600">Includes an optional single-node Kubernetes cluster on macOS and Windows.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Rancher Desktop</h3><p class="mt-2 text-sm leading-6 text-slate-600">A desktop app with local Kubernetes (k3s or upstream) and container management through nerdctl or dockerd.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Podman Desktop / crc</h3><p class="mt-2 text-sm leading-6 text-slate-600">Podman Desktop and OpenShift Local (crc) suit Podman-centric or Red Hat OpenShift workflows.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">MicroK8s</h3><p class="mt-2 text-sm leading-6 text-slate-600">Canonical's lightweight single-node or multi-node distribution installs easily via snap on Linux and supports macOS/Windows VMs.</p></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="self-managed-title">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="self-managed-title" class="font-display text-2xl font-bold text-slate-950">2. Self-managed cluster bootstrappers</h2><p class="text-sm text-slate-500">For VMs and bare metal when you want control over cluster components</p></div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">kubeadm</h3><p class="mt-2 text-sm leading-6 text-slate-600">The official upstream CLI for initializing control-plane nodes and joining workers. First install a container runtime (containerd or CRI-O) and a CNI network plugin (such as Calico, Cilium, or Flannel).</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Kubespray</h3><p class="mt-2 text-sm leading-6 text-slate-600">Ansible-based automation for deploying Kubernetes clusters across bare metal, VMs, and major cloud providers.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Cluster API (CAPI)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Declarative Kubernetes APIs for provisioning, upgrading, and managing cluster infrastructure and machines across cloud and on-premises providers.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Talos Linux</h3><p class="mt-2 text-sm leading-6 text-slate-600">An immutable, API-driven Linux OS built for Kubernetes. Nodes have no SSH or shell and are managed declaratively with talosctl.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">RKE / RKE2</h3><p class="mt-2 text-sm leading-6 text-slate-600">SUSE/Rancher's Kubernetes deployment engines. RKE2 is a hardened distribution aimed at enterprise and regulated environments.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k0s</h3><p class="mt-2 text-sm leading-6 text-slate-600">Mirantis's zero-dependency, single-binary distribution for simple installation on Linux hosts or VMs.</p></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="edge-title">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="edge-title" class="font-display text-2xl font-bold text-slate-950">3. Lightweight &amp; edge distributions</h2><p class="text-sm text-slate-500">For constrained hardware, IoT, edge nodes, or simpler operations</p></div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k3s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A streamlined, single-binary Kubernetes distribution with embedded SQLite or external databases such as MariaDB, MySQL, or PostgreSQL, plus lightweight defaults.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">MicroK8s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A compact distribution with modular add-ons that can be enabled as needed.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k0s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A minimal-footprint distribution that is easy to embed or deploy across edge and bare-metal nodes.</p></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="cloud-title">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="cloud-title" class="font-display text-2xl font-bold text-slate-950">4. Managed cloud Kubernetes</h2><p class="text-sm text-slate-500">For provider-operated control planes and managed node options</p></div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Amazon EKS</h3><p class="mt-2 text-sm leading-6 text-slate-600">AWS managed Kubernetes, with options including EC2 managed node groups, Fargate pods, and EKS Auto Mode.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Google Kubernetes Engine (GKE)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Google Cloud's managed service, available in Autopilot and Standard modes.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Azure Kubernetes Service (AKS)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Microsoft Azure's managed Kubernetes offering.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2 lg:col-span-3"><h3 class="font-bold text-slate-900">Other managed providers</h3><p class="mt-2 text-sm leading-6 text-slate-600">DigitalOcean Kubernetes (DOKS), Linode LKE, Civo, and Vultr offer managed clusters. Alibaba Cloud ACK, Tencent TKE, and Huawei CCE are major options in APAC regions.</p></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="enterprise-title">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="enterprise-title" class="font-display text-2xl font-bold text-slate-950">5. Enterprise &amp; opinionated platforms</h2><p class="text-sm text-slate-500">For platform engineering, multi-tenancy, and integrated tooling</p></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Red Hat OpenShift</h3><p class="mt-2 text-sm leading-6 text-slate-600">An enterprise Kubernetes platform with security defaults, integrated CI/CD and registry ecosystems, operators, and developer consoles.</p></article>
+          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">VMware Tanzu / SUSE Rancher Prime</h3><p class="mt-2 text-sm leading-6 text-slate-600">Enterprise distributions and platforms for managing multiple clusters.</p></article>
+        </div>
+      </section>
+
+      <section id="minikube-vs-kubeadm" aria-labelledby="minikube-kubeadm-title">
+        <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">Choosing a setup tool</p>
+        <h2 id="minikube-kubeadm-title" class="mt-2 font-display text-2xl font-bold text-slate-950">minikube vs kubeadm</h2>
+        <p class="mt-3 max-w-3xl leading-7 text-slate-600">Both create Kubernetes clusters, but they serve different starting points. Use minikube to get a local environment running quickly; use kubeadm to learn how to bootstrap and operate a cluster on machines you prepare.</p>
+        <div class="mt-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <table class="w-full min-w-[650px] text-left text-sm leading-6">
+            <thead class="bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase"><tr><th scope="col" class="px-5 py-3">Aspect</th><th scope="col" class="px-5 py-3">minikube</th><th scope="col" class="px-5 py-3">kubeadm</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Best for</th><td class="px-5 py-4 text-slate-600">Local learning, application development, and testing.</td><td class="px-5 py-4 text-slate-600">Learning cluster administration and bootstrapping self-managed clusters.</td></tr>
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Where it runs</th><td class="px-5 py-4 text-slate-600">A local machine using a supported container, VM, or bare-metal driver.</td><td class="px-5 py-4 text-slate-600">Machines you provision, such as Linux VMs or physical servers.</td></tr>
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Setup</th><td class="px-5 py-4 text-slate-600">A driver and <code>minikube start</code> get a local cluster running.</td><td class="px-5 py-4 text-slate-600">Prepare nodes, install the runtime and tools, run <code>kubeadm init</code>, install a pod network, and use <code>kubeadm join</code> for additional nodes.</td></tr>
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Nodes</th><td class="px-5 py-4 text-slate-600">One by default; supports local multi-node clusters.</td><td class="px-5 py-4 text-slate-600">Supports multiple control-plane and worker nodes on prepared machines.</td></tr>
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Control &amp; operations</th><td class="px-5 py-4 text-slate-600">Convenient local lifecycle commands and optional add-ons.</td><td class="px-5 py-4 text-slate-600">More configuration and operational responsibility; machine provisioning and optional add-ons are outside kubeadm's scope.</td></tr>
+              <tr><th scope="row" class="px-5 py-4 font-semibold">Production</th><td class="px-5 py-4 text-slate-600">Designed for local development and experimentation.</td><td class="px-5 py-4 text-slate-600">Can bootstrap production clusters, with additional planning for availability, security, backups, networking, and maintenance.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          <p class="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-950"><strong>Choose minikube</strong> to practice Kubernetes workloads on your laptop and get started quickly.</p>
+          <p class="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Choose kubeadm</strong> to practice building a cluster on VMs and understand its components and operations.</p>
+        </div>
+        <p class="mt-4 text-sm text-slate-500">Read more: <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://minikube.sigs.k8s.io/docs/start/">minikube documentation</a> · <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://kubernetes.io/docs/reference/setup-tools/kubeadm/">kubeadm documentation</a> · <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/">Creating a cluster with kubeadm</a></p>
+      </section>
+
+      <section aria-labelledby="comparison-title" class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div class="border-b border-slate-200 px-5 py-5 sm:px-6"><h2 id="comparison-title" class="font-display text-2xl font-bold text-slate-950">Quick comparison by use case</h2></div>
+        <div class="overflow-x-auto"><table class="w-full min-w-[540px] text-left text-sm"><thead class="bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase"><tr><th scope="col" class="px-5 py-3 sm:px-6">Goal</th><th scope="col" class="px-5 py-3 sm:px-6">Typical choices</th></tr></thead><tbody class="divide-y divide-slate-100">
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Fast local or CI cluster</th><td class="px-5 py-4 text-slate-600 sm:px-6">kind, k3d, minikube</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Learn core Kubernetes on VMs</th><td class="px-5 py-4 text-slate-600 sm:px-6">kubeadm + a CNI (such as Cilium or Calico)</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Lightweight Linux, edge, or low RAM</th><td class="px-5 py-4 text-slate-600 sm:px-6">k3s, k0s, MicroK8s</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Production without managing control plane</th><td class="px-5 py-4 text-slate-600 sm:px-6">EKS, GKE, AKS</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Declarative multi-cluster infrastructure</th><td class="px-5 py-4 text-slate-600 sm:px-6">Cluster API, Kubespray, Talos Linux</td></tr>
+        </tbody></table></div>
+      </section>
+    </div>
+
+    <nav aria-label="Related Kubernetes pages" class="mt-12 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
+      <a href="k8s.html" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800">Kubernetes (K8s) page <span aria-hidden="true">→</span></a>
+      <a href="index.html" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400">All courses</a>
+    </nav>
+  </main>
+</body>
+</html>

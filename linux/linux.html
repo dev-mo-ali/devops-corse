@@ -181,6 +181,7 @@
         <li>Introduction to Linux and distributions</li>
         <li>Setting up a virtual lab environment</li>
         <li>Terminal, shell, and the manual pages</li>
+        <li>System information and command aliases</li>
         <li>Files and directories management</li>
         <li>Editing text files (Nano, Vim)</li>
         <li>Input/output redirection and pipes</li>
@@ -375,7 +376,169 @@
   </div>
 </section>
 
-<!-- 7. Filesystem hierarchy -->
+<!-- 7. System information -->
+<section class="slide" data-title="System information">
+  <header>
+    <span class="kicker">Getting system information</span>
+    <h2>Know the machine you landed on</h2>
+    <p class="lead">The first minute on an unfamiliar server: which OS and kernel is it, how much CPU, memory, and disk does it have, and how is it connected?</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Which system is this?</span>
+<span class="p">$</span> <span class="k">hostnamectl</span>
+<span class="o"> Static hostname: web01
+  Virtualization: kvm
+Operating System: Ubuntu 24.04.3 LTS
+          Kernel: Linux 6.8.0-71-generic
+    Architecture: x86-64</span>
+<span class="p">$</span> <span class="k">lsb_release</span> -a            <span class="c"># distro, release, codename</span>
+<span class="p">$</span> <span class="k">cat</span> /etc/os-release       <span class="c"># same facts, works on every distro</span>
+<span class="p">$</span> <span class="k">uname</span> -r                  <span class="c"># kernel release; -m arch, -a everything</span>
+<span class="p">$</span> <span class="k">uptime</span>                    <span class="c"># up since, logged-in users, load</span>
+<span class="p">$</span> <span class="k">timedatectl</span>               <span class="c"># clock, time zone, NTP sync</span>
+
+<span class="c"># What hardware does it have?</span>
+<span class="p">$</span> <span class="k">lscpu</span>                     <span class="c"># CPU model, sockets, cores, threads</span>
+<span class="p">$</span> <span class="k">nproc</span>                     <span class="c"># just the CPU count</span>
+<span class="p">$</span> <span class="k">free</span> -h                   <span class="c"># RAM and swap</span>
+<span class="p">$</span> <span class="k">lsblk</span>                     <span class="c"># disks and partitions</span>
+<span class="p">$</span> <span class="k">df</span> -hT                    <span class="c"># mounted filesystems, free space</span>
+<span class="p">$</span> <span class="k">lspci</span>; <span class="k">lsusb</span>              <span class="c"># PCI and USB devices</span>
+<span class="p">$</span> <span class="k">sudo lshw</span> -short          <span class="c"># full hardware inventory</span>
+<span class="p">$</span> <span class="k">sudo dmidecode</span> -t system  <span class="c"># vendor, model, serial number</span>
+
+<span class="c"># How is it connected?</span>
+<span class="p">$</span> <span class="k">hostname</span> -I               <span class="c"># IP addresses</span>
+<span class="p">$</span> <span class="k">ip</span> -br a                  <span class="c"># interfaces at a glance</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Which layer answers which question</h3>
+        <div class="space-y-2 text-sm">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-sky/20 border border-sky/40 p-3">
+            <span class="font-semibold">Distribution</span>
+            <span class="font-mono text-[13px]">lsb_release -a · /etc/os-release</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-mint/20 border border-mint/40 p-3">
+            <span class="font-semibold">Kernel</span>
+            <span class="font-mono text-[13px]">uname -r · /proc/version</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-tux/20 border border-tux/40 p-3">
+            <span class="font-semibold">CPU · memory · disk</span>
+            <span class="font-mono text-[13px]">lscpu · free -h · lsblk · df -h</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-panel-2 border border-line p-3">
+            <span class="font-semibold">Hardware &amp; firmware</span>
+            <span class="font-mono text-[13px]">lshw · dmidecode · lspci</span>
+          </div>
+        </div>
+        <p class="mt-3 text-muted"><code>hostnamectl</code> summarises the top two layers in one command.</p>
+      </div>
+      <div class="card">
+        <h3>The raw source: <code>/proc</code> and <code>/sys</code></h3>
+        <ul>
+          <li><code>/proc/cpuinfo</code>, <code>/proc/meminfo</code>, <code>/proc/uptime</code> — the kernel publishes its facts as files; <code>lscpu</code> and <code>free</code> only format them.</li>
+          <li><code>/sys/class/dmi/id/product_name</code> — the machine model without sudo (on EC2 it is the instance type).</li>
+          <li>In scripts, load the OS facts as variables: <code>. /etc/os-release; echo "$ID $VERSION_ID"</code> prints <code>ubuntu 24.04</code>.</li>
+        </ul>
+      </div>
+      <div class="tip"><strong>Architecture matters:</strong> <code>uname -m</code> tells you which binary to download. <code>x86_64</code> means amd64; <code>aarch64</code> means arm64 (AWS Graviton, Raspberry Pi).</div>
+      <div class="lab"><strong>Lab 2.</strong> Write down an inventory of your VM: OS release, kernel, architecture, CPU count, total RAM, size and free space of <code>/</code>, and IP address. Then find the CPU model and total memory again using only <code>cat</code> on files under <code>/proc</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Aliases -->
+<section class="slide" data-title="Aliases">
+  <header>
+    <span class="kicker">Shell aliases</span>
+    <h2>Aliases: your own short commands</h2>
+    <p class="lead">An alias is a nickname that the shell replaces with a longer command before running it. Less typing, fewer typos, and your preferred options every time.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="space-y-4">
+      <pre><code><span class="c"># Ubuntu already ships a few: list them</span>
+<span class="p">$</span> <span class="k">alias</span>
+<span class="o">alias la='ls -A'
+alias ll='ls -alF'
+alias ls='ls --color=auto'
+…</span>
+
+<span class="c"># Define your own: name='command', no spaces around =</span>
+<span class="p">$</span> <span class="k">alias</span> ports='sudo ss -tulpn'
+<span class="p">$</span> <span class="k">alias</span> update='sudo apt update &amp;&amp; sudo apt upgrade'
+<span class="p">$</span> <span class="k">ports</span>                     <span class="c"># runs: sudo ss -tulpn</span>
+<span class="p">$</span> <span class="k">type</span> ports
+<span class="o">ports is aliased to `sudo ss -tulpn'</span>
+
+<span class="c"># Skip an alias once, or remove it</span>
+<span class="p">$</span> <span class="k">\ls</span>                       <span class="c"># plain ls; also: command ls</span>
+<span class="p">$</span> <span class="k">unalias</span> ports             <span class="c"># unalias -a removes all</span>
+
+<span class="c"># An alias dies with its shell. Make it permanent:</span>
+<span class="p">$</span> <span class="k">nano</span> ~/.bash_aliases      <span class="c"># one alias per line; ~/.bashrc loads it</span>
+<span class="p">$</span> <span class="k">source</span> ~/.bashrc          <span class="c"># reload now, or open a new shell</span></code></pre>
+      <div class="card">
+        <h3>What bash checks when you type a name</h3>
+        <div class="flex flex-wrap items-stretch gap-2 text-sm">
+          <div class="flex-1 min-w-28 rounded-lg bg-tux/20 border border-tux/40 p-3">
+            <p class="font-mono text-xs text-muted">1</p>
+            <p class="font-semibold">Alias</p>
+            <p class="font-mono text-xs">ll, ports</p>
+          </div>
+          <span class="self-center text-muted" aria-hidden="true">→</span>
+          <div class="flex-1 min-w-28 rounded-lg bg-mint/20 border border-mint/40 p-3">
+            <p class="font-mono text-xs text-muted">2</p>
+            <p class="font-semibold">Function</p>
+            <p class="font-mono text-xs">mkcd()</p>
+          </div>
+          <span class="self-center text-muted" aria-hidden="true">→</span>
+          <div class="flex-1 min-w-28 rounded-lg bg-sky/20 border border-sky/40 p-3">
+            <p class="font-mono text-xs text-muted">3</p>
+            <p class="font-semibold">Builtin</p>
+            <p class="font-mono text-xs">cd, echo</p>
+          </div>
+          <span class="self-center text-muted" aria-hidden="true">→</span>
+          <div class="flex-1 min-w-28 rounded-lg bg-panel-2 border border-line p-3">
+            <p class="font-mono text-xs text-muted">4</p>
+            <p class="font-semibold">Program in $PATH</p>
+            <p class="font-mono text-xs">/usr/bin/ls</p>
+          </div>
+        </div>
+        <p class="mt-3 text-muted">The first match wins, which is why an alias can replace a real command. <code>type -a ls</code> lists every match in order.</p>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>Aliases worth having</h3>
+        <pre class="mt-2"><code><span class="c"># ~/.bash_aliases</span>
+<span class="k">alias</span> ..='cd ..'
+<span class="k">alias</span> df='df -hT'
+<span class="k">alias</span> free='free -h'
+<span class="k">alias</span> ports='sudo ss -tulpn'
+<span class="k">alias</span> myip='hostname -I'
+<span class="k">alias</span> update='sudo apt update &amp;&amp; sudo apt upgrade'
+<span class="k">alias</span> jf='sudo journalctl -f'
+<span class="k">alias</span> rm='rm -i'           <span class="c"># ask before deleting</span>
+<span class="k">alias</span> g='git'
+<span class="k">alias</span> k='kubectl'
+<span class="k">alias</span> tf='terraform'</code></pre>
+      </div>
+      <div class="card">
+        <h3>Where aliases stop</h3>
+        <ul>
+          <li><strong>No arguments in the middle.</strong> Extra words are only added at the end. For anything smarter write a function: <code>mkcd() { mkdir -p "$1" &amp;&amp; cd "$1"; }</code></li>
+          <li><strong>Not in scripts or cron.</strong> Aliases expand only in interactive shells, so scripts must spell out the full command.</li>
+          <li><strong><code>sudo ll</code> fails</strong> because sudo does not know your aliases. <code>alias sudo='sudo '</code> (note the trailing space) tells bash to expand the next word too.</li>
+          <li><strong>For everyone:</strong> put shared aliases in <code>/etc/bash.bashrc</code>, and in <code>/etc/skel/.bashrc</code> for accounts created later.</li>
+        </ul>
+      </div>
+      <div class="warn"><strong>Don't lean on safety aliases:</strong> <code>rm='rm -i'</code> exists on your laptop, not on the next server you SSH into. Read the command before pressing <kbd>Enter</kbd>.</div>
+      <div class="lab"><strong>Lab 3.</strong> Add <code>ports</code> and <code>update</code> to <code>~/.bash_aliases</code>, reload, and check both with <code>type</code>. Open a new terminal to prove they survived. Then add <code>mkcd</code> as a function and explain why it cannot be an alias.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Filesystem hierarchy -->
 <section class="slide" data-title="Filesystem hierarchy">
   <header>
     <span class="kicker">Understanding the Linux filesystem layout</span>
@@ -413,12 +576,12 @@
           <li>Hidden files start with a dot: <code>ls -a</code> shows them</li>
         </ul>
       </div>
-      <div class="lab"><strong>Lab 2.</strong> Find where <code>sshd</code> keeps its config, where its log lines go, and which binary runs it. Hint: <code>/etc</code>, <code>journalctl -u ssh</code>, <code>which sshd</code>.</div>
+      <div class="lab"><strong>Lab 4.</strong> Find where <code>sshd</code> keeps its config, where its log lines go, and which binary runs it. Hint: <code>/etc</code>, <code>journalctl -u ssh</code>, <code>which sshd</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 8. Files & directories -->
+<!-- 10. Files & directories -->
 <section class="slide" data-title="Files & directories">
   <header>
     <span class="kicker">Files and directories management</span>
@@ -456,7 +619,7 @@
   </div>
 </section>
 
-<!-- 9. Viewing files & logs -->
+<!-- 11. Viewing files & logs -->
 <section class="slide" data-title="Viewing files & logs">
   <header>
     <span class="kicker">Viewing the contents of files</span>
@@ -489,12 +652,12 @@
 <span class="p">$</span> <span class="k">sudo tail</span> -n 50 /var/log/auth.log     <span class="c"># sudo and ssh logins</span>
 <span class="p">$</span> <span class="k">sudo less</span> /var/log/dpkg.log           <span class="c"># package history</span>
 <span class="p">$</span> <span class="k">dmesg</span> -T | <span class="k">tail</span>                       <span class="c"># kernel ring buffer</span></code></pre>
-      <div class="lab"><strong>Lab 3.</strong> Open a second terminal, run <code>sudo tail -f /var/log/auth.log</code>, then in the first run <code>sudo ls</code>. Watch the log line appear. Now find the same event with <code>journalctl _COMM=sudo</code>.</div>
+      <div class="lab"><strong>Lab 5.</strong> Open a second terminal, run <code>sudo tail -f /var/log/auth.log</code>, then in the first run <code>sudo ls</code>. Watch the log line appear. Now find the same event with <code>journalctl _COMM=sudo</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 10. Editors -->
+<!-- 12. Editors -->
 <section class="slide" data-title="Editing text files">
   <header>
     <span class="kicker">Editing text files</span>
@@ -529,11 +692,11 @@
   </div>
   <div class="grid gap-4 md:grid-cols-2 mt-4">
     <div class="tip"><strong>Safer config edits:</strong> <code>sudo visudo</code> for sudoers, <code>sudoedit /etc/nginx/nginx.conf</code> to edit as root while keeping your own editor settings, then validate with <code>nginx -t</code> or <code>sshd -t</code> before restarting.</div>
-    <div class="lab"><strong>Lab 4.</strong> Run <code>vimtutor</code> for 15 minutes. Then in Vim create <code>~/notes.txt</code> with three lines, replace a word using <code>:%s</code>, save and quit.</div>
+    <div class="lab"><strong>Lab 6.</strong> Run <code>vimtutor</code> for 15 minutes. Then in Vim create <code>~/notes.txt</code> with three lines, replace a word using <code>:%s</code>, save and quit.</div>
   </div>
 </section>
 
-<!-- 11. Redirection & pipes -->
+<!-- 13. Redirection & pipes -->
 <section class="slide" data-title="Redirection & pipes">
   <header>
     <span class="kicker">Input/output redirection</span>
@@ -589,12 +752,12 @@ EOT
 <span class="c"># Exit status: 0 = success, anything else = failure</span>
 <span class="p">$</span> <span class="k">grep</span> -q root /etc/passwd; <span class="k">echo</span> $?
 <span class="p">$</span> <span class="k">systemctl</span> is-active nginx &amp;&amp; <span class="k">echo</span> up || <span class="k">echo</span> down</code></pre>
-      <div class="lab"><strong>Lab 5.</strong> Produce a file <code>/tmp/users.txt</code> containing only the usernames from <code>/etc/passwd</code> that have <code>/bin/bash</code> as their shell, sorted alphabetically. Use <code>grep</code>, <code>cut</code>, <code>sort</code>, and <code>&gt;</code>.</div>
+      <div class="lab"><strong>Lab 7.</strong> Produce a file <code>/tmp/users.txt</code> containing only the usernames from <code>/etc/passwd</code> that have <code>/bin/bash</code> as their shell, sorted alphabetically. Use <code>grep</code>, <code>cut</code>, <code>sort</code>, and <code>&gt;</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 12. Users & groups -->
+<!-- 14. Users & groups -->
 <section class="slide" data-title="Users & groups">
   <header>
     <span class="kicker">Managing users and permissions</span>
@@ -642,7 +805,7 @@ EOT
   </div>
 </section>
 
-<!-- 13. sudo -->
+<!-- 15. sudo -->
 <section class="slide" data-title="root & sudo">
   <header>
     <span class="kicker">Understanding when to use root</span>
@@ -676,12 +839,12 @@ EOT
         </ul>
       </div>
       <div class="warn"><strong>Cloud note:</strong> Ubuntu cloud images create the <code>ubuntu</code> user with passwordless sudo and SSH key login only. Add your own named users and consider disabling the default account on long-lived servers.</div>
-      <div class="lab"><strong>Lab 6.</strong> Create user <code>ops</code> who can restart <code>ssh</code> with sudo but nothing else. Verify with <code>sudo -l -U ops</code> and by trying <code>sudo apt update</code> as ops.</div>
+      <div class="lab"><strong>Lab 8.</strong> Create user <code>ops</code> who can restart <code>ssh</code> with sudo but nothing else. Verify with <code>sudo -l -U ops</code> and by trying <code>sudo apt update</code> as ops.</div>
     </div>
   </div>
 </section>
 
-<!-- 14. Permissions -->
+<!-- 16. Permissions -->
 <section class="slide" data-title="Permissions">
   <header>
     <span class="kicker">Setting permissions on files and directories</span>
@@ -727,12 +890,12 @@ EOT
         <h3>Common octal values</h3>
         <p><code>777</code> everything for everyone (almost always wrong) · <code>755</code> scripts, binaries, directories · <code>644</code> config and web files · <code>640</code> secrets readable by a group · <code>600</code> private keys, <code>.env</code> files · <code>700</code> private directories like <code>~/.ssh</code></p>
       </div>
-      <div class="lab"><strong>Lab 7.</strong> Create <code>/srv/share</code> owned by group <code>deployers</code> with SGID so files created by any member belong to the group. Verify with <code>touch</code> as two different users.</div>
+      <div class="lab"><strong>Lab 9.</strong> Create <code>/srv/share</code> owned by group <code>deployers</code> with SGID so files created by any member belong to the group. Verify with <code>touch</code> as two different users.</div>
     </div>
   </div>
 </section>
 
-<!-- 15. Packages -->
+<!-- 17. Packages -->
 <section class="slide" data-title="Package management">
   <header>
     <span class="kicker">Managing software packages</span>
@@ -780,12 +943,12 @@ EOT
           <li>Security: <code>unattended-upgrades</code> is enabled by default on Ubuntu Server for security patches.</li>
         </ul>
       </div>
-      <div class="lab"><strong>Lab 8.</strong> Install <code>htop</code> and <code>tree</code>, list every file <code>tree</code> installed, then remove it with <code>--purge</code> and confirm with <code>dpkg -l tree</code>.</div>
+      <div class="lab"><strong>Lab 10.</strong> Install <code>htop</code> and <code>tree</code>, list every file <code>tree</code> installed, then remove it with <code>--purge</code> and confirm with <code>dpkg -l tree</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 16. Processes -->
+<!-- 18. Processes -->
 <section class="slide" data-title="Processes">
   <header>
     <span class="kicker">Controlling and managing processes</span>
@@ -837,13 +1000,13 @@ EOT
           <li>Check <code>dmesg</code> for the OOM killer if memory was the cause.</li>
         </ol>
       </div>
-      <div class="lab"><strong>Lab 9.</strong> Run <code>yes &gt; /dev/null &amp;</code>, find it with <code>top</code>, lower its priority with <code>renice</code>, then terminate it. Confirm with <code>jobs</code> and <code>pgrep yes</code>.</div>
+      <div class="lab"><strong>Lab 11.</strong> Run <code>yes &gt; /dev/null &amp;</code>, find it with <code>top</code>, lower its priority with <code>renice</code>, then terminate it. Confirm with <code>jobs</code> and <code>pgrep yes</code>.</div>
       <a href="linux-processes-lesson.html" class="tip block hover:bg-mint/20"><strong>Deep dive →</strong> <em>Linux Processes &amp; Isolation</em>: how services start, memory protection between processes, namespaces, cgroups, and where Docker and Kubernetes fit.</a>
     </div>
   </div>
 </section>
 
-<!-- 17. systemd -->
+<!-- 19. systemd -->
 <section class="slide" data-title="systemd services">
   <header>
     <span class="kicker">Daemons and services</span>
@@ -899,13 +1062,13 @@ WantedBy=multi-user.target</span></code></pre>
         </ul>
       </div>
       <div class="tip"><strong>DevOps angle:</strong> Ansible's <code>systemd</code> module, Docker's <code>docker.service</code>, kubelet, and cloud agents are all just units. If you can read <code>systemctl status</code> and <code>journalctl -u</code>, you can debug any of them.</div>
-      <div class="lab"><strong>Lab 10.</strong> Write a unit for <code>python3 -m http.server 8080</code> running as a dedicated user from <code>/srv/www</code>. Enable it, reboot, confirm it is listening with <code>ss -tlnp</code>.</div>
+      <div class="lab"><strong>Lab 12.</strong> Write a unit for <code>python3 -m http.server 8080</code> running as a dedicated user from <code>/srv/www</code>. Enable it, reboot, confirm it is listening with <code>ss -tlnp</code>.</div>
       <a href="linux-processes-lesson.html#service" class="tip block hover:bg-mint/20"><strong>Deep dive →</strong> what systemd does when a service starts, and how cgroups contain its processes (<em>Linux Processes &amp; Isolation</em>).</a>
     </div>
   </div>
 </section>
 
-<!-- 18. Scheduling -->
+<!-- 20. Scheduling -->
 <section class="slide" data-title="Scheduling">
   <header>
     <span class="kicker">Scheduling</span>
@@ -962,7 +1125,7 @@ WantedBy=timers.target</span>
   </div>
 </section>
 
-<!-- 19. Monitoring -->
+<!-- 21. Monitoring -->
 <section class="slide" data-title="Monitoring resources">
   <header>
     <span class="kicker">Monitoring system resources</span>
@@ -1008,12 +1171,12 @@ Swap:   2.0Gi     0B  2.0Gi</span>
 <span class="p">$</span> <span class="k">echo</span> '/swapfile none swap sw 0 0' | <span class="k">sudo tee</span> -a /etc/fstab</code></pre>
         <p class="mt-2">Cloud VMs often ship without swap. A little swap prevents the OOM killer from taking down your service during brief spikes.</p>
       </div>
-      <div class="lab"><strong>Lab 11.</strong> Fill a file with <code>fallocate -l 1G /tmp/big</code>, see it in <code>df</code> and <code>du</code>, delete it while <code>tail -f /tmp/big</code> holds it open, and explain why <code>df</code> does not shrink until you stop <code>tail</code>.</div>
+      <div class="lab"><strong>Lab 13.</strong> Fill a file with <code>fallocate -l 1G /tmp/big</code>, see it in <code>df</code> and <code>du</code>, delete it while <code>tail -f /tmp/big</code> holds it open, and explain why <code>df</code> does not shrink until you stop <code>tail</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 20. Storage -->
+<!-- 22. Storage -->
 <section class="slide" data-title="Storage & LVM">
   <header>
     <span class="kicker">Disk management: partitions, filesystems and mounting</span>
@@ -1053,12 +1216,12 @@ Swap:   2.0Gi     0B  2.0Gi</span>
 <span class="p">$</span> <span class="k">pvs</span>; <span class="k">vgs</span>; <span class="k">lvs</span></code></pre>
       </div>
       <div class="warn"><strong>fstab mistakes stop the boot.</strong> Use <code>nofail</code> for non-root volumes and always run <code>mount -a</code> after editing. Ubuntu's guided installer uses LVM by default; the root LV may not use the whole disk, so check <code>vgs</code> for free space.</div>
-      <div class="lab"><strong>Lab 12.</strong> Add a second virtual disk to your VM. Create an LVM volume, mount it at <code>/data</code> via fstab with a UUID, reboot, then extend it by 1G online.</div>
+      <div class="lab"><strong>Lab 14.</strong> Add a second virtual disk to your VM. Create an LVM volume, mount it at <code>/data</code> via fstab with a UUID, reboot, then extend it by 1G online.</div>
     </div>
   </div>
 </section>
 
-<!-- 21. Networking -->
+<!-- 23. Networking -->
 <section class="slide" data-title="Networking">
   <header>
     <span class="kicker">Connecting to networks</span>
@@ -1108,12 +1271,12 @@ Swap:   2.0Gi     0B  2.0Gi</span>
         <p>22 SSH · 53 DNS · 80/443 HTTP/S · 25/587 SMTP · 123 NTP · 2049 NFS · 3306 MySQL · 5432 PostgreSQL · 6379 Redis · 2375/2376 Docker · 6443 Kubernetes API · 9100 node_exporter</p>
       </div>
       <div class="tip"><strong>Cloud reality:</strong> VMs get addresses from DHCP plus cloud-init; the security group or NSG is a second firewall outside the OS. When a port "does not work", check <code>ss -tlnp</code> (is it listening on 0.0.0.0?), <code>ufw status</code>, then the cloud firewall.</div>
-      <div class="lab"><strong>Lab 13.</strong> Add <code>127.0.0.1 myapp.local</code> to <code>/etc/hosts</code>, start <code>python3 -m http.server 8000</code>, and verify with <code>curl http://myapp.local:8000</code> and <code>ss -tlnp</code>.</div>
+      <div class="lab"><strong>Lab 15.</strong> Add <code>127.0.0.1 myapp.local</code> to <code>/etc/hosts</code>, start <code>python3 -m http.server 8000</code>, and verify with <code>curl http://myapp.local:8000</code> and <code>ss -tlnp</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 22. SSH -->
+<!-- 24. SSH -->
 <section class="slide" data-title="SSH">
   <header>
     <span class="kicker">Secure Shell (SSH)</span>
@@ -1167,12 +1330,12 @@ MaxAuthTries 3</span>
 <span class="p">$</span> <span class="k">sudo sshd</span> -t &amp;&amp; <span class="k">sudo systemctl</span> reload ssh</code></pre>
         <p class="mt-2">Keep your current session open while testing; open a second one to confirm you can still get in.</p>
       </div>
-      <div class="lab"><strong>Lab 14.</strong> Generate an ed25519 key, copy it to your VM, disable password login, and connect with a one-word alias from <code>~/.ssh/config</code>. Check <code>/var/log/auth.log</code> for the accepted publickey line.</div>
+      <div class="lab"><strong>Lab 16.</strong> Generate an ed25519 key, copy it to your VM, disable password login, and connect with a one-word alias from <code>~/.ssh/config</code>. Check <code>/var/log/auth.log</code> for the accepted publickey line.</div>
     </div>
   </div>
 </section>
 
-<!-- 23. Transfer & share -->
+<!-- 25. Transfer & share -->
 <section class="slide" data-title="Archiving & transfer">
   <header>
     <span class="kicker">Archiving and transferring files</span>
@@ -1213,12 +1376,12 @@ MaxAuthTries 3</span>
 <span class="o">10.0.1.5:/srv/share /mnt/share nfs defaults,_netdev,nofail 0 0</span>  <span class="c"># fstab</span></code></pre>
         <p class="mt-2">Autofs mounts on demand and unmounts when idle. Samba (<code>smb.conf</code>) serves the same idea to Windows clients.</p>
       </div>
-      <div class="lab"><strong>Lab 15.</strong> Archive <code>/etc</code> to a timestamped tarball, rsync it to a second directory twice (observe that the second run transfers nothing), then restore a single file from the archive.</div>
+      <div class="lab"><strong>Lab 17.</strong> Archive <code>/etc</code> to a timestamped tarball, rsync it to a second directory twice (observe that the second run transfers nothing), then restore a single file from the archive.</div>
     </div>
   </div>
 </section>
 
-<!-- 24. Bash scripting -->
+<!-- 26. Bash scripting -->
 <section class="slide" data-title="Bash scripting">
   <header>
     <span class="kicker">Scripting</span>
@@ -1278,12 +1441,12 @@ log "Done"</span></code></pre>
 <span class="p">$</span> <span class="k">sudo install</span> -m 755 backup.sh /usr/local/bin/</code></pre>
       </div>
       <div class="tip"><strong>Quote every variable.</strong> <code>"$SRC"</code> survives spaces and empty values; <code>$SRC</code> does not. Use <code>set -euo pipefail</code> at the top of every script so failures stop the pipeline instead of hiding.</div>
-      <div class="lab"><strong>Lab 16.</strong> Write <code>healthcheck.sh</code> that takes a URL, curls it with a 5-second timeout, logs OK or FAIL with a timestamp, and exits non-zero on failure. Schedule it every 5 minutes with a systemd timer.</div>
+      <div class="lab"><strong>Lab 18.</strong> Write <code>healthcheck.sh</code> that takes a URL, curls it with a 5-second timeout, logs OK or FAIL with a timestamp, and exits non-zero on failure. Schedule it every 5 minutes with a systemd timer.</div>
     </div>
   </div>
 </section>
 
-<!-- 25. Security -->
+<!-- 27. Security -->
 <section class="slide" data-title="Securing the server">
   <header>
     <span class="kicker">Securing your server</span>
@@ -1328,12 +1491,12 @@ log "Done"</span></code></pre>
         </ul>
       </div>
       <div class="warn"><strong>Encryption at rest:</strong> LUKS for disks, TLS for every service you expose (Let's Encrypt via <code>certbot</code>). Internal does not mean trusted.</div>
-      <div class="lab"><strong>Lab 17.</strong> Enable ufw allowing only SSH, install fail2ban, then from another machine try three wrong passwords and watch the ban appear in <code>fail2ban-client status sshd</code>.</div>
+      <div class="lab"><strong>Lab 19.</strong> Enable ufw allowing only SSH, install fail2ban, then from another machine try three wrong passwords and watch the ban appear in <code>fail2ban-client status sshd</code>.</div>
     </div>
   </div>
 </section>
 
-<!-- 26. Containers and beyond -->
+<!-- 28. Containers and beyond -->
 <section class="slide" data-title="Containers & automation">
   <header>
     <span class="kicker">Virtualization, containers, automation</span>
@@ -1397,7 +1560,7 @@ packages: [nginx, fail2ban]</span></code></pre>
   </div>
 </section>
 
-<!-- 27. Troubleshooting -->
+<!-- 29. Troubleshooting -->
 <section class="slide" data-title="Troubleshooting">
   <header>
     <span class="kicker">Putting it together</span>
@@ -1434,7 +1597,7 @@ packages: [nginx, fail2ban]</span></code></pre>
   </div>
 </section>
 
-<!-- 28. Capstone -->
+<!-- 30. Capstone -->
 <section class="slide" data-title="Capstone lab">
   <header>
     <span class="kicker">Hands-on</span>
@@ -1478,7 +1641,7 @@ packages: [nginx, fail2ban]</span></code></pre>
   </div>
 </section>
 
-<!-- 29. Cheat sheet -->
+<!-- 31. Cheat sheet -->
 <section class="slide" data-title="Cheat sheet">
   <header>
     <span class="kicker">Quick reference</span>
@@ -1501,7 +1664,7 @@ packages: [nginx, fail2ban]</span></code></pre>
   </div>
 </section>
 
-<!-- 30. Summary -->
+<!-- 32. Summary -->
 <section class="slide justify-center" data-title="Summary">
   <header>
     <span class="kicker">Wrap-up</span>
@@ -1572,8 +1735,8 @@ packages: [nginx, fail2ban]</span></code></pre>
   // Sidebar: grouped table of contents
   const parts = [
     { at: 0, label: 'Foundations' },
-    { at: 11, label: 'Administration' },
-    { at: 20, label: 'DevOps' },
+    { at: 13, label: 'Administration' },
+    { at: 22, label: 'DevOps' },
   ];
   const links = [];
   slides.forEach((s, n) => {

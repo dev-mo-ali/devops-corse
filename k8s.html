@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fafc">
+  <title>Kubernetes (K8s)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <a href="index.html" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">← All courses</a>
+      <a href="k8s-setup.html" class="rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100">Kubernetes setup options <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+  <main class="mx-auto flex min-h-[calc(100vh-73px)] w-full max-w-6xl flex-col px-5 py-12 sm:px-8 sm:py-16">
+    <div class="flex items-center gap-3">
+      <span class="grid size-11 place-items-center rounded-xl bg-blue-100 font-display text-sm font-bold text-blue-800">K8s</span>
+      <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">AWS &amp; DevOps course</p>
+    </div>
+    <h1 class="mt-6 font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Kubernetes (K8s)</h1>
+    <a href="k8s-setup.html" class="mt-8 inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-blue-300 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+      <span>Explore Kubernetes setup options</span><span aria-hidden="true">→</span>
+    </a>
+    <section aria-label="Future lesson content" class="mt-10 flex-1"></section>
+  </main>
+</body>
+</html>
