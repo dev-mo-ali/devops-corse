@@ -45,6 +45,8 @@
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     summary::-webkit-details-marker { display: none; }
 
+    /* No ligatures in code: "->" and ">=" must read as separate characters. */
+    code, .font-mono, .ex { font-variant-ligatures: none; }
     .card { @apply rounded-2xl border border-line bg-panel shadow-sm; }
     .eyebrow { @apply text-xs font-bold uppercase tracking-wider text-accent; }
     .chip { @apply inline-flex items-center rounded-md border border-line bg-sunk px-2 py-0.5 font-mono text-[12px] text-ink transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }

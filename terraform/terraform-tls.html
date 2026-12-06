@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform TLS Provider — Keys, Certificates and CAs</title>
+  <meta name="description" content="The hashicorp/tls provider: every resource, ephemeral resource and data source with all arguments, verified examples, an internal CA recipe, rotation and security guidance.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice (shared with the other course pages), else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+    /* Every colour is a token that flips with the theme, so the markup carries one set of classes. */
+    @theme inline {
+      --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --color-canvas: var(--canvas); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line);
+      --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint);
+      --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-accent-line: var(--accent-line);
+      --color-code: var(--code); --color-code-ink: var(--code-ink); --color-code-dim: var(--code-dim);
+      --color-ok: var(--ok); --color-ok-soft: var(--ok-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
+      --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-danger: var(--danger); --color-danger-soft: var(--danger-soft);
+    }
+    :root {
+      color-scheme: light;
+      --canvas:#f6f7fb; --panel:#ffffff; --sunk:#f1f3f9; --line:#e2e6ef; --ink:#101b2d; --muted:#56637a; --faint:#6b778d;
+      --accent:#6d3fd6; --accent-soft:#f2edfd; --accent-line:#d6c9f7;
+      --code:#171a2c; --code-ink:#e2e8f0; --code-dim:#8b93b5;
+      --ok:#047857; --ok-soft:#ecfdf5; --info:#1d4ed8; --info-soft:#eff6ff; --warn:#b45309; --warn-soft:#fffbeb; --danger:#be123c; --danger-soft:#fff1f2;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas:#0b1020; --panel:#111833; --sunk:#171f3f; --line:#27315c; --ink:#f1f5f9; --muted:#c7cfe6; --faint:#9aa5c7;
+      --accent:#c4b5fd; --accent-soft:#2a2552; --accent-line:#4c3f8f;
+      --code:#090d1b; --code-ink:#e2e8f0; --code-dim:#7f89b0;
+      --ok:#86efac; --ok-soft:#052e16; --info:#bfdbfe; --info-soft:#172554; --warn:#fde68a; --warn-soft:#422006; --danger:#fecdd3; --danger-soft:#4c0519;
+    }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* No ligatures in code: ">=" must read as two characters, not "≥". */
+    code, .font-mono, .ex, .cm { font-variant-ligatures: none; }
+    .card { @apply rounded-2xl border border-line bg-panel shadow-sm; }
+    .eyebrow { @apply text-xs font-bold uppercase tracking-wider text-accent; }
+    .chip { @apply inline-flex items-center rounded-md border border-line bg-sunk px-2 py-0.5 font-mono text-[12px] text-ink transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .tag { @apply ml-1 inline-block rounded border px-1.5 align-middle font-sans text-[10px] font-semibold uppercase leading-[1.15rem] tracking-wide; }
+    .btn { @apply rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-sunk hover:text-ink; }
+    .course-link { @apply flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .nav-a { @apply block truncate rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-accent-soft hover:text-accent; }
+    .nav-a.active { @apply bg-accent-soft font-semibold text-accent; }
+    .nav-h { @apply mt-5 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-faint; }
+    .sec { @apply rounded-2xl border border-line bg-panel shadow-sm scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20; }
+    .sec h2 { @apply mt-1 text-2xl font-extrabold; }
+    .lede { @apply mt-2 max-w-3xl text-sm leading-relaxed text-muted; }
+    .lbl { @apply mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase; }
+    main :not(pre):not(.ex) > code { @apply rounded bg-sunk px-1 py-0.5 font-mono text-[.86em] text-accent; }
+    /* One example line = one button; clicking copies the line. A block copy button copies the whole snippet. */
+    .ex { @apply flex w-full cursor-pointer items-baseline px-4 py-0.5 text-left font-mono text-[12.5px] leading-6 text-code-ink hover:bg-white/10 focus-visible:bg-white/10; }
+    .cm { @apply px-4 py-0.5 font-mono text-[12.5px] leading-6 whitespace-pre text-code-dim; }
+    .copyall { @apply absolute top-2 right-2 rounded-md border border-white/15 bg-white/5 px-2 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-code-dim hover:bg-white/15 hover:text-white; }
+    .copyall.done { color: #86efac; }
+    .hcl-k { color: #c4b5fd; } .hcl-s { color: #a5d6ff; } .hcl-n { color: #fbbf24; } .hcl-t { color: #7ee2b8; }
+    .opt.hit { @apply bg-accent-soft; }
+    .flow-arrow { @apply hidden text-faint lg:block; }
+  </style>
+</head>
+<body class="bg-canvas font-sans text-ink antialiased">
+<div class="min-h-screen lg:flex">
+  <aside class="z-20 border-b border-line bg-panel lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col lg:border-r lg:border-b-0">
+    <div class="flex items-center gap-3 border-b border-line p-5">
+      <div class="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-700 text-lg text-white" aria-hidden="true">🔐</div>
+      <div><div class="font-extrabold tracking-tight">Terraform TLS</div><div class="text-[11px] uppercase tracking-[.17em] text-faint">Provider reference</div></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-1">
+      <a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+      <a class="course-link" href="terraform.html"><span aria-hidden="true">▤</span> Terraform course</a>
+      <a class="course-link" href="terraform-commands.html"><span aria-hidden="true">&gt;_</span> Commands</a>
+      <a class="course-link" href="terraform-atlas.html"><span aria-hidden="true">◈</span> Atlas</a>
+    </div>
+    <nav id="sidebar" class="hidden flex-1 overflow-y-auto px-4 pb-6 lg:block" aria-label="Page navigation">
+      <p class="nav-h !mt-2">Start here</p>
+      <a class="nav-a" href="#model">How it fits together</a>
+      <a class="nav-a" href="#setup">Setup and versions</a>
+      <a class="nav-a" href="#keys">Choosing a key</a>
+      <p class="nav-h">Resources</p>
+      <a class="nav-a font-mono" href="#r-private-key">tls_private_key</a>
+      <a class="nav-a font-mono" href="#r-self-signed">tls_self_signed_cert</a>
+      <a class="nav-a font-mono" href="#r-cert-request">tls_cert_request</a>
+      <a class="nav-a font-mono" href="#r-locally-signed">tls_locally_signed_cert</a>
+      <p class="nav-h">Ephemeral resources</p>
+      <a class="nav-a font-mono" href="#e-private-key">tls_private_key</a>
+      <a class="nav-a font-mono" href="#e-public-key">tls_public_key</a>
+      <a class="nav-a" href="#write-only">Write-only arguments</a>
+      <p class="nav-h">Data sources</p>
+      <a class="nav-a font-mono" href="#d-certificate">tls_certificate</a>
+      <a class="nav-a font-mono" href="#d-public-key">tls_public_key</a>
+      <p class="nav-h">Reference</p>
+      <a class="nav-a" href="#uses">allowed_uses values</a>
+      <a class="nav-a" href="#subject">Subject fields</a>
+      <a class="nav-a" href="#recipes">Recipes</a>
+      <a class="nav-a" href="#rotation">Renewal and rotation</a>
+      <a class="nav-a" href="#security">Security and production</a>
+      <a class="nav-a" href="#pitfalls">Pitfalls, verified</a>
+      <a class="nav-a" href="#versions">Version notes</a>
+    </nav>
+  </aside>
+
+  <main class="min-w-0 flex-1 lg:ml-72">
+    <header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur md:px-8">
+      <label class="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" aria-hidden="true">⌕</span>
+        <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search this page" placeholder="Search arguments, attributes, recipes…  e.g. early_renewal_hours, mTLS, OIDC" class="w-full rounded-xl border border-line bg-panel py-2.5 pr-12 pl-10 text-sm text-ink outline-none placeholder:text-faint focus:border-accent-line focus:ring-2 focus:ring-accent/30">
+        <kbd class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11px] text-faint sm:block">/</kbd>
+      </label>
+      <select id="jump" aria-label="Jump to a section" class="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink sm:max-w-52 lg:hidden"></select>
+      <button id="theme" type="button" class="btn shrink-0" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+    </header>
+
+    <div class="mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+      <section id="hero" class="relative overflow-hidden rounded-3xl bg-[#17122b] p-6 text-white md:p-9">
+        <div class="absolute -top-28 -right-16 size-96 rounded-full bg-violet-500/20 blur-3xl" aria-hidden="true"></div>
+        <div class="relative">
+          <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-400/10 px-3 py-1 text-xs text-violet-200">hashicorp/tls v4.4.2 · schema and examples verified on Terraform v1.17.3</div>
+          <h1 class="text-3xl leading-[1.1] font-black tracking-tight md:text-5xl">Keys, CSRs and certificates,<br><span class="text-[#b8a0ff]">made inside Terraform.</span></h1>
+          <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 md:text-base">The TLS provider generates private keys, self-signed certificates, certificate requests and locally signed certificates, and reads certificates and public keys. It calls no cloud API. Its job is to hand credentials to other providers: AWS, Kubernetes, Vault, SSH.</p>
+          <div class="mt-5 flex flex-wrap gap-2 text-xs text-slate-200">
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b class="font-bold text-white">4</b> resources</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b class="font-bold text-white">2</b> ephemeral resources</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b class="font-bold text-white">2</b> data sources</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b class="font-bold text-white">12</b> recipes</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5">Press <b class="font-mono text-white">/</b> to search · click a code line to copy it</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Conceptual model: the three issuing paths and what each resource produces ── -->
+      <section id="model" data-s data-nav class="sec">
+        <div class="eyebrow">Start here</div>
+        <h2>How it fits together</h2>
+        <p class="lede">Every certificate starts from a private key. From there, there are three ways to get a certificate, and the provider covers two of them end to end.</p>
+
+        <div class="mt-6 grid gap-4 lg:grid-cols-3">
+          <!-- Path A -->
+          <div class="rounded-2xl border border-line bg-sunk p-4">
+            <div class="flex items-center justify-between"><div class="font-mono text-[11px] font-semibold text-accent">PATH A · SELF-SIGNED</div><span class="rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-bold text-warn">dev · tests · root CA</span></div>
+            <ol class="mt-3 space-y-2">
+              <li class="rounded-xl border border-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_private_key</div><div class="text-[11px] text-muted">→ private_key_pem</div></li>
+              <li class="pl-4 text-faint" aria-hidden="true">↓ private_key_pem</li>
+              <li class="rounded-xl border border-accent-line bg-accent-soft p-3"><div class="font-mono text-[12px] font-semibold">tls_self_signed_cert</div><div class="text-[11px] text-muted">signs itself with the same key → cert_pem</div></li>
+            </ol>
+            <p class="mt-3 text-xs leading-relaxed text-muted">Nobody trusts it unless they install it. This is also how you make the <b class="text-ink">root CA</b> of path B: set <code>is_ca_certificate = true</code>.</p>
+          </div>
+          <!-- Path B -->
+          <div class="rounded-2xl border border-accent-line bg-accent-soft/60 p-4">
+            <div class="flex items-center justify-between"><div class="font-mono text-[11px] font-semibold text-accent">PATH B · YOUR OWN CA</div><span class="rounded-full bg-ok-soft px-2 py-0.5 text-[10px] font-bold text-ok">internal services · mTLS</span></div>
+            <ol class="mt-3 space-y-2">
+              <li class="rounded-xl border border-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_private_key <span class="font-normal text-faint">(server)</span></div></li>
+              <li class="pl-4 text-faint" aria-hidden="true">↓ private_key_pem</li>
+              <li class="rounded-xl border border-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_cert_request</div><div class="text-[11px] text-muted">subject + SANs → cert_request_pem (a CSR)</div></li>
+              <li class="pl-4 text-faint" aria-hidden="true">↓ cert_request_pem &nbsp;+&nbsp; CA key and CA cert from path A</li>
+              <li class="rounded-xl border border-accent-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_locally_signed_cert</div><div class="text-[11px] text-muted">CA signs the CSR → cert_pem</div></li>
+            </ol>
+            <p class="mt-3 text-xs leading-relaxed text-muted">Trusted by anything that trusts the CA certificate. The server never shares its private key with the CA.</p>
+          </div>
+          <!-- Path C -->
+          <div class="rounded-2xl border border-line bg-sunk p-4">
+            <div class="flex items-center justify-between"><div class="font-mono text-[11px] font-semibold text-accent">PATH C · EXTERNAL CA</div><span class="rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-bold text-info">public · production</span></div>
+            <ol class="mt-3 space-y-2">
+              <li class="rounded-xl border border-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_private_key</div></li>
+              <li class="pl-4 text-faint" aria-hidden="true">↓</li>
+              <li class="rounded-xl border border-line bg-panel p-3"><div class="font-mono text-[12px] font-semibold">tls_cert_request</div><div class="text-[11px] text-muted">→ cert_request_pem</div></li>
+              <li class="pl-4 text-faint" aria-hidden="true">↓ CSR leaves Terraform</li>
+              <li class="rounded-xl border border-dashed border-line bg-panel p-3"><div class="text-[12px] font-semibold">ACM · Let's Encrypt (acme provider) · Vault PKI · corporate CA</div><div class="text-[11px] text-muted">returns the signed certificate</div></li>
+            </ol>
+            <p class="mt-3 text-xs leading-relaxed text-muted">The TLS provider only makes the key and the request. Issuance, renewal and revocation happen in the CA's own provider.</p>
+          </div>
+        </div>
+
+        <div class="mt-5 grid gap-3 md:grid-cols-2">
+          <div class="rounded-xl border border-warn/25 bg-warn-soft p-4">
+            <div class="text-sm font-bold text-warn">What lands in state</div>
+            <p class="mt-1 text-xs leading-relaxed text-warn">Every <code>private_key_pem</code>, <code>private_key_openssh</code> and <code>private_key_pem_pkcs8</code> of a <b>managed</b> <code>tls_private_key</code>, in clear text, marked sensitive. Certificates and CSRs too, though those are public by nature. The <b>ephemeral</b> variants and the <code>_wo</code> write-only arguments keep keys out of plan and state entirely.</p>
+          </div>
+          <div class="rounded-xl border border-ok/25 bg-ok-soft p-4">
+            <div class="text-sm font-bold text-ok">What the provider never does</div>
+            <p class="mt-1 text-xs leading-relaxed text-ok">Revoke a certificate, publish a CRL, run OCSP, talk to a CA, or renew in the background. Renewal is a new certificate created during an <code>apply</code>. Plan for that in how you deploy.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="setup" data-s data-nav class="sec">
+        <div class="eyebrow">Provider block</div>
+        <h2>Setup and versions</h2>
+        <p class="lede">The provider needs no credentials. The only configuration is an optional <code>proxy</code> block, used by <code>data.tls_certificate</code> when it fetches a chain from an <code>https://</code> URL.</p>
+        <div id="setup-ex" class="mt-4"></div>
+        <div class="mt-4" id="setup-args"></div>
+        <div class="mt-4 overflow-hidden rounded-xl border border-line" id="setup-versions"></div>
+      </section>
+
+      <section id="keys" data-s data-nav class="sec">
+        <div class="eyebrow">Before the first resource</div>
+        <h2>Choosing a key</h2>
+        <p class="lede">The algorithm decides size, speed and where the key can be used. Pick per destination, not by habit.</p>
+        <div id="keys-table" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="keys-notes"></ul>
+      </section>
+
+      <div id="resources" class="space-y-8"></div>
+
+      <section id="write-only" data-s data-nav class="sec">
+        <div class="eyebrow">Terraform 1.11 and later · provider 4.4.0 and later</div>
+        <h2>Write-only arguments</h2>
+        <p class="lede">Each certificate resource accepts its private key through a <code>_wo</code> argument that is sent to the provider and never written to plan or state. Because the value is not stored, Terraform cannot see it change: the paired <code>_wo_version</code> number is the only rotation signal, and changing it forces a new certificate.</p>
+        <div id="wo-table" class="mt-4"></div>
+        <div id="wo-ex" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="wo-notes"></ul>
+      </section>
+
+      <div id="datasources" class="space-y-8"></div>
+
+      <section id="uses" data-s data-nav class="sec">
+        <div class="eyebrow">Required on both certificate resources</div>
+        <h2><code class="!bg-transparent !p-0 !text-[inherit]">allowed_uses</code> values</h2>
+        <p class="lede">Each value sets a bit in the X.509 <b class="text-ink">Key Usage</b> extension or an OID in <b class="text-ink">Extended Key Usage</b>. Unknown values are rejected at plan time. I checked the issued certificates with <code>openssl x509 -text</code>: both extensions come out as expected, and Key Usage is marked critical.</p>
+        <div id="uses-combos" class="mt-4"></div>
+        <div id="uses-table" class="mt-4"></div>
+      </section>
+
+      <section id="subject" data-s data-nav class="sec">
+        <div class="eyebrow">The subject block · tls_self_signed_cert and tls_cert_request</div>
+        <h2>Subject fields</h2>
+        <p class="lede">All fields are optional. Modern clients identify a server by the <b class="text-ink">Subject Alternative Names</b> (<code>dns_names</code>, <code>ip_addresses</code>, <code>uris</code>), not by <code>common_name</code>. Set both: the CN for humans and logs, the SANs for validation.</p>
+        <div id="subject-table" class="mt-4"></div>
+      </section>
+
+      <section id="recipes" data-s data-nav class="scroll-mt-32 lg:scroll-mt-20">
+        <div class="eyebrow">Complete, copyable configurations</div>
+        <h2 class="mt-1 text-2xl font-extrabold">Recipes</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-muted">Recipes marked <span class="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-bold text-ok">applied</span> were run with <code>terraform apply</code> while writing this page. The others combine the TLS provider with AWS or Kubernetes and were not applied; their non-TLS parts follow those providers' current documentation.</p>
+        <div id="recipe-list" class="mt-4 space-y-4"></div>
+      </section>
+
+      <section id="rotation" data-s data-nav class="sec">
+        <div class="eyebrow">Certificates expire; keys should too</div>
+        <h2>Renewal and rotation</h2>
+        <p class="lede">Three mechanisms, for three different questions. They compose: a server certificate usually uses early renewal, and its key is rotated on a schedule with a trigger.</p>
+        <div id="rotation-table" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="rotation-notes"></ul>
+      </section>
+
+      <section id="security" data-s data-nav class="sec">
+        <div class="eyebrow">Read before production</div>
+        <h2>Security and production</h2>
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div><div class="lbl">Where the TLS provider is a good fit</div><ul id="sec-good" class="space-y-1.5"></ul></div>
+          <div><div class="lbl">Where to use something else</div><ul id="sec-alt" class="space-y-1.5"></ul></div>
+        </div>
+        <div class="lbl mt-5">Rules if private keys go through Terraform at all</div>
+        <ul id="sec-rules" class="space-y-1.5"></ul>
+      </section>
+
+      <section id="pitfalls" data-s data-nav class="sec">
+        <div class="eyebrow">Each one reproduced on v4.4.2 unless marked otherwise</div>
+        <h2>Pitfalls, verified</h2>
+        <div id="pitfall-list" class="mt-4"></div>
+      </section>
+
+      <section id="versions" data-s data-nav class="sec">
+        <div class="eyebrow">From the provider changelog</div>
+        <h2>Version notes</h2>
+        <div id="version-table" class="mt-4"></div>
+        <p class="mt-3 text-xs text-faint">Source: the provider's CHANGELOG.md. Dates are release dates.</p>
+      </section>
+
+      <div id="empty" hidden class="card p-10 text-center text-sm text-muted">Nothing matches that search. Try an argument name such as <code>early_renewal_hours</code>, or a word like <code>mTLS</code>.</div>
+
+      <footer class="py-6 text-center text-xs text-faint">Terraform TLS provider reference · Independent learning material · <a class="text-accent" href="terraform.html">Terraform course</a> · <a class="text-accent" href="terraform-commands.html">Command reference</a> · <a class="text-accent" href="https://registry.terraform.io/providers/hashicorp/tls/latest/docs" target="_blank" rel="noopener noreferrer">Registry documentation ↗</a> · <a class="text-accent" href="https://github.com/hashicorp/terraform-provider-tls" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></footer>
+    </div>
+  </main>
+</div>
+<noscript><p style="padding:24px">This reference renders its tables with JavaScript. Enable JavaScript to view it.</p></noscript>
+
+<script id="data">
+/* ───────── Data. Rows are [name, description, tag?]; descriptions use `backticks` for inline code. ───────── */
+const T = { req:'req', sens:'sens', wo:'wo', comp:'comp', dep:'dep', care:'care', new:'new' };
+
+// Shared attribute groups.
+const SUBJECT_ROWS = [
+  ["common_name", "Distinguished name `CN`. The display name of the certificate. Not used for host validation by modern clients."],
+  ["organization", "`O`. Legal or project name."],
+  ["organizational_unit", "`OU`. Team or system. Public CAs stopped issuing it; fine for internal use."],
+  ["country", "`C`. Two-letter code, for example `US`, `DE`, `EG`."],
+  ["province", "`ST`. State or province."],
+  ["locality", "`L`. City."],
+  ["street_address", "`STREET`. A list of strings, one per line of address."],
+  ["postal_code", "`PC`."],
+  ["serial_number", "`SERIALNUMBER` in the subject. Unrelated to the certificate's own serial number, which the provider generates."],
+  ["email_address", "OID `1.2.840.113549.1.9.1`. Added in v4.1.0."]
+];
+const PUBKEY_ATTRS = [
+  ["public_key_pem", "Public key in PEM. Ends with a newline; wrap in `trimspace()` where that matters.", T.comp],
+  ["public_key_openssh", "Public key in OpenSSH authorized_keys format, ready for `aws_key_pair`. Empty string for ECDSA P224. Ends with a newline.", T.comp],
+  ["public_key_fingerprint_md5", "`aa:bb:cc:…` form. Empty for ECDSA P224.", T.comp],
+  ["public_key_fingerprint_sha256", "`SHA256:…` form, the one `ssh-keygen -l` prints. Empty for ECDSA P224.", T.comp]
+];
+const KEY_ARGS = [
+  ["algorithm", "`RSA`, `ECDSA` or `ED25519`. Changing it replaces the key.", T.req],
+  ["rsa_bits", "RSA only. Default `2048`. Use `4096` for CA keys and long-lived keys."],
+  ["ecdsa_curve", "ECDSA only. `P224` (default), `P256`, `P384`, `P521`. The default is the one curve SSH cannot use; set it explicitly."]
+];
+const PRIVKEY_ATTRS = [
+  ["private_key_pem", "PEM, in the algorithm's traditional encoding: `RSA PRIVATE KEY`, `EC PRIVATE KEY`, or PKCS#8 for ED25519.", T.sens],
+  ["private_key_pem_pkcs8", "The same key as PKCS#8 (`BEGIN PRIVATE KEY`). What Java keystores, many SDKs and AWS ACM import prefer.", T.sens],
+  ["private_key_openssh", "OpenSSH private key format (`BEGIN OPENSSH PRIVATE KEY`), for `~/.ssh/id_*` files.", T.sens]
+];
+const CERT_COMMON_ARGS = [
+  ["allowed_uses", "Key Usage and Extended Key Usage flags for the certificate. See the full list under allowed_uses values.", T.req],
+  ["validity_period_hours", "Lifetime in hours from issue. `8760` is a year, `2160` is 90 days.", T.req],
+  ["early_renewal_hours", "Treat the certificate as expired this many hours before it is, so the next apply inside that window issues a new one. Default `0`."],
+  ["is_ca_certificate", "Set the Basic Constraints `CA:TRUE` flag so this certificate can sign others. Default `false`."],
+  ["max_path_length", "With `is_ca_certificate`, how many more CA certificates may follow this one in a chain. `1` and `2` are emitted correctly; `0` is silently dropped, see Pitfalls. Ignored for non-CA certificates.", T.care],
+  ["set_subject_key_id", "Add the Subject Key Identifier extension. Default `false`. Set it on every CA certificate so issued certificates can reference it."]
+];
+const CERT_COMMON_ATTRS = [
+  ["cert_pem", "The certificate in PEM. Ends with a newline.", T.comp],
+  ["id", "The certificate's serial number, as a decimal string.", T.comp],
+  ["validity_start_time", "`notBefore` as RFC 3339.", T.comp],
+  ["validity_end_time", "`notAfter` as RFC 3339. Feed it to monitoring.", T.comp],
+  ["ready_for_renewal", "`true` once the certificate is expired or inside the early renewal window. When true, the next apply replaces it.", T.comp]
+];
+
+const providerVersions = [
+  ["Terraform ≥ 0.12", "Provider 4.x, all managed resources and data sources."],
+  ["Terraform ≥ 1.10", "`ephemeral \"tls_private_key\"` (provider ≥ 4.1.0) and `ephemeral \"tls_public_key\"` (provider ≥ 4.2.0)."],
+  ["Terraform ≥ 1.11", "Write-only `private_key_pem_wo` and `ca_private_key_pem_wo` arguments (provider ≥ 4.4.0)."],
+  ["Verified here", "Terraform v1.17.3 with provider v4.4.2 on Windows. The lock file recorded `hashicorp/tls 4.4.2`."]
+];
+const setupArgs = [{t:"provider \"tls\" · proxy block (optional, one block)", r:[
+  ["url", "Proxy URL. Schemes `http`, `https`, `socks5`. Used by `data.tls_certificate` for `https://` URLs only; `tls://` URLs open a direct socket."],
+  ["from_env", "Discover the proxy from `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, the way Go's `http.ProxyFromEnvironment` does. Default `true`."],
+  ["username", "Basic-auth username or token for the proxy."],
+  ["password", "Basic-auth password for the proxy.", T.sens]
+]}];
+const setupEx = `terraform {
+  required_version = ">= 1.11"            # 1.11+ for write-only arguments; 1.10+ for ephemeral resources
+  required_providers {
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.4"
+    }
+  }
+}
+
+provider "tls" {}                         # no credentials, nothing to configure
+
+# Only if data.tls_certificate must reach the internet through a proxy:
+provider "tls" {
+  alias = "behind_proxy"
+  proxy {
+    url = "http://proxy.corp.example:3128"
+  }
+}`;
+
+const keyTable = [{t:"Algorithm comparison", r:[
+  ["ED25519", "Fastest, smallest (64-byte signatures), no parameters to get wrong. The right default for **SSH keys**. Not usable for TLS with older stacks, Java 8, most HSMs, or AWS ACM import."],
+  ["ECDSA P256", "Small and fast, universally supported for **TLS** server and client certificates. ACM, ALB, CloudFront, Kubernetes and browsers all accept it. Use `P384` when policy demands 192-bit strength."],
+  ["ECDSA P224", "The provider default when `ecdsa_curve` is omitted. SSH does not support it, so `public_key_openssh` and both fingerprints come back empty. Avoid."],
+  ["RSA 2048", "The compatibility choice: anything built since 2000 understands it. Provider default size. Slow to generate at 4096 (about 2 seconds here) and larger handshakes."],
+  ["RSA 4096", "For **CA keys** and anything that must stay valid for a decade. Also required by some legacy appliances and IAM server certificates."]
+]}];
+const keyNotes = [
+  ["tip", "The algorithm shows up later as `key_algorithm` on the certificate and `ca_key_algorithm` on a locally signed certificate; you never pass it again."],
+  ["tip", "AWS ACM import accepts RSA 1024–4096 and ECDSA P256/P384/P521 keys, not ED25519. EC2 key pairs accept RSA and ED25519, not ECDSA."],
+  ["warn", "Signature hash follows the key: RSA and ECDSA certificates are signed with SHA-256 (`SHA256-RSA`, `ECDSA-SHA256`); ED25519 uses its own. There is no argument to choose it."]
+];
+
+const resources = [
+{ id:"r-private-key", kind:"resource", n:"tls_private_key", i:"state", doc:"resources/private_key",
+  sum:"Generate an RSA, ECDSA or ED25519 private key and keep it in state.",
+  desc:["A logical resource: creating it touches nothing outside Terraform. The key is generated once, on create, and only replaced when `algorithm`, `rsa_bits` or `ecdsa_curve` changes, when it is tainted, or when a `replace_triggered_by` fires.",
+        "All three private forms of the same key are available at once, so the same resource can feed a TLS certificate (PEM), a Java service (PKCS#8) and an SSH login (OpenSSH)."],
+  args:[{t:"Arguments", r:KEY_ARGS}],
+  attrs:[{t:"Attributes", r:[["id", "Hex SHA-1 of the resource. Not the key fingerprint.", T.comp], ...PRIVKEY_ATTRS, ...PUBKEY_ATTRS]}],
+  ex:`resource "tls_private_key" "server" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+resource "tls_private_key" "ca" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
+resource "tls_private_key" "ssh" {
+  algorithm = "ED25519"
+}
+
+output "ssh_authorized_key" {
+  value = trimspace(tls_private_key.ssh.public_key_openssh)
+}
+
+output "server_private_key" {
+  value     = tls_private_key.server.private_key_pem
+  sensitive = true                       # required, or Terraform refuses to apply
+}`,
+  notes:[["warn", "The private key is in state in clear text. `sensitive` only hides it from CLI output. Treat the state file as a secret store: encrypted backend, restricted access, no public plan artifacts."],
+         ["tip", "If the consumer supports a write-only argument (ACM, Secrets Manager, the certificate resources below), use `ephemeral \"tls_private_key\"` instead and the key never enters state."],
+         ["tip", "To rotate: `terraform apply -replace=tls_private_key.server`, or tie the key to a `terraform_data` trigger. See Renewal and rotation."]],
+  see:["#e-private-key", "#r-self-signed", "#r-cert-request"] },
+
+{ id:"r-self-signed", kind:"resource", n:"tls_self_signed_cert", i:"state", doc:"resources/self_signed_cert",
+  sum:"Issue a certificate signed by its own private key. For development, tests, and as the root of your own CA.",
+  desc:["Takes a private key, a subject, SANs, a lifetime and a list of allowed uses, and produces `cert_pem`. Nobody trusts it by default; clients must have it installed, which is exactly what you want for a private root CA.",
+        "Once `ready_for_renewal` becomes true, the next `apply` replaces the certificate and everything that references `cert_pem` is updated or replaced in turn."],
+  args:[
+    {t:"Key", r:[
+      ["private_key_pem", "The key the certificate belongs to. Exactly one of this or `private_key_pem_wo`.", T.sens],
+      ["private_key_pem_wo", "Same, write-only: never stored in plan or state. Needs `private_key_pem_wo_version`. Terraform ≥ 1.11.", T.wo],
+      ["private_key_pem_wo_version", "Integer you increment when the write-only key changes. Changing it replaces the certificate."] ]},
+    {t:"Identity", r:[
+      ["subject", "Block with the distinguished-name fields. See Subject fields. One block at most."],
+      ["dns_names", "DNS Subject Alternative Names, wildcards allowed: `[\"api.example.com\", \"*.svc.example.com\"]`."],
+      ["ip_addresses", "IP SANs as strings: `[\"10.0.1.20\", \"::1\"]`."],
+      ["uris", "URI SANs, for SPIFFE IDs and the like: `[\"spiffe://example.com/api\"]`."] ]},
+    {t:"Validity and constraints", r:[...CERT_COMMON_ARGS,
+      ["set_authority_key_id", "Add the Authority Key Identifier extension. For a self-signed certificate it equals the Subject Key Identifier. Default `false`. Set both on a root CA; some validators want them."] ]}
+  ],
+  attrs:[{t:"Attributes", r:[...CERT_COMMON_ATTRS, ["key_algorithm", "Algorithm of the key behind `private_key_pem`.", T.comp]]}],
+  ex:`# A private root CA, valid ten years, renewed in the last year.
+resource "tls_self_signed_cert" "ca" {
+  private_key_pem       = tls_private_key.ca.private_key_pem
+  is_ca_certificate     = true
+  validity_period_hours = 87600                  # 10 years
+  early_renewal_hours   = 8760                   # replace during the last year
+  set_subject_key_id    = true
+  set_authority_key_id  = true
+  allowed_uses          = ["cert_signing", "crl_signing", "digital_signature"]
+
+  subject {
+    common_name  = "Example Internal Root CA"
+    organization = "Example Corp"
+    country      = "US"
+  }
+}
+
+# A throwaway server certificate for a dev environment.
+resource "tls_self_signed_cert" "dev" {
+  private_key_pem       = tls_private_key.server.private_key_pem
+  validity_period_hours = 720                    # 30 days
+  early_renewal_hours   = 72
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+  dns_names             = ["localhost", "dev.internal"]
+  ip_addresses          = ["127.0.0.1"]
+
+  subject {
+    common_name = "dev.internal"
+  }
+}`,
+  notes:[["tip", "A CA certificate needs `cert_signing`; add `crl_signing` so the same CA could publish revocation lists later, and `digital_signature` if it will sign OCSP responses."],
+         ["warn", "Renewing a root CA replaces its `cert_pem`, which replaces every `tls_locally_signed_cert` it issued in the same apply, which rolls every consumer. Give root CAs long lifetimes and plan the day."],
+         ["tip", "Browsers reject certificates valid longer than 398 days when issued by a trusted public CA. Private CAs are not bound by that, but short-lived leaf certificates are still the safer habit."]],
+  see:["#r-locally-signed", "#uses", "#rotation"] },
+
+{ id:"r-cert-request", kind:"resource", n:"tls_cert_request", i:"state", doc:"resources/cert_request",
+  sum:"Build a Certificate Signing Request (CSR) from a private key, a subject and SANs.",
+  desc:["The CSR is what you hand to a CA, local or external. It contains the public key and the requested identity, and is signed by the private key to prove possession. SANs placed here are carried into the certificate by `tls_locally_signed_cert`; the signer cannot add any.",
+        "Nothing in a CSR is secret, so `cert_request_pem` can be committed, emailed or pasted into a CA's web form."],
+  args:[
+    {t:"Key", r:[
+      ["private_key_pem", "Key of the entity requesting the certificate. Exactly one of this or `private_key_pem_wo`.", T.sens],
+      ["private_key_pem_wo", "Same, write-only. Needs `private_key_pem_wo_version`. Terraform ≥ 1.11.", T.wo],
+      ["private_key_pem_wo_version", "Increment to re-issue the request after rotating the write-only key."] ]},
+    {t:"Identity", r:[
+      ["subject", "Block with the distinguished-name fields. See Subject fields."],
+      ["dns_names", "DNS SANs."], ["ip_addresses", "IP SANs."], ["uris", "URI SANs."] ]}
+  ],
+  attrs:[{t:"Attributes", r:[
+    ["cert_request_pem", "The CSR in PEM (`BEGIN CERTIFICATE REQUEST`). Ends with a newline.", T.comp],
+    ["id", "Hex SHA-1 of the resource.", T.comp],
+    ["key_algorithm", "Algorithm of the key behind `private_key_pem`.", T.comp] ]}],
+  ex:`resource "tls_cert_request" "server" {
+  private_key_pem = tls_private_key.server.private_key_pem
+  dns_names       = ["api.internal.example.com", "api.internal"]
+  ip_addresses    = ["10.0.1.20"]
+  uris            = ["spiffe://example.com/api"]
+
+  subject {
+    common_name  = "api.internal.example.com"
+    organization = "Example Corp"
+  }
+}
+
+# Hand the CSR to an external CA, for example a Vault PKI role:
+resource "vault_pki_secret_backend_sign" "server" {
+  backend     = "pki_int"
+  name        = "internal-servers"
+  csr         = tls_cert_request.server.cert_request_pem
+  common_name = "api.internal.example.com"
+  ttl         = "2160h"
+}`,
+  notes:[["tip", "Verify what you built: `terraform output -raw csr > server.csr && openssl req -in server.csr -noout -text`. The SANs appear under `X509v3 Subject Alternative Name`."],
+         ["tip", "No `allowed_uses` here: key usage is decided by the signer, not the requester."]],
+  see:["#r-locally-signed", "#subject"] },
+
+{ id:"r-locally-signed", kind:"resource", n:"tls_locally_signed_cert", i:"state", doc:"resources/locally_signed_cert",
+  sum:"Sign a CSR with a CA key and certificate you hold, producing a certificate trusted by whoever trusts that CA.",
+  desc:["The CA half of path B. It needs the CSR, the CA's private key and the CA's certificate. The subject and SANs come from the CSR; lifetime and allowed uses are decided here.",
+        "Set `is_ca_certificate = true` to issue an intermediate CA. The verified recipe below builds root → intermediate → server and the chain passes `openssl verify`."],
+  args:[
+    {t:"Inputs", r:[
+      ["cert_request_pem", "The CSR to sign, from `tls_cert_request` or a file.", T.req],
+      ["ca_cert_pem", "The CA's certificate, from `tls_self_signed_cert` (root) or another `tls_locally_signed_cert` (intermediate).", T.req],
+      ["ca_private_key_pem", "The CA's private key. Exactly one of this or `ca_private_key_pem_wo`.", T.sens],
+      ["ca_private_key_pem_wo", "Same, write-only. Needs `ca_private_key_pem_wo_version`. Terraform ≥ 1.11.", T.wo],
+      ["ca_private_key_pem_wo_version", "Increment after rotating the write-only CA key to re-issue."] ]},
+    {t:"Validity and constraints", r:CERT_COMMON_ARGS}
+  ],
+  attrs:[{t:"Attributes", r:[...CERT_COMMON_ATTRS, ["ca_key_algorithm", "Algorithm of the CA key.", T.comp]]}],
+  ex:`resource "tls_locally_signed_cert" "server" {
+  cert_request_pem   = tls_cert_request.server.cert_request_pem
+  ca_private_key_pem = tls_private_key.ca.private_key_pem
+  ca_cert_pem        = tls_self_signed_cert.ca.cert_pem
+
+  validity_period_hours = 2160                   # 90 days
+  early_renewal_hours   = 360                    # renew in the last 15 days
+  set_subject_key_id    = true
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+}
+
+# What consumers need: the leaf, and the chain up to (but usually excluding) the root.
+locals {
+  server_fullchain_pem = "\${tls_locally_signed_cert.server.cert_pem}\${tls_self_signed_cert.ca.cert_pem}"
+}`,
+  notes:[["tip", "The issued certificate carries the Authority Key Identifier of the CA automatically when the CA certificate has a Subject Key Identifier. That is why the CA sets `set_subject_key_id = true`."],
+         ["warn", "A CA key in `ca_private_key_pem` is in state next to every leaf it signed. For anything beyond a lab, keep the CA key in Vault or a KMS-backed secret and pass it through `ca_private_key_pem_wo`, or move issuance to Vault PKI / AWS Private CA."],
+         ["tip", "Lifetime is capped by the CA: a leaf cannot outlive its issuer in practice, since validators check the whole chain. Keep `validity_period_hours` well inside the CA's remaining validity."]],
+  see:["#r-cert-request", "#r-self-signed", "#recipes"] }
+];
+
+const ephemerals = [
+{ id:"e-private-key", kind:"ephemeral", n:"tls_private_key", i:"ro", doc:"ephemeral-resources/private_key",
+  sum:"Generate a private key that lives only for the duration of one plan or apply, never in state.",
+  desc:["Same arguments and attributes as the managed resource, but Terraform opens it, uses it, and closes it within a single run. It is regenerated on **every** run, so it is only useful when the value goes into a write-only argument whose own `_wo_version` decides when consumers actually change.",
+        "Verified: `ephemeral.tls_private_key.wo.private_key_pem` into `tls_self_signed_cert.private_key_pem_wo` applied, a second plan was a no-op, and state holds `private_key_pem_wo = null`."],
+  args:[{t:"Arguments", r:KEY_ARGS}],
+  attrs:[{t:"Attributes", r:[...PRIVKEY_ATTRS, ...PUBKEY_ATTRS]}],
+  ex:`ephemeral "tls_private_key" "server" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+# Every consumer takes the key write-only and shares one version number,
+# so one apply gives them all the same key, and later applies change nothing.
+variable "server_key_version" {
+  type    = number
+  default = 1
+}
+
+resource "tls_self_signed_cert" "server" {
+  private_key_pem_wo         = ephemeral.tls_private_key.server.private_key_pem
+  private_key_pem_wo_version = var.server_key_version
+  validity_period_hours      = 2160
+  allowed_uses               = ["digital_signature", "key_encipherment", "server_auth"]
+  dns_names                  = ["api.internal.example.com"]
+  subject { common_name = "api.internal.example.com" }
+}
+
+resource "aws_secretsmanager_secret_version" "server_key" {
+  secret_id                = aws_secretsmanager_secret.server_key.id
+  secret_string_wo         = ephemeral.tls_private_key.server.private_key_pem
+  secret_string_wo_version = var.server_key_version
+}`,
+  notes:[["warn", "Ephemeral values cannot be used in a normal (non write-only) argument, in an output, or in a `local` that a normal argument reads. Terraform reports the error at plan time."],
+         ["warn", "Both consumers must change in the same apply. If you bump `server_key_version` for the certificate but not the secret, the stored key no longer matches the certificate. Keep one variable."],
+         ["tip", "The public parts (`public_key_openssh`, fingerprints) are not sensitive and can go into a normal argument such as `aws_key_pair.public_key`; they are stable for that one run, which is all a key pair upload needs. The private half must then be captured write-only in the same run or it is gone."]],
+  see:["#write-only", "#r-private-key"] },
+
+{ id:"e-public-key", kind:"ephemeral", n:"tls_public_key", i:"ro", doc:"ephemeral-resources/public_key",
+  sum:"Derive the public key and fingerprints from a private key without recording the private key anywhere.",
+  desc:["The ephemeral twin of the `tls_public_key` data source. Use it when the private key itself is ephemeral, or comes from an ephemeral secret read (Vault, Secrets Manager), so that no managed object ends up holding it."],
+  args:[{t:"Arguments, one of", r:[
+    ["private_key_pem", "A PEM private key: RSA, ECDSA or ED25519.", T.sens],
+    ["private_key_openssh", "An OpenSSH-format private key.", T.sens] ]}],
+  attrs:[{t:"Attributes", r:[["algorithm", "`RSA`, `ECDSA` or `ED25519`, detected from the key.", T.comp], ["id", "Hex SHA-1.", T.comp], ...PUBKEY_ATTRS]}],
+  ex:`ephemeral "aws_secretsmanager_secret_version" "ssh" {
+  secret_id = "ops/bastion-ssh-key"
+}
+
+ephemeral "tls_public_key" "ssh" {
+  private_key_openssh = ephemeral.aws_secretsmanager_secret_version.ssh.secret_string
+}
+
+resource "aws_key_pair" "bastion" {
+  key_name   = "bastion"
+  public_key = ephemeral.tls_public_key.ssh.public_key_openssh    # public: allowed in a normal argument
+}`,
+  see:["#d-public-key", "#e-private-key"] }
+];
+
+const woTable = [{t:"Write-only argument pairs", r:[
+  ["tls_self_signed_cert", "`private_key_pem_wo` + `private_key_pem_wo_version`"],
+  ["tls_cert_request", "`private_key_pem_wo` + `private_key_pem_wo_version`"],
+  ["tls_locally_signed_cert", "`ca_private_key_pem_wo` + `ca_private_key_pem_wo_version`"]
+]}];
+const woEx = `# The CA key lives in Vault. Terraform reads it ephemerally and signs with it,
+# and neither the key nor the read ever appear in state.
+ephemeral "vault_kv_secret_v2" "ca" {
+  mount = "secret"
+  name  = "pki/internal-root"
+}
+
+resource "tls_locally_signed_cert" "server" {
+  cert_request_pem              = tls_cert_request.server.cert_request_pem
+  ca_cert_pem                   = file("\${path.module}/ca.crt")
+  ca_private_key_pem_wo         = ephemeral.vault_kv_secret_v2.ca.data["private_key"]
+  ca_private_key_pem_wo_version = 1          # bump only if the CA key itself is rotated
+  validity_period_hours         = 2160
+  allowed_uses                  = ["digital_signature", "key_encipherment", "server_auth"]
+}`;
+const woNotes = [
+  ["tip", "Observed in the plan when the version changes: `~ private_key_pem_wo_version = 1 -> 2 # forces replacement`. The old certificate is destroyed and a new one created."],
+  ["tip", "The version does not have to be sequential. A date such as `20261206` works and documents when the key last changed."],
+  ["warn", "Write-only arguments are skipped by `terraform import` and are not shown by `terraform state show`. If a colleague runs with the wrong key and the same version, Terraform cannot detect it."]
+];
+
+const datasources = [
+{ id:"d-certificate", kind:"data", n:"tls_certificate", i:"ro", doc:"data-sources/certificate",
+  sum:"Read a certificate chain from a live endpoint or from PEM text and expose each certificate's fields.",
+  desc:["Two modes. With `url`, Terraform connects to the host, performs a TLS handshake and returns the presented chain, root first. With `content`, it parses PEM you already have. The chain is verified against the system trust store unless `verify_chain = false`.",
+        "Its best-known job is the EKS OIDC provider: the IAM OpenID Connect provider needs the SHA-1 thumbprint of the issuer's root certificate, and `certificates[0].sha1_fingerprint` is exactly that."],
+  args:[{t:"Arguments, one of url or content", r:[
+    ["url", "`https://host[:port]` goes through HTTP and honours the provider `proxy`. `tls://host:port` opens a raw TLS socket, which works for any TLS service: SMTP on 465, LDAPS on 636, a database on 5432 with SSL."],
+    ["content", "PEM text of one or more certificates. Cannot be combined with `url` or `verify_chain`."],
+    ["verify_chain", "Verify the chain while parsing. Default `true`. Set `false` for self-signed or private-CA endpoints, or the read fails."] ]}],
+  attrs:[{t:"Attributes", r:[
+    ["id", "Hash of all certificates in the chain.", T.comp],
+    ["certificates", "List of objects, **root first, leaf last**. With `url`, `certificates[0]` is the root (or the highest certificate the server sent) and `certificates[length-1]` is the server's own.", T.comp]
+  ]}, {t:"Fields of each certificates[*] object", r:[
+    ["subject · issuer", "Distinguished names as one string: `CN=Amazon Root CA 1,O=Amazon,C=US`."],
+    ["not_before · not_after", "RFC 3339 validity window."],
+    ["serial_number", "Decimal string. Convert with `format(\"%x\", …)` for the hex form other tools print."],
+    ["sha1_fingerprint", "Lower-case hex, no colons. The value IAM OIDC providers expect."],
+    ["signature_algorithm · public_key_algorithm", "For example `SHA256-RSA` and `ECDSA`."],
+    ["is_ca · max_path_length", "Basic Constraints. `max_path_length` is `-1` when not a CA or unlimited."],
+    ["version", "X.509 version, `3` for anything modern."],
+    ["cert_pem", "That single certificate in PEM."] ]}],
+  ex:`# EKS → IAM OIDC provider (IRSA). The classic use.
+data "tls_certificate" "eks" {
+  url = aws_eks_cluster.main.identity[0].oidc[0].issuer
+}
+
+resource "aws_iam_openid_connect_provider" "eks" {
+  url             = aws_eks_cluster.main.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.eks.certificates[0].sha1_fingerprint]
+}
+
+# Inspect any endpoint. Verified against registry.terraform.io: 3 certificates, root "CN=Amazon Root CA 1".
+data "tls_certificate" "registry" {
+  url = "https://registry.terraform.io"
+}
+
+output "registry_leaf_expires" {
+  value = data.tls_certificate.registry.certificates[length(data.tls_certificate.registry.certificates) - 1].not_after
+}
+
+# Parse a certificate you hold, for example to assert it is not a CA.
+data "tls_certificate" "parsed" {
+  content = tls_locally_signed_cert.server.cert_pem
+}`,
+  notes:[["tip", "Data sources are read at every plan, so a `url` read needs network access from wherever Terraform runs, including CI. A flaky endpoint makes every plan flaky."],
+         ["tip", "Since 2023, IAM validates EKS OIDC tokens without relying on the thumbprint, but the argument is still required and this remains the standard way to fill it."],
+         ["warn", "With `verify_chain = true` (the default) an endpoint using your own private CA fails the read, because the machine running Terraform does not trust that CA."]],
+  see:["#recipes", "#d-public-key"] },
+
+{ id:"d-public-key", kind:"data", n:"tls_public_key", i:"ro", doc:"data-sources/public_key",
+  sum:"Extract the public key and fingerprints from an existing private key.",
+  desc:["For keys that were **not** generated by Terraform: a key file on disk, a key read from a secret store. If the key came from `tls_private_key`, the same attributes are already on that resource. The private key you pass is stored in state as part of the data source's inputs."],
+  args:[{t:"Arguments, one of", r:[
+    ["private_key_pem", "PEM private key: RSA, ECDSA or ED25519.", T.sens],
+    ["private_key_openssh", "OpenSSH-format private key.", T.sens] ]}],
+  attrs:[{t:"Attributes", r:[["algorithm", "`RSA`, `ECDSA` or `ED25519`.", T.comp], ["id", "Hex SHA-1.", T.comp], ...PUBKEY_ATTRS]}],
+  ex:`data "tls_public_key" "deploy" {
+  private_key_openssh = file(pathexpand("~/.ssh/id_ed25519"))
+}
+
+resource "aws_key_pair" "deploy" {
+  key_name   = "deploy"
+  public_key = data.tls_public_key.deploy.public_key_openssh
+}
+
+output "deploy_fingerprint" {
+  value = data.tls_public_key.deploy.public_key_fingerprint_sha256   # SHA256:…, matches ssh-keygen -l
+}`,
+  notes:[["warn", "`file()` reads the private key into state. Prefer the ephemeral variant with an ephemeral secret read when the key is sensitive."]],
+  see:["#e-public-key", "#r-private-key"] }
+];
+
+const useCombos = [{t:"Combinations that work", r:[
+  ["TLS server", "`[\"key_encipherment\", \"digital_signature\", \"server_auth\"]`. `key_encipherment` matters only for RSA key exchange; harmless on ECDSA."],
+  ["TLS client (mTLS)", "`[\"digital_signature\", \"client_auth\"]`."],
+  ["Server and client in one", "`[\"key_encipherment\", \"digital_signature\", \"server_auth\", \"client_auth\"]`. Common for service meshes."],
+  ["Root or intermediate CA", "`[\"cert_signing\", \"crl_signing\", \"digital_signature\"]` plus `is_ca_certificate = true`."],
+  ["Code signing", "`[\"digital_signature\", \"code_signing\"]`."],
+  ["S/MIME", "`[\"digital_signature\", \"key_encipherment\", \"email_protection\"]` with `email_address` in the subject."],
+  ["OCSP responder", "`[\"digital_signature\", \"ocsp_signing\"]`."]
+]}];
+const useTable = [
+  {t:"Key Usage bits (RFC 5280 §4.2.1.3)", r:[
+    ["digital_signature", "Sign handshakes, tokens, documents. Needed by almost every leaf certificate."],
+    ["content_commitment", "Non-repudiation signatures. Rare outside document-signing schemes."],
+    ["key_encipherment", "Encrypt a session key with the public key. RSA key exchange in TLS; include on RSA server certificates."],
+    ["data_encipherment", "Encrypt raw data with the public key. Rare."],
+    ["key_agreement", "Diffie-Hellman style agreement. Needed only for static DH/ECDH certificates."],
+    ["cert_signing", "Sign other certificates. CA certificates only."],
+    ["crl_signing", "Sign certificate revocation lists. CA certificates."],
+    ["encipher_only · decipher_only", "Qualify `key_agreement`; meaningless without it."] ]},
+  {t:"Extended Key Usage OIDs (RFC 5280 §4.2.1.12 and vendor OIDs)", r:[
+    ["server_auth", "TLS server. What browsers and clients look for."],
+    ["client_auth", "TLS client, for mTLS."],
+    ["code_signing", "Sign executables and packages."],
+    ["email_protection", "S/MIME."],
+    ["timestamping", "RFC 3161 time-stamp authority."],
+    ["ocsp_signing", "Sign OCSP responses for a CA."],
+    ["ipsec_end_system · ipsec_tunnel · ipsec_user", "Legacy IPsec usages."],
+    ["any_extended", "Wildcard EKU. Accepted by some validators, ignored by browsers; a sign of a certificate used for too much."],
+    ["microsoft_server_gated_crypto · netscape_server_gated_crypto", "1990s export-control relics. Never needed."],
+    ["microsoft_commercial_code_signing · microsoft_kernel_code_signing", "Windows code-signing EKUs."] ]}
+];
+
+const recipes = [
+  { t:"Internal CA with root, intermediate and server certificate", applied:true,
+    d:"The full path B. The root signs only the intermediate; the intermediate signs day-to-day certificates. `openssl verify -CAfile ca.crt` passes for both the intermediate and the server certificate.",
+    ex:`# ── Root CA ────────────────────────────────────────────────────────
+resource "tls_private_key" "root" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
+resource "tls_self_signed_cert" "root" {
+  private_key_pem       = tls_private_key.root.private_key_pem
+  is_ca_certificate     = true
+  validity_period_hours = 87600                       # 10 years
+  early_renewal_hours   = 8760
+  set_subject_key_id    = true
+  set_authority_key_id  = true
+  allowed_uses          = ["cert_signing", "crl_signing", "digital_signature"]
+  subject {
+    common_name  = "Example Internal Root CA"
+    organization = "Example Corp"
+    country      = "US"
+  }
+}
+
+# ── Intermediate (issuing) CA ───────────────────────────────────────
+resource "tls_private_key" "issuing" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P384"
+}
+
+resource "tls_cert_request" "issuing" {
+  private_key_pem = tls_private_key.issuing.private_key_pem
+  subject {
+    common_name  = "Example Issuing CA 1"
+    organization = "Example Corp"
+  }
+}
+
+resource "tls_locally_signed_cert" "issuing" {
+  cert_request_pem      = tls_cert_request.issuing.cert_request_pem
+  ca_private_key_pem    = tls_private_key.root.private_key_pem
+  ca_cert_pem           = tls_self_signed_cert.root.cert_pem
+  is_ca_certificate     = true
+  max_path_length       = 1                           # see Pitfalls: 0 is dropped, use 1
+  set_subject_key_id    = true
+  validity_period_hours = 43800                       # 5 years
+  early_renewal_hours   = 4380
+  allowed_uses          = ["cert_signing", "crl_signing", "digital_signature"]
+}
+
+# ── Server certificate issued by the intermediate ───────────────────
+resource "tls_private_key" "api" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+resource "tls_cert_request" "api" {
+  private_key_pem = tls_private_key.api.private_key_pem
+  dns_names       = ["api.internal.example.com", "api.internal"]
+  ip_addresses    = ["10.0.1.20"]
+  subject {
+    common_name  = "api.internal.example.com"
+    organization = "Example Corp"
+  }
+}
+
+resource "tls_locally_signed_cert" "api" {
+  cert_request_pem      = tls_cert_request.api.cert_request_pem
+  ca_private_key_pem    = tls_private_key.issuing.private_key_pem
+  ca_cert_pem           = tls_locally_signed_cert.issuing.cert_pem
+  validity_period_hours = 2160                        # 90 days
+  early_renewal_hours   = 360
+  set_subject_key_id    = true
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+}
+
+# ── What to hand out ────────────────────────────────────────────────
+locals {
+  # Servers present leaf + intermediate. Clients install only the root.
+  api_fullchain_pem = "\${tls_locally_signed_cert.api.cert_pem}\${tls_locally_signed_cert.issuing.cert_pem}"
+  trust_bundle_pem  = tls_self_signed_cert.root.cert_pem
+}` },
+
+  { t:"Client certificate for mTLS", applied:true,
+    d:"Same CA, different `allowed_uses`. The server verifies clients against the CA certificate; the client presents its certificate and proves it holds the key.",
+    ex:`resource "tls_private_key" "billing_client" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+resource "tls_cert_request" "billing_client" {
+  private_key_pem = tls_private_key.billing_client.private_key_pem
+  subject {
+    common_name         = "billing-service"         # the identity the server authorises
+    organizational_unit = "Platform"
+  }
+}
+
+resource "tls_locally_signed_cert" "billing_client" {
+  cert_request_pem      = tls_cert_request.billing_client.cert_request_pem
+  ca_private_key_pem    = tls_private_key.issuing.private_key_pem
+  ca_cert_pem           = tls_locally_signed_cert.issuing.cert_pem
+  validity_period_hours = 720                       # 30 days: client certs should be short
+  early_renewal_hours   = 120
+  allowed_uses          = ["digital_signature", "client_auth"]
+}
+
+# Verified extensions on the result:
+#   X509v3 Key Usage: critical  → Digital Signature
+#   X509v3 Extended Key Usage   → TLS Web Client Authentication` },
+
+  { t:"Import into AWS ACM for an ALB or CloudFront", applied:false,
+    d:"ACM accepts imported certificates but never renews them, so `early_renewal_hours` plus a short lifetime does the renewing. ACM wants PKCS#8 or traditional PEM for the key; ED25519 is not accepted.",
+    ex:`resource "aws_acm_certificate" "api" {
+  private_key       = tls_private_key.api.private_key_pem          # or private_key_pem_pkcs8
+  certificate_body  = tls_locally_signed_cert.api.cert_pem
+  certificate_chain = tls_locally_signed_cert.issuing.cert_pem     # intermediates only; omit the root
+
+  lifecycle {
+    create_before_destroy = true      # a listener must never point at a deleted certificate
+  }
+
+  tags = { Name = "api.internal.example.com" }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.api.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = aws_acm_certificate.api.arn
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.api.arn
+  }
+}` },
+
+  { t:"SSH key pair for EC2, private half to Secrets Manager", applied:false,
+    d:"ED25519 is the right SSH key. The public key goes to `aws_key_pair`; the private key goes to a secret, never to a file in the repo. Shown with the managed resource; the ephemeral variant on this page removes the key from state as well.",
+    ex:`resource "tls_private_key" "bastion" {
+  algorithm = "ED25519"
+}
+
+resource "aws_key_pair" "bastion" {
+  key_name   = "bastion-\${terraform.workspace}"
+  public_key = tls_private_key.bastion.public_key_openssh
+}
+
+resource "aws_secretsmanager_secret" "bastion_key" {
+  name                    = "ops/bastion/ssh-private-key"
+  recovery_window_in_days = 7
+}
+
+resource "aws_secretsmanager_secret_version" "bastion_key" {
+  secret_id     = aws_secretsmanager_secret.bastion_key.id
+  secret_string = tls_private_key.bastion.private_key_openssh
+}
+
+resource "aws_instance" "bastion" {
+  ami           = data.aws_ami.al2023.id
+  instance_type = "t3.micro"
+  key_name      = aws_key_pair.bastion.key_name
+}
+
+# Retrieve for use:
+#   aws secretsmanager get-secret-value --secret-id ops/bastion/ssh-private-key --query SecretString --output text > bastion.pem
+#   chmod 600 bastion.pem && ssh -i bastion.pem ec2-user@<ip>` },
+
+  { t:"Kubernetes TLS secret for an Ingress", applied:false,
+    d:"The `kubernetes.io/tls` secret type expects `tls.crt` and `tls.key`. Include the intermediate in `tls.crt` so clients can build the chain.",
+    ex:`resource "kubernetes_secret_v1" "api_tls" {
+  metadata {
+    name      = "api-tls"
+    namespace = "payments"
+  }
+  type = "kubernetes.io/tls"
+  data = {
+    "tls.crt" = "\${tls_locally_signed_cert.api.cert_pem}\${tls_locally_signed_cert.issuing.cert_pem}"
+    "tls.key" = tls_private_key.api.private_key_pem
+    "ca.crt"  = tls_self_signed_cert.root.cert_pem      # optional; some ingress controllers read it for mTLS
+  }
+}
+
+resource "kubernetes_ingress_v1" "api" {
+  metadata {
+    name      = "api"
+    namespace = "payments"
+  }
+  spec {
+    tls {
+      hosts       = ["api.internal.example.com"]
+      secret_name = kubernetes_secret_v1.api_tls.metadata[0].name
+    }
+    rule {
+      host = "api.internal.example.com"
+      http {
+        path {
+          path      = "/"
+          path_type = "Prefix"
+          backend {
+            service {
+              name = "api"
+              port { number = 8080 }
+            }
+          }
+        }
+      }
+    }
+  }
+}` },
+
+  { t:"EKS OIDC provider for IAM roles for service accounts", applied:false,
+    d:"The one place almost every AWS Terraform codebase uses the TLS provider. `certificates[0]` is the root of the issuer's chain, and its SHA-1 fingerprint is the thumbprint IAM wants.",
+    ex:`data "tls_certificate" "eks_oidc" {
+  url = aws_eks_cluster.main.identity[0].oidc[0].issuer
+}
+
+resource "aws_iam_openid_connect_provider" "eks" {
+  url             = aws_eks_cluster.main.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.eks_oidc.certificates[0].sha1_fingerprint]
+}
+
+# A role a pod can assume through its service account:
+data "aws_iam_policy_document" "irsa_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.eks.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "\${replace(aws_iam_openid_connect_provider.eks.url, "https://", "")}:sub"
+      values   = ["system:serviceaccount:payments:api"]
+    }
+  }
+}` },
+
+  { t:"Write certificate files to disk, permissions set", applied:false,
+    d:"For local tooling, docker-compose, or a provisioner. `local_sensitive_file` keeps the content out of plan output and sets the mode. Add the output directory to `.gitignore`.",
+    ex:`resource "local_sensitive_file" "api_key" {
+  content         = tls_private_key.api.private_key_pem
+  filename        = "\${path.module}/certs/api.key"
+  file_permission = "0600"
+}
+
+resource "local_file" "api_cert" {
+  content         = "\${tls_locally_signed_cert.api.cert_pem}\${tls_locally_signed_cert.issuing.cert_pem}"
+  filename        = "\${path.module}/certs/api.crt"
+  file_permission = "0644"
+}
+
+resource "local_file" "ca_bundle" {
+  content  = tls_self_signed_cert.root.cert_pem
+  filename = "\${path.module}/certs/ca.crt"
+}
+
+# Check what you produced:
+#   openssl x509 -in certs/api.crt -noout -text
+#   openssl verify -CAfile certs/ca.crt -untrusted certs/api.crt certs/api.crt` },
+
+  { t:"Rotate a key on a schedule with terraform_data", applied:true,
+    d:"Change `rotation_id` and the key is replaced; everything downstream (CSR, certificate, secret) is replaced with it. `create_before_destroy` keeps the old key until the new one exists. Verified: the plan reported `will be replaced due to changes in replace_triggered_by`.",
+    ex:`variable "api_key_rotation_id" {
+  type        = string
+  description = "Change this value to rotate the API server key. Convention: YYYY-MM."
+  default     = "2026-12"
+}
+
+resource "terraform_data" "api_key_rotation" {
+  input = var.api_key_rotation_id
+}
+
+resource "tls_private_key" "api" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+
+  lifecycle {
+    create_before_destroy = true
+    replace_triggered_by  = [terraform_data.api_key_rotation]
+  }
+}
+
+# One-off rotation without editing code:
+#   terraform apply -replace=tls_private_key.api` },
+
+  { t:"Short-lived certificate with automatic early renewal", applied:true,
+    d:"The certificate is reissued by whichever apply runs inside the last 15 days. A scheduled pipeline that runs `terraform apply` weekly is enough. Monitor `validity_end_time` so a stalled pipeline is noticed.",
+    ex:`resource "tls_locally_signed_cert" "api" {
+  cert_request_pem      = tls_cert_request.api.cert_request_pem
+  ca_private_key_pem    = tls_private_key.issuing.private_key_pem
+  ca_cert_pem           = tls_locally_signed_cert.issuing.cert_pem
+  validity_period_hours = 2160                   # 90 days
+  early_renewal_hours   = 360                    # reissue when < 15 days remain
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+}
+
+# Feed these to monitoring; Terraform has no date-difference function.
+output "api_cert_expires" {
+  value = tls_locally_signed_cert.api.validity_end_time
+}
+
+output "api_cert_ready_for_renewal" {
+  value = tls_locally_signed_cert.api.ready_for_renewal
+}
+
+# Warn at plan time when renewal is overdue. plantimestamp() is known during plan;
+# timestamp() is not, and would defer the check to apply. Verified: a failing
+# assertion prints "Warning: Check block assertion failed" with the message.
+check "api_cert_not_expiring" {
+  assert {
+    condition     = timecmp(tls_locally_signed_cert.api.validity_end_time, timeadd(plantimestamp(), "168h")) > 0
+    error_message = "api certificate expires within 7 days and was not renewed."
+  }
+}` },
+
+  { t:"Key never in state: ephemeral key, write-only everywhere", applied:true,
+    d:"The strongest pattern the provider offers. One version variable drives every consumer so they rotate together. Verified: after apply, state shows `private_key_pem_wo = null`; a second plan is a no-op; bumping the version forces replacement.",
+    ex:`variable "api_key_version" {
+  type    = number
+  default = 1                                    # bump to rotate key + certificate + stored secret together
+}
+
+ephemeral "tls_private_key" "api" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+resource "tls_cert_request" "api" {
+  private_key_pem_wo         = ephemeral.tls_private_key.api.private_key_pem
+  private_key_pem_wo_version = var.api_key_version
+  dns_names                  = ["api.internal.example.com"]
+  subject { common_name = "api.internal.example.com" }
+}
+
+resource "tls_locally_signed_cert" "api" {
+  cert_request_pem      = tls_cert_request.api.cert_request_pem
+  ca_private_key_pem    = tls_private_key.issuing.private_key_pem   # or ca_private_key_pem_wo from Vault
+  ca_cert_pem           = tls_locally_signed_cert.issuing.cert_pem
+  validity_period_hours = 2160
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+}
+
+resource "aws_secretsmanager_secret_version" "api_key" {
+  secret_id                = aws_secretsmanager_secret.api_key.id
+  secret_string_wo         = ephemeral.tls_private_key.api.private_key_pem
+  secret_string_wo_version = var.api_key_version
+}` },
+
+  { t:"Self-signed certificate for a local dev stack", applied:true,
+    d:"One key, one certificate, SANs for every name you will type in a browser. Import `dev.crt` into the OS trust store once and the warnings stop.",
+    ex:`resource "tls_private_key" "dev" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
+}
+
+resource "tls_self_signed_cert" "dev" {
+  private_key_pem       = tls_private_key.dev.private_key_pem
+  validity_period_hours = 8760
+  early_renewal_hours   = 720
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+  dns_names             = ["localhost", "*.localtest.me", "dev.internal"]
+  ip_addresses          = ["127.0.0.1", "::1"]
+  subject {
+    common_name  = "Local development"
+    organization = "Example Corp"
+  }
+}` },
+
+  { t:"Check any TLS endpoint's chain and expiry", applied:true,
+    d:"A read-only use with no resources at all. Useful in a compliance root module that just reports. For a non-HTTPS service use `tls://host:port`.",
+    ex:`data "tls_certificate" "registry" {
+  url = "https://registry.terraform.io"
+}
+
+data "tls_certificate" "smtp" {
+  url = "tls://smtp.example.com:465"
+}
+
+locals {
+  registry_leaf = data.tls_certificate.registry.certificates[length(data.tls_certificate.registry.certificates) - 1]
+}
+
+output "registry_chain" {
+  value = [for c in data.tls_certificate.registry.certificates : "\${c.subject}  (CA: \${c.is_ca}, expires \${c.not_after})"]
+}
+# Observed: 3 certificates; certificates[0].subject = "CN=Amazon Root CA 1,O=Amazon,C=US"` }
+];
+
+const rotationTable = [{t:"Mechanism · question it answers", r:[
+  ["early_renewal_hours", "**When should the certificate be reissued?** Set it on the certificate. Once inside the window, `ready_for_renewal` flips to true and the next apply replaces the certificate. The key is untouched."],
+  ["replace_triggered_by · -replace", "**When should the key change?** A `terraform_data` trigger or a one-off `-replace` replaces the key; CSR and certificate follow by dependency. Use `create_before_destroy` so consumers switch, not break."],
+  ["_wo_version", "**Has a key I cannot see changed?** For write-only keys, the integer is the only signal. Bump it in the same change as the new key."],
+  ["validity_period_hours", "**How bad is a missed renewal?** Shorter lifetimes limit the blast radius of a leaked key and keep renewal a routine event rather than a yearly emergency."]
+]}];
+const rotationNotes = [
+  ["warn", "Renewal happens only when an apply runs inside the window. Nothing runs on its own. A weekly scheduled apply plus an alarm on `validity_end_time` is the minimum for anything that matters."],
+  ["warn", "A replaced certificate updates every resource that references `cert_pem`. An ALB listener, a Kubernetes secret, an ACM import all change in the same apply. Read the plan: a routine renewal can look like a large change."],
+  ["tip", "Revocation does not exist here. If a key leaks, rotate it and redeploy; the old certificate stays valid until `validity_end_time`. Short lifetimes are the mitigation."],
+  ["tip", "Renewing a CA is a project, not a rotation: the new root must be distributed to every trust store before anything signed by it is deployed. Issue a new root alongside the old one and cross-sign or dual-trust for a transition period."]
+];
+
+const secGood = [
+  ["ok", "Development, test and ephemeral environments where a trusted certificate does not matter."],
+  ["ok", "Internal service-to-service TLS and mTLS behind your own CA, when you accept Terraform-driven renewal."],
+  ["ok", "Bootstrapping: the first certificate a cluster or Vault needs before a real PKI exists."],
+  ["ok", "SSH key pairs for instances, with the private half delivered to a secret store, ideally ephemerally."],
+  ["ok", "Reading certificates: OIDC thumbprints, expiry checks, parsing a chain."]
+];
+const secAlt = [
+  ["alt", "**Public hostnames** → a public CA. On AWS, ACM-issued certificates renew themselves and never expose a key. Elsewhere, the `acme` provider or cert-manager with Let's Encrypt."],
+  ["alt", "**Large internal PKI** → HashiCorp Vault PKI or AWS Private CA. They hold the CA key in an HSM or sealed storage, issue in seconds, and support revocation and CRLs."],
+  ["alt", "**Kubernetes workloads** → cert-manager issues and renews Secrets inside the cluster; Terraform supplies only the CA or the issuer config."],
+  ["alt", "**Service mesh** → Istio, Linkerd and Consul run their own CA and rotate workload certificates hourly."]
+];
+const secRules = [
+  ["warn", "Encrypted remote state with narrow access. S3 with SSE-KMS and a bucket policy, or HCP Terraform. Anyone who can read state can read every private key."],
+  ["warn", "No plan files or `show -json` output in public CI artifacts. A saved plan contains the keys in clear text."],
+  ["warn", "Mark every output that carries a private key `sensitive = true`. Terraform enforces this; it is also the minimum."],
+  ["tip", "Prefer ephemeral keys and write-only arguments wherever the consumer supports them. The key then exists only in memory during one apply."],
+  ["tip", "Keep CA keys out of leaf-certificate state. A separate root module and state for the CA, consumed through `terraform_remote_state` or, better, a Vault read, limits who can mint certificates."],
+  ["tip", "Never `ignore_changes` on a private key to stop replacement. Fix the trigger instead; a silently stale key is how a certificate stops matching it."]
+];
+
+const pitfalls = [{r:[
+  ["ECDSA default curve is P224", "`tls_private_key` with `algorithm = \"ECDSA\"` and no curve produced `public_key_openssh = \"\"` and empty fingerprints. Always set `ecdsa_curve = \"P256\"` or higher.", T.care],
+  ["max_path_length = 0 is dropped", "Issued an intermediate with `max_path_length = 0`: Basic Constraints read `CA:TRUE` with no `pathlen`. With `1` and `2` the value appeared (`pathlen:1`, `pathlen:2`). To forbid further intermediates, you cannot rely on this argument on v4.4.2.", T.care],
+  ["PEM attributes end with a newline", "`endswith(public_key_pem, \"\\n\")` was true. Harmless for files; breaks exact-match comparisons and some APIs that reject trailing whitespace. Use `trimspace()`."],
+  ["Renewal only during an apply", "`ready_for_renewal` is computed at plan time; nothing happens unless a plan and apply run inside the window. Schedule applies."],
+  ["Renewal fans out", "Replacing a CA certificate replaces every certificate it signed in the same apply, and every consumer of those. Root and intermediate lifetimes should be years, leaf lifetimes months."],
+  ["Ephemeral key with a normal argument", "Passing `ephemeral.tls_private_key.x.private_key_pem` into `private_key_pem` (not `_wo`) fails at plan: ephemeral values are only allowed in write-only arguments and other ephemeral contexts."],
+  ["Write-only key without the version bump", "Changing the key behind `private_key_pem_wo` while leaving `_wo_version` unchanged produced no plan diff. The certificate silently keeps the old key. Bump both together."],
+  ["Verify-chain on private endpoints", "`data.tls_certificate` with `url` to a host using your own CA fails unless `verify_chain = false`. The failure happens at plan time and blocks the whole run.", null],
+  ["CN alone is not enough", "A certificate with only `common_name` and no `dns_names` is rejected by every current browser and by Go clients. Put the hostname in `dns_names` too."],
+  ["IP SANs are strings", "`ip_addresses = [\"10.0.1.20\"]`, not CIDR. The CSR and certificate showed `IP Address:10.0.1.20` as expected."],
+  ["Single-line blocks hold one argument", "`subject { common_name = \"x\" organization = \"y\" }` on one line is an HCL error (`Invalid single-argument block definition`). Multi-argument blocks need newlines; `terraform fmt` does not fix this."],
+  ["Key in state even for data sources", "`data.tls_public_key` stores the private key you pass it as part of its state. Prefer the ephemeral variant for sensitive keys."],
+  ["4096-bit RSA is slow", "`tls_private_key.ca` (RSA 4096) took about 2 seconds to create here; everything else was instant. Expect this per key, per machine, including CI."],
+  ["ACM import and ED25519", "ACM rejects ED25519 keys. Use ECDSA P256 or RSA for anything that ends up in ACM, ALB or CloudFront. Not reproduced here; from the ACM import documentation."]
+]}];
+
+const versions = [{t:"hashicorp/tls", r:[
+  ["4.4.2 · 2026-10-21", "Go toolchain update for a certificate-authority vulnerability (CVE-2026-111943). No functional change."],
+  ["4.4.1 · 2026-09-10", "Go toolchain update."],
+  ["4.4.0 · 2026-08-31", "Write-only `private_key_pem_wo` / `_wo_version` on `tls_self_signed_cert` and `tls_cert_request`; `ca_private_key_pem_wo` / `_wo_version` on `tls_locally_signed_cert`. The non-wo key arguments became optional (exactly one of the pair is required).", T.new],
+  ["4.3.0 · 2026-05-12", "linux/s390x build added."],
+  ["4.2.1 · 2026-01-30", "Fix: a regression made `max_path_length` default to -1 and forced replacement of existing certificates on upgrade."],
+  ["4.2.0", "`ephemeral \"tls_public_key\"`; `max_path_length` on both certificate resources and in `data.tls_certificate`."],
+  ["4.1.0", "`ephemeral \"tls_private_key\"`; `email_address` in the subject block."],
+  ["4.0.0", "Rewrite on the Terraform Plugin Framework. `key_algorithm` became computed (removed as an input), `private_key_openssh` and `private_key_pem_pkcs8` added, `tls_cert_request` and certificate resources gained `uris`."]
+]}];
+</script>
+
+<script>
+/* ───────── Rendering ───────── */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b class="text-ink">$1</b>');
+
+const TAG = {
+  req:  ['required', 'border-info/30 bg-info-soft text-info'],
+  sens: ['sensitive', 'border-warn/30 bg-warn-soft text-warn'],
+  wo:   ['write-only', 'border-ok/30 bg-ok-soft text-ok'],
+  comp: ['computed', 'border-line text-faint'],
+  dep:  ['deprecated', 'border-warn/30 bg-warn-soft text-warn'],
+  care: ['careful', 'border-danger/30 bg-danger-soft text-danger'],
+  new:  ['new', 'border-ok/30 bg-ok-soft text-ok']
+};
+const IMPACT = {
+  ro:    ['Nothing in state', 'bg-ok-soft text-ok'],
+  state: ['Stored in state', 'bg-warn-soft text-warn']
+};
+const KIND = { resource: 'resource', ephemeral: 'ephemeral', data: 'data' };
+
+const rowsHTML = rows => rows.map(([f, d, t]) => `<div class="opt grid gap-x-5 gap-y-1 border-t border-line px-4 py-2.5 first:border-t-0 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]"><div class="flag font-mono text-[13px] leading-6 font-medium text-ink [overflow-wrap:anywhere]">${esc(f)}${t && TAG[t] ? ` <span class="tag ${TAG[t][1]}">${TAG[t][0]}</span>` : ''}</div><div class="text-[13.5px] leading-6 text-muted">${md(d)}</div></div>`).join('');
+const groupHTML = g => `<div class="overflow-hidden rounded-xl border border-line">${g.t ? `<div class="bg-sunk px-4 py-2 text-[11px] font-bold tracking-wider text-faint uppercase">${esc(g.t)}</div>` : ''}${rowsHTML(g.r)}</div>`;
+const groupsHTML = gs => `<div class="space-y-3">${gs.map(groupHTML).join('')}</div>`;
+const noteHTML = ([k, t]) => { const cls = k === 'warn' ? 'bg-warn-soft text-warn' : k === 'ok' ? 'bg-ok-soft text-ok' : k === 'alt' ? 'bg-info-soft text-info' : 'bg-sunk text-muted'; const lab = k === 'warn' ? 'Careful' : k === 'ok' ? 'Fit' : k === 'alt' ? 'Instead' : 'Note'; return `<li class="flex gap-2.5 rounded-lg px-3 py-2 text-[13.5px] leading-relaxed ${cls}"><span class="shrink-0 font-bold">${lab}</span><span>${md(t)}</span></li>`; };
+
+// Minimal HCL colouring: keywords, strings, numbers, block types. Applied to already-escaped text.
+const hl = line => esc(line)
+  .replace(/^(\s*)(resource|data|ephemeral|variable|output|locals|provider|terraform|lifecycle|subject|required_providers|module)(\s)/, '$1<span class="hcl-k">$2</span>$3')
+  .replace(/(&quot;[^&]*?&quot;)/g, '<span class="hcl-s">$1</span>')
+  .replace(/(=\s*)(true|false|\d+)(\b)/g, '$1<span class="hcl-n">$2</span>$3');
+// Examples: each line is a copy button; a corner button copies the whole block.
+let exSeq = 0;
+const exHTML = ex => { const id = 'ex' + (++exSeq); return `<div class="relative overflow-x-auto rounded-xl bg-code py-2 pt-3"><button type="button" class="copyall" data-copyall="${id}">copy all</button><div id="${id}" class="min-w-max" data-raw="${esc(ex.trim())}">${ex.trim().split('\n').map(line => {
+  if (!line.trim()) return '<div class="h-2"></div>';
+  if (/^\s*#/.test(line)) return `<div class="cm">${esc(line)}</div>`;
+  const m = line.match(/^(.*?)(\s+#\s.*)?$/);
+  return `<button type="button" class="ex" data-copy="${esc(m[1])}" title="Click to copy this line"><span class="whitespace-pre">${hl(m[1])}</span>${m[2] ? `<span class="whitespace-pre text-code-dim">${esc(m[2])}</span>` : ''}</button>`;
+}).join('')}</div></div>`; };
+
+const docURL = c => 'https://registry.terraform.io/providers/hashicorp/tls/latest/docs/' + c.doc;
+const cardHTML = c => `<section id="${c.id}" data-s data-nav class="sec">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <span class="font-mono text-[18px] font-semibold text-ink"><span class="font-normal text-faint">${KIND[c.kind]} </span>"${esc(c.n)}"</span>
+    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold ${IMPACT[c.i][1]}">${IMPACT[c.i][0]}</span>
+    <a class="ml-auto text-xs font-semibold text-accent" href="${docURL(c)}" target="_blank" rel="noopener noreferrer">Registry docs ↗</a>
+  </div>
+  <p class="mt-2 text-sm font-medium text-ink">${md(c.sum)}</p>
+  <div class="mt-3 max-w-3xl space-y-2 text-sm leading-relaxed text-muted">${c.desc.map(p => `<p>${md(p)}</p>`).join('')}</div>
+  <div class="mt-4 grid gap-4 xl:grid-cols-2">
+    <div>${groupsHTML(c.args)}</div>
+    <div>${groupsHTML(c.attrs)}</div>
+  </div>
+  <div class="mt-4"><div class="lbl">Example</div>${exHTML(c.ex)}</div>
+  ${c.notes ? `<ul class="mt-4 space-y-1.5">${c.notes.map(noteHTML).join('')}</ul>` : ''}
+  ${c.see ? `<div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-faint"><span>See also</span>${c.see.map(h => `<a class="chip" href="${h}">${esc(h.replace(/^#([red]-)?/, '').replace(/-/g, ' '))}</a>`).join('')}</div>` : ''}
+</section>`;
+
+$('#setup-ex').innerHTML = exHTML(setupEx);
+$('#setup-args').innerHTML = groupsHTML(setupArgs);
+$('#setup-versions').outerHTML = groupHTML({ t: 'Version requirements', r: providerVersions });
+$('#keys-table').innerHTML = groupsHTML(keyTable);
+$('#keys-notes').innerHTML = keyNotes.map(noteHTML).join('');
+$('#resources').innerHTML = `<div><div class="eyebrow">Managed resources</div><h2 class="mt-1 text-2xl font-extrabold">Resources</h2></div>` + resources.map(cardHTML).join('') + `<div><div class="eyebrow">Terraform 1.10 and later</div><h2 class="mt-1 text-2xl font-extrabold">Ephemeral resources</h2><p class="lede">Opened and closed within one run. Nothing is written to plan or state. They exist to feed write-only arguments.</p></div>` + ephemerals.map(cardHTML).join('');
+$('#wo-table').innerHTML = groupsHTML(woTable);
+$('#wo-ex').innerHTML = exHTML(woEx);
+$('#wo-notes').innerHTML = woNotes.map(noteHTML).join('');
+$('#datasources').innerHTML = `<div><div class="eyebrow">Read at every plan</div><h2 class="mt-1 text-2xl font-extrabold">Data sources</h2></div>` + datasources.map(cardHTML).join('');
+$('#uses-combos').innerHTML = groupsHTML(useCombos);
+$('#uses-table').innerHTML = groupsHTML(useTable);
+$('#subject-table').innerHTML = groupHTML({ t: 'subject { … } · all optional', r: SUBJECT_ROWS });
+$('#recipe-list').innerHTML = recipes.map(r => `<article data-s class="card p-5"><div class="flex flex-wrap items-center gap-2"><h3 class="text-base font-bold">${esc(r.t)}</h3><span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${r.applied ? 'bg-ok-soft text-ok' : 'bg-sunk text-faint'}">${r.applied ? 'applied' : 'not applied here'}</span></div><p class="mt-1 mb-3 max-w-3xl text-[13.5px] leading-relaxed text-muted">${md(r.d)}</p>${exHTML(r.ex)}</article>`).join('');
+$('#rotation-table').innerHTML = groupsHTML(rotationTable);
+$('#rotation-notes').innerHTML = rotationNotes.map(noteHTML).join('');
+$('#sec-good').innerHTML = secGood.map(noteHTML).join('');
+$('#sec-alt').innerHTML = secAlt.map(noteHTML).join('');
+$('#sec-rules').innerHTML = secRules.map(noteHTML).join('');
+$('#pitfall-list').innerHTML = groupsHTML(pitfalls);
+$('#version-table').innerHTML = groupsHTML(versions);
+
+// Mobile jump menu mirrors the sidebar.
+$('#jump').innerHTML = '<option value="">Jump to…</option>' + $$('#sidebar a.nav-a').map(a => `<option value="${a.getAttribute('href')}">${esc(a.textContent)}</option>`).join('');
+
+/* ───────── Behaviour ───────── */
+const copyText = async text => { try { await navigator.clipboard.writeText(text); } catch (e) { const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); } };
+document.addEventListener('click', async e => {
+  const all = e.target.closest('[data-copyall]');
+  if (all) { await copyText($('#' + all.dataset.copyall).dataset.raw); all.classList.add('done'); all.textContent = 'copied ✓'; setTimeout(() => { all.classList.remove('done'); all.textContent = 'copy all'; }, 1300); return; }
+  const b = e.target.closest('.ex'); if (!b) return;
+  await copyText(b.dataset.copy);
+  b.classList.add('bg-white/15'); setTimeout(() => b.classList.remove('bg-white/15'), 400);
+});
+
+// Search: every [data-s] block is matched on its full text; all terms must be present.
+const searchables = $$('[data-s]').map(el => ({ el, text: el.textContent.toLowerCase() }));
+const optRows = $$('.opt').map(el => ({ el, text: $('.flag', el).textContent.toLowerCase() }));
+const input = $('#search');
+function applySearch() {
+  const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = t => terms.every(x => t.includes(x));
+  let any = 0;
+  searchables.forEach(({ el, text }) => { const ok = !terms.length || hit(text); el.hidden = !ok; if (ok) any++; });
+  // Group headings (resources, data sources, recipes) hide when all of their blocks are hidden.
+  ['#resources', '#datasources'].forEach(s => $$(s + ' > div').forEach(h => { let n = h.nextElementSibling, vis = false; while (n && n.tagName === 'SECTION') { if (!n.hidden) vis = true; n = n.nextElementSibling; } h.hidden = !vis; }));
+  $('#recipes').hidden = !$$('#recipe-list article').some(a => !a.hidden);
+  optRows.forEach(({ el, text }) => el.classList.toggle('hit', terms.some(x => x.length > 1 && text.includes(x))));
+  $$('#sidebar a.nav-a').forEach(a => { const t = document.getElementById(a.getAttribute('href').slice(1)); a.hidden = !!t && t.hidden; });
+  $('#hero').hidden = terms.length > 0;
+  $('#empty').hidden = any > 0;
+}
+input.addEventListener('input', applySearch);
+
+function openTarget() { const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!el) return; if (el.hidden) { input.value = ''; applySearch(); } el.scrollIntoView({ block: 'start' }); }
+addEventListener('hashchange', openTarget);
+$('#jump').addEventListener('change', e => { if (e.target.value) { location.hash = e.target.value; e.target.value = ''; } });
+
+// Sidebar highlight: everything inside the band is tracked, the last one in document order wins.
+const navLinks = new Map($$('#sidebar a.nav-a').map(a => [a.getAttribute('href').slice(1), a]));
+const navTargets = $$('[data-nav]'), inBand = new Set();
+const spy = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) inBand.add(e.target); else inBand.delete(e.target); });
+  const cur = navTargets.filter(el => inBand.has(el)).pop(); if (!cur) return;
+  navLinks.forEach((a, id) => a.classList.toggle('active', id === cur.id));
+  const link = navLinks.get(cur.id); if (link && matchMedia('(min-width: 1024px)').matches) link.scrollIntoView({ block: 'nearest' });
+}, { rootMargin: '-12% 0px -78% 0px' });
+navTargets.forEach(el => spy.observe(el));
+
+// Theme toggle, sharing its localStorage key with the other course pages.
+const themeBtn = $('#theme');
+const paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = d ? '☀ Light' : '☾ Dark'; themeBtn.setAttribute('aria-pressed', String(d)); };
+themeBtn.addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} paintTheme(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.activeElement === input) { input.value = ''; applySearch(); input.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,button,a')) return;
+  if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
+  if (e.key === 't' || e.key === 'T') themeBtn.click();
+});
+
+try { const q = new URLSearchParams(location.search).get('q'); if (q) input.value = q; } catch (e) {}
+paintTheme(); applySearch(); openTarget();
+addEventListener('load', () => requestAnimationFrame(openTarget));
+</script>
+</body>
+</html>

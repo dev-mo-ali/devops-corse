@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Authentication — Tokens, SSH, Apps and CI</title>
+  <meta name="description" content="Every way to authenticate to GitHub: browser sign-in and 2FA, personal access tokens (fine-grained and classic), SSH keys, GitHub CLI, credential managers, GitHub Apps, GITHUB_TOKEN, OIDC and deploy keys, with limits, commands and pitfalls.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+    @theme inline {
+      --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --color-canvas: var(--canvas); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line);
+      --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint);
+      --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-accent-line: var(--accent-line);
+      --color-code: var(--code); --color-code-ink: var(--code-ink); --color-code-dim: var(--code-dim);
+      --color-ok: var(--ok); --color-ok-soft: var(--ok-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
+      --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-danger: var(--danger); --color-danger-soft: var(--danger-soft);
+    }
+    /* GitHub course accent: near-black in light mode, soft grey-blue in dark. */
+    :root {
+      color-scheme: light;
+      --canvas:#f6f7fb; --panel:#ffffff; --sunk:#f1f3f9; --line:#e2e6ef; --ink:#101b2d; --muted:#56637a; --faint:#6b778d;
+      --accent:#24292f; --accent-soft:#eceff3; --accent-line:#c9d1d9;
+      --code:#171a2c; --code-ink:#e2e8f0; --code-dim:#8b93b5;
+      --ok:#047857; --ok-soft:#ecfdf5; --info:#1d4ed8; --info-soft:#eff6ff; --warn:#b45309; --warn-soft:#fffbeb; --danger:#be123c; --danger-soft:#fff1f2;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas:#0b1020; --panel:#111833; --sunk:#171f3f; --line:#27315c; --ink:#f1f5f9; --muted:#c7cfe6; --faint:#9aa5c7;
+      --accent:#c9d1d9; --accent-soft:#1f2a44; --accent-line:#3b4a6b;
+      --code:#090d1b; --code-ink:#e2e8f0; --code-dim:#7f89b0;
+      --ok:#86efac; --ok-soft:#052e16; --info:#bfdbfe; --info-soft:#172554; --warn:#fde68a; --warn-soft:#422006; --danger:#fecdd3; --danger-soft:#4c0519;
+    }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    code, .font-mono, .ex, .cm { font-variant-ligatures: none; }
+
+    .card { @apply rounded-2xl border border-line bg-panel shadow-sm; }
+    .eyebrow { @apply text-xs font-bold uppercase tracking-wider text-accent; }
+    .chip { @apply inline-flex items-center rounded-md border border-line bg-sunk px-2 py-0.5 font-mono text-[12px] text-ink transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .tag { @apply ml-1 inline-block rounded border px-1.5 align-middle font-sans text-[10px] font-semibold uppercase leading-[1.15rem] tracking-wide; }
+    .btn { @apply rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-sunk hover:text-ink; }
+    .course-link { @apply flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .nav-a { @apply block truncate rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-accent-soft hover:text-accent; }
+    .nav-a.active { @apply bg-accent-soft font-semibold text-accent; }
+    .nav-h { @apply mt-5 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-faint; }
+    .sec { @apply rounded-2xl border border-line bg-panel shadow-sm scroll-mt-32 p-5 md:p-7 lg:scroll-mt-20; }
+    .sec h2 { @apply mt-1 text-2xl font-extrabold; }
+    .sec h3 { @apply mt-6 mb-2 text-base font-bold; }
+    .lede { @apply mt-2 max-w-3xl text-sm leading-relaxed text-muted; }
+    .lbl { @apply mb-1.5 text-[11px] font-bold tracking-wider text-faint uppercase; }
+    .prose p { @apply max-w-3xl text-sm leading-relaxed text-muted; }
+    main :not(pre):not(.ex) > code { @apply rounded bg-sunk px-1 py-0.5 font-mono text-[.86em] text-accent; }
+    .ex { @apply flex w-full cursor-pointer items-baseline px-4 py-0.5 text-left font-mono text-[12.5px] leading-6 text-code-ink hover:bg-white/10 focus-visible:bg-white/10; }
+    .cm { @apply px-4 py-0.5 font-mono text-[12.5px] leading-6 whitespace-pre text-code-dim; }
+    .copyall { @apply absolute top-2 right-2 rounded-md border border-white/15 bg-white/5 px-2 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-code-dim hover:bg-white/15 hover:text-white; }
+    .copyall.done { color: #86efac; }
+    .opt.hit { @apply bg-accent-soft; }
+    .step { @apply relative pl-9; }
+    .step::before { content: attr(data-n); @apply absolute top-0 left-0 grid size-6 place-items-center rounded-full bg-accent text-[11px] font-bold text-panel; }
+  </style>
+</head>
+<body class="bg-canvas font-sans text-ink antialiased">
+<div class="min-h-screen lg:flex">
+  <aside class="z-20 border-b border-line bg-panel lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col lg:border-r lg:border-b-0">
+    <div class="flex items-center gap-3 border-b border-line p-5">
+      <div class="grid size-10 place-items-center rounded-xl bg-[#24292f] text-lg text-white dark:bg-[#c9d1d9] dark:text-[#0b1020]" aria-hidden="true">🔑</div>
+      <div><div class="font-extrabold tracking-tight">GitHub Authentication</div><div class="text-[11px] uppercase tracking-[.17em] text-faint">Reference</div></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-1">
+      <a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+      <a class="course-link" href="github.html"><span aria-hidden="true">▤</span> GitHub course</a>
+      <a class="course-link" href="git.html"><span aria-hidden="true">⑂</span> Git course</a>
+      <a class="course-link" href="../terraform/terraform-github.html"><span aria-hidden="true">tf</span> Terraform GitHub</a>
+    </div>
+    <nav id="sidebar" class="hidden flex-1 overflow-y-auto px-4 pb-6 lg:block" aria-label="Page navigation">
+      <p class="nav-h !mt-2">Start here</p>
+      <a class="nav-a" href="#choose">Which method, when</a>
+      <a class="nav-a" href="#overview">All methods at a glance</a>
+      <p class="nav-h">People</p>
+      <a class="nav-a" href="#browser">Browser sign-in and SSO</a>
+      <a class="nav-a" href="#twofa">Two-factor authentication</a>
+      <p class="nav-h">Tokens and keys</p>
+      <a class="nav-a" href="#pat">Personal access tokens</a>
+      <a class="nav-a" href="#pat-fine">· Fine-grained PATs</a>
+      <a class="nav-a" href="#pat-classic">· Classic PATs and scopes</a>
+      <a class="nav-a" href="#pat-use">· Using a PAT</a>
+      <a class="nav-a" href="#pat-policy">· Lifetimes, policies, SSO</a>
+      <a class="nav-a" href="#ssh">SSH keys</a>
+      <a class="nav-a" href="#cli">GitHub CLI</a>
+      <a class="nav-a" href="#gcm">Credential managers</a>
+      <p class="nav-h">Automation</p>
+      <a class="nav-a" href="#apps">GitHub Apps</a>
+      <a class="nav-a" href="#actions-token">GITHUB_TOKEN in Actions</a>
+      <a class="nav-a" href="#oidc">OIDC to cloud providers</a>
+      <a class="nav-a" href="#deploy-keys">Deploy keys and machine users</a>
+      <p class="nav-h">Reference</p>
+      <a class="nav-a" href="#prefixes">Token prefixes</a>
+      <a class="nav-a" href="#limits">Rate limits</a>
+      <a class="nav-a" href="#revoke">Revocation and leaks</a>
+      <a class="nav-a" href="#pitfalls">Pitfalls</a>
+    </nav>
+  </aside>
+
+  <main class="min-w-0 flex-1 lg:ml-72">
+    <header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur md:px-8">
+      <label class="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" aria-hidden="true">⌕</span>
+        <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search this page" placeholder="Search…  e.g. fine-grained, ssh-keygen, installation token, gh auth" class="w-full rounded-xl border border-line bg-panel py-2.5 pr-12 pl-10 text-sm text-ink outline-none placeholder:text-faint focus:border-accent-line focus:ring-2 focus:ring-accent/30">
+        <kbd class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11px] text-faint sm:block">/</kbd>
+      </label>
+      <select id="jump" aria-label="Jump to a section" class="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink sm:max-w-52 lg:hidden"></select>
+      <button id="theme" type="button" class="btn shrink-0" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+    </header>
+
+    <div class="mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+      <section id="hero" class="relative overflow-hidden rounded-3xl bg-[#0d1117] p-6 text-white md:p-9">
+        <div class="absolute -top-28 -right-16 size-96 rounded-full bg-slate-400/15 blur-3xl" aria-hidden="true"></div>
+        <div class="relative">
+          <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-slate-300">GitHub.com · facts checked against GitHub Docs, December 2026</div>
+          <h1 class="text-3xl leading-[1.1] font-black tracking-tight md:text-5xl">Proving who you are<br><span class="text-slate-400">to GitHub, from anywhere.</span></h1>
+          <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 md:text-base">A browser, a terminal, a script, a CI job and a Terraform run all authenticate differently. This page covers every method GitHub offers, what each one can do, how long it lives, how it is revoked, and which one to pick.</p>
+          <div class="mt-5 flex flex-wrap gap-2 text-xs text-slate-200">
+            <span class="rounded-lg bg-white/10 px-3 py-1.5"><b class="font-bold text-white">11</b> methods</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5">Fine-grained and classic PATs in depth</span>
+            <span class="rounded-lg bg-white/10 px-3 py-1.5">Press <b class="font-mono text-white">/</b> to search · click a code line to copy it</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Decision map -->
+      <section id="choose" data-s data-nav class="sec">
+        <div class="eyebrow">Start here</div>
+        <h2>Which method, when</h2>
+        <p class="lede">Start from who or what is authenticating. The right answer is almost always the shortest-lived credential that can do the job.</p>
+        <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3" id="decision"></div>
+        <p class="mt-4 text-xs leading-relaxed text-faint">GitHub's own guidance: prefer a fine-grained PAT over a classic one, prefer a GitHub App over a PAT for anything organisation-wide or long-lived, and prefer <code>GITHUB_TOKEN</code> or OIDC over any stored secret inside Actions.</p>
+      </section>
+
+      <section id="overview" data-s data-nav class="sec">
+        <div class="eyebrow">The whole menu</div>
+        <h2>All methods at a glance</h2>
+        <div id="overview-table" class="mt-4 overflow-x-auto"></div>
+      </section>
+
+      <section id="browser" data-s data-nav class="sec">
+        <div class="eyebrow">People · github.com</div>
+        <h2>Browser sign-in and SSO</h2>
+        <div class="prose mt-3 space-y-3">
+          <p>In the browser you sign in with a username and password plus a second factor, or with a <b class="text-ink">passkey</b>, which satisfies both in one step. Accounts created through Google or Apple sign-in use that identity as the first factor. Enterprise Managed Users never see a GitHub password: they sign in through the company identity provider.</p>
+          <p>Organisations can add <b class="text-ink">SAML single sign-on</b>: after your normal GitHub sign-in you must also authenticate with the organisation's IdP before its resources open, and any PAT or SSH key you use with that organisation must be <a class="text-accent underline underline-offset-2" href="#pat-policy">authorised for SSO</a>. New devices on accounts without 2FA get an email verification step. GitHub Desktop and the GitHub CLI both sign in through this browser flow.</p>
+        </div>
+        <div class="mt-4" id="browser-table"></div>
+      </section>
+
+      <section id="twofa" data-s data-nav class="sec">
+        <div class="eyebrow">People · required since March 2023 for anyone who contributes code</div>
+        <h2>Two-factor authentication</h2>
+        <div class="prose mt-3 space-y-3">
+          <p>Everyone who pushes code to GitHub.com must have 2FA. The base factor is a TOTP app or SMS; once one of those is configured you can add security keys, passkeys and GitHub Mobile. GitHub Support cannot recover an account whose second factor and recovery methods are all lost, so the recovery codes are not optional.</p>
+        </div>
+        <div class="mt-4" id="twofa-table"></div>
+        <ul class="mt-4 space-y-1.5" id="twofa-notes"></ul>
+      </section>
+
+      <!-- PAT -->
+      <section id="pat" data-s data-nav class="sec">
+        <div class="eyebrow">Tokens · the password replacement for Git over HTTPS, the API, the CLI and Terraform</div>
+        <h2>Personal access tokens</h2>
+        <div class="prose mt-3 space-y-3">
+          <p>A PAT is a credential that acts <b class="text-ink">as you</b>, limited by the scopes or permissions you give it. It can never do more than your account can: an <code>admin:org</code> scope on a token owned by a plain member grants nothing extra. Tokens are tied to their owner, so when the owner loses access to a repository, so does every token they made.</p>
+          <p>There are two kinds. <b class="text-ink">Fine-grained</b> tokens are scoped to one resource owner, to chosen repositories and to specific permissions, and are what GitHub recommends. <b class="text-ink">Classic</b> tokens use broad scopes and reach every repository you can see. Both are automatically removed after a year without use.</p>
+        </div>
+        <div class="mt-4" id="pat-compare"></div>
+        <ul class="mt-4 space-y-1.5" id="pat-notes"></ul>
+      </section>
+
+      <section id="pat-fine" data-s data-nav class="sec">
+        <div class="eyebrow">Personal access tokens · recommended kind</div>
+        <h2>Fine-grained PATs</h2>
+        <p class="lede">Limited to 50 per user. One resource owner (you or one organisation), a repository selection, and a permission list where each permission is <code>read</code>, <code>write</code> or, for a few, <code>admin</code>. <code>write</code> includes read; <code>admin</code> includes write. Every token also has read access to all public repositories.</p>
+        <h3>Create one</h3>
+        <ol class="space-y-2 text-sm text-muted" id="fine-steps"></ol>
+        <h3>Permissions you will actually use</h3>
+        <div id="fine-perms"></div>
+        <h3>Pre-fill the form from a URL</h3>
+        <p class="prose text-sm text-muted">Useful in a README or runbook so people create the right token. Parameters: <code>name</code> (≤ 40 chars), <code>description</code> (≤ 1024), <code>target_name</code> (owner), <code>expires_in</code> (1–366 or <code>none</code>; default 30) and one parameter per permission.</p>
+        <div id="fine-url" class="mt-2"></div>
+        <ul class="mt-4 space-y-1.5" id="fine-notes"></ul>
+      </section>
+
+      <section id="pat-classic" data-s data-nav class="sec">
+        <div class="eyebrow">Personal access tokens · broad scopes</div>
+        <h2>Classic PATs and scopes</h2>
+        <p class="lede">A classic token can reach every repository your account can, across all your organisations, which is exactly why organisations are allowed to block them. Still needed for a few things: writing to public repositories you are not a member of, some older REST endpoints, Packages, and the Checks API.</p>
+        <h3>Create one</h3>
+        <ol class="space-y-2 text-sm text-muted" id="classic-steps"></ol>
+        <h3>Scopes</h3>
+        <div id="classic-scopes"></div>
+        <ul class="mt-4 space-y-1.5" id="classic-notes"></ul>
+      </section>
+
+      <section id="pat-use" data-s data-nav class="sec">
+        <div class="eyebrow">Personal access tokens · in practice</div>
+        <h2>Using a PAT</h2>
+        <p class="lede">Over HTTPS only. The username field is required but ignored; the token goes where the password would. Never pass a token on a command line that ends up in shell history or CI logs: use an environment variable, a credential helper, or stdin.</p>
+        <div id="use-ex" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="use-notes"></ul>
+      </section>
+
+      <section id="pat-policy" data-s data-nav class="sec">
+        <div class="eyebrow">Personal access tokens · what organisations control</div>
+        <h2>Lifetimes, policies and SSO</h2>
+        <div id="policy-table" class="mt-4"></div>
+        <h3>Authorising a token for SAML SSO</h3>
+        <p class="prose text-sm text-muted">A classic PAT used with an SSO organisation must be authorised once: <b class="text-ink">Settings → Developer settings → Personal access tokens → Configure SSO → Authorize</b> next to the organisation. If the button is missing, sign in to the organisation through the IdP once first. The authorisation lasts until you revoke it, leave the organisation, change the token's scopes or regenerate it, or the token expires. Fine-grained tokens are authorised at creation, because the organisation is already the resource owner. SSH keys need the same per-key authorisation.</p>
+      </section>
+
+      <!-- SSH -->
+      <section id="ssh" data-s data-nav class="sec">
+        <div class="eyebrow">Keys · Git over SSH and commit signing</div>
+        <h2>SSH keys</h2>
+        <p class="lede">A key pair replaces username and token for Git operations. The private key stays on your machine, ideally in an agent with a passphrase; the public key goes on your account as an <b class="text-ink">authentication</b> key, a <b class="text-ink">signing</b> key, or both. Keys unused for a year are deleted automatically. DSA keys are not accepted; RSA keys must use SHA-2 signatures.</p>
+        <div id="ssh-types" class="mt-4"></div>
+        <h3>Generate, load into the agent, add to GitHub, test</h3>
+        <div id="ssh-ex"></div>
+        <h3>Windows: use one OpenSSH, not two</h3>
+        <p class="prose text-sm text-muted">Git for Windows ships its own <code>ssh.exe</code>, which does not see keys you loaded into the Windows <code>ssh-agent</code> service. Point Git at the Windows OpenSSH binaries, or install Git for Windows with "Use external OpenSSH".</p>
+        <div id="ssh-win"></div>
+        <h3>Several accounts or several deploy keys on one machine</h3>
+        <div id="ssh-config"></div>
+        <ul class="mt-4 space-y-1.5" id="ssh-notes"></ul>
+      </section>
+
+      <section id="cli" data-s data-nav class="sec">
+        <div class="eyebrow">Terminal · gh</div>
+        <h2>GitHub CLI</h2>
+        <p class="lede"><code>gh auth login</code> opens the browser, creates an OAuth token with the scopes <code>repo</code>, <code>read:org</code> and <code>gist</code>, stores it in the system credential store, and can set up Git and upload an SSH key in the same run. Other tools read that token through <code>gh auth token</code>, and the <a class="text-accent underline underline-offset-2" href="../terraform/terraform-github.html#auth">Terraform GitHub provider</a> falls back to it when no token is configured.</p>
+        <div id="cli-ex" class="mt-4"></div>
+        <div id="cli-table" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="cli-notes"></ul>
+      </section>
+
+      <section id="gcm" data-s data-nav class="sec">
+        <div class="eyebrow">Terminal · remembering HTTPS credentials</div>
+        <h2>Credential managers</h2>
+        <p class="lede">Git itself stores nothing; a <b class="text-ink">credential helper</b> does. GitHub recommends <b class="text-ink">Git Credential Manager</b> (GCM), which signs you in through the browser on first use, handles 2FA and SSO, and keeps the OAuth token in the OS keychain. <code>gh auth setup-git</code> does the same job with the CLI's token.</p>
+        <div id="gcm-table" class="mt-4"></div>
+        <div id="gcm-ex" class="mt-4"></div>
+      </section>
+
+      <!-- Automation -->
+      <section id="apps" data-s data-nav class="sec">
+        <div class="eyebrow">Automation · the organisation-grade credential</div>
+        <h2>GitHub Apps</h2>
+        <p class="lede">A GitHub App is an identity of its own, installed on an account or organisation with explicit repository and permission grants. It never holds a password, is not a licensed seat, is not tied to an employee who may leave, gets its own rate limit, and mints tokens that expire in an hour. This is what GitHub recommends for Terraform, bots and integrations.</p>
+        <div id="apps-flow" class="mt-5 grid gap-3 md:grid-cols-3"></div>
+        <div id="apps-table" class="mt-4"></div>
+        <h3>Mint an installation token</h3>
+        <div id="apps-ex"></div>
+        <ul class="mt-4 space-y-1.5" id="apps-notes"></ul>
+      </section>
+
+      <section id="actions-token" data-s data-nav class="sec">
+        <div class="eyebrow">Automation · inside a workflow</div>
+        <h2><code class="!bg-transparent !p-0 !text-[inherit]">GITHUB_TOKEN</code> in Actions</h2>
+        <p class="lede">Every workflow job receives an installation token for a GitHub App that GitHub installs on the repository. It is scoped to that one repository, expires when the job ends (at most 24 hours), and any action in the job can read it from the <code>github.token</code> context whether you pass it or not. Set <code>permissions</code> to the minimum.</p>
+        <div id="gt-table" class="mt-4"></div>
+        <div id="gt-ex" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="gt-notes"></ul>
+      </section>
+
+      <section id="oidc" data-s data-nav class="sec">
+        <div class="eyebrow">Automation · workflows that reach AWS, Azure, GCP, Vault, HCP Terraform</div>
+        <h2>OIDC to cloud providers</h2>
+        <p class="lede">Instead of storing a cloud key as a secret, the workflow asks GitHub for a short-lived OIDC token describing the run (repository, branch, environment) and exchanges it with the cloud for temporary credentials. The cloud trusts GitHub's issuer <code>https://token.actions.githubusercontent.com</code> and a condition on the <code>sub</code> claim. Nothing long-lived exists to leak.</p>
+        <div id="oidc-table" class="mt-4"></div>
+        <div id="oidc-ex" class="mt-4"></div>
+        <ul class="mt-4 space-y-1.5" id="oidc-notes"></ul>
+      </section>
+
+      <section id="deploy-keys" data-s data-nav class="sec">
+        <div class="eyebrow">Automation · servers that pull one repository</div>
+        <h2>Deploy keys and machine users</h2>
+        <p class="lede">A <b class="text-ink">deploy key</b> is an SSH public key attached to a single repository instead of a person. Read-only by default, with optional write access. A <b class="text-ink">machine user</b> is a separate GitHub account used only by automation; GitHub's terms allow one. Both are older patterns that a GitHub App usually replaces.</p>
+        <div id="dk-table" class="mt-4"></div>
+        <div id="dk-ex" class="mt-4"></div>
+      </section>
+
+      <section id="prefixes" data-s data-nav class="sec">
+        <div class="eyebrow">Recognise a token from its first characters</div>
+        <h2>Token prefixes</h2>
+        <div id="prefix-table" class="mt-4"></div>
+        <p class="mt-3 text-xs text-faint">Since 27 April 2026 new installation tokens roll out in a stateless form, <code>ghs_APPID_JWT</code>, so code that assumes a 40-character token breaks. Secret-scanning rules and log redaction should match on the prefix, not the length.</p>
+      </section>
+
+      <section id="limits" data-s data-nav class="sec">
+        <div class="eyebrow">REST API primary limits · per hour</div>
+        <h2>Rate limits</h2>
+        <div id="limits-table" class="mt-4"></div>
+        <p class="mt-3 text-xs text-faint">Secondary limits also apply: at most 100 concurrent requests, 900 REST points per minute per endpoint (GET = 1, mutations = 5), 80 content-creating requests per minute and 500 per hour. The Terraform GitHub provider paces writes for this reason.</p>
+      </section>
+
+      <section id="revoke" data-s data-nav class="sec">
+        <div class="eyebrow">When a credential must die</div>
+        <h2>Revocation and leaks</h2>
+        <div id="revoke-table" class="mt-4"></div>
+        <h3>If a token leaked</h3>
+        <ol class="space-y-2 text-sm text-muted" id="leak-steps"></ol>
+      </section>
+
+      <section id="pitfalls" data-s data-nav class="sec">
+        <div class="eyebrow">Things that cost people an afternoon</div>
+        <h2>Pitfalls</h2>
+        <div id="pitfall-table" class="mt-4"></div>
+      </section>
+
+      <div id="empty" hidden class="card p-10 text-center text-sm text-muted">Nothing matches that search. Try a word such as <code>fine-grained</code>, <code>ssh-agent</code> or <code>installation</code>.</div>
+
+      <footer class="py-6 text-center text-xs text-faint">GitHub authentication reference · Independent learning material · <a class="text-accent" href="github.html">GitHub course</a> · <a class="text-accent" href="../terraform/terraform-github.html">Terraform GitHub provider</a> · <a class="text-accent" href="https://docs.github.com/en/authentication" target="_blank" rel="noopener noreferrer">GitHub Docs: Authentication ↗</a></footer>
+    </div>
+  </main>
+</div>
+
+<script id="data">
+const decision = [
+  { who:"A person in the browser", pick:"Password + 2FA, or a passkey", why:"Passkeys skip the password and the second factor in one gesture. Keep a TOTP app or security key as a fallback.", href:"#browser", tone:"info" },
+  { who:"A person at a terminal (git push, gh, curl)", pick:"GitHub CLI or Git Credential Manager; SSH key if HTTPS is blocked", why:"Both store an OAuth token in the OS keychain and refresh it. No token to copy, nothing in a dotfile.", href:"#cli", tone:"ok" },
+  { who:"A script that acts as you", pick:"Fine-grained PAT", why:"One owner, chosen repositories, named permissions, an expiry. Classic only when a fine-grained token cannot do it.", href:"#pat-fine", tone:"ok" },
+  { who:"Terraform, a bot, an integration for an organisation", pick:"GitHub App", why:"Not a person, not a seat, one-hour tokens, its own rate limit, survives staff changes. The provider authenticates with it natively.", href:"#apps", tone:"ok" },
+  { who:"A workflow touching its own repository", pick:"GITHUB_TOKEN with a permissions block", why:"Already there, scoped to the repo, dies with the job. Needs a PAT or App only to reach other repositories or to trigger other workflows.", href:"#actions-token", tone:"ok" },
+  { who:"A workflow deploying to AWS, Azure, GCP, Vault", pick:"OIDC federation", why:"No cloud key stored anywhere. The cloud trusts the run's identity claims and issues temporary credentials.", href:"#oidc", tone:"ok" },
+  { who:"A server that only clones one repository", pick:"Deploy key (read-only)", why:"Repository-bound SSH key, no account. Use a GitHub App once it needs more than one repository or write access.", href:"#deploy-keys", tone:"info" },
+  { who:"Anything long-lived that must never expire", pick:"Rethink it", why:"Tokens unused for a year are removed; organisation policies cap lifetimes. Design for rotation: an App or OIDC removes the problem.", href:"#revoke", tone:"warn" }
+];
+
+const overview = [{t:"Method · acts as · lifetime · revoke · typical use", r:[
+  ["Password + 2FA / passkey", "You. Session, about two weeks idle. Sign out or revoke sessions in Settings. Browser and Desktop."],
+  ["Fine-grained PAT `github_pat_`", "You, within one owner and chosen repos. Up to 366 days or none, unless policy caps it. Delete in Developer settings. Scripts, Git over HTTPS, Terraform on a personal account."],
+  ["Classic PAT `ghp_`", "You, everywhere you have access. Chosen expiry or none. Delete in Developer settings. Legacy tooling, public-repo contributions, Packages."],
+  ["SSH key", "You, for Git and signing. Until deleted or one year unused. Settings → SSH and GPG keys. Git clone/push, commit signing."],
+  ["OAuth token via GitHub CLI or GCM `gho_`", "You, with the app's scopes. Refreshed by the tool. `gh auth logout` or revoke the app in Settings → Applications. Day-to-day terminal work."],
+  ["GitHub App JWT", "The App itself. ≤ 10 minutes. Expires. Only to mint installation tokens and manage the App."],
+  ["GitHub App installation token `ghs_`", "The App, on the installing account's resources. 1 hour. Expires or revoked via API. Terraform, bots, CI that crosses repositories."],
+  ["GitHub App user token `ghu_` / refresh `ghr_`", "A user, through the App. 8 hours by default, refreshable. Revoke the App authorisation. Apps with a user-facing side."],
+  ["`GITHUB_TOKEN`", "An App installed on the workflow's repository. Job duration, ≤ 24 h. Automatic. Everything a workflow does to its own repository."],
+  ["OIDC token", "The workflow run, as claims. One job. Automatic. Exchanging for cloud credentials; never used against GitHub itself."],
+  ["Deploy key", "One repository, read or write. Until deleted; no expiry. Repository → Settings → Deploy keys. Servers that pull code."]
+]}];
+
+const browserTable = [{t:"Settings that change how sign-in behaves", r:[
+  ["Passkeys", "Settings → Password and authentication → Passkeys. Platform (Touch ID, Windows Hello, phone) or roaming (hardware key). Counts as password and 2FA."],
+  ["Social sign-in", "Google or Apple at sign-up; can be unlinked from email settings later. If it is your only first factor, losing that identity locks you out."],
+  ["SAML SSO", "Set by the organisation. You authenticate with the IdP per organisation, on a schedule the organisation chooses. Enterprise IP allow lists apply on top."],
+  ["Sessions", "Settings → Sessions lists devices; revoke any. A session ends after about two weeks idle. Sign-out does not delete it instantly."],
+  ["New-device verification", "Accounts without 2FA receive an email code when signing in from an unrecognised device."]
+]}];
+
+const twofaTable = [{t:"Second factors, strongest first", r:[
+  ["Security key (WebAuthn)", "FIDO2 hardware key, Touch ID, Windows Hello. Phishing-resistant: bound to github.com. Add after TOTP or SMS is set."],
+  ["Passkey", "Same cryptography, also replaces the password. Register more than one device."],
+  ["GitHub Mobile", "Push approval on a phone already signed in to the app. Added after TOTP or SMS."],
+  ["TOTP app", "Six-digit codes from 1Password, Authy, Google Authenticator, Microsoft Authenticator. Export or back up the seed."],
+  ["SMS", "Weakest: SIM swaps and interception. Only as a base method where nothing else works."]
+]}, {t:"Recovery", r:[
+  ["Recovery codes", "**16** single-use codes, shown at setup and under Settings → Password and authentication → Recovery codes. Generating a new set invalidates the old. Store them where you keep passwords, not in the repository."],
+  ["Other recovery methods", "A registered SSH key (authentication type), a classic PAT with `repo` scope, or a verified device can each prove ownership during recovery."],
+  ["Check-up period", "After setting up TOTP or SMS, GitHub asks you to complete 2FA again within 28 days to prove the setup works."]
+]}];
+const twofaNotes = [
+  ["warn", "No recovery method, no account. Support will not disable 2FA for you. The one remaining exit is unlinking an email address from the locked account to start again."],
+  ["tip", "Organisation owners can require 2FA for members, billing managers and outside collaborators. Members without it are removed from the organisation when the requirement is enabled."]
+];
+
+const patCompare = [{t:"Fine-grained vs classic", r:[
+  ["Resource owner", "Fine-grained: exactly one user or organisation. Classic: every organisation you belong to, plus your own account."],
+  ["Repository scope", "Fine-grained: none, selected, or all of the owner's repositories. Classic: all repositories you can access."],
+  ["Permission model", "Fine-grained: per-area permissions at `read` / `write` / `admin`, such as `contents:write`. Classic: coarse scopes such as `repo`, which is everything about every repository."],
+  ["Organisation control", "Fine-grained: owners can block, require approval, and cap lifetime. Classic: owners can block or allow; no approval step."],
+  ["Expiry", "Fine-grained: 1–366 days or none, within policy; default 30 days. Classic: preset or custom date, or none."],
+  ["Count", "Fine-grained: 50 per user. Classic: no stated limit."],
+  ["Cannot do (fine-grained)", "Write to public repositories you are not a member of; act as an outside collaborator; span several organisations in one token; Packages; the Checks API; user-owned Projects."],
+  ["Prefix", "Fine-grained `github_pat_`. Classic `ghp_`."]
+]}];
+const patNotes = [
+  ["warn", "A PAT is a password with a shorter name. It is shown once, it is not recoverable, and anyone holding it is you. If it must live in a file, that file is a secret."],
+  ["tip", "Inside GitHub Actions use `GITHUB_TOKEN` or a GitHub App token rather than a PAT stored as a secret: a PAT keeps working after its owner leaves the team, and nobody notices."],
+  ["tip", "Terraform: the GitHub provider reads `GITHUB_TOKEN` from the environment. A fine-grained PAT works for a personal account; for an organisation a GitHub App is the better fit. See the <a class=\"underline\" href=\"../terraform/terraform-github.html#auth\">provider page</a>."]
+];
+
+const fineSteps = [
+  "Verify your email address if you have not already.",
+  "Profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.",
+  "Name it after what will use it, for example `terraform-acme-org` or `laptop-git-2026`. Add a description.",
+  "**Expiration**: pick the shortest that is practical. 30 days is the default; 366 is the maximum unless the owner allows no expiry.",
+  "**Resource owner**: yourself or one organisation. Organisations that block fine-grained tokens are not listed.",
+  "**Repository access**: Public repositories only, All repositories, or Only select repositories. Selected is the normal choice.",
+  "**Permissions**: tick the minimum. Repository permissions depend on step 6; organisation permissions appear when the owner is an organisation; account permissions only when the owner is you.",
+  "**Generate token**, copy it now. If the organisation requires approval the token is `pending` and reads only public data until an owner approves it. Owners' own tokens are approved automatically."
+];
+const finePerms = [
+  {t:"Repository permissions (read / write unless noted)", r:[
+    ["metadata", "Read-only, always included. Repository lists and basic info."],
+    ["contents", "Code, branches, commits, releases, merges. `write` for `git push`."],
+    ["pull_requests · issues · discussions", "Open, comment, label, merge. Most bots want these."],
+    ["administration", "Repository settings, collaborators, branch protection, rulesets, deploy keys. What Terraform needs to manage repositories."],
+    ["actions · workflows", "Workflow runs, and (`workflows`, write-only) editing files under `.github/workflows/`. Pushing a workflow file needs `workflows:write`."],
+    ["secrets · actions_variables · environments", "Repository Actions secrets, variables and environments."],
+    ["repository_hooks", "Webhooks."],
+    ["pages · deployments · statuses · checks", "GitHub Pages, deployment records, commit statuses, check runs (`checks` write is still classic-only for creating runs)."],
+    ["security_events · vulnerability_alerts · secret_scanning_alerts", "Code scanning, Dependabot and secret scanning alerts."],
+    ["repository_custom_properties · codespaces · dependabot_secrets", "Custom properties, Codespaces, Dependabot secrets."] ]},
+  {t:"Organisation permissions (owner must be an organisation)", r:[
+    ["members", "Read members and teams; `write` to invite, remove and manage team membership."],
+    ["organization_administration", "Organisation settings, including the ones `github_organization_settings` manages."],
+    ["organization_secrets · organization_actions_variables · organization_self_hosted_runners", "Organisation-level Actions configuration."],
+    ["organization_hooks · organization_custom_properties · organization_custom_roles · organization_projects", "Webhooks, custom properties, custom roles, Projects."],
+    ["team_discussions · issue_types · organization_copilot_seat_management", "Team discussions, issue types, Copilot seats."] ]},
+  {t:"Account permissions (owner must be you)", r:[
+    ["emails · profile · followers · starring · watching", "Your own account data. `profile` is write-only."],
+    ["keys · gpg_keys · git_signing_ssh_public_keys", "Manage your SSH and GPG keys: what `gh auth login` uses to upload a key."],
+    ["codespaces_user_secrets · copilot_requests", "User-level Codespaces secrets; Copilot API requests."] ]}
+];
+const fineUrl = `# A link that opens the form pre-filled: contents read on one organisation, 90 days
+https://github.com/settings/personal-access-tokens/new?name=ci-readonly&description=Read+code+for+CI&target_name=acme-org&expires_in=90&contents=read&metadata=read
+
+# What Terraform managing an organisation needs, as a fine-grained token
+https://github.com/settings/personal-access-tokens/new?name=terraform-acme&target_name=acme-org&expires_in=90&administration=write&contents=write&members=write&organization_administration=write&secrets=write&actions_variables=write&environments=write&repository_hooks=write&workflows=write`;
+const fineNotes = [
+  ["tip", "`write` includes `read` and `admin` includes `write`; you never tick two levels for one permission."],
+  ["warn", "A fine-grained token with organisation permissions still cannot see repositories the organisation did not select for it. Repository access and permissions are two separate axes."],
+  ["tip", "Keep one token per purpose and per machine. A leaked token then tells you exactly where the hole is, and revoking it breaks one thing."]
+];
+
+const classicSteps = [
+  "Profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)**.",
+  "**Note**: what it is for. **Expiration**: a preset or a custom date. GitHub recommends against *No expiration*, and organisation policy may forbid it.",
+  "Tick scopes. `repo` is the one Git needs for private repositories. A token with no scopes reads public data only.",
+  "**Generate token**, copy it. For SAML organisations, click **Configure SSO** next to the token and authorise each organisation."
+];
+const classicScopes = [{t:"Classic scopes that matter (parent scope includes its children)", r:[
+  ["repo", "Full control of private and public repositories: code, issues, PRs, statuses, deployments, invitations. Children: `repo:status`, `repo_deployment`, `public_repo`, `repo:invite`, `security_events`."],
+  ["workflow", "Add and update workflow files under `.github/workflows/`. A push that touches them without this scope is rejected."],
+  ["write:packages · read:packages · delete:packages", "GitHub Packages and the container registry. Fine-grained tokens cannot do this yet."],
+  ["admin:org", "Full control of organisations and teams. Children: `write:org` (membership, team membership, projects), `read:org` (what `gh` and SSO checks need), `manage_runners:org`."],
+  ["admin:repo_hook · write:repo_hook · read:repo_hook", "Repository webhooks."],
+  ["admin:org_hook", "Organisation webhooks."],
+  ["admin:public_key · write:public_key · read:public_key", "Your SSH keys."],
+  ["admin:gpg_key · admin:ssh_signing_key", "GPG keys and SSH signing keys."],
+  ["gist", "Create gists. One of `gh`'s default scopes."],
+  ["notifications", "Read and mark notifications."],
+  ["user", "Profile data. Children: `read:user`, `user:email`, `user:follow`."],
+  ["delete_repo", "Delete repositories. Terraform needs it only if it will destroy repositories; prefer `archive_on_destroy`."],
+  ["write:discussion · read:discussion", "Team discussions."],
+  ["admin:enterprise · manage_billing:enterprise · read:enterprise", "Enterprise administration."],
+  ["codespace · copilot · project · audit_log · read:audit_log", "Codespaces, Copilot settings, Projects, audit log."]
+]}];
+const classicNotes = [
+  ["warn", "`repo` on a classic token is write access to every repository in every organisation you belong to. That is why organisations block classic tokens and why GitHub says fine-grained first."],
+  ["tip", "The HashiCorp tutorial on managing GitHub with Terraform asks for `repo`, `admin:org` and `delete_repo` on a classic token. That works; the fine-grained equivalent is in the section above and is the safer choice when the organisation allows it."]
+];
+
+const useEx = `# Git over HTTPS: username is anything, the token is the password
+git clone https://github.com/acme-org/payments-api.git
+# Username: your-login
+# Password: github_pat_xxxxxxxxxxxx
+
+# One-off, without caching: embed in the remote only for a throwaway clone (it lands in .git/config!)
+git clone https://oauth2:github_pat_xxxx@github.com/acme-org/payments-api.git
+
+# REST API: Bearer header, version pinned
+curl -H "Authorization: Bearer $GITHUB_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/user
+
+# GitHub CLI without a browser: token on stdin, never on the command line
+echo "$GITHUB_TOKEN" | gh auth login --with-token
+
+# Terraform GitHub provider: read from the environment
+export GITHUB_TOKEN=github_pat_xxxx      # bash
+$env:GITHUB_TOKEN = 'github_pat_xxxx'    # PowerShell
+terraform plan
+
+# Check what a token can do
+curl -sI -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user | grep -i 'x-oauth-scopes\\|x-accepted'`;
+const useNotes = [
+  ["tip", "`gh auth token` prints the CLI's stored token, so other tools can borrow it: `GITHUB_TOKEN=$(gh auth token) terraform plan`."],
+  ["warn", "Tokens in a URL (`https://user:token@github.com/...`) are written to `.git/config` and appear in error messages. Use a credential helper instead."],
+  ["tip", "If Git keeps using an old token, the credential helper cached it: on macOS edit Keychain Access, on Windows open Credential Manager → Windows Credentials → `git:https://github.com`, or run `git credential reject` with the host."]
+];
+
+const policyTable = [{t:"Organisation policy · Settings → Third-party Access → Personal access tokens", r:[
+  ["Fine-grained: allow or restrict", "Default allow. Restricted organisations do not appear as a resource owner when you create a token."],
+  ["Fine-grained: require approval", "Default **require administrator approval**. Pending tokens read public data only until approved. Owners' tokens skip approval."],
+  ["Fine-grained: maximum lifetime", "Default policy requires expiry within **366 days**; owners can shorten it. A token that violates the policy is blocked for that organisation, not deleted."],
+  ["Classic: allow or restrict", "Default allow. When restricted, requests fail with `403` and the fix is a fine-grained token, OAuth app or GitHub App."],
+  ["Classic: approval", "None. Classic tokens cannot be reviewed; they can only be allowed or blocked."],
+  ["SAML SSO", "Tokens and SSH keys must be authorised per organisation. Enterprise IP allow lists still apply."]
+]}, {t:"Automatic lifecycle", r:[
+  ["Expiry", "Revoked on the expiration date. GitHub emails you a week before."],
+  ["One year unused", "PATs, OAuth tokens and SSH keys are deleted after a year without use."],
+  ["Pushed to a public repository or gist", "A valid PAT, OAuth or App token found in public code is revoked automatically."],
+  ["Owner loses access", "A token stops working for any repository its owner can no longer reach. Deleting a PAT also deletes deploy keys it created."]
+]}];
+
+const sshTypes = [{t:"Key types GitHub accepts", r:[
+  ["ed25519", "**Recommended.** Small, fast, no parameters. `ssh-keygen -t ed25519`."],
+  ["ed25519-sk · ecdsa-sk", "Hardware-backed: the private key never leaves a FIDO2 security key, and each use needs a touch. Use `ecdsa-sk` if the key does not support ed25519."],
+  ["rsa (4096)", "Only for systems that cannot do ed25519. Keys created after 2 November 2021 must sign with SHA-2 (`rsa-sha2-256`/`512`), which modern OpenSSH does automatically."],
+  ["ecdsa", "Accepted. No reason to choose it over ed25519."],
+  ["dsa", "Rejected since 15 March 2022."]
+]}];
+const sshEx = `# 1. Generate (one key per machine, named so you can find it later)
+ssh-keygen -t ed25519 -C "you@example.com" -f ~/.ssh/id_ed25519_github
+#    hardware key instead:
+ssh-keygen -t ed25519-sk -C "you@example.com"
+
+# 2. Start the agent and load the key
+eval "$(ssh-agent -s)"                       # macOS / Linux / Git Bash
+ssh-add ~/.ssh/id_ed25519_github
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519_github   # macOS: remember the passphrase in Keychain
+
+# 3. Copy the public key and add it under Settings → SSH and GPG keys → New SSH key
+cat ~/.ssh/id_ed25519_github.pub             # macOS: pbcopy < file · Windows: clip < file · Linux: xclip -sel clip < file
+gh ssh-key add ~/.ssh/id_ed25519_github.pub --title "laptop" --type authentication   # or with the CLI
+
+# 4. Test (the "no shell access" message is the success message)
+ssh -T git@github.com
+# Hi you! You've successfully authenticated, but GitHub does not provide shell access.
+
+# Switch an existing clone from HTTPS to SSH
+git remote set-url origin git@github.com:acme-org/payments-api.git
+
+# Sign commits with the same key (Git 2.34+)
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519_github.pub
+git config --global commit.gpgsign true
+# then add the public key again on GitHub with type "Signing key" so commits show Verified`;
+const sshWin = `# PowerShell, elevated once: enable the Windows OpenSSH agent service
+Get-Service -Name ssh-agent | Set-Service -StartupType Manual
+Start-Service ssh-agent
+
+# Normal terminal: load the key
+ssh-add C:\\Users\\you\\.ssh\\id_ed25519_github
+
+# Tell Git for Windows to use the same OpenSSH (so it sees the agent)
+git config --global core.sshCommand "C:/Windows/System32/OpenSSH/ssh.exe"
+git config --global gpg.ssh.program "C:/Windows/System32/OpenSSH/ssh-keygen.exe"`;
+const sshConfig = `# ~/.ssh/config
+Host github.com
+  AddKeysToAgent yes
+  UseKeychain yes                       # macOS only; add "IgnoreUnknown UseKeychain" elsewhere
+  IdentityFile ~/.ssh/id_ed25519_github
+  IdentitiesOnly yes
+
+# Second account: alias the host, then clone with git@github-work:org/repo.git
+Host github-work
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519_work
+  IdentitiesOnly yes
+
+# One deploy key per repository on a server
+Host github.com-payments
+  HostName github.com
+  IdentityFile /srv/deploy/payments_deploy_key
+  IdentitiesOnly yes
+# git clone git@github.com-payments:acme-org/payments-api.git`;
+const sshNotes = [
+  ["tip", "`IdentitiesOnly yes` stops SSH from offering every key in the agent. Without it, GitHub may authenticate you as the wrong account when the agent holds several keys."],
+  ["warn", "SSH keys are per account, not per organisation. A key that reaches a SAML organisation must be authorised for it, like a PAT."],
+  ["tip", "Enterprise Cloud organisations can issue SSH certificates from their own CA instead of collecting keys. Certificates cannot access forks on personal accounts."],
+  ["tip", "Port 22 blocked? SSH to `ssh.github.com` on port 443: `Host github.com` / `HostName ssh.github.com` / `Port 443`."]
+];
+
+const cliEx = `gh auth login                                 # interactive: host, HTTPS or SSH, browser or token
+gh auth login --web --git-protocol https      # browser flow, Git over HTTPS, offer to act as credential helper
+gh auth login --hostname ghe.example.com      # GitHub Enterprise Server
+echo "$GITHUB_TOKEN" | gh auth login --with-token   # headless, from stdin
+gh auth login -s workflow -s write:packages   # ask for extra scopes up front
+
+gh auth status                                # who am I, where is the token stored, which scopes
+gh auth status --show-token
+gh auth token                                 # print the token for other tools
+gh auth refresh -s admin:org                  # add scopes to the existing token
+gh auth setup-git                             # make gh the Git credential helper for its hosts
+gh auth switch                                # several accounts on one host
+gh auth logout`;
+const cliTable = [{t:"Behaviour worth knowing", r:[
+  ["Default scopes", "`repo`, `read:org`, `gist`. They cannot be removed with `gh auth refresh`; add `workflow` if you push workflow files, `write:packages` for the registry."],
+  ["Storage", "System credential store (Keychain, Windows Credential Manager, libsecret). Falls back to a plain-text file under the gh config directory when none exists; `gh auth status` shows which. `--insecure-storage` forces the file."],
+  ["Environment overrides", "`GH_TOKEN`, then `GITHUB_TOKEN`, take precedence over the stored login. `GH_ENTERPRISE_TOKEN` / `GITHUB_ENTERPRISE_TOKEN` for GHES hosts. In Actions: `GH_TOKEN: ${{ github.token }}`."],
+  ["Expiring tokens", "`--expiring` requests a short-lived OAuth token that `gh` refreshes; `gh auth token --no-refresh` prints it without renewing."],
+  ["SSH key upload", "During login over SSH, `gh` offers to generate and upload a key. `--skip-ssh-key` suppresses that."]
+]}];
+const cliNotes = [
+  ["tip", "`gh auth status` exits non-zero when any configured host has a problem, so it works as a pre-flight check in scripts."],
+  ["warn", "The OAuth token `gh` stores is as powerful as its scopes, across all your organisations, like a classic PAT. Protect the machine."]
+];
+
+const gcmTable = [{t:"Credential helpers", r:[
+  ["Git Credential Manager (GCM)", "Cross-platform, maintained by GitHub. Browser sign-in, 2FA and SSO handled; tokens in the OS store. Bundled with Git for Windows (2.29+ for GitHub OAuth); `brew install --cask git-credential-manager` on macOS; packages for Linux."],
+  ["gh as helper", "`gh auth setup-git` writes `credential.helper` entries that call `gh`. Same token as the CLI."],
+  ["Built-in `cache`", "`git config --global credential.helper 'cache --timeout=3600'`: in memory, Unix only, forgets on timeout."],
+  ["Built-in `store`", "Plain-text file `~/.git-credentials`. Avoid; it is a token on disk with no protection."],
+  ["Reset a cached credential", "Windows: Control Panel → Credential Manager → Windows Credentials → remove `git:https://github.com`. macOS: Keychain Access → github.com. Any OS: `printf 'protocol=https\\nhost=github.com\\n' | git credential reject`."]
+]}];
+const gcmEx = `git config --global credential.helper manager          # GCM (name is "manager"; older docs say manager-core)
+git config --global credential.gitHubAccountFiltering false   # Enterprise Managed Users: stop repeated prompts
+git config --global credential.useHttpPath true          # separate credentials per repository path (e.g. two accounts)
+git config --show-origin --get-all credential.helper     # see every helper in effect, and where it came from`;
+
+const appsFlow = [
+  { n:"1 · App JWT", d:"Signed with the App's private key (RS256). Claims `iat` (60 s in the past), `exp` (≤ 10 min), `iss` = client ID. Only lists installations and mints tokens." },
+  { n:"2 · Installation token", d:"`POST /app/installations/{id}/access_tokens` with the JWT. Optionally narrowed to repositories (≤ 500) and permissions. Valid 1 hour. Prefix `ghs_`." },
+  { n:"3 · Use it", d:"Bearer header for REST and GraphQL, or as the password for `git` over HTTPS with username `x-access-token`. Actions attributed to the App." }
+];
+const appsTable = [{t:"GitHub App vs PAT", r:[
+  ["Identity", "App: the App, or a user through it. PAT: always the person who made it."],
+  ["Lifetime", "App: 1 hour per token, regenerated on demand. PAT: days to a year, or none."],
+  ["Blast radius", "App: the repositories and permissions chosen at install time. Classic PAT: everything the person can reach."],
+  ["People leave", "App: unaffected. PAT: dies with the account's access, often silently."],
+  ["Rate limit", "App: its own, 5,000/h minimum, scaling to 12,500/h with repository and user count; 15,000/h on Enterprise Cloud. PAT: shares the user's 5,000/h with everything else the user runs."],
+  ["Seats", "App: none. Machine-user PAT: a paid seat."],
+  ["Setup", "App: register, generate a private key, install, note `app_id` and `installation_id`. PAT: three clicks."],
+  ["Not possible with App tokens", "A few API operations and some Git features expect a user. The Terraform provider documents which resources need a PAT instead."]
+]}];
+const appsEx = `# Register: Organisation → Settings → Developer settings → GitHub Apps → New GitHub App
+#   choose permissions, uncheck Webhook if unused, "Only on this account"; then Generate a private key (.pem)
+# Install: the App page → Install App → pick repositories; the installation id is the number at the end of the URL
+
+# Mint an installation token with the CLI helpers (jq + openssl), good for scripts and CI
+APP_ID=12345; INSTALLATION_ID=67890; PEM=app.private-key.pem
+NOW=$(date +%s)
+HEADER=$(printf '{"alg":"RS256","typ":"JWT"}' | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+PAYLOAD=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((NOW-60)) $((NOW+540)) "$APP_ID" | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+SIG=$(printf '%s.%s' "$HEADER" "$PAYLOAD" | openssl dgst -sha256 -sign "$PEM" | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+JWT="$HEADER.$PAYLOAD.$SIG"
+TOKEN=$(curl -s -X POST -H "Authorization: Bearer $JWT" -H "X-GitHub-Api-Version: 2022-11-28" \\
+  "https://api.github.com/app/installations/$INSTALLATION_ID/access_tokens" | jq -r .token)
+
+# Use it
+curl -H "Authorization: Bearer $TOKEN" https://api.github.com/installation/repositories
+git clone "https://x-access-token:$TOKEN@github.com/acme-org/payments-api.git"
+
+# Inside GitHub Actions, the official action does all of the above
+# - uses: actions/create-github-app-token@v2
+#   id: app-token
+#   with:
+#     app-id: \${{ vars.APP_ID }}
+#     private-key: \${{ secrets.APP_PRIVATE_KEY }}
+#     owner: acme-org
+# - run: gh repo list acme-org
+#   env:
+#     GH_TOKEN: \${{ steps.app-token.outputs.token }}
+
+# Terraform GitHub provider, App authentication
+# provider "github" {
+#   owner = "acme-org"
+#   app_auth {
+#     id              = var.app_id                 # or GITHUB_APP_ID
+#     installation_id = var.app_installation_id    # or GITHUB_APP_INSTALLATION_ID
+#     pem_file        = var.app_pem                # or GITHUB_APP_PEM_FILE (the PEM text, not a path)
+#   }
+# }`;
+const appsNotes = [
+  ["tip", "User access tokens (`ghu_`) exist for Apps that act on behalf of a signed-in user; they last 8 hours and come with a refresh token (`ghr_`). Automation does not need them."],
+  ["warn", "The App's private key is the master credential: anyone holding it can mint tokens for every installation. Store it in a secret manager, rotate it from the App settings page, and never commit it."],
+  ["tip", "Clock skew is the usual cause of `'Expiration time' claim ('exp') is too far in the future` or `issued at` errors. Set `iat` 60 seconds in the past and keep servers on NTP."]
+];
+
+const gtTable = [{t:"Facts", r:[
+  ["Scope", "The repository that runs the workflow. Nothing else, not even another repository in the same organisation."],
+  ["Lifetime", "Until the job ends. Hard ceiling 24 hours for self-hosted runners; GitHub-hosted jobs stop at 6 hours anyway."],
+  ["Default permissions", "Set at enterprise, organisation or repository level under Actions → General → Workflow permissions. **Read and write** (permissive) or **Read repository contents and packages** (restricted). Repositories created since February 2023 default to restricted. Set `permissions:` explicitly and the default stops mattering."],
+  ["`permissions:` key", "Top-level or per job. Any permission you name sets every unnamed one to `none`. `permissions: {}` grants nothing. Levels: `read`, `write`, `none`."],
+  ["Does not trigger workflows", "Pushes, releases, comments made with `GITHUB_TOKEN` do not start new workflow runs (prevents loops). Exceptions: `workflow_dispatch` and `repository_dispatch` always do; PRs it opens run in an approval-required state."],
+  ["Rate limit", "1,000 requests per hour per repository (15,000 on Enterprise Cloud)."],
+  ["Visibility", "Readable by any action in the job via `github.token`, so untrusted third-party actions get whatever you granted."]
+]}];
+const gtEx = `permissions:                 # workflow-level default: least privilege
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write          # create the release
+      pull-requests: write     # comment on the PR
+      id-token: write          # only if the job uses OIDC
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release create "v\${{ github.run_number }}" --generate-notes
+        env:
+          GH_TOKEN: \${{ github.token }}
+
+# Need to trigger another workflow, or touch another repository?  Not GITHUB_TOKEN.
+#   - uses: actions/create-github-app-token@v2   # preferred
+#   or a PAT stored as a secret (ties the automation to a person)`;
+const gtNotes = [
+  ["tip", "`secrets.GITHUB_TOKEN` and `github.token` are the same value."],
+  ["warn", "Granting `contents: write` plus running an unpinned third-party action is handing that action push access to your repository. Pin actions to a commit SHA."]
+];
+
+const oidcTable = [{t:"Claims in the token GitHub issues", r:[
+  ["iss", "`https://token.actions.githubusercontent.com`. The cloud's identity provider entry points at this."],
+  ["aud", "Default: the URL of the repository owner, such as `https://github.com/acme-org`. AWS expects `sts.amazonaws.com`; the official actions set it."],
+  ["sub", "The subject your trust policy matches. Branch: `repo:acme-org/payments-api:ref:refs/heads/main`. Environment: `repo:acme-org/payments-api:environment:production`. Pull request: `repo:acme-org/payments-api:pull_request`. Repositories created after 15 July 2026 use an immutable form with IDs: `repo:acme-org@OWNER-ID/payments-api@REPO-ID:ref:...`."],
+  ["repository · repository_owner · repository_id · ref · environment · event_name · actor · job_workflow_ref · runner_environment", "Available for finer conditions. `job_workflow_ref` identifies a reusable workflow, which lets you trust only a central deploy workflow."],
+  ["Customising `sub`", "`PUT /repos/{owner}/{repo}/actions/oidc/customization/sub` with `include_claim_keys`, or the organisation template. Lets you include `job_workflow_ref` or repository properties in the subject."]
+]}];
+const oidcEx = `# Workflow side
+permissions:
+  id-token: write        # allows requesting the OIDC token; grants nothing else
+  contents: read
+steps:
+  - uses: aws-actions/configure-aws-credentials@v4
+    with:
+      role-to-assume: arn:aws:iam::123456789012:role/gha-payments-api
+      aws-region: eu-west-1
+
+# AWS side (Terraform): the trust policy must constrain sub, not only aud
+data "aws_iam_policy_document" "gha_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:acme-org/payments-api:environment:production"]
+    }
+  }
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.github.certificates[0].sha1_fingerprint]
+}
+data "tls_certificate" "github" {
+  url = "https://token.actions.githubusercontent.com/.well-known/openid-configuration"
+}`;
+const oidcNotes = [
+  ["warn", "A trust policy with only the `aud` condition trusts every repository on GitHub. Always constrain `sub`, and prefer environment subjects so protection rules on the environment gate the credential."],
+  ["tip", "The same pattern works for Azure (federated credentials on an app registration), Google Cloud (workload identity federation), HashiCorp Vault (JWT auth) and HCP Terraform (dynamic provider credentials)."],
+  ["tip", "`aws_iam_openid_connect_provider` with the TLS data source is covered on the <a class=\"underline\" href=\"../terraform/terraform-tls.html#d-certificate\">Terraform TLS page</a>."]
+];
+
+const dkTable = [{t:"Deploy key · machine user · GitHub App", r:[
+  ["Deploy key", "SSH key on one repository. Read-only unless **Allow write access** is ticked. No expiry, usually no passphrase, survives the departure of whoever added it. One key cannot be reused on a second repository. Can be a ruleset bypass actor."],
+  ["Machine user", "A real account with its own SSH key or PAT, added as collaborator or team member. Uses a seat. Only organisations can hold it to read-only; a personal repository always gives it write. Terms allow a single machine user per person or company."],
+  ["GitHub App installation token", "Repository selection and permission grants, 1-hour tokens, no seat, revocable centrally. More setup; needs code or an action to mint tokens. GitHub recommends it over both."],
+  ["SSH agent forwarding", "Your own key, forwarded through `ssh -A`. Nothing stored on the server, but someone must be logged in, so it cannot run unattended."]
+]}];
+const dkEx = `# On the server
+ssh-keygen -t ed25519 -C "payments-api deploy" -f /srv/deploy/payments_deploy_key -N ""
+cat /srv/deploy/payments_deploy_key.pub
+# Repository → Settings → Deploy keys → Add deploy key → paste → (Allow write access?) → Add key
+
+# Terraform: generate and attach a read-only deploy key
+resource "tls_private_key" "deploy" {
+  algorithm = "ED25519"
+}
+resource "github_repository_deploy_key" "ci" {
+  repository = "payments-api"
+  title      = "ci-readonly"
+  key        = tls_private_key.deploy.public_key_openssh
+  read_only  = true
+}`;
+
+const prefixTable = [{t:"Prefix · token", r:[
+  ["ghp_", "Personal access token (classic)."],
+  ["github_pat_", "Fine-grained personal access token."],
+  ["gho_", "OAuth access token, including the ones GitHub CLI and Git Credential Manager store."],
+  ["ghu_", "GitHub App user access token."],
+  ["ghs_", "GitHub App installation access token, including `GITHUB_TOKEN` in Actions."],
+  ["ghr_", "GitHub App refresh token."]
+]}];
+
+const limitsTable = [{t:"Who · requests per hour", r:[
+  ["Unauthenticated", "60, per IP."],
+  ["Personal access token or OAuth token (a user)", "5,000, shared by everything that user runs. 15,000 when the request comes through an Enterprise Cloud organisation's App."],
+  ["GitHub App installation", "5,000 minimum. +50 per repository above 20 and +50 per organisation user above 20, capped at 12,500. 15,000 on Enterprise Cloud."],
+  ["`GITHUB_TOKEN` in Actions", "1,000 per repository; 15,000 on Enterprise Cloud."],
+  ["OAuth app client credentials (public data)", "5,000 per app; 15,000 if owned by an Enterprise Cloud organisation."],
+  ["GraphQL", "5,000 points per hour per user or installation; a query's cost is computed from its shape, not counted as one."],
+  ["Check yours", "`curl -H \"Authorization: Bearer $TOKEN\" https://api.github.com/rate_limit`, or read the `x-ratelimit-*` response headers."]
+]}];
+
+const revokeTable = [{t:"Where each credential is revoked", r:[
+  ["Personal access token", "Settings → Developer settings → Personal access tokens → Delete. Also revoked automatically on expiry, after a year unused, or when found in public code."],
+  ["OAuth token (gh, GCM, other apps)", "Settings → Applications → Authorized OAuth Apps → Revoke. `gh auth logout` removes the local copy only."],
+  ["SSH key", "Settings → SSH and GPG keys → Delete. Deleted automatically after a year unused."],
+  ["GitHub App installation", "Organisation → Settings → GitHub Apps → Configure → Uninstall or Suspend. Rotate the private key from the App's settings."],
+  ["Installation token", "Expires in an hour; `DELETE /installation/token` revokes it now."],
+  ["Sessions", "Settings → Sessions → Revoke. Signing out does not end other devices' sessions."],
+  ["Everything", "Settings → Password and authentication → *Revoke all your credentials*, for a suspected account compromise."],
+  ["Someone else's leaked token", "`POST /credentials/revoke` with the token values; no authentication needed. Works for `ghp_`, `github_pat_`, `gho_`, `ghu_`, `ghr_`."]
+]}];
+const leakSteps = [
+  "**Revoke first, investigate second.** Delete the token or key where it lives; for an App, rotate the private key. A token in a public repository is usually revoked by GitHub before you get there, but do not rely on it.",
+  "**Rotate what it could reach.** Anything the token could read is now potentially copied: other secrets in Actions, deploy keys it created, webhook secrets.",
+  "**Read the audit log.** Organisation → Settings → Audit log; filter by the token's owner and the time window. The security log on a personal account covers user events.",
+  "**Purge it from history** if it was committed: `git filter-repo` or BFG, force-push, and ask GitHub Support to clear cached views. The commit is still considered public; rotation is what makes you safe, not the purge.",
+  "**Close the hole.** A credential helper instead of a token in a URL, a `.gitignore` for `.env`, secret scanning push protection on the repository, and a shorter lifetime on the replacement."
+];
+
+const pitfalls = [{r:[
+  ["Password prompts that never accept the password", "Git over HTTPS has not accepted account passwords since August 2021. Whatever asks for *Password:* wants a token."],
+  ["`remote: Permission to ... denied` with a fine-grained token", "Three separate axes must all allow it: resource owner, repository selection, and the permission (`contents:write` for push). Check the token page, not the scopes header."],
+  ["`refusing to allow a Personal Access Token to create or update workflow`", "Pushing a file under `.github/workflows/` needs the `workflow` scope (classic) or `workflows:write` (fine-grained)."],
+  ["Token works locally, `403` in the organisation", "The organisation restricts that token type, requires approval (token still `pending`), or needs SAML authorisation. Each has a different fix; all look the same from Git."],
+  ["Wrong account over SSH", "The agent offered a key from another account first. `IdentitiesOnly yes` plus a per-host `IdentityFile` in `~/.ssh/config`."],
+  ["Windows: key is in the agent, Git still asks for a passphrase", "Two OpenSSH installations. Set `core.sshCommand` to the Windows OpenSSH, or reinstall Git for Windows with external OpenSSH."],
+  ["The workflow pushed a tag but the release workflow did not run", "By design: events created with `GITHUB_TOKEN` do not start workflows. Use an App token or a PAT for the push, or chain the jobs."],
+  ["Fine-grained token cannot push to a fork or an open-source project", "Contributing to repositories you are not a member of still requires a classic token (`public_repo`)."],
+  ["Terraform plan hits `API rate limit exceeded`", "A PAT shares the user's 5,000/h with every other tool. Move the provider to a GitHub App, which has its own limit, and keep `write_delay_ms` at its default."],
+  ["Automation stops working after someone leaves", "It ran on their PAT. Replace with a GitHub App; audit with the organisation's *Personal access tokens* page, which lists active fine-grained tokens per member."],
+  ["Classic token with `admin:org` cannot administer the organisation", "Scopes cannot exceed the owner's role. A member's token is still a member's token."],
+  ["2FA phone lost, codes never saved", "No support path. If an SSH key, a `repo` PAT or a verified device still works, use it as a recovery method; otherwise the account is gone."]
+]}];
+</script>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Inline markup: `code`, **bold**, and trusted anchors written in the data.
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b class="text-ink">$1</b>').replace(/&lt;a class=\\?"([^"\\]+)\\?" href=\\?"([^"\\]+)\\?"&gt;([^&]+)&lt;\/a&gt;/g, '<a class="$1 text-accent" href="$2">$3</a>');
+const rowsHTML = rows => rows.map(([f, d]) => `<div class="opt grid gap-x-5 gap-y-1 border-t border-line px-4 py-2.5 first:border-t-0 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]"><div class="flag font-mono text-[13px] leading-6 font-medium text-ink [overflow-wrap:anywhere]">${md(f)}</div><div class="text-[13.5px] leading-6 text-muted">${md(d)}</div></div>`).join('');
+const groupHTML = g => `<div class="overflow-hidden rounded-xl border border-line">${g.t ? `<div class="bg-sunk px-4 py-2 text-[11px] font-bold tracking-wider text-faint uppercase">${esc(g.t)}</div>` : ''}${rowsHTML(g.r)}</div>`;
+const groupsHTML = gs => `<div class="space-y-3">${gs.map(groupHTML).join('')}</div>`;
+const noteHTML = ([k, t]) => { const cls = k === 'warn' ? 'bg-warn-soft text-warn' : 'bg-sunk text-muted'; return `<li class="flex gap-2.5 rounded-lg px-3 py-2 text-[13.5px] leading-relaxed ${cls}"><span class="shrink-0 font-bold">${k === 'warn' ? 'Careful' : 'Note'}</span><span>${md(t)}</span></li>`; };
+const stepsHTML = steps => steps.map((s, i) => `<li class="step" data-n="${i + 1}">${md(s)}</li>`).join('');
+let exSeq = 0;
+const exHTML = ex => { const id = 'ex' + (++exSeq); return `<div class="relative overflow-x-auto rounded-xl bg-code py-2 pt-3"><button type="button" class="copyall" data-copyall="${id}">copy all</button><div id="${id}" class="min-w-max" data-raw="${esc(ex.trim())}">${ex.trim().split('\n').map(line => {
+  if (!line.trim()) return '<div class="h-2"></div>';
+  if (/^\s*#/.test(line)) return `<div class="cm">${esc(line)}</div>`;
+  const m = line.match(/^(.*?)(\s+#\s.*)?$/);
+  return `<button type="button" class="ex" data-copy="${esc(m[1])}" title="Click to copy this line"><span class="whitespace-pre">${esc(m[1])}</span>${m[2] ? `<span class="whitespace-pre text-code-dim">${esc(m[2])}</span>` : ''}</button>`;
+}).join('')}</div></div>`; };
+
+const TONE = { ok: 'border-ok/30 bg-ok-soft', info: 'border-info/30 bg-info-soft', warn: 'border-warn/30 bg-warn-soft' };
+$('#decision').innerHTML = decision.map(d => `<a href="${d.href}" class="block rounded-xl border p-4 transition hover:shadow-md ${TONE[d.tone]}"><div class="text-[11px] font-bold tracking-wider text-faint uppercase">${esc(d.who)}</div><div class="mt-1.5 text-sm font-bold text-ink">${esc(d.pick)}</div><p class="mt-1.5 text-xs leading-relaxed text-muted">${md(d.why)}</p></a>`).join('');
+$('#overview-table').innerHTML = groupsHTML(overview);
+$('#browser-table').innerHTML = groupsHTML(browserTable);
+$('#twofa-table').innerHTML = groupsHTML(twofaTable); $('#twofa-notes').innerHTML = twofaNotes.map(noteHTML).join('');
+$('#pat-compare').innerHTML = groupsHTML(patCompare); $('#pat-notes').innerHTML = patNotes.map(noteHTML).join('');
+$('#fine-steps').innerHTML = stepsHTML(fineSteps); $('#fine-perms').innerHTML = groupsHTML(finePerms); $('#fine-url').innerHTML = exHTML(fineUrl); $('#fine-notes').innerHTML = fineNotes.map(noteHTML).join('');
+$('#classic-steps').innerHTML = stepsHTML(classicSteps); $('#classic-scopes').innerHTML = groupsHTML(classicScopes); $('#classic-notes').innerHTML = classicNotes.map(noteHTML).join('');
+$('#use-ex').innerHTML = exHTML(useEx); $('#use-notes').innerHTML = useNotes.map(noteHTML).join('');
+$('#policy-table').innerHTML = groupsHTML(policyTable);
+$('#ssh-types').innerHTML = groupsHTML(sshTypes); $('#ssh-ex').innerHTML = exHTML(sshEx); $('#ssh-win').innerHTML = exHTML(sshWin); $('#ssh-config').innerHTML = exHTML(sshConfig); $('#ssh-notes').innerHTML = sshNotes.map(noteHTML).join('');
+$('#cli-ex').innerHTML = exHTML(cliEx); $('#cli-table').innerHTML = groupsHTML(cliTable); $('#cli-notes').innerHTML = cliNotes.map(noteHTML).join('');
+$('#gcm-table').innerHTML = groupsHTML(gcmTable); $('#gcm-ex').innerHTML = exHTML(gcmEx);
+$('#apps-flow').innerHTML = appsFlow.map(f => `<div class="rounded-xl border border-line bg-sunk p-4"><div class="font-mono text-[11px] font-semibold text-accent">${esc(f.n)}</div><p class="mt-2 text-xs leading-relaxed text-muted">${md(f.d)}</p></div>`).join('');
+$('#apps-table').innerHTML = groupsHTML(appsTable); $('#apps-ex').innerHTML = exHTML(appsEx); $('#apps-notes').innerHTML = appsNotes.map(noteHTML).join('');
+$('#gt-table').innerHTML = groupsHTML(gtTable); $('#gt-ex').innerHTML = exHTML(gtEx); $('#gt-notes').innerHTML = gtNotes.map(noteHTML).join('');
+$('#oidc-table').innerHTML = groupsHTML(oidcTable); $('#oidc-ex').innerHTML = exHTML(oidcEx); $('#oidc-notes').innerHTML = oidcNotes.map(noteHTML).join('');
+$('#dk-table').innerHTML = groupsHTML(dkTable); $('#dk-ex').innerHTML = exHTML(dkEx);
+$('#prefix-table').innerHTML = groupsHTML(prefixTable);
+$('#limits-table').innerHTML = groupsHTML(limitsTable);
+$('#revoke-table').innerHTML = groupsHTML(revokeTable); $('#leak-steps').innerHTML = stepsHTML(leakSteps);
+$('#pitfall-table').innerHTML = groupsHTML(pitfalls);
+$('#jump').innerHTML = '<option value="">Jump to…</option>' + $$('#sidebar a.nav-a').map(a => `<option value="${a.getAttribute('href')}">${esc(a.textContent)}</option>`).join('');
+
+const copyText = async text => { try { await navigator.clipboard.writeText(text); } catch (e) { const ta = Object.assign(document.createElement('textarea'), { value: text }); ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); } };
+document.addEventListener('click', async e => {
+  const all = e.target.closest('[data-copyall]');
+  if (all) { await copyText($('#' + all.dataset.copyall).dataset.raw); all.classList.add('done'); all.textContent = 'copied ✓'; setTimeout(() => { all.classList.remove('done'); all.textContent = 'copy all'; }, 1300); return; }
+  const b = e.target.closest('.ex'); if (!b) return;
+  await copyText(b.dataset.copy); b.classList.add('bg-white/15'); setTimeout(() => b.classList.remove('bg-white/15'), 400);
+});
+const searchables = $$('[data-s]').map(el => ({ el, text: el.textContent.toLowerCase() }));
+const optRows = $$('.opt').map(el => ({ el, text: $('.flag', el).textContent.toLowerCase() }));
+const input = $('#search');
+function applySearch() {
+  const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean); const hit = t => terms.every(x => t.includes(x)); let any = 0;
+  searchables.forEach(({ el, text }) => { const ok = !terms.length || hit(text); el.hidden = !ok; if (ok) any++; });
+  optRows.forEach(({ el, text }) => el.classList.toggle('hit', terms.some(x => x.length > 1 && text.includes(x))));
+  $$('#sidebar a.nav-a').forEach(a => { const t = document.getElementById(a.getAttribute('href').slice(1)); a.hidden = !!t && t.hidden; });
+  $('#hero').hidden = terms.length > 0; $('#empty').hidden = any > 0;
+}
+input.addEventListener('input', applySearch);
+function openTarget() { const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!el) return; if (el.hidden) { input.value = ''; applySearch(); } el.scrollIntoView({ block: 'start' }); }
+addEventListener('hashchange', openTarget);
+$('#jump').addEventListener('change', e => { if (e.target.value) { location.hash = e.target.value; e.target.value = ''; } });
+const navLinks = new Map($$('#sidebar a.nav-a').map(a => [a.getAttribute('href').slice(1), a]));
+const navTargets = $$('[data-nav]'), inBand = new Set();
+const spy = new IntersectionObserver(entries => { entries.forEach(e => { if (e.isIntersecting) inBand.add(e.target); else inBand.delete(e.target); }); const cur = navTargets.filter(el => inBand.has(el)).pop(); if (!cur) return; navLinks.forEach((a, id) => a.classList.toggle('active', id === cur.id)); const link = navLinks.get(cur.id); if (link && matchMedia('(min-width: 1024px)').matches) link.scrollIntoView({ block: 'nearest' }); }, { rootMargin: '-12% 0px -78% 0px' });
+navTargets.forEach(el => spy.observe(el));
+const themeBtn = $('#theme');
+const paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = d ? '☀ Light' : '☾ Dark'; themeBtn.setAttribute('aria-pressed', String(d)); };
+themeBtn.addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} paintTheme(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement === input) { input.value = ''; applySearch(); input.blur(); return; } if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,button,a')) return; if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); } if (e.key === 't' || e.key === 'T') themeBtn.click(); });
+try { const q = new URLSearchParams(location.search).get('q'); if (q) input.value = q; } catch (e) {}
+paintTheme(); applySearch(); openTarget();
+addEventListener('load', () => requestAnimationFrame(openTarget));
+</script>
+</body>
+</html>
