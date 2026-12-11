@@ -26,8 +26,43 @@
        Diagrams use div and span only, so the slide prose rules in docker-course.css do not reach into them.
        Use .g2 / .g3 / .g4 for grids: the bare "grid" class belongs to the shared course stylesheet. -->
   <style type="text/tailwindcss">
+    @theme {
+      /* Diagram motion. Use as animate-signal, animate-signal-arrow, animate-fill; add [animation-delay:…] per element so the pulse travels. */
+      --animate-signal: signal 6s ease-in-out infinite;               /* a pulse that passes from box to box */
+      --animate-signal-arrow: signal-arrow 6s ease-in-out infinite;   /* the same pulse on an arrow */
+      --animate-fill: fill 6s ease-in-out infinite;                   /* a download bar that fills up */
+      @keyframes signal { 0%, 18%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 7% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 35%, transparent); transform: scale(1.02); } }
+      @keyframes signal-arrow { 0%, 18%, 100% { opacity: .35; transform: translateY(0); } 7% { opacity: 1; transform: translateY(3px); } }
+      --animate-signal-arrow-x: signal-arrow-x 6s ease-in-out infinite; /* the same pulse on a sideways arrow */
+      @keyframes signal-arrow-x { 0%, 18%, 100% { opacity: .35; transform: translateX(0); } 7% { opacity: 1; transform: translateX(4px); } }
+      @keyframes fill { 0%, 20% { width: 6%; } 40%, 100% { width: 100%; } }
+      /* The harbour picture on the "Borrow an idea from shipping" slide. */
+      --animate-haul: haul 10s ease-in-out infinite;          /* the crane lifts a box off the ship and sets it on the dock */
+      --animate-trolley: trolley 10s ease-in-out infinite;    /* the crane trolley follows the box along the boom */
+      --animate-bob: bob 4s ease-in-out infinite;             /* the ship moves on the water */
+      --animate-drift: drift 2.5s linear infinite;            /* waves */
+      --animate-wave-arm: wave-arm 1.2s ease-in-out infinite; /* the docker signals the crane */
+      @keyframes haul {
+        0%, 6% { left: 0; transform: translateY(-64px); opacity: 1; }
+        20% { left: 0; transform: translateY(-144px); }
+        55% { left: calc(100% - 4rem); transform: translateY(-144px); }
+        70%, 88% { left: calc(100% - 4rem); transform: translateY(-72px); opacity: 1; }
+        93% { left: calc(100% - 4rem); transform: translateY(-72px); opacity: 0; }
+        94% { left: 0; transform: translateY(-64px); opacity: 0; }
+        100% { left: 0; transform: translateY(-64px); opacity: 1; }
+      }
+      @keyframes trolley { 0%, 20% { left: 0; } 55%, 88% { left: calc(100% - 4rem); } 100% { left: 0; } }
+      @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+      @keyframes drift { to { background-position-x: 24px; } }
+      @keyframes wave-arm { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(55deg); } }
+    }
     @layer components {
-      .dg { @apply my-6 max-w-[900px] rounded-2xl border border-(--accent-line) bg-(--accent-tint) p-4 sm:p-5; }
+      .sig { @apply animate-signal motion-reduce:animate-none; }
+      .sig-ar { @apply animate-signal-arrow motion-reduce:animate-none; }
+      .sig-ar-x { @apply animate-signal-arrow-x motion-reduce:animate-none; }
+      /* one steel shipping container in the harbour picture; add a bg-* colour */
+      .cbox { @apply absolute h-7 w-16 rounded-[3px] border border-black/25 bg-[repeating-linear-gradient(90deg,transparent_0_6px,rgb(0_0_0/.16)_6px_7px)]; }
+      .dg {@apply my-6 max-w-[900px] rounded-2xl border border-(--accent-line) bg-(--accent-tint) p-4 sm:p-5; }
       .dg-cap { @apply mt-4 text-center text-xs leading-relaxed text-(--muted); }
       .dg-label { @apply mb-2 block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
       .row { @apply flex flex-col items-stretch gap-2 sm:flex-row; }
@@ -65,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">17 topics · 149 slides</p>
+      <p class="sb-sub">17 topics · 150 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -172,7 +207,72 @@
     </div>
     <figcaption class="dg-cap">The package travels as one unit, so the app brings its environment with it.</figcaption>
   </figure>
-  <p>The word <em>Docker</em> comes from this picture: a docker is a dock worker who loads and unloads ships.</p>
+  <h3>Where the words come from</h3>
+  <p>The names are real words from a sea port. A <strong>dock</strong> is the place where ships are loaded and unloaded. A <strong>docker</strong> is a dock worker, the person who does that loading. A <strong>container</strong> is the standard steel box that the docker moves.</p>
+  <figure class="dg">
+    <div class="overflow-x-auto rounded-xl">
+      <div class="relative h-72 min-w-[700px] overflow-hidden rounded-xl bg-linear-to-b from-sky-300 to-sky-100" role="img" aria-label="A sea port. A ship with steel containers floats next to a dock. A crane lifts one container off the ship and sets it on the dock, where a dock worker, called a docker, guides it.">
+        <!-- sky -->
+        <div class="absolute top-4 left-8 size-9 rounded-full bg-amber-300 motion-safe:animate-pulse"></div>
+        <!-- ship -->
+        <div class="absolute bottom-6 left-6 h-[130px] w-[280px] animate-bob motion-reduce:animate-none">
+          <div class="absolute inset-x-0 bottom-0 h-16 overflow-hidden rounded-br-[3rem] rounded-bl-[1.25rem] bg-slate-800"><div class="absolute inset-x-0 top-2 h-1 bg-white/70"></div></div>
+          <div class="absolute bottom-[104px] left-7 h-4 w-3 bg-red-600"></div>
+          <div class="absolute bottom-16 left-4 h-10 w-12 rounded-t border border-slate-300 bg-slate-100"><div class="absolute top-1.5 left-1.5 h-1.5 w-8 bg-sky-600"></div></div>
+          <div class="cbox bottom-16 left-[80px] bg-red-500"></div>
+          <div class="cbox bottom-[92px] left-[80px] bg-emerald-600"></div>
+          <div class="cbox bottom-16 left-[148px] bg-blue-600"></div>
+          <span class="absolute bottom-[38px] left-24 text-[10px] font-extrabold tracking-[.2em] text-white/80 uppercase">Ship</span>
+        </div>
+        <!-- sea -->
+        <div class="absolute inset-x-0 bottom-12 h-3 animate-drift bg-[radial-gradient(circle_at_12px_-4px,transparent_11px,#0369a1_12px)] bg-[length:24px_12px] bg-repeat-x motion-reduce:animate-none"></div>
+        <div class="absolute inset-x-0 bottom-0 h-12 bg-sky-700"></div>
+        <!-- dock -->
+        <div class="absolute right-0 bottom-0 flex h-24 w-[42%] flex-col items-center justify-center bg-stone-500">
+          <div class="absolute inset-x-0 top-0 h-1.5 bg-stone-700"></div>
+          <span class="text-lg leading-none font-extrabold tracking-[.3em] text-white uppercase">Dock</span>
+          <span class="mt-1 text-[11px] leading-tight font-semibold text-white/85">where ships are loaded and unloaded</span>
+          <!-- crane legs -->
+          <div class="absolute bottom-full left-3 h-[152px] w-2.5 bg-amber-500"></div>
+          <div class="absolute bottom-full left-12 h-[152px] w-2.5 bg-amber-500"></div>
+          <div class="absolute bottom-[calc(100%+70px)] left-3 h-1.5 w-[46px] bg-amber-600"></div>
+          <!-- the docker -->
+          <div class="absolute bottom-full left-[76px] h-11 w-6 origin-bottom scale-150">
+            <div class="absolute top-0 left-1.5 h-1.5 w-3 rounded-t-full bg-yellow-400"></div>
+            <div class="absolute top-1.5 left-1.5 size-3 rounded-full bg-amber-200"></div>
+            <div class="absolute top-[18px] left-1 h-4 w-4 rounded-t-sm bg-orange-500"><div class="absolute inset-x-0 top-1.5 h-0.5 bg-yellow-200"></div></div>
+            <div class="absolute top-[19px] left-0 h-3 w-1 rounded bg-orange-500"></div>
+            <div class="absolute top-[9px] left-[19px] h-3 w-1 origin-bottom rotate-[20deg] animate-wave-arm rounded bg-orange-500 motion-reduce:animate-none"></div>
+            <div class="absolute top-[34px] left-1 h-2.5 w-1.5 bg-slate-800"></div>
+            <div class="absolute top-[34px] left-[10px] h-2.5 w-1.5 bg-slate-800"></div>
+          </div>
+          <span class="absolute bottom-[calc(100%+72px)] left-[64px] rounded-full bg-white px-2 py-0.5 text-[11px] leading-tight font-extrabold text-slate-900 shadow">docker</span>
+          <!-- containers already on the dock -->
+          <div class="cbox right-[92px] bottom-full bg-emerald-600"></div>
+          <div class="cbox right-6 bottom-full bg-blue-600"></div>
+          <div class="cbox right-6 bottom-[calc(100%+28px)] bg-amber-500"></div>
+        </div>
+        <!-- crane boom and trolley -->
+        <div class="absolute top-10 right-[70px] left-[140px] h-2 bg-amber-500"></div>
+        <div class="absolute top-8 right-[92px] left-[172px] h-4"><div class="absolute top-0 left-[45%] w-16 animate-trolley motion-reduce:animate-none"><div class="mx-auto h-4 w-6 rounded-sm bg-slate-700"></div></div></div>
+        <!-- the container on the hook -->
+        <div class="absolute top-12 right-[92px] bottom-0 left-[172px] overflow-hidden">
+          <div class="absolute top-0 left-[45%] w-16 [transform:translateY(-110px)] animate-haul motion-reduce:animate-none">
+            <div class="mx-auto h-40 w-[3px] bg-slate-700"></div>
+            <div class="cbox relative flex items-center justify-center bg-red-500"><span class="text-[8px] leading-none font-extrabold tracking-wider text-white uppercase">Container</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">A docker unloads containers at the dock. The crane handles every box in the same way, whatever is inside.</figcaption>
+  </figure>
+  <div class="table-scroll"><table><thead><tr><th>Word</th><th>In a sea port</th><th>In software</th></tr></thead><tbody>
+    <tr><td><strong>Dock</strong></td><td>The place where ships stop to be loaded and unloaded.</td><td>Not an official Docker term. Think of your laptop or server, the <em>Docker host</em>, as the dock where containers arrive and run.</td></tr>
+    <tr><td><strong>Docker</strong></td><td>A dock worker: the person who loads, moves, and unloads the cargo.</td><td>The tool that does this work for software. It fetches, starts, stops, and removes containers for you.</td></tr>
+    <tr><td><strong>Container</strong></td><td>A standard steel box. Any ship, crane, or truck can carry it.</td><td>A standard package with your application and everything it needs. Any machine with a container engine can run it.</td></tr>
+    <tr><td><strong>Ship</strong></td><td>To send cargo to where it is needed.</td><td>Developers say “ship it” when they deliver software to users.</td></tr>
+  </tbody></table></div>
+  <p>The Docker logo shows the same picture: a whale that carries a stack of containers on its back. The whale is named <em>Moby Dock</em>.</p>
 </section>
 
 <section class="slide topic" id="what-is-container" style="--accent-l:#9d315e" data-title="What containers give you">
@@ -1179,21 +1279,145 @@ docker rm class-web       # delete the container; the image stays</code></pre></
 <section class="slide topic" id="arch-linux" style="--accent-l:#7041b5" data-title="See the parts on Linux">
   <p class="kicker">Topic 06 · Lab</p>
   <h2>See the parts on a Linux host</h2>
-  <p>On Linux, each part is a separate program. With <code>class-web</code> running, you can find all of them in the process list. On Docker Desktop these processes live inside the hidden VM, so use a Linux host for this lab.</p>
+  <p>On Linux, each part is a separate program, and each one keeps its files in a known place. With <code>class-web</code> running, you can find all of them. On Docker Desktop these processes and paths live inside the hidden VM, so use a Linux host for this lab.</p>
+  <figure class="dg">
+    <span class="dg-label">Six places to look on the host</span>
+    <div class="g3">
+      <div class="nd sig"><span class="dg-label">Programs</span><span class="nd-t font-mono">/usr/bin</span><span class="nd-s">docker, dockerd, containerd, the shim, runc</span></div>
+      <div class="nd sig [animation-delay:1s]"><span class="dg-label">Settings</span><span class="nd-t font-mono">/etc/docker · ~/.docker</span><span class="nd-s">daemon.json, registry logins, systemd units</span></div>
+      <div class="nd sig [animation-delay:2s]"><span class="dg-label">Live state</span><span class="nd-t font-mono">/run</span><span class="nd-s">sockets, PID files, OCI bundles · empty after a reboot</span></div>
+      <div class="nd sig [animation-delay:3s]"><span class="dg-label">Docker data</span><span class="nd-t font-mono">/var/lib/docker</span><span class="nd-s">containers, logs, volumes, networks, build cache</span></div>
+      <div class="nd nd-accent sig [animation-delay:4s]"><span class="dg-label">Image layers</span><span class="nd-t font-mono">/var/lib/containerd</span><span class="nd-s">downloaded blobs and extracted layers</span></div>
+      <div class="nd sig [animation-delay:5s]"><span class="dg-label">Kernel views</span><span class="nd-t font-mono">/sys/fs/cgroup · /proc</span><span class="nd-s">the limits and namespaces of each container</span></div>
+    </div>
+    <figcaption class="dg-cap">Paths are from Docker Engine installed from Docker's apt repository on Ubuntu. Other distributions can differ slightly.</figcaption>
+  </figure>
+
+  <h3>1 · Programs</h3>
   <div class="table-scroll"><table><thead><tr><th>Program</th><th>Role</th><th>When it runs</th></tr></thead><tbody>
+    <tr><td><code>/usr/bin/docker</code></td><td>CLI client</td><td>Only while your command runs</td></tr>
     <tr><td><code>/usr/bin/dockerd</code></td><td>Docker daemon</td><td>Always, as a systemd service</td></tr>
     <tr><td><code>/usr/bin/containerd</code></td><td>High-level runtime</td><td>Always, as a systemd service</td></tr>
     <tr><td><code>/usr/bin/containerd-shim-runc-v2</code></td><td>Shim</td><td>One per running container</td></tr>
     <tr><td><code>/usr/bin/runc</code></td><td>Low-level runtime</td><td>Only for a moment, while a container starts</td></tr>
+    <tr><td><code>/usr/bin/docker-proxy</code></td><td>Forwards a published host port to the container</td><td>One per published port</td></tr>
+    <tr><td><code>/usr/bin/docker-init</code></td><td>A tiny init process that becomes PID 1 in the container</td><td>Only with <code>docker run --init</code></td></tr>
+    <tr><td><code>/usr/bin/ctr</code></td><td>containerd's own debug CLI</td><td>Only when you call it</td></tr>
+    <tr><td><code>/usr/libexec/docker/cli-plugins/</code></td><td>CLI plugins: <code>docker-compose</code>, <code>docker-buildx</code></td><td>While <code>docker compose</code> or <code>docker build</code> runs</td></tr>
   </tbody></table></div>
-  <div class="codebox"><div class="code-label">LINUX HOST · FIND THE ENGINE PROCESSES</div><pre><code>docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine
-ps -ef | grep -E 'dockerd|containerd' | grep -v grep
+  <p>Start with the quickest check. <code>ps aux</code> lists every process on the host with its owner and full command line, and <code>grep docker</code> keeps the lines that contain the word <code>docker</code>.</p>
+  <div class="codebox"><div class="code-label">LINUX HOST · THE QUICK CHECK</div><pre><code>docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine
+ps aux | grep docker</code></pre></div>
+  <div class="codebox"><div class="code-label">EXAMPLE OUTPUT · SHORTENED · YOUR PIDS WILL DIFFER</div><pre><code>USER   PID  %CPU %MEM  ...  COMMAND
+root   812   0.1  2.0  ...  /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+root  4295   0.0  0.1  ...  /usr/bin/docker-proxy -proto tcp -host-ip 127.0.0.1 -host-port 8080 -container-ip 172.17.0.2 -container-port 80
+dev   4410   0.0  0.0  ...  grep --color=auto docker</code></pre></div>
+  <div class="table-scroll"><table><thead><tr><th>Line</th><th>What it tells you</th></tr></thead><tbody>
+    <tr><td><code>dockerd</code></td><td>The daemon runs as <code>root</code>. Its command line shows the path of the containerd socket it talks to.</td></tr>
+    <tr><td><code>docker-proxy</code></td><td>One process for the published port. Its options repeat your <code>-p 127.0.0.1:8080:80</code> and show the IP address of the container.</td></tr>
+    <tr><td><code>grep docker</code></td><td>The search itself. It contains the word <code>docker</code>, so it matches too. Hide it with <code>ps aux | grep [d]ocker</code>.</td></tr>
+  </tbody></table></div>
+  <p><code>containerd</code> and the shim are missing from this output, because their command lines do not contain the word <code>docker</code>. Widen the search to see them, then print the process tree of the shim:</p>
+  <div class="codebox"><div class="code-label">LINUX HOST · FIND ALL THE ENGINE PROCESSES</div><pre><code>ps -ef | grep -E 'dockerd|containerd|docker-proxy' | grep -v grep
 pstree -p $(pgrep -f containerd-shim | head -n 1)</code></pre></div>
   <div class="codebox"><div class="code-label">EXAMPLE OUTPUT OF pstree · YOUR PIDS WILL DIFFER</div><pre><code>containerd-shim(4310)─┬─nginx(4332)─┬─nginx(4371)
                       │             └─nginx(4372)
                       └─{containerd-shim}(4311)</code></pre></div>
   <p>The Nginx master process is a child of the shim, not of <code>dockerd</code>. There is no <code>runc</code> in the tree: it finished its job and exited.</p>
   <p>Shims also make the lowest layer <strong>pluggable</strong>. containerd can start a different shim to use another runtime, for example one that runs WebAssembly modules or one that puts each container in a small VM.</p>
+
+  <h3>2 · Settings, live state, data, and kernel views</h3>
+  <p>In the paths below, <code>&lt;id&gt;</code> is the full 64-character container ID and <code>&lt;pid&gt;</code> is the PID of the container's main process on the host.</p>
+  <div class="table-scroll"><table><thead><tr><th class="w-[56%]">Path</th><th>What you find there</th></tr></thead><tbody>
+    <tr><th colspan="2">SETTINGS</th></tr>
+    <tr><td><code>/etc/docker/daemon.json</code></td><td>Daemon settings: data directory, log driver, registry mirrors. It does not exist after the install. You create it when you need it.</td></tr>
+    <tr><td><code>/etc/docker/certs.d/&lt;registry&gt;/</code></td><td>CA certificates for private registries.</td></tr>
+    <tr><td><code>/etc/containerd/config.toml</code></td><td>Settings of containerd.</td></tr>
+    <tr><td><code>/usr/lib/systemd/system/docker.service</code><br><code>/usr/lib/systemd/system/docker.socket</code><br><code>/usr/lib/systemd/system/containerd.service</code></td><td>The systemd units that start the daemon and containerd. Print one with <code>systemctl cat docker</code>.</td></tr>
+    <tr><td><code>/etc/systemd/system/docker.service.d/</code></td><td>Your own overrides of the unit, for example a proxy for the daemon.</td></tr>
+    <tr><td><code>~/.docker/config.json</code></td><td>Settings of the CLI for one user, including registry logins saved by <code>docker login</code>.</td></tr>
+    <tr><td><code>~/.docker/contexts/</code></td><td>Saved contexts. The next slide uses them.</td></tr>
+    <tr><td><code>/etc/apt/sources.list.d/docker.sources</code><br><code>/etc/apt/keyrings/docker.asc</code></td><td>The package source and the signing key from Topic 05.</td></tr>
+    <tr><th colspan="2">LIVE STATE · <span class="font-mono">/run</span> IS KEPT IN MEMORY AND IS EMPTY AFTER A REBOOT</th></tr>
+    <tr><td><code>/run/docker.sock</code></td><td>The Engine API socket. <code>/var/run</code> is a link to <code>/run</code>, so <code>/var/run/docker.sock</code> is the same file.</td></tr>
+    <tr><td><code>/run/docker.pid</code></td><td>The PID of <code>dockerd</code>.</td></tr>
+    <tr><td><code>/run/containerd/containerd.sock</code></td><td>The socket <code>dockerd</code> uses to talk to <code>containerd</code>.</td></tr>
+    <tr><td><code>/run/containerd/io.containerd.runtime.v2.task/moby/&lt;id&gt;/</code></td><td>The <strong>OCI bundle</strong> of a running container: <code>config.json</code> and <code>rootfs</code>. This is what <code>runc</code> reads.</td></tr>
+    <tr><td><code>/run/docker/runtime-runc/moby/&lt;id&gt;/state.json</code></td><td>The state that <code>runc</code> recorded for the container.</td></tr>
+    <tr><td><code>/run/docker/netns/</code></td><td>One entry per container network namespace.</td></tr>
+    <tr><th colspan="2">DOCKER DATA · “DOCKER ROOT DIR” IN <span class="font-mono">docker info</span></th></tr>
+    <tr><td><code>/var/lib/docker/containers/&lt;id&gt;/</code></td><td>One directory per container: <code>config.v2.json</code>, <code>hostconfig.json</code>, <code>hostname</code>, <code>hosts</code>, <code>resolv.conf</code>.</td></tr>
+    <tr><td><code>/var/lib/docker/containers/&lt;id&gt;/&lt;id&gt;-json.log</code></td><td>The output of the container. <code>docker logs</code> reads this file.</td></tr>
+    <tr><td><code>/var/lib/docker/volumes/&lt;name&gt;/_data</code></td><td>The files of a volume (Topic 10).</td></tr>
+    <tr><td><code>/var/lib/docker/network/files/local-kv.db</code></td><td>Networks and the IP addresses given to containers (Topic 09).</td></tr>
+    <tr><td><code>/var/lib/docker/buildkit/</code></td><td>The build cache (Topic 11).</td></tr>
+    <tr><td><code>/var/lib/docker/swarm/</code></td><td>Swarm state and node certificates (Topic 14).</td></tr>
+    <tr><th colspan="2">KERNEL VIEWS OF ONE CONTAINER</th></tr>
+    <tr><td><code>/sys/fs/cgroup/system.slice/docker-&lt;id&gt;.scope/</code></td><td>The cgroup of the container: <code>memory.max</code>, <code>cpu.max</code>, <code>pids.current</code>.</td></tr>
+    <tr><td><code>/proc/&lt;pid&gt;/ns/</code></td><td>The namespaces of the container process.</td></tr>
+    <tr><td><code>/proc/&lt;pid&gt;/root/</code></td><td>The root filesystem of the container, as the host sees it.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">LINUX HOST · WALK THE PATHS OF class-web</div><pre><code>CID=$(docker inspect -f '{{.Id}}' class-web)           # full container ID
+PID=$(docker inspect -f '{{.State.Pid}}' class-web)    # PID of Nginx on the host
+
+docker info -f '{{.DockerRootDir}}'                    # /var/lib/docker
+sudo ls /var/lib/docker
+sudo ls /var/lib/docker/containers/$CID                # config, hosts, the log file
+docker inspect -f '{{.LogPath}}' class-web
+sudo ls /run/containerd/io.containerd.runtime.v2.task/moby/$CID    # config.json  rootfs  ...
+cat /sys/fs/cgroup/system.slice/docker-$CID.scope/pids.current
+sudo ls -l /proc/$PID/ns
+sudo ls /proc/$PID/root                                # the container's / from the host
+ls -l /run/docker.sock /run/containerd/containerd.sock
+systemctl cat docker | head -n 3                       # path of the unit file</code></pre></div>
+  <div class="callout"><p><strong>No log file for the daemon:</strong> <code>dockerd</code> and <code>containerd</code> write their own logs to the systemd journal. Read them with <code>journalctl -u docker</code> and <code>journalctl -u containerd</code>.</p></div>
+
+  <h3>3 · Where do the downloaded image layers go?</h3>
+  <p>A layer is downloaded as a compressed archive, checked against its digest, and then extracted into a directory. Follow one layer of <code>nginx:alpine</code> on a new install of Docker Engine 29 or later:</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="row"><div class="nd sig"><span class="nd-t">1 · Registry</span><span class="nd-s">compressed layer</span></div><div class="nd nd-dash sm:flex-[2]"><span class="nd-s font-mono">registry-1.docker.io/<wbr>v2/<wbr>library/<wbr>nginx/<wbr>blobs/<wbr>sha256:&lt;digest&gt;</span><span class="nd-s">Each layer is a <span class="font-mono">tar.gz</span> archive, named by the SHA-256 digest of its content.</span></div></div>
+      <span class="arv sig-ar sm:w-1/3 [animation-delay:.6s]">↓</span>
+      <div class="row"><div class="nd sig [animation-delay:1.2s]"><span class="nd-t">2 · Download</span><span class="nd-s">file still growing</span><span class="meter"><span class="w-full animate-fill motion-reduce:animate-none"></span></span></div><div class="nd nd-dash sm:flex-[2]"><span class="nd-s font-mono">/var/lib/containerd/<wbr>io.containerd.content.v1.content/<wbr>ingest/<wbr>&lt;random&gt;/<wbr>data</span><span class="nd-s">The partial file while <span class="font-mono">docker pull</span> prints “Downloading”.</span></div></div>
+      <span class="arv sig-ar sm:w-1/3 [animation-delay:1.8s]">↓</span>
+      <div class="row"><div class="nd nd-accent sig [animation-delay:2.4s]"><span class="nd-t">3 · Content store</span><span class="nd-s">verified, still compressed</span></div><div class="nd nd-dash sm:flex-[2]"><span class="nd-s font-mono">/var/lib/containerd/<wbr>io.containerd.content.v1.content/<wbr>blobs/<wbr>sha256/<wbr>&lt;digest&gt;</span><span class="nd-s">The digest matched, so the file moves here. Image manifests and configuration are stored the same way.</span></div></div>
+      <span class="arv sig-ar sm:w-1/3 [animation-delay:3s]">↓</span>
+      <div class="row"><div class="nd nd-accent sig [animation-delay:3.6s]"><span class="nd-t">4 · Snapshot</span><span class="nd-s">extracted files</span></div><div class="nd nd-dash sm:flex-[2]"><span class="nd-s font-mono">/var/lib/containerd/<wbr>io.containerd.snapshotter.v1.overlayfs/<wbr>snapshots/<wbr>&lt;n&gt;/<wbr>fs/</span><span class="nd-s">The layer as normal files and directories. Now <span class="font-mono">docker pull</span> prints “Pull complete”.</span></div></div>
+      <span class="arv sig-ar sm:w-1/3 [animation-delay:4.2s]">↓</span>
+      <div class="row"><div class="nd nd-good sig [animation-delay:4.8s]"><span class="nd-t">5 · Container root</span><span class="nd-s">all layers + one writable layer</span></div><div class="nd nd-dash sm:flex-[2]"><span class="nd-s font-mono">/var/lib/docker/<wbr>rootfs/<wbr>overlayfs/<wbr>&lt;id&gt;/</span><span class="nd-s">On <span class="font-mono">docker run</span>, OverlayFS stacks the <span class="font-mono">fs/</span> directories of every layer, adds a new empty snapshot for writes, and mounts the result here.</span></div></div>
+    </div>
+    <figcaption class="dg-cap">Steps 1 to 4 happen once per layer on <span class="font-mono">docker pull</span>. Step 5 happens once per container.</figcaption>
+  </figure>
+  <p>Docker has <strong>two image stores</strong>, and they use different paths. Check which one a host uses before you look for layers.</p>
+  <div class="table-scroll"><table><thead><tr><th class="w-[20%]"></th><th class="w-[44%]">containerd image store</th><th>Classic <code>overlay2</code> store</th></tr></thead><tbody>
+    <tr><td><strong>Used on</strong></td><td>New installs of Docker Engine 29 and later</td><td>Older versions, and hosts upgraded from them</td></tr>
+    <tr><td><strong><code>docker info</code> shows</strong></td><td><code>Storage Driver: overlayfs</code><br><code>driver-type: io.containerd.snapshotter.v1</code></td><td><code>Storage Driver: overlay2</code></td></tr>
+    <tr><td><strong>Download in progress</strong></td><td><code>/var/lib/containerd/io.containerd.content.v1.content/ingest/</code></td><td><code>/var/lib/docker/tmp/</code></td></tr>
+    <tr><td><strong>Compressed layer</strong></td><td>Kept: <code>/var/lib/containerd/io.containerd.content.v1.content/blobs/sha256/&lt;digest&gt;</code></td><td>Deleted after it is extracted</td></tr>
+    <tr><td><strong>Extracted layer</strong></td><td><code>/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/&lt;n&gt;/fs/</code></td><td><code>/var/lib/docker/overlay2/&lt;layer-id&gt;/diff/</code></td></tr>
+    <tr><td><strong>Image names and metadata</strong></td><td><code>/var/lib/containerd/io.containerd.metadata.v1.bolt/meta.db</code></td><td><code>/var/lib/docker/image/overlay2/</code>: <code>repositories.json</code>, <code>imagedb/</code>, <code>layerdb/</code></td></tr>
+    <tr><td><strong>Writable layer of a container</strong></td><td>One more snapshot: <code>…/snapshots/&lt;n&gt;/fs/</code></td><td><code>/var/lib/docker/overlay2/&lt;layer-id&gt;/diff/</code></td></tr>
+    <tr><td><strong>Merged root of a running container</strong></td><td><code>/var/lib/docker/rootfs/overlayfs/&lt;id&gt;/</code></td><td><code>/var/lib/docker/overlay2/&lt;layer-id&gt;/merged/</code></td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">LINUX HOST · FIND THE LAYERS OF nginx:alpine</div><pre><code># which image store is this host using?
+docker info | grep -A 2 'Storage Driver'
+# the layers of the image
+docker image inspect nginx:alpine -f '{{json .RootFS.Layers}}'
+# the merged root of each running container; lowerdir= lists its layers
+findmnt -t overlay
+
+# containerd image store
+sudo ls /var/lib/containerd/io.containerd.content.v1.content/blobs/sha256 | head
+sudo ctr -n moby content ls | head         # the same blobs, with their sizes
+sudo ctr -n moby snapshots ls              # the extracted layers
+sudo ls /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots
+sudo du -sh /var/lib/containerd /var/lib/docker
+
+# classic overlay2 store: prints LowerDir, UpperDir, MergedDir
+docker image inspect nginx:alpine -f '{{json .GraphDriver.Data}}'
+sudo ls /var/lib/docker/overlay2
+sudo cat /var/lib/docker/image/overlay2/repositories.json</code></pre></div>
+  <div class="callout"><p><strong>Look, do not touch:</strong> read these directories to learn, but change images and containers only with <code>docker</code> commands. The <code>data-root</code> setting in <code>daemon.json</code> moves <code>/var/lib/docker</code> only. With the containerd image store, the layers stay in <code>/var/lib/containerd</code>, so watch the free space on both paths.</p></div>
 </section>
 
 <section class="slide topic" id="docker-client-server" style="--accent-l:#7041b5" data-title="Check the client and server">
@@ -2674,6 +2898,61 @@ docker buildx build \
   <p>All of them speak the same protocol, the OCI distribution specification, so the same <code>docker push</code> and <code>docker pull</code> commands work everywhere.</p>
 </section>
 
+<section class="slide topic" id="registry-vocabulary" style="--accent-l:#6f44a3" data-title="Registry, repository, store, inventory">
+  <p class="kicker">Topic 12 · Vocabulary</p>
+  <h2>Registry, repository, store, inventory</h2>
+  <p>Four words that sound alike. Three of them <strong>hold</strong> things. The fourth is only a <strong>list</strong> of things.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone sig">
+        <span class="zone-t">Registry</span>
+        <span class="nd-s text-center">a server on the network · <span class="font-mono">docker.io</span></span>
+        <div class="sig rounded-xl border-2 border-(--accent) bg-(--panel) p-2 [animation-delay:1s]"><span class="dg-label text-center">Repository · nginx</span><div class="flex flex-col gap-1.5"><div class="nd"><span class="nd-t font-mono">nginx:1.27</span></div><div class="nd"><span class="nd-t font-mono">nginx:alpine</span></div></div></div>
+        <div class="rounded-xl border border-(--line) bg-(--panel) p-2"><span class="dg-label text-center">Repository · redis</span><div class="flex flex-col gap-1.5"><div class="nd"><span class="nd-t font-mono">redis:7.4</span></div></div></div>
+      </div>
+      <span class="arl"><span>pull</span><span class="ar sig-ar-x [animation-delay:2s]">→</span><span>push</span><span class="ar">←</span></span>
+      <div class="zone sig [animation-delay:3s]">
+        <span class="zone-t">Store</span>
+        <span class="nd-s text-center">a directory on your host · <span class="font-mono">/var/lib/containerd</span></span>
+        <div class="nd nd-solid"><span class="nd-t font-mono">nginx:alpine</span><span class="nd-s">pulled · layers on disk</span></div>
+        <div class="nd"><span class="nd-t font-mono">class-site:1</span><span class="nd-s">built here · not pushed yet</span></div>
+      </div>
+    </div>
+    <span class="arv sig-ar mt-2 [animation-delay:4s]">↓</span>
+    <div class="nd nd-dash sig mt-2 [animation-delay:5s]">
+      <span class="zone-t">Inventory</span>
+      <span class="nd-s">a list of what you have and where it is · it holds no images</span>
+      <div class="mt-2 flex flex-wrap justify-center gap-1.5"><span class="chip font-mono">docker image ls</span><span class="chip font-mono">docker ps -a</span><span class="chip">SBOM of an image</span></div>
+    </div>
+    <figcaption class="dg-cap">A registry contains repositories. A pull copies one image into the local store. An inventory describes what is there.</figcaption>
+  </figure>
+  <div class="table-scroll"><table><thead><tr><th>Word</th><th>What it is</th><th>In Docker</th><th>In a library</th></tr></thead><tbody>
+    <tr><td><strong>Registry</strong></td><td>A service on the network that stores artifacts and hands them out. It hosts many repositories.</td><td><code>docker.io</code>, <code>ghcr.io</code>, Amazon ECR</td><td>The library building</td></tr>
+    <tr><td><strong>Repository</strong></td><td>One named collection inside a registry: all versions of <em>one</em> image. A tag selects one version.</td><td><code>nginx</code>, <code>yourname/class-site</code></td><td>One shelf with every edition of one book</td></tr>
+    <tr><td><strong>Store</strong></td><td>The place where a tool keeps data for its own use, on one machine or in one service. You do not push to it or pull from it by name.</td><td>The local image store: <code>/var/lib/containerd</code> or <code>/var/lib/docker</code> (<a href="#arch-linux">see the paths</a>)</td><td>Your bookcase at home, with the copies you borrowed</td></tr>
+    <tr><td><strong>Inventory</strong></td><td>A record of what exists and where. It describes the items. It does not contain them.</td><td><code>docker image ls</code>, <code>docker ps -a</code>, the SBOM of an image</td><td>The catalogue: a list of books, not the books</td></tr>
+  </tbody></table></div>
+  <h3>The same words in other tools</h3>
+  <div class="table-scroll"><table><thead><tr><th>Tool</th><th>Word</th><th>Meaning there</th></tr></thead><tbody>
+    <tr><td><strong>Git and GitHub</strong></td><td>Repository</td><td>The files of one project with their full history. Again, all versions of one thing.</td></tr>
+    <tr><td><strong>apt on Ubuntu</strong></td><td>Repository</td><td>A server with many packages, like the Docker apt repository from Topic 05. Here the word is closer to Docker's <em>registry</em>.</td></tr>
+    <tr><td><strong>npm, Terraform</strong></td><td>Registry</td><td>The public service that hosts packages, providers, and modules.</td></tr>
+    <tr><td><strong>Terraform</strong></td><td>Store</td><td>The backend that keeps the state file, for example an S3 bucket.</td></tr>
+    <tr><td><strong>AWS</strong></td><td>Store</td><td>Parameter Store keeps configuration values. Stores usually hold data that a system reads at run time.</td></tr>
+    <tr><td><strong>Ansible</strong></td><td>Inventory</td><td>The list of servers to manage, for example <code>inventory.ini</code>.</td></tr>
+    <tr><td><strong>AWS</strong></td><td>Inventory</td><td>S3 Inventory lists the objects in a bucket. Systems Manager Inventory lists the software on your instances.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">SEE ALL FOUR ON YOUR HOST</div><pre><code>docker search nginx --limit 5       # repositories in the registry Docker Hub
+docker pull nginx:alpine            # copy one image from the registry into the local store
+docker image ls                     # an inventory of the local image store
+docker image ls nginx               # every local tag that came from one repository
+docker system df                    # how much disk space the store uses
+docker info -f '{{.DockerRootDir}}' # where Docker keeps its data on this host</code></pre></div>
+  <details><summary>Is Docker Hub a registry or a repository?</summary><p>A registry. <code>nginx</code> on Docker Hub is a repository, and <code>nginx:alpine</code> is one tagged image in that repository.</p></details>
+  <details><summary>You run <code>docker image ls</code> and see a table. Is that table the store?</summary><p>No. It is an inventory of the store: names, IDs, and sizes. The images themselves are files in the store directory. Deleting a line from a list does not delete an image, and that is why you remove images with <code>docker image rm</code>.</p></details>
+  <div class="callout"><p><strong>A quick test:</strong> ask “does it hold the thing, or does it list the thing?” A registry, a repository, and a store hold it. An inventory lists it.</p></div>
+</section>
+
 <section class="slide topic" id="registry-docker-hub" style="--accent-l:#6f44a3" data-title="Docker Hub">
   <p class="kicker">Topic 12 · Docker Hub</p>
   <h2>Docker Hub: official and unofficial repositories</h2>
@@ -3970,7 +4249,7 @@ docker rmi yourname/ddd-book:wasm</code></pre></div>
 <nav id="hud" aria-label="Slide navigation">
   <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
   <button type="button" id="prev" aria-label="Previous slide">‹</button>
-  <span class="counter" id="counter">1 / 149</span>
+  <span class="counter" id="counter">1 / 150</span>
   <button type="button" id="next" aria-label="Next slide">›</button>
   <a class="next-topic" href="docker-hands-on-training.html">Next: Hands-on training →</a>
 </nav>

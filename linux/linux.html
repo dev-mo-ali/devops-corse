@@ -37,6 +37,25 @@
       --color-code-fg: #f1f5f9;
       --color-code-inline: rgb(0 0 0 / 0.5);
       --color-comment: #6b7aa6;
+      /* Diagram animations */
+      --animate-step: step 6s ease-in-out infinite;
+      --animate-orbit: spin 40s linear infinite;
+      --animate-breathe: breathe 3s ease-in-out infinite;
+      /* Nut illustration (same in both themes) */
+      --color-nutshell: #9a6534;
+      --color-nutshell-dark: #5a3716;
+      --color-nutmeat: #f0d9a8;
+      --color-nutshell-light: #d6a66c;
+      --color-nutcavity: #2e1a0c;
+      --color-nutmeat-dark: #b5833f;
+      @keyframes breathe {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.07); }
+      }
+      @keyframes step {
+        0%, 28%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        6%, 18% { box-shadow: 0 0 0 3px var(--color-tux); transform: scale(1.03); }
+      }
     }
     :root { color-scheme: dark; }
     /* Light theme: same tokens, new values. Selected by data-theme on <html>. */
@@ -284,6 +303,151 @@
       <p><strong class="text-tux">Netplan</strong><br>YAML network configuration rendered to systemd-networkd.</p>
       <p><strong class="text-tux">apt + snap</strong><br>Debian packages for the base system, snaps for self-contained apps.</p>
       <p><strong class="text-tux">LXD, Docker, KVM</strong><br>System containers, application containers, and virtual machines.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Kernel & shell: concepts and naming -->
+<section class="slide" data-title="Kernel & shell: the names">
+  <header>
+    <span class="kicker">Introduction to Linux</span>
+    <h2>Kernel and shell: why are they called that?</h2>
+    <p class="lead">Both names come from a nut. The kernel is the seed at the centre; the shell is the hard layer around it, and the only part you can touch from outside.</p>
+  </header>
+  <div class="card">
+    <div class="flex flex-col items-center justify-center gap-6 xl:flex-row xl:gap-8">
+      <!-- Nut picture: a nut cut in half, shell wall around the kernel -->
+      <svg viewBox="0 0 320 224" class="w-80 max-w-full shrink-0" role="img" aria-label="A nut cut in half: a hard brown shell around a pale kernel">
+        <defs>
+          <path id="nut-outline" d="M110 12 C116 22 150 26 176 56 C200 84 202 140 178 172 C158 198 128 204 110 204 C92 204 62 198 42 172 C18 140 20 84 44 56 C70 26 104 22 110 12 Z"/>
+        </defs>
+        <ellipse cx="110" cy="211" rx="74" ry="7" class="fill-black/25"/>
+        <!-- shell: skin, wall, cut rim, hollow -->
+        <use href="#nut-outline" class="fill-nutshell-dark"/>
+        <use href="#nut-outline" transform="translate(110 112) scale(.94) translate(-110 -112)" class="fill-nutshell"/>
+        <use href="#nut-outline" transform="translate(110 112) scale(.8) translate(-110 -112)" class="fill-nutshell-light"/>
+        <use href="#nut-outline" transform="translate(110 112) scale(.73) translate(-110 -112)" class="fill-nutcavity"/>
+        <path d="M46 84 C54 60 74 42 96 34" class="fill-none stroke-white/30 [stroke-linecap:round] stroke-[4]"/>
+        <path d="M172 150 C164 168 148 182 130 188" class="fill-none stroke-black/20 [stroke-linecap:round] stroke-[4]"/>
+        <!-- kernel -->
+        <g transform="translate(0 -4)">
+          <g class="origin-center [transform-box:fill-box] animate-breathe motion-reduce:animate-none">
+            <path d="M154 114 Q161.4 133.5 145.6 144.6 Q141.8 165 123.6 163.5 Q110 177 96.4 163.5 Q78.2 165 74.4 144.6 Q58.6 133.5 66 114 Q58.6 94.5 74.4 83.4 Q78.2 63 96.4 64.5 Q110 51 123.6 64.5 Q141.8 63 145.6 83.4 Q161.4 94.5 154 114 Z" class="fill-nutmeat stroke-nutmeat-dark stroke-[2.5] [stroke-linejoin:round]"/>
+            <path d="M110 62 C104 80 116 98 110 114 C104 130 116 148 110 168" class="fill-none stroke-nutmeat-dark stroke-[2.5] [stroke-linecap:round]"/>
+            <path d="M90 84 C82 96 96 106 86 120 M84 132 C92 140 84 150 94 156 M130 84 C138 96 124 106 134 120 M136 132 C128 140 136 150 126 156" class="fill-none stroke-nutmeat-dark/70 stroke-2 [stroke-linecap:round]"/>
+            <ellipse cx="90" cy="78" rx="8" ry="4" transform="rotate(-35 90 78)" class="fill-white/50"/>
+          </g>
+        </g>
+        <!-- labels -->
+        <path d="M168 62 L196 40 H214" class="fill-none stroke-mint stroke-2"/>
+        <circle cx="168" cy="62" r="4" class="fill-mint origin-center [transform-box:fill-box] animate-ping motion-reduce:animate-none"/>
+        <circle cx="168" cy="62" r="4" class="fill-mint"/>
+        <text x="220" y="45" class="fill-mint font-mono text-[15px] font-bold tracking-widest">SHELL</text>
+        <text x="220" y="62" class="fill-muted text-[12px]">hard outside</text>
+        <path d="M140 112 L196 138 H214" class="fill-none stroke-tux stroke-2"/>
+        <circle cx="140" cy="112" r="4" class="fill-tux origin-center [transform-box:fill-box] animate-ping motion-reduce:animate-none"/>
+        <circle cx="140" cy="112" r="4" class="fill-tux"/>
+        <text x="220" y="143" class="fill-tux font-mono text-[15px] font-bold tracking-widest">KERNEL</text>
+        <text x="220" y="160" class="fill-muted text-[12px]">the seed inside</text>
+      </svg>
+      <div class="flex shrink-0 flex-col items-center font-mono text-[11px] uppercase tracking-widest text-muted">
+        <span>same idea</span>
+        <span class="rotate-90 text-3xl leading-none text-tux animate-pulse motion-reduce:animate-none xl:rotate-0" aria-hidden="true">→</span>
+        <span>in a computer</span>
+      </div>
+      <!-- Nut diagram: shell wraps kernel wraps hardware -->
+      <div class="relative grid size-72 shrink-0 place-items-center rounded-full bg-mint/15">
+        <div class="absolute inset-0 rounded-full border-2 border-dashed border-mint/70 animate-orbit motion-reduce:animate-none" aria-hidden="true"></div>
+        <span class="absolute top-3 font-mono text-xs font-semibold uppercase tracking-widest text-mint">Shell</span>
+        <span class="absolute bottom-3 font-mono text-[11px] text-muted">bash · zsh · sh</span>
+        <div class="relative grid size-48 place-items-center rounded-full border-2 border-tux/60 bg-tux/20">
+          <span class="absolute top-3 font-mono text-xs font-semibold uppercase tracking-widest text-tux">Kernel</span>
+          <span class="absolute bottom-3 font-mono text-[11px] text-muted">Linux</span>
+          <div class="relative grid size-20 place-items-center rounded-full border border-line bg-panel-2">
+            <span class="absolute inset-0 rounded-full border border-tux/50 animate-ping motion-reduce:animate-none" aria-hidden="true"></span>
+            <span class="font-mono text-[11px] font-semibold">Hardware</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="mt-5 text-center text-muted">You and your programs stay outside. Requests go in through the shell; only the kernel touches the hardware.</p>
+  </div>
+  <div class="grid gap-4 md:grid-cols-2 mt-4">
+      <div class="card border-tux/40">
+        <h3><span class="text-tux">Kernel</span> — the seed inside</h3>
+        <ul>
+          <li><strong>The word:</strong> Old English <em>cyrnel</em>, "little seed": the soft, essential part inside a nut.</li>
+          <li><strong>The concept:</strong> the core program of the OS. It is loaded at boot, stays in memory, and runs with full privilege (<em>kernel space</em>).</li>
+          <li><strong>Its job:</strong> share the CPU between processes, hand out memory, run filesystems and drivers, move network packets.</li>
+          <li><strong>Why the name fits:</strong> it is hidden and protected. No program touches it directly; they ask through <em>system calls</em>.</li>
+          <li>Strictly, "Linux" is only the kernel. <code>uname -r</code> prints its version.</li>
+        </ul>
+      </div>
+      <div class="card border-mint/40">
+        <h3><span class="text-mint">Shell</span> — the layer outside</h3>
+        <ul>
+          <li><strong>The word:</strong> the outer covering of a nut. Louis Pouzin coined the computing term around 1965 for Multics, the ancestor of Unix.</li>
+          <li><strong>The concept:</strong> an ordinary program (<em>user space</em>) that reads your command, finds the program, and asks the kernel to run it.</li>
+          <li><strong>Why the name fits:</strong> it wraps the kernel and is the surface users touch.</li>
+          <li><strong>It is swappable:</strong> one kernel, many shells. <code>cat /etc/shells</code> lists them; <code>echo $SHELL</code> shows yours.</li>
+          <li>A desktop is a shell too (GNOME Shell): a graphical layer over the same kernel.</li>
+        </ul>
+      </div>
+  </div>
+  <div class="card mt-4">
+    <h3>One command, all the layers: <code>ls /etc</code></h3>
+    <!-- Flow diagram: each step lights up in turn -->
+    <div class="mt-3 flex flex-col items-stretch gap-2 text-sm md:flex-row">
+      <div class="flex-1 rounded-lg border border-sky/40 bg-sky/20 p-3 animate-step motion-reduce:animate-none">
+        <p class="font-mono text-xs text-muted">1 · you</p>
+        <p class="font-semibold">Type <span class="font-mono">ls /etc</span></p>
+        <p class="text-xs text-muted">in a terminal window</p>
+      </div>
+      <span class="self-center text-muted rotate-90 md:rotate-0" aria-hidden="true">→</span>
+      <div class="flex-1 rounded-lg border border-mint/40 bg-mint/20 p-3 animate-step [animation-delay:1.2s] motion-reduce:animate-none">
+        <p class="font-mono text-xs text-muted">2 · shell</p>
+        <p class="font-semibold">Parses the line</p>
+        <p class="text-xs text-muted">finds <span class="font-mono">/usr/bin/ls</span> in $PATH</p>
+      </div>
+      <span class="self-center text-muted rotate-90 md:rotate-0" aria-hidden="true">→</span>
+      <div class="flex-1 rounded-lg border border-violet/40 bg-violet/20 p-3 animate-step [animation-delay:2.4s] motion-reduce:animate-none">
+        <p class="font-mono text-xs text-muted">3 · system calls</p>
+        <p class="font-semibold font-mono">fork · execve</p>
+        <p class="text-xs text-muted">the door into the kernel</p>
+      </div>
+      <span class="self-center text-muted rotate-90 md:rotate-0" aria-hidden="true">→</span>
+      <div class="flex-1 rounded-lg border border-tux/40 bg-tux/20 p-3 animate-step [animation-delay:3.6s] motion-reduce:animate-none">
+        <p class="font-mono text-xs text-muted">4 · kernel</p>
+        <p class="font-semibold">Starts the process</p>
+        <p class="text-xs text-muted">reads the directory for it</p>
+      </div>
+      <span class="self-center text-muted rotate-90 md:rotate-0" aria-hidden="true">→</span>
+      <div class="flex-1 rounded-lg border border-line bg-panel-2 p-3 animate-step [animation-delay:4.8s] motion-reduce:animate-none">
+        <p class="font-mono text-xs text-muted">5 · hardware</p>
+        <p class="font-semibold">Disk returns blocks</p>
+        <p class="text-xs text-muted">output travels back up</p>
+      </div>
+    </div>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr] mt-4">
+    <div class="card">
+      <h3>More names, decoded</h3>
+      <table>
+        <thead><tr><th>Name</th><th>Where it comes from</th></tr></thead>
+        <tbody>
+          <tr><td><code>sh</code></td><td>Simply "shell". The Bourne shell (Stephen Bourne, 1979) became the Unix standard.</td></tr>
+          <tr><td><code>bash</code></td><td><strong>B</strong>ourne <strong>A</strong>gain <strong>SH</strong>ell: GNU's free rewrite of <code>sh</code> (1989), and a pun on "born again".</td></tr>
+          <tr><td><code>zsh</code></td><td>Z shell, named after the login "zsh" of Zhong Shao, a teaching assistant at Princeton.</td></tr>
+          <tr><td>Linux</td><td><strong>Lin</strong>us + Uni<strong>x</strong>: Linus Torvalds' Unix-like kernel (1991).</td></tr>
+          <tr><td>GNU</td><td>"<strong>G</strong>NU's <strong>N</strong>ot <strong>U</strong>nix": the tools around the kernel (bash, ls, grep). Hence "GNU/Linux".</td></tr>
+          <tr><td><code>tty</code></td><td><strong>T</strong>ele<strong>ty</strong>pewriter: the printing keyboards once wired to Unix machines. Terminals still carry the name.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="space-y-4">
+      <div class="warn"><strong>Terminal is not shell.</strong> The terminal is the window that shows text and sends keystrokes. The shell is the program running inside it that understands commands.</div>
+      <div class="tip"><strong>Why two spaces?</strong> A bug in user space crashes one program. A bug in kernel space crashes the machine (a <em>kernel panic</em>). The system call boundary keeps the two apart.</div>
+      <div class="lab"><strong>Try it.</strong> Run <code>echo $SHELL</code>, <code>cat /etc/shells</code>, <code>tty</code> and <code>uname -r</code>. Then <code>strace -c ls /etc</code> counts every system call <code>ls</code> made to the kernel.</div>
     </div>
   </div>
 </section>
@@ -1800,8 +1964,8 @@ packages: [nginx, fail2ban]</span></code></pre>
   // Sidebar: grouped table of contents
   const parts = [
     { at: 0, label: 'Foundations' },
-    { at: 13, label: 'Administration' },
-    { at: 22, label: 'DevOps' },
+    { at: 14, label: 'Administration' },
+    { at: 23, label: 'DevOps' },
   ];
   const links = [];
   slides.forEach((s, n) => {
