@@ -1320,6 +1320,23 @@ services:
 volumes:
   db-data:
 </pre>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">compose.yaml</span><span class="nd-s">2 services · 1 volume</span></div>
+            <span class="arl"><i>compose up -d</i><b class="ar">→</b></span>
+            <div class="flex flex-[4] flex-col gap-2 rounded-xl border border-dashed border-(--accent) p-3">
+              <span class="dg-label">project · named after the folder · one default network</span>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <div class="nd nd-accent"><span class="nd-t">app</span><span class="nd-s">built here · port 8080 → 80</span></div>
+                <span class="arl"><i>db:3306</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t">db</span><span class="nd-s">mysql:8.0, not published</span></div>
+                <span class="arl"><i>/var/lib/mysql</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t">db-data</span><span class="nd-s">named volume</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Compose creates the network, the volume, and both containers. <code>app</code> reaches the database by the service name <code>db</code>. <code>down</code> keeps <code>db-data</code>; <code>down -v</code> deletes it.</figcaption>
+        </figure>
       </section>
 
       <section class="sec" id="cmp-up" data-t="Start a project">

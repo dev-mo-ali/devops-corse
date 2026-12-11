@@ -576,6 +576,30 @@ sudo ip netns delete test-network</code></pre></div>
   <div class="codebox"><div class="code-label">LINUX · READ-ONLY EXPLORATION</div><pre><code>systemd-cgls                    # the cgroup tree with its processes
 systemd-cgtop                   # live CPU and memory per group (q to quit)
 cat /proc/$$/cgroup             # the group your shell belongs to</code></pre></div>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="nd nd-solid"><span class="nd-t font-mono">/sys/fs/cgroup</span><span class="nd-s">the root group: the whole machine</span></div>
+      <span class="arv">↓</span>
+      <div class="row">
+        <div class="zone">
+          <span class="zone-t font-mono normal-case">system.slice/</span>
+          <div class="nd"><span class="nd-t font-mono">docker.service/</span><span class="nd-s">one group for each systemd service</span></div>
+          <div class="nd nd-accent">
+            <span class="nd-t font-mono">run-….scope/</span><span class="nd-s">the shell you start in this lab</span>
+            <span class="mt-2 flex flex-wrap justify-center gap-1.5"><span class="chip font-mono">memory.max = 209715200</span><span class="chip font-mono">cpu.max = 50000 100000</span></span>
+          </div>
+        </div>
+        <div class="zone">
+          <span class="zone-t font-mono normal-case">user.slice/</span>
+          <div class="nd">
+            <span class="nd-t font-mono">user-1000.slice/<wbr>session-3.scope/</span><span class="nd-s">your normal login shell</span>
+            <span class="mt-2 flex flex-wrap justify-center gap-1.5"><span class="chip font-mono">memory.max = max</span><span class="chip font-mono">cpu.max = max 100000</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Each directory is a group, and each file in it is a limit or a counter. <span class="font-mono">max</span> means “no limit”. The exact directory names differ from one machine to another.</figcaption>
+  </figure>
   <p>Now start a shell in a new group with a memory and CPU limit:</p>
   <div class="codebox"><div class="code-label">LINUX LAB · A SHELL WITH LIMITS</div><pre><code>sudo systemd-run --scope -p MemoryMax=200M -p CPUQuota=50% bash
 
@@ -795,6 +819,7 @@ exit</code></pre></div>
   <p class="eyebrow">Docker course · Topic 05</p>
   <h2>Install Docker</h2>
   <p>Choose the right installation for your machine, install Docker Engine on an Ubuntu server from Docker's own repository, and run your first two containers. Windows and macOS users install Docker Desktop instead.</p>
+  <div class="path" aria-label="Topic path"><span>Engine or Desktop</span><b aria-hidden="true">→</b><span>Install on Ubuntu</span><b aria-hidden="true">→</b><span>Permissions</span><b aria-hidden="true">→</b><span>Docker Desktop</span><b aria-hidden="true">→</b><span>First containers</span></div>
   <p><a class="plain-next" href="docker-install-ubuntu.html">Install Docker Engine on Ubuntu — dedicated lesson →</a></p>
 </section>
 
@@ -848,6 +873,18 @@ dpkg-query -W docker.io docker-compose docker-compose-v2 docker-doc podman-docke
   <p class="kicker">Topic 05 · Ubuntu · Step 2</p>
   <h2>Add Docker's APT repository</h2>
   <p>Ubuntu's own repositories carry an older Docker package. These steps add Docker's official repository, so APT installs and updates the current release. APT uses Docker's signing key to verify the packages.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="nd"><span class="nd-t">1 · Signing key</span><span class="nd-s font-mono">/etc/apt/<wbr>keyrings/<wbr>docker.asc</span><span class="nd-s">Docker's public key, downloaded once</span></div>
+      <span class="ar">→</span>
+      <div class="nd"><span class="nd-t">2 · Source file</span><span class="nd-s font-mono">docker.sources</span><span class="nd-s">the repository address, and <span class="font-mono">Signed-By</span>: the key</span></div>
+      <span class="ar">→</span>
+      <div class="nd nd-accent"><span class="nd-t font-mono">3 · apt update</span><span class="nd-s">downloads Docker's package list and checks its signature with the key</span></div>
+      <span class="ar">→</span>
+      <div class="nd nd-solid"><span class="nd-t font-mono">4 · apt install</span><span class="nd-s">accepts only packages whose checksums are in the verified list</span></div>
+    </div>
+    <figcaption class="dg-cap">If the signature does not match the key, APT refuses to use the repository.</figcaption>
+  </figure>
   <div class="codebox"><div class="code-label">UBUNTU · PREREQUISITES AND SIGNING KEY</div><pre><code>sudo apt update
 sudo apt install ca-certificates curl
 sudo install -m 0755 -d /etc/apt/keyrings
@@ -985,6 +1022,7 @@ docker rm class-web       # delete the container; the image stays</code></pre></
   <p class="eyebrow">Docker course · Topic 06</p>
   <h2>Docker architecture</h2>
   <p>You typed <code>docker run</code> and a web server appeared. This topic opens the box. Follow one command from the client, through the daemon and two runtimes, down to a Linux process.</p>
+  <div class="path" aria-label="Topic path"><span>Client, host, registry</span><b aria-hidden="true">→</b><span>Inside the Engine</span><b aria-hidden="true">→</b><span>One docker run</span><b aria-hidden="true">→</b><span>The parts on Linux</span><b aria-hidden="true">→</b><span>Docker objects</span></div>
   <p class="slide-detail-link"><a href="docker-architecture.html" target="_blank" rel="noopener">Open the detailed architecture lesson ↗</a></p>
 </section>
 
@@ -2121,6 +2159,20 @@ docker run --rm --mount source=bizvol,target=/vol alpine cat /vol/file1
   <h2>Share a host folder, or keep data in memory</h2>
   <h3>Bind mount</h3>
   <p>A <strong>bind mount</strong> makes a directory of the host visible inside the container. Both sides see the same files at once, so a change on the host appears in the container immediately.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">Host · your machine</span>
+        <div class="nd nd-accent"><span class="nd-t font-mono">./site/index.html</span><span class="nd-s">you edit the file here</span></div>
+      </div>
+      <span class="arl"><span>the same files</span><span>no copy</span><span class="ar">↔</span></span>
+      <div class="zone">
+        <span class="zone-t">Container · bind-web</span>
+        <div class="nd nd-accent"><span class="nd-t font-mono">/usr/share/<wbr>nginx/html/<wbr>index.html</span><span class="nd-s">Nginx serves it · <span class="font-mono">readonly</span></span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">One directory with two paths. Nothing is copied into the container or into the image.</figcaption>
+  </figure>
   <div class="codebox"><div class="code-label">LAB · SERVE A FOLDER FROM YOUR MACHINE</div><pre><code>mkdir site &amp;&amp; echo "My Docker website" &gt; site/index.html
 
 docker run -d --name bind-web -p 127.0.0.1:8084:80 \
@@ -2135,6 +2187,16 @@ docker rm -f bind-web</code></pre></div>
   <div class="callout"><p><strong>Use bind mounts with care.</strong> The container can read, and without <code>readonly</code> also change, real files on the host. The mount also depends on a path that exists only on this machine, so it is not portable.</p></div>
   <h3>tmpfs</h3>
   <p>A <strong>tmpfs</strong> mount exists only in the host's memory. It is fast, it is never written to disk, and it disappears when the container stops. Linux containers only.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">Container</span>
+        <div class="nd nd-accent"><span class="nd-t font-mono">/cache</span><span class="nd-s">looks like a normal directory</span></div>
+      </div>
+      <span class="arl"><span>stored in</span><span class="ar">→</span></span>
+      <div class="nd nd-dash"><span class="nd-t">Host memory (RAM)</span><span class="nd-s">at most 64 MB · never on disk · gone when the container stops</span></div>
+    </div>
+  </figure>
   <div class="codebox"><div class="code-label">LAB · A DIRECTORY IN MEMORY</div><pre><code>docker run --rm --mount type=tmpfs,target=/cache,tmpfs-size=64m alpine df -h /cache</code></pre></div>
 </section>
 
@@ -2425,6 +2487,24 @@ docker inspect ddd-book:ch8.node      # see "Layers", "Env", "Cmd", "ExposedPort
     <div class="list-card good"><h3>Exec form · preferred</h3><ul><li><code>CMD ["node", "app.js"]</code></li><li>A JSON list. Docker starts the program directly.</li><li>Your app is PID 1 and receives <code>SIGTERM</code> from <code>docker stop</code>.</li></ul></div>
     <div class="list-card caution"><h3>Shell form</h3><ul><li><code>CMD node app.js</code></li><li>Docker starts <code>/bin/sh -c "node app.js"</code>.</li><li>The shell is PID 1. Your app may not get the stop signal, and the container is killed after 10 seconds.</li></ul></div>
   </div>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">Exec form</span>
+        <div class="nd"><span class="nd-t font-mono">docker stop</span><span class="nd-s">sends <span class="font-mono">SIGTERM</span> to PID 1</span></div>
+        <span class="arv">↓</span>
+        <div class="nd nd-good"><span class="nd-t">PID 1 · <span class="font-mono">node app.js</span></span><span class="nd-s">gets the signal and shuts down cleanly</span></div>
+      </div>
+      <div class="zone">
+        <span class="zone-t">Shell form</span>
+        <div class="nd"><span class="nd-t font-mono">docker stop</span><span class="nd-s">sends <span class="font-mono">SIGTERM</span> to PID 1</span></div>
+        <span class="arv">↓</span>
+        <div class="nd nd-bad"><span class="nd-t">PID 1 · <span class="font-mono">/bin/sh -c</span></span><span class="nd-s">the shell does not pass the signal on</span></div>
+        <div class="nd nd-dash"><span class="nd-t">Child · <span class="font-mono">node app.js</span></span><span class="nd-s">hears nothing · <span class="font-mono">SIGKILL</span> after 10 seconds</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Docker sends the stop signal to PID 1 only. Make your application PID 1.</figcaption>
+  </figure>
 </section>
 
 <section class="slide topic" id="dockerfile-cache" style="--accent-l:#4655a7" data-title="The build cache">
@@ -2995,6 +3075,25 @@ curl http://localhost:5001         # the count continues</code></pre></div>
     <tr><td><code>restart</code></td><td>The restart policy from Topic 08.</td></tr>
     <tr><td><code>profiles</code></td><td>Mark optional services, for example a debug tool, that start only when asked.</td></tr>
   </tbody></table></div>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <span class="dg-label text-center">Plain depends_on · start order only</span>
+        <div class="nd"><span class="nd-t">redis container starts</span><span class="nd-s">it still needs time to accept connections</span></div>
+        <span class="arv">↓</span>
+        <div class="nd nd-bad"><span class="nd-t">web starts at once</span><span class="nd-s">first request to redis: connection refused</span></div>
+      </div>
+      <div class="col">
+        <span class="dg-label text-center">condition: service_healthy · readiness</span>
+        <div class="nd"><span class="nd-t">redis container starts</span><span class="nd-s">status: starting</span></div>
+        <span class="arv">↓</span>
+        <div class="nd nd-accent"><span class="nd-t">Health check runs</span><span class="nd-s"><span class="font-mono">redis-cli ping</span> every 5 seconds, until it answers <span class="font-mono">PONG</span></span></div>
+        <span class="arv">↓</span>
+        <div class="nd nd-good"><span class="nd-t">redis is healthy → web starts</span><span class="nd-s">redis already answers</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Time runs from top to bottom. Only the health check tells Compose that redis is ready.</figcaption>
+  </figure>
   <div class="callout"><p><strong>Start order is not readiness.</strong> A plain <code>depends_on</code> only starts the database container first. The database may still need seconds to accept connections. Use a health check, and make the app retry.</p></div>
   <p>Check the final configuration, with all variables filled in, with <code>docker compose config</code>.</p>
 </section>
@@ -3069,6 +3168,20 @@ curl http://localhost:5001         # the count continues</code></pre></div>
   <p class="kicker">Topic 14 · Lab</p>
   <h2>Build a swarm</h2>
   <p>You need two or more Docker hosts that can reach each other: for example EC2 instances in one VPC, local VMs, or the free browser lab at <a href="https://labs.play-with-docker.com/" target="_blank" rel="noopener noreferrer">Play with Docker</a>. With Docker Desktop you can still follow along on a one-node swarm.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="row">
+        <div class="nd nd-solid"><span class="nd-t">Node 1 · manager</span><span class="nd-s font-mono">docker swarm init</span><span class="nd-s">creates the swarm and prints a join token</span></div>
+        <span class="arl"><span>join token</span><span>2377/tcp</span><span class="ar">←</span></span>
+        <div class="col">
+          <div class="nd nd-accent"><span class="nd-t">Node 2 · worker</span><span class="nd-s font-mono">docker swarm join --token …</span></div>
+          <div class="nd nd-accent"><span class="nd-t">Node 3 · worker</span><span class="nd-s font-mono">docker swarm join --token …</span></div>
+        </div>
+      </div>
+      <div class="nd nd-dash"><span class="nd-s">Between all nodes: <span class="font-mono">7946/tcp</span> and <span class="font-mono">7946/udp</span> for discovery · <span class="font-mono">4789/udp</span> for overlay traffic</span></div>
+    </div>
+    <figcaption class="dg-cap">Each new node connects to the manager on port 2377 and shows the token. The manager then adds it to the swarm.</figcaption>
+  </figure>
   <div class="codebox"><div class="code-label">NODE 1 · CREATE THE SWARM</div><pre><code>docker swarm init --advertise-addr &lt;ip-of-node-1&gt;
 # Swarm initialized: current node (b8slc7l2…) is now a manager.
 # To add a worker to this swarm, run the following command:
@@ -3167,6 +3280,35 @@ docker service rollback web       # go back to the previous version</code></pre>
   <p class="kicker">Topic 14 · Stacks</p>
   <h2>Stacks: deploy a Compose file to a swarm</h2>
   <p>Commands such as <code>docker service scale</code> are <strong>imperative</strong>: you change the cluster by hand, and the next person cannot see what you did. The better way is <strong>declarative</strong>: describe the application in a Compose file, keep it in Git, and deploy it as a <strong>stack</strong>. The <code>deploy</code> key holds the Swarm settings.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="nd"><span class="nd-t font-mono">compose.yaml</span><span class="nd-s">kept in Git · the desired state of the whole application</span></div>
+      <span class="arv text-sm">↓ <span class="font-mono">docker stack deploy -c compose.yaml counter</span> ↓</span>
+      <div class="zone">
+        <span class="zone-t">Stack · counter</span>
+        <div class="row">
+          <div class="col">
+            <div class="nd nd-solid"><span class="nd-t">Service <span class="font-mono">counter_web</span></span><span class="nd-s">replicas: 4</span></div>
+            <div class="g4">
+              <div class="nd nd-accent"><span class="nd-t font-mono">web.1</span><span class="nd-s">task</span></div>
+              <div class="nd nd-accent"><span class="nd-t font-mono">web.2</span><span class="nd-s">task</span></div>
+              <div class="nd nd-accent"><span class="nd-t font-mono">web.3</span><span class="nd-s">task</span></div>
+              <div class="nd nd-accent"><span class="nd-t font-mono">web.4</span><span class="nd-s">task</span></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="nd nd-solid"><span class="nd-t">Service <span class="font-mono">counter_redis</span></span><span class="nd-s">replicas: 1</span></div>
+            <div class="nd nd-accent"><span class="nd-t font-mono">redis.1</span><span class="nd-s">task</span></div>
+          </div>
+        </div>
+        <div class="g2">
+          <div class="nd nd-dash"><span class="nd-t font-mono">counter_counter-net</span><span class="nd-s">overlay network</span></div>
+          <div class="nd nd-dash"><span class="nd-t font-mono">counter_counter-vol</span><span class="nd-s">volume</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">A stack groups services, networks, and volumes under one name. Swarm puts the stack name in front of each of them.</figcaption>
+  </figure>
   <div class="codebox"><div class="code-label">compose.yaml · A STACK FILE</div><pre><code>services:
   web:
     image: yourname/counter-web:1          # from a registry: stacks do not build images

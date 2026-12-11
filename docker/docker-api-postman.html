@@ -83,6 +83,27 @@
         <h2 id="s2" class="h2">Give Postman a TCP address</h2>
         <p class="p">By default the daemon listens only on a Unix socket (Linux, macOS) or a named pipe (Windows). Postman needs an <code class="ic">http://</code> address, so open one on the loopback interface.</p>
 
+        <div class="mt-6 grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <div class="box flex flex-col justify-center border-orange-300 bg-orange-50 text-orange-800">
+            <span>Postman</span>
+            <span class="mt-1 font-mono text-xs font-normal">http://localhost:2375</span>
+          </div>
+          <div class="arrow"><span>HTTP</span><span class="rotate-90 text-2xl leading-none sm:rotate-0" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-sky-300 bg-sky-50 text-sky-900">
+            <span>Loopback TCP port</span>
+            <span class="mt-1 font-mono text-xs font-normal">127.0.0.1:2375</span>
+            <span class="mt-1 text-xs font-normal">opened by the Docker Desktop setting, or by socat</span>
+          </div>
+          <div class="arrow"><span>forwards</span><span class="rotate-90 text-2xl leading-none sm:rotate-0" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-slate-300 bg-white text-slate-700">
+            <span>dockerd</span>
+            <span class="mt-1 text-xs font-normal">still listens only on its Unix socket or named pipe</span>
+          </div>
+        </div>
+        <div class="mt-3 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-4 py-3 text-center text-sm font-semibold text-rose-800">
+          <span aria-hidden="true">✕</span> Other computers on the network cannot connect, because the port is bound to 127.0.0.1.
+        </div>
+
         <h3 class="mt-6 font-bold text-slate-900">Windows · Docker Desktop</h3>
         <p class="p">Open <strong>Settings → General</strong> and turn on <strong>Expose daemon on tcp://localhost:2375 without TLS</strong>, then select <strong>Apply &amp; restart</strong>.</p>
 

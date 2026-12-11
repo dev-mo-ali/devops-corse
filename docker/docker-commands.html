@@ -30,13 +30,15 @@
     .topic summary { font-weight: 700; cursor: pointer; }
     .topic details[open] summary { margin-bottom: 12px; }
     .topic summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-    .lifecycle { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 22px 0; padding: 18px; border-radius: 12px; background: var(--tint); }
-    .lifecycle div { flex: 1 1 120px; padding: 14px; border: 1px solid var(--accent); border-radius: 10px; background: #fff; text-align: center; }
-    .lifecycle strong, .lifecycle span { display: block; }
-    .lifecycle span, .lifecycle figcaption { font-size: 13px; color: var(--muted); }
-    .lifecycle b { color: var(--accent); font-size: 13px; }
-    .lifecycle figcaption { flex-basis: 100%; }
-    @media(max-width:600px) { .lifecycle { flex-direction: column; align-items: stretch; } .lifecycle div { flex: auto; } .lifecycle b { text-align: center; } }
+  </style>
+  <!-- Diagrams are drawn with Tailwind v4 utilities. Preflight is left out and every class carries
+       the tw: prefix, so the lesson's own styles above keep working unchanged.
+       Diagrams use div and span only, so the .topic prose rules do not reach into them. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <style type="text/tailwindcss">
+    @layer theme, utilities;
+    @import "tailwindcss/theme.css" layer(theme) prefix(tw);
+    @import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
   </style>
 </head>
 <body>
@@ -83,6 +85,17 @@ docker version
 docker info
 docker run --help</pre></div>
 <p><code>--version</code> reports the CLI version. <code>docker version</code> includes client and server details, while <code>docker info</code> describes the selected Engine. If server details fail, check Docker Desktop and the selected connection with <code>docker context ls</code>.</p>
+<figure class="tw:my-6 tw:mx-0 tw:rounded-2xl tw:border tw:border-solid tw:border-(--line) tw:bg-(--tint) tw:p-4 tw:sm:p-5" aria-label="The parts of a docker run command">
+<div class="tw:mb-3 tw:text-[11px] tw:font-extrabold tw:tracking-widest tw:text-(--accent) tw:uppercase">One command, part by part</div>
+<div class="tw:flex tw:flex-wrap tw:items-stretch tw:gap-2">
+<div class="tw:flex tw:flex-auto tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:font-mono tw:text-sm tw:font-bold tw:text-(--ink)">docker</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">the CLI program</span></div>
+<div class="tw:flex tw:flex-auto tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:font-mono tw:text-sm tw:font-bold tw:text-(--ink)">run</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">the command</span></div>
+<div class="tw:flex tw:flex-auto tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:font-mono tw:text-sm tw:font-bold tw:text-(--ink)">-d --name commands-web -p 127.0.0.1:8081:80</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">OPTIONS · always before the image</span></div>
+<div class="tw:flex tw:flex-auto tw:flex-col tw:justify-center tw:rounded-xl tw:border-2 tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:font-mono tw:text-sm tw:font-bold tw:text-(--ink)">nginx:alpine</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">IMAGE · repository:tag</span></div>
+<div class="tw:flex tw:flex-auto tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-dashed tw:border-(--accent) tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:font-mono tw:text-sm tw:font-bold tw:text-(--ink)">[COMMAND]</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">optional · replaces the image's start command</span></div>
+</div>
+<figcaption class="tw:mt-3 tw:text-center tw:text-xs tw:text-(--muted)">Read it from left to right. You will run this exact command in Section 2.</figcaption>
+</figure>
 <div class="callout"><p><strong>Command structure.</strong> <code>docker run [OPTIONS] IMAGE [COMMAND]</code> places options before the image. <code>docker run</code> and <code>docker container run</code> are equivalent. <code>docker ps</code> is the short form of <code>docker container ls</code>.</p></div>
 <p class="source">Read <a href="https://www.datacamp.com/blog/docker-commands">DataCamp’s Docker commands guide</a> and the <a href="https://docs.docker.com/reference/cli/docker/">Docker CLI reference</a>.</p>
       </section>
@@ -101,6 +114,17 @@ docker ps</pre></div>
 <tr><td><code>-p 127.0.0.1:8081:80</code></td><td>Publish container port 80 on the laptop’s loopback address at port 8081.</td></tr>
 <tr><td><code>nginx:alpine</code></td><td>Select the Nginx repository and its alpine tag.</td></tr>
 </tbody></table></div>
+<figure class="tw:my-6 tw:mx-0 tw:rounded-2xl tw:border tw:border-solid tw:border-(--line) tw:bg-(--tint) tw:p-4 tw:sm:p-5" aria-label="How a published port leads from the browser to the container">
+<div class="tw:mb-3 tw:text-[11px] tw:font-extrabold tw:tracking-widest tw:text-(--accent) tw:uppercase">From the browser to Nginx</div>
+<div class="tw:flex tw:flex-col tw:items-stretch tw:gap-2 tw:lg:flex-row">
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Browser</span><span class="tw:mt-1 tw:block tw:font-mono tw:text-xs tw:leading-snug tw:break-words tw:text-(--muted)">http://127.0.0.1:8081</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:text-xs tw:font-bold tw:text-(--accent)"><span>request</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Laptop port 8081</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">on 127.0.0.1 only · published by Docker</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:text-xs tw:font-bold tw:text-(--accent)"><span class="tw:font-mono">-p …8081:80</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border-2 tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Container commands-web</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">Nginx listens on port 80 · created from nginx:alpine</span></div>
+</div>
+<figcaption class="tw:mt-3 tw:text-center tw:text-xs tw:text-(--muted)">Read <code>-p</code> from left to right: host address, host port, container port. Other computers cannot reach 127.0.0.1 on your laptop.</figcaption>
+</figure>
 <p><code>pull</code> downloads an image. <code>run</code> creates a new container and starts it, pulling a missing image under the default policy. If the name already exists, inspect it with <code>docker ps -a</code> and use <code>docker start commands-web</code> to start that stopped container.</p>
 <p class="source">See the <a href="https://docs.docker.com/reference/cli/docker/container/run/">docker run reference</a> and <a href="https://www.geeksforgeeks.org/devops/docker-instruction-commands/">GeeksforGeeks command examples</a>.</p>
       </section>
@@ -125,11 +149,17 @@ exit</pre></div>
       <section class="topic" id="container-lifecycle" style="--accent:#b65825;--tint:#fff2e9">
         <p class="kicker">Section 4 · Container lifecycle</p>
         <h2>Stop, start, and restart</h2>
-<figure class="lifecycle" aria-label="Container lifecycle">
-<div><strong>Image</strong><span>nginx:alpine</span></div><b>run →</b>
-<div><strong>Running</strong><span>commands-web</span></div><b>stop →</b>
-<div><strong>Stopped</strong><span>Same container ID</span></div>
-<figcaption><code>start</code> takes the stopped container back to running. <code>restart</code> stops and starts it. <code>rm</code> removes the stopped container.</figcaption>
+<figure class="tw:my-6 tw:mx-0 tw:rounded-2xl tw:border tw:border-solid tw:border-(--line) tw:bg-(--tint) tw:p-4 tw:sm:p-5" aria-label="Container lifecycle">
+<div class="tw:flex tw:flex-col tw:items-stretch tw:gap-2 tw:lg:flex-row">
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Image</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">nginx:alpine</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span>run</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border-2 tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Running</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">commands-web</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-row tw:items-center tw:justify-center tw:gap-2 tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent) tw:lg:flex-col tw:lg:gap-0"><span>stop</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">←</span><span>start</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Stopped</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">same container ID</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span>rm</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-dashed tw:border-(--accent) tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Removed</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">the image stays</span></div>
+</div>
+<figcaption class="tw:mt-3 tw:text-center tw:text-xs tw:text-(--muted)"><code>start</code> takes the stopped container back to running. <code>restart</code> stops and starts it. <code>rm</code> removes the stopped container.</figcaption>
 </figure>
 <div class="codebox"><div class="code-label">PowerShell · observe each state</div><pre>docker stop commands-web
 docker ps
@@ -151,6 +181,17 @@ COPY index.html /usr/share/nginx/html/index.html</pre></div>
 <div class="codebox"><div class="code-label">PowerShell · build and try the page</div><pre>docker build -t commands-site:1 .
 docker run -d --name commands-site-web -p 127.0.0.1:8082:80 commands-site:1</pre></div>
 <p><code>-t</code> names and tags the built image. The dot selects the current directory as the build context. Visit <a href="http://127.0.0.1:8082" target="_blank" rel="noopener">your custom page</a> to see the greeting.</p>
+<figure class="tw:my-6 tw:mx-0 tw:rounded-2xl tw:border tw:border-solid tw:border-(--line) tw:bg-(--tint) tw:p-4 tw:sm:p-5" aria-label="From two files to a running container">
+<div class="tw:mb-3 tw:text-[11px] tw:font-extrabold tw:tracking-widest tw:text-(--accent) tw:uppercase">From two files to a running container</div>
+<div class="tw:flex tw:flex-col tw:items-stretch tw:gap-2 tw:lg:flex-row">
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Build context</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">the folder named by the dot: Dockerfile + index.html</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span>docker build</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border-2 tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Image commands-site:1</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">the nginx:alpine layers + one new layer with your page</span></div>
+<div class="tw:flex tw:shrink-0 tw:flex-col tw:items-center tw:justify-center tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span>docker run</span><span class="tw:inline-block tw:rotate-90 tw:text-lg tw:leading-none tw:lg:rotate-0" aria-hidden="true">→</span></div>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-solid tw:border-(--accent) tw:bg-white tw:px-3 tw:py-3 tw:text-center"><span class="tw:block tw:text-sm tw:font-bold tw:text-(--ink)">Container commands-site-web</span><span class="tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted)">serves your page on 127.0.0.1:8082</span></div>
+</div>
+<figcaption class="tw:mt-3 tw:text-center tw:text-xs tw:text-(--muted)">The image is built once. You can start many containers from it.</figcaption>
+</figure>
 <details><summary>Optional · publish an image to Docker Hub</summary>
 <p>Create a <code>commands-site</code> repository in your account. Replace <code>YOUR_USERNAME</code> below with your Docker Hub username before running these commands. Pushing uploads your image to that repository.</p>
 <div class="codebox"><div class="code-label">PowerShell · use your own repository</div><pre>docker login

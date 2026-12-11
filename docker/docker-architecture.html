@@ -7,8 +7,7 @@
   <meta name="theme-color" content="#f5f8fc">
   <meta name="description" content="Explore Docker clients, the daemon, registries, images, containers, and the build-to-run workflow with an interactive animated diagram.">
   <title>Docker Architecture, Components and Workflow</title>
-  <link rel="stylesheet" href="../assets/docker-flow.css">
-  <script src="../assets/docker-flow.js" defer></script>
+  <script src="../assets/docker-architecture.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -30,65 +29,22 @@
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
     #topic-6 { background: #233d53; }
     #topic-6 .eyebrow { color: #9fe8db; }
-    .arch-flow {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-      align-items: center;
-      gap: 16px 22px;
-      margin: 22px 0;
-    }
-    .arch-flow [hidden] { display: none !important; }
-    .arch-map { padding: 10px; border-radius: 14px; background: #172d36; }
-    .arch-map svg { display: block; width: 100%; height: auto; }
-    .arch-host { fill: #213d46; stroke: #557783; stroke-dasharray: 3 4; }
-    .arch-host-label { text-anchor: middle; fill: #bfdbdf; font: 700 10px system-ui, sans-serif; letter-spacing: 1.5px; }
-    .arch-paths path { fill: none; stroke: #84afa9; stroke-width: 2.5; }
-    .arch-node rect { width: 144px; height: 60px; rx: 10px; fill: #304e59; stroke: #89aab2; }
-    .arch-node text { text-anchor: middle; fill: #fff; font: 700 16px system-ui, sans-serif; }
-    .arch-node text.sub { fill: #d3e4e7; font-size: 12px; font-weight: 400; }
-    .arch-node.is-current rect { stroke: #ffdc80; stroke-width: 3; }
-    .arch-paths .is-current { stroke: #ffdc80; stroke-width: 3.5; stroke-dasharray: 7 5; }
-    .arch-flow.is-playing .arch-paths .is-current { animation: arch-travel .8s linear infinite; }
-    @keyframes arch-travel { to { stroke-dashoffset: -24; } }
-    .arch-flow.image-cached [data-node="registry"], .arch-flow.image-cached .arch-paths [data-route="fetch"] { opacity: .45; }
-    .arch-cache { display: flex; align-items: center; gap: 8px; padding: 9px 0; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .arch-cache input { width: 18px; height: 18px; margin: 0; accent-color: #08776a; }
-    .arch-sequence ol { margin: 4px 0; padding-left: 1.6em; font-size: 14px; }
-    .arch-sequence li { padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; }
-    .arch-sequence li::marker { font-weight: 700; }
-    .arch-sequence li.is-current { border-color: var(--accent); background: var(--tint); }
-    .arch-flow figcaption, .arch-controls { grid-column: 1 / -1; }
-    .arch-flow figcaption { font-size: 14px; color: var(--muted); }
-    .arch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .arch-controls button {
-      padding: 8px 12px; min-height: 40px; border: 1px solid #819d99; border-radius: 8px;
-      background: #fff; color: #164d48; font-family: inherit; line-height: 1.4;
-      font-size: 14px; font-weight: 700; cursor: pointer;
-    }
-    .arch-controls button[data-action="play"] { color: white; background: #07675d; border-color: #07675d; }
-    .arch-controls button:disabled { color: #626f76; border-color: #c6d2d4; background: #f2f5f5; cursor: default; }
-    .arch-controls output { font-size: 13px; font-weight: 700; }
     .arch-answer { padding: 12px 16px; background: var(--tint); border-radius: 10px; }
     .arch-answer summary { cursor: pointer; font-weight: 700; }
     .arch-answer[open] summary { margin-bottom: 8px; }
-    .arch-flow :focus-visible, .arch-answer summary:focus-visible { outline: 3px solid #236bb7; outline-offset: 3px; }
-    @media (prefers-reduced-motion: reduce) {
-      .arch-flow.is-playing .arch-paths .is-current { animation: none; }
-    }
+    .arch-answer summary:focus-visible { outline: 3px solid #236bb7; outline-offset: 3px; }
     #topic-6 { margin-top: 0; }
     #topic-6 h1 { font-size: clamp(34px, 4vw, 52px); }
     .shell { max-width: 1800px; }
-    .architecture-poster { margin: 0 0 28px; background: #fffdf7; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-    .architecture-poster img { display: block; width: 100%; height: auto; }
-    .architecture-poster figcaption { padding: 18px 22px; border-top: 1px solid var(--line); font-size: 14px; }
-    .poster-actions { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 12px; font-weight: 700; }
-    .architecture-poster p { margin: 8px 0 0; }
-    .architecture-poster summary { cursor: pointer; font-weight: 700; }
-    .architecture-poster details { margin-top: 12px; }
     @media print {
-      .topbar, .sidebar, .module-intro, .topic, .finish, .poster-actions, .architecture-poster details { display: none; }
+      .topbar, .sidebar, .module-intro, .topic, .finish, [data-map] button, [data-map] select, [data-map] label, [data-map] [data-packet] { display: none !important; }
       .shell { display: block; } main { padding: 0; }
-      .architecture-poster { border: 0; }
+      #live-architecture { border: 0; }
+      /* On paper the map is fitted to a portrait page instead of the browser window. */
+      [data-map] [data-scroll] { overflow: visible; }
+      [data-map] [data-size] { width: 686px !important; height: 430px !important; }
+      [data-map] [data-stage] { transform: scale(.66) !important; }
+      [data-map] details > * { display: block; }
     }
     #what-is-docker, #docker-architecture { scroll-margin-top: 75px; }
     .architecture-heading { background: #164c50; margin-top: 35px; }
@@ -96,6 +52,121 @@
     .architecture-section .mini h4 { margin: 0 0 8px; font-size: 19px; }
   </style>
   <link rel="stylesheet" href="../assets/docker-ecosystem.css">
+  <!-- Every diagram on this page is drawn with Tailwind v4 utilities. Preflight is left out and every
+       utility carries the tw: prefix, so the lesson's own styles above keep working unchanged.
+       The primitives below (.ad-* for figures, .at-* for the dark trace, .am-* for the architecture map)
+       are built from those utilities. Diagrams use div and span only, so the .topic prose rules
+       do not reach into them. ../assets/docker-architecture.js sets the data-on / data-past / data-gone
+       attributes that the state rules react to. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <style type="text/tailwindcss">
+    @layer theme, base, components, utilities;
+    @import "tailwindcss/theme.css" layer(theme) prefix(tw);
+    @import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+    @theme {
+      /* All motion on this page. Use them as tw:animate-nudge, tw:animate-signal, and so on. */
+      --animate-nudge: nudge .8s ease-in-out infinite;                 /* an arrow that points the way */
+      --animate-pop: pop .35s ease-out;                                /* a box that has just become active */
+      --animate-signal: signal 5s ease-in-out infinite;                /* a pulse that passes from box to box */
+      --animate-signal-arrow: signal-arrow 5s ease-in-out infinite;    /* the same pulse on an arrow */
+      --animate-glow: glow 2.4s ease-in-out infinite;                  /* a soft halo around one box */
+      --animate-travel: travel 2.8s linear both;                       /* the marker moving along a wire */
+      @keyframes nudge { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+      @keyframes pop { 0% { transform: scale(.96); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+      @keyframes signal { 0%, 16%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 6% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 35%, transparent); transform: scale(1.04); } }
+      @keyframes signal-arrow { 0%, 16%, 100% { opacity: .35; transform: translateX(0); } 6% { opacity: 1; transform: translateX(4px); } }
+      @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent); } 60% { box-shadow: 0 0 0 7px transparent; } }
+      @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+    }
+    @layer base {
+      /* The part of preflight the diagrams need, kept inside the diagrams. */
+      .ad, .ad *, .am, .am * { box-sizing: border-box; border: 0 solid var(--line); }
+      .ad [hidden], .am [hidden] { display: none !important; }
+    }
+    @layer components {
+      /* ---- figures ---- */
+      .ad { @apply tw:mx-0 tw:my-6 tw:rounded-2xl tw:border tw:bg-(--tint) tw:p-4 tw:sm:p-5; }
+      .ad-label { @apply tw:mb-3 tw:block tw:text-[11px] tw:font-extrabold tw:tracking-widest tw:text-(--accent) tw:uppercase; }
+      .ad-cap { @apply tw:mt-3 tw:text-center tw:text-xs tw:leading-relaxed tw:text-(--muted); }
+      .ad-lane { @apply tw:mt-3 tw:mb-1.5 tw:block tw:text-sm tw:font-bold tw:text-(--accent); }
+      .ad-head { @apply tw:flex-1 tw:text-center tw:text-[10px] tw:font-extrabold tw:tracking-widest tw:text-(--muted) tw:uppercase; }
+      .ad-row { @apply tw:flex tw:flex-col tw:items-stretch tw:gap-2 tw:lg:flex-row; }
+      .ad-node { @apply tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:justify-center tw:rounded-xl tw:border tw:border-(--accent) tw:bg-white tw:px-3 tw:py-2.5 tw:text-center tw:transition-all tw:duration-300; }
+      .ad-t { @apply tw:block tw:text-sm tw:leading-tight tw:font-bold tw:text-(--ink); }
+      .ad-s { @apply tw:mt-1 tw:block tw:text-xs tw:leading-snug tw:text-(--muted); }
+      .ad-ar { @apply tw:inline-block tw:w-5 tw:shrink-0 tw:rotate-90 tw:self-center tw:text-center tw:text-lg tw:leading-none tw:font-extrabold tw:text-(--accent) tw:transition-opacity tw:lg:rotate-0; }
+      .ad-stack { @apply tw:flex tw:flex-col tw:rounded-xl tw:border tw:border-(--accent) tw:bg-white tw:p-3 tw:text-center; }
+      .ad-layer { @apply tw:rounded-lg tw:bg-(--tint) tw:px-3 tw:py-2.5; }
+      .ad-down { @apply tw:flex tw:flex-1 tw:items-center tw:justify-center tw:py-1 tw:text-lg tw:leading-none tw:font-extrabold tw:text-(--accent); }
+      .ad-tag { @apply tw:mb-1 tw:block tw:text-[9px] tw:font-extrabold tw:tracking-widest tw:text-white/80 tw:uppercase; }
+      .ad-none { @apply tw:border-dashed tw:bg-transparent; }
+      .ad-solid { @apply tw:bg-(--accent); }
+      .ad-solid :is(.ad-t, .ad-s) { @apply tw:text-white; }
+
+      /* ---- motion that always runs, switched off for readers who prefer reduced motion.
+              Each element adds its own tw:[animation-delay:…] so the pulse moves along the row. ---- */
+      .ad-sig { @apply tw:animate-signal tw:motion-reduce:animate-none; }
+      .ad-sig-ar { @apply tw:animate-signal-arrow tw:motion-reduce:animate-none; }
+      .ad-glow { @apply tw:animate-glow tw:motion-reduce:animate-none; }
+      .ad-fall { @apply tw:inline-block tw:rotate-90 tw:animate-nudge tw:motion-reduce:animate-none; }
+
+      /* ---- step players: the script sets data-on, data-past and data-gone ---- */
+      [data-player] .ad-node[data-past] { @apply tw:bg-(--tint); }
+      [data-player] .ad-node[data-on] { @apply tw:animate-pop tw:bg-(--accent) tw:shadow-lg tw:motion-reduce:animate-none; }
+      [data-player] .ad-node[data-on] :is(.ad-t, .ad-s) { @apply tw:text-white; }
+      [data-player] .ad-node[data-gone] { @apply tw:border-dashed tw:bg-transparent tw:opacity-50; }
+      [data-player][data-ready] .ad-ar:not([data-on]) { @apply tw:opacity-30; }
+      [data-player][data-playing] .ad-ar[data-on] { @apply tw:animate-nudge tw:motion-reduce:animate-none; }
+      .ad-ticker { @apply tw:mx-0 tw:mt-4 tw:mb-0 tw:list-none tw:p-0 tw:text-sm tw:leading-relaxed tw:text-(--ink); }
+      .ad-ticker > li { @apply tw:m-0 tw:py-0.5; }
+      [data-player][data-ready] .ad-ticker { @apply tw:min-h-[3.4em] tw:rounded-xl tw:bg-white tw:px-4 tw:py-2.5; }
+      [data-player][data-ready] .ad-ticker > li { @apply tw:hidden; }
+      [data-player][data-ready] .ad-ticker > li[data-on] { @apply tw:block; }
+      .ad-seq { @apply tw:m-0 tw:list-decimal tw:pl-6 tw:text-sm; }
+      .ad-seq > li { @apply tw:my-0.5 tw:rounded-lg tw:border tw:border-transparent tw:px-2 tw:py-1.5 tw:transition-colors tw:marker:font-bold; }
+      .ad-seq > li[data-on] { @apply tw:border-(--accent) tw:bg-white; }
+      .ad-controls { @apply tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2; }
+      .ad-controls output { @apply tw:text-[13px] tw:font-bold tw:text-(--ink); }
+
+      /* ---- the dark trace panel ---- */
+      .at-node { @apply tw:flex tw:min-h-[60px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-[10px] tw:border tw:border-slate-400 tw:bg-slate-700 tw:p-2 tw:text-center tw:transition-all tw:duration-300; }
+      .at-node[data-on] { @apply tw:border-amber-300 tw:bg-slate-600 tw:ring-2 tw:ring-amber-300; }
+      .at-t { @apply tw:block tw:text-[15px] tw:leading-tight tw:font-bold tw:text-white; }
+      .at-s { @apply tw:mt-1 tw:block tw:text-xs tw:leading-tight tw:text-slate-300; }
+      .at-ar { @apply tw:inline-block tw:text-center tw:text-xl tw:leading-none tw:font-bold tw:text-teal-200/60 tw:transition-colors; }
+      .at-ar[data-on] { @apply tw:text-amber-300; }
+      [data-player][data-playing] .at-ar[data-on] { @apply tw:animate-nudge tw:motion-reduce:animate-none; }
+      [data-player][data-cached] [data-dim-cached] { @apply tw:opacity-40; }
+
+      /* ---- buttons, shared by the players and the map ---- */
+      .am-btn { @apply tw:min-h-[42px] tw:cursor-pointer tw:rounded-[9px] tw:border tw:border-slate-300 tw:bg-white tw:px-4 tw:py-2 tw:text-sm tw:font-bold tw:text-slate-700 tw:[font-family:inherit] tw:hover:border-teal-600 tw:hover:bg-teal-50 tw:focus-visible:outline-3 tw:focus-visible:outline-offset-3 tw:focus-visible:outline-sky-600 tw:disabled:cursor-default tw:disabled:opacity-45; }
+      .am-btn:is([aria-pressed="true"], [data-primary]) { @apply tw:border-teal-700 tw:bg-teal-700 tw:text-white tw:hover:bg-teal-800; }
+
+      /* ---- the architecture map: a 1040 x 650 stage, everything placed with left / top utilities ---- */
+      .am-zone { @apply tw:absolute tw:rounded-[18px] tw:border tw:px-5 tw:py-3.5; }
+      .am-zone-t { @apply tw:block tw:text-sm tw:font-extrabold tw:tracking-[1.4px]; }
+      .am-zone-s { @apply tw:mt-0.5 tw:block tw:text-xs tw:opacity-80; }
+      .am-node { @apply tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:border-[#bed1db] tw:bg-white tw:text-center tw:shadow-sm tw:transition-all tw:duration-300; }
+      .am-node[data-on] { @apply tw:bg-teal-50 tw:ring-3 tw:ring-teal-600; }
+      .am-t { @apply tw:block tw:text-lg tw:leading-tight tw:font-bold; }
+      .am-s { @apply tw:mt-1 tw:block tw:text-[11px] tw:leading-tight tw:text-slate-500; }
+      .am-h { @apply tw:absolute tw:h-0.5 tw:bg-[#b0c5cf] tw:transition-colors; }
+      .am-v { @apply tw:absolute tw:w-0.5 tw:bg-[#b0c5cf] tw:transition-colors; }
+      .am-tip { @apply tw:absolute tw:size-2.5 tw:bg-[#b0c5cf] tw:transition-colors tw:[clip-path:polygon(0_0,100%_50%,0_100%)]; }
+      [data-edge][data-on] .am-h { @apply tw:scale-y-200 tw:bg-teal-600; }
+      [data-edge][data-on] .am-v { @apply tw:scale-x-200 tw:bg-teal-600; }
+      [data-edge][data-on] .am-tip { @apply tw:scale-125 tw:bg-teal-600; }
+      .am-dash { @apply tw:absolute tw:border-dashed tw:border-[#a1bdb7]; }
+      .am-tag { @apply tw:absolute tw:rounded tw:bg-white/85 tw:px-1 tw:text-[10px] tw:leading-snug tw:font-semibold tw:whitespace-nowrap tw:text-slate-500; }
+      .am-phase { @apply tw:flex tw:flex-col tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-4 tw:py-2.5 tw:text-center tw:text-sm tw:text-slate-600 tw:transition-all tw:duration-300; }
+      .am-phase-t { @apply tw:text-xs tw:font-extrabold tw:tracking-widest; }
+      [data-map][data-ready] .am-phase:not([data-on]) { @apply tw:opacity-55; }
+      /* the marker travels only while a workflow is playing */
+      [data-map] [data-packet] { @apply tw:[animation-play-state:paused]; }
+      [data-map][data-playing] [data-packet] { @apply tw:[animation-play-state:running]; }
+      .am-phase[data-on] { @apply tw:ring-2 tw:ring-teal-600; }
+    }
+  </style>
 </head>
 <body>
   <a class="skip" href="#main">Skip to lesson</a>
@@ -140,11 +211,16 @@
       <article class="ecosystem-topic" id="container-ecosystem" style="--accent:#6d28d9;--tint:#f5f3ff">
 <p class="kicker">Topic 06 · Section 1.1</p><h3>Docker is one way to run containers</h3>
 <p>Containers are a way to package and isolate workloads. <strong>Docker is one platform for building, running, and managing them.</strong> Other tools can use the same underlying Linux features and compatible container images.</p>
-<figure class="ecosystem-flow" aria-labelledby="ecosystem-flow-caption">
-<div class="ecosystem-flow-row"><strong>Docker path</strong><ol><li>Docker Engine</li><li>containerd</li><li>OCI runtime<br><small>often runc</small></li><li>Container processes</li></ol></div>
-<div class="ecosystem-flow-row"><strong>Podman path</strong><ol><li>Podman</li><li>OCI runtime<br><small>such as crun or runc</small></li><li>Container processes</li></ol></div>
-<div class="ecosystem-flow-row"><strong>Kubernetes path</strong><ol><li>Node’s kubelet</li><li>CRI runtime<br><small>containerd or CRI-O</small></li><li>Configured runtime</li><li>Processes or sandbox</li></ol></div>
-<figcaption id="ecosystem-flow-caption">Simplified alternative paths. Kubernetes orchestrates the workload; the kubelet asks a runtime to run it through the Container Runtime Interface (CRI).</figcaption>
+<figure class="ad" aria-labelledby="ecosystem-flow-caption">
+<span class="ad-label">Three ways from a request to a running container</span>
+<div class="tw:hidden tw:gap-2 tw:lg:flex" aria-hidden="true"><span class="ad-head">Takes the request</span><span class="tw:w-5 tw:shrink-0"></span><span class="ad-head">Runtime service</span><span class="tw:w-5 tw:shrink-0"></span><span class="ad-head">OCI runtime</span><span class="tw:w-5 tw:shrink-0"></span><span class="ad-head">What runs</span></div>
+<span class="ad-lane">Docker path</span>
+<div class="ad-row"><div class="ad-node ad-sig"><span class="ad-t">Docker Engine</span><span class="ad-s">dockerd, a daemon</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:350ms]" aria-hidden="true">→</span><div class="ad-node ad-sig tw:[animation-delay:700ms]"><span class="ad-t">containerd</span><span class="ad-s">runtime service</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:1050ms]" aria-hidden="true">→</span><div class="ad-node ad-sig tw:[animation-delay:1400ms]"><span class="ad-t">OCI runtime</span><span class="ad-s">often runc</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:1750ms]" aria-hidden="true">→</span><div class="ad-node ad-solid ad-sig tw:[animation-delay:2100ms]"><span class="ad-t">Container processes</span></div></div>
+<span class="ad-lane">Podman path</span>
+<div class="ad-row"><div class="ad-node ad-sig"><span class="ad-t">Podman</span><span class="ad-s">daemonless engine</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:350ms]" aria-hidden="true">→</span><div class="ad-node ad-none tw:hidden tw:lg:flex"><span class="ad-s">no daemon in between</span></div><span class="ad-ar tw:hidden tw:lg:inline-block ad-sig-ar tw:[animation-delay:1050ms]" aria-hidden="true">→</span><div class="ad-node ad-sig tw:[animation-delay:1400ms]"><span class="ad-t">OCI runtime</span><span class="ad-s">such as crun or runc</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:1750ms]" aria-hidden="true">→</span><div class="ad-node ad-solid ad-sig tw:[animation-delay:2100ms]"><span class="ad-t">Container processes</span></div></div>
+<span class="ad-lane">Kubernetes path</span>
+<div class="ad-row"><div class="ad-node ad-sig"><span class="ad-t">Node’s kubelet</span><span class="ad-s">agent on every node</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:350ms]" aria-hidden="true">→</span><div class="ad-node ad-sig tw:[animation-delay:700ms]"><span class="ad-t">CRI runtime</span><span class="ad-s">containerd or CRI-O</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:1050ms]" aria-hidden="true">→</span><div class="ad-node ad-sig tw:[animation-delay:1400ms]"><span class="ad-t">Configured runtime</span><span class="ad-s">runc, or a sandbox runtime</span></div><span class="ad-ar ad-sig-ar tw:[animation-delay:1750ms]" aria-hidden="true">→</span><div class="ad-node ad-solid ad-sig tw:[animation-delay:2100ms]"><span class="ad-t">Processes or sandbox</span></div></div>
+<figcaption id="ecosystem-flow-caption" class="ad-cap">Simplified alternative paths, lined up layer by layer. Kubernetes orchestrates the workload; the kubelet asks a runtime to run it through the Container Runtime Interface (CRI).</figcaption>
 </figure>
 <div class="callout"><p><strong>Docker Engine is optional for Kubernetes.</strong> A cluster can use containerd directly. Docker Engine integration uses an adapter such as <code>cri-dockerd</code>.</p></div>
 <p>OCI standards help tools exchange images and run containers. Compatibility still depends on the image’s operating system, CPU architecture, and required runtime features.</p>
@@ -189,11 +265,14 @@
 <tr><td><a href="https://katacontainers.io/">Kata Containers</a></td><td>Integrates lightweight VMs into container workflows, adding a guest-kernel boundary.</td><td>A container runtime option that can isolate a pod or workload inside a VM.</td></tr>
 <tr><td><a href="https://gvisor.dev/docs/">gVisor</a></td><td>A userspace application kernel handles workload system calls and mediates host access.</td><td>Its <code>runsc</code> runtime integrates with container tools. This is a different model from booting a normal guest OS.</td></tr>
 </tbody></table></div>
-<figure class="ecosystem-boundaries" aria-labelledby="ecosystem-boundaries-caption">
-<div><strong>Standard Linux container</strong><span>Application</span><b aria-hidden="true">↓</b><span>Host Linux kernel<br><small>namespaces, cgroups, security controls</small></span></div>
-<div><strong>gVisor sandbox</strong><span>Application</span><b aria-hidden="true">↓</b><span>Userspace application kernel</span><b aria-hidden="true">↓</b><span>Host kernel / platform</span></div>
-<div><strong>VM-based isolation</strong><span>Application + guest kernel</span><b aria-hidden="true">↓</b><span>VMM / hypervisor boundary</span><b aria-hidden="true">↓</b><span>Host platform</span></div>
-<figcaption id="ecosystem-boundaries-caption">Conceptual isolation boundaries, not a performance ranking. Compatibility, overhead, configuration, and the threat model affect the choice.</figcaption>
+<figure class="ad" aria-labelledby="ecosystem-boundaries-caption">
+<span class="ad-label">What stands between the application and the host</span>
+<div class="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-3">
+<div class="ad-stack"><span class="ad-t tw:mb-3">Standard Linux container</span><div class="ad-layer"><span class="ad-t">Application</span></div><span class="ad-down" aria-hidden="true"><span class="ad-fall">→</span></span><div class="ad-layer ad-solid ad-glow"><span class="ad-tag">Isolation boundary</span><span class="ad-t">Host Linux kernel</span><span class="ad-s">namespaces, cgroups, security controls</span></div></div>
+<div class="ad-stack"><span class="ad-t tw:mb-3">gVisor sandbox</span><div class="ad-layer"><span class="ad-t">Application</span></div><span class="ad-down" aria-hidden="true"><span class="ad-fall">→</span></span><div class="ad-layer ad-solid ad-glow"><span class="ad-tag">Isolation boundary</span><span class="ad-t">Userspace application kernel</span><span class="ad-s">handles the application’s system calls</span></div><span class="ad-down" aria-hidden="true"><span class="ad-fall">→</span></span><div class="ad-layer"><span class="ad-t">Host kernel / platform</span></div></div>
+<div class="ad-stack"><span class="ad-t tw:mb-3">VM-based isolation</span><div class="ad-layer"><span class="ad-t">Application + guest kernel</span></div><span class="ad-down" aria-hidden="true"><span class="ad-fall">→</span></span><div class="ad-layer ad-solid ad-glow"><span class="ad-tag">Isolation boundary</span><span class="ad-t">VMM / hypervisor</span><span class="ad-s">virtual hardware for the guest</span></div><span class="ad-down" aria-hidden="true"><span class="ad-fall">→</span></span><div class="ad-layer"><span class="ad-t">Host platform</span></div></div>
+</div>
+<figcaption id="ecosystem-boundaries-caption" class="ad-cap">Conceptual isolation boundaries, not a performance ranking. Compatibility, overhead, configuration, and the threat model affect the choice.</figcaption>
 </figure>
 <p class="source">Descriptions follow the official <a href="https://firecracker-microvm.github.io/">Firecracker</a>, <a href="https://katacontainers.io/">Kata Containers</a>, and <a href="https://gvisor.dev/docs/">gVisor</a> projects. Suggested comparison reading: <a href="https://rywalker.com/research/container-vm-runtimes">container-to-VM runtimes</a>.</p>
       </article>
@@ -215,15 +294,25 @@
       <article class="ecosystem-topic" id="dockerd-vs-containerd" style="--accent:#0e7490;--tint:#ecfeff">
 <p class="kicker">Topic 06 · Section 1.6</p><h3>Where does containerd fit?</h3>
 <p><strong>dockerd and containerd are different components that work together.</strong> Docker adds the user-facing tools and Engine API; containerd is a separate runtime project that can also serve other platforms.</p>
-<figure class="ecosystem-flow" aria-labelledby="docker-runtime-path-caption">
-<div class="ecosystem-flow-row"><strong>Typical Linux container launch</strong><ol>
-<li><code>docker</code><br><small>CLI sends an Engine API request</small></li>
-<li><code>dockerd</code><br><small>Coordinates Docker objects and settings</small></li>
-<li><code>containerd</code><br><small>Manages runtime lifecycle</small></li>
-<li>shim + <code>runc</code><br><small>Supervision + process launch</small></li>
-<li>Container<br><small>Application process</small></li>
-</ol></div>
-<figcaption id="docker-runtime-path-caption">A simplified launch sequence. The shim supervises the process; runc sets it up and starts it, then exits. Runtime choices can differ.</figcaption>
+<figure class="ad" data-player data-interval="2400" aria-labelledby="docker-runtime-path-caption">
+<span class="ad-label">Typical Linux container launch</span>
+<div class="ad-row tw:lg:items-center">
+<div class="ad-node" data-node="cli"><span class="ad-t tw:font-mono">docker</span><span class="ad-s">CLI sends an Engine API request</span></div><span class="ad-ar" data-wire="w1" aria-hidden="true">→</span>
+<div class="ad-node" data-node="dockerd"><span class="ad-t tw:font-mono">dockerd</span><span class="ad-s">coordinates Docker objects and settings</span></div><span class="ad-ar" data-wire="w2" aria-hidden="true">→</span>
+<div class="ad-node" data-node="containerd"><span class="ad-t tw:font-mono">containerd</span><span class="ad-s">manages the runtime lifecycle</span></div><span class="ad-ar" data-wire="w3" aria-hidden="true">→</span>
+<div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1"><div class="ad-node" data-node="shim"><span class="ad-t tw:font-mono">shim</span><span class="ad-s">supervises the process</span></div><span class="ad-ar tw:lg:rotate-90" data-wire="w4" aria-hidden="true">→</span><div class="ad-node" data-node="runc"><span class="ad-t tw:font-mono">runc</span><span class="ad-s">sets up and starts it, then exits</span></div></div><span class="ad-ar" data-wire="w5" aria-hidden="true">→</span>
+<div class="ad-node" data-node="container"><span class="ad-t">Container</span><span class="ad-s">application process</span></div>
+</div>
+<ol class="ad-ticker" aria-label="Launch sequence">
+<li data-step data-nodes="cli dockerd" data-wires="w1"><strong>Request.</strong> The <code>docker</code> CLI sends an Engine API request to <code>dockerd</code>.</li>
+<li data-step data-nodes="dockerd containerd" data-wires="w2"><strong>Hand over.</strong> <code>dockerd</code> prepares the image, the network, and the mounts, then asks containerd to create the container.</li>
+<li data-step data-nodes="containerd shim" data-wires="w3"><strong>Shim.</strong> containerd starts a shim for this one container.</li>
+<li data-step data-nodes="shim runc" data-wires="w4"><strong>Set up.</strong> The shim calls <code>runc</code>, which asks the kernel for namespaces and a cgroup.</li>
+<li data-step data-nodes="runc container" data-wires="w5"><strong>Start.</strong> <code>runc</code> starts the application process inside them.</li>
+<li data-step data-nodes="shim container" data-gone="runc" data-wires="w5"><strong>runc exits.</strong> Its job is done. The shim stays as the parent of the container process and keeps supervising it.</li>
+</ol>
+<div class="ad-controls" data-controls hidden><button type="button" class="am-btn" data-action="back">← Previous</button><button type="button" class="am-btn" data-action="play" data-primary>Play</button><button type="button" class="am-btn" data-action="next">Next →</button><output aria-live="polite"></output></div>
+<figcaption id="docker-runtime-path-caption" class="ad-cap">A simplified launch sequence. The shim supervises the process; runc sets it up and starts it, then exits. Runtime choices can differ.</figcaption>
 </figure>
 <div class="grid"><div class="mini"><h4>dockerd: Docker management</h4><p>Handles Docker API requests and coordinates images, network configuration, mounts, and container creation.</p></div><div class="mini"><h4>containerd: runtime management</h4><p>Provides image and container lifecycle services. In the usual Linux stack, it works through a shim and an OCI runtime such as runc.</p></div></div>
 <div class="callout"><p><strong>They are layers, not interchangeable commands.</strong> The Docker CLI expects the Docker Engine API. A standalone containerd service does not provide that API; tools such as <code>nerdctl</code> can talk to containerd.</p></div>
@@ -266,97 +355,101 @@ docker ps</pre></div>
         <p class="source">Component guides from <a href="https://www.geeksforgeeks.org/devops/architecture-of-docker/">GeeksforGeeks</a>, <a href="https://medium.com/@ravipatel.it/understanding-docker-architecture-a-comprehensive-guide-5ce9129df1a4">Ravi Patel</a>, and <a href="https://dev.to/meghasharmaaaa/-22j1">Megha Sharma</a>.</p>
       </section>
 
-      <section id="live-architecture" class="tw:mb-8 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-slate-200 tw:bg-white" aria-labelledby="live-title">
+      <section id="live-architecture" class="am tw:mb-8 tw:scroll-mt-[70px] tw:overflow-hidden tw:rounded-2xl tw:border tw:border-slate-200 tw:bg-white tw:text-[#172d40]" aria-labelledby="live-title" data-map>
         <div class="tw:p-6">
-          <p class="eyebrow">Interactive architecture</p>
+          <p class="eyebrow">Complete architecture · interactive</p>
           <h3 id="live-title" class="tw:m-0 tw:text-3xl tw:font-bold">Watch Docker work</h3>
-          <p class="tw:mt-3 tw:mb-5 tw:text-slate-600">Choose a workflow and follow the moving marker. Each highlighted connection shows the next request, image transfer, or runtime action.</p>
-          <div class="df-options tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Choose a workflow">
-            <button type="button" data-workflow="run" aria-pressed="true">Run a container</button>
-            <button type="button" data-workflow="build" aria-pressed="false">Build an image</button>
-            <button type="button" data-workflow="push" aria-pressed="false">Push to registry</button>
-            <button type="button" data-workflow="pull" aria-pressed="false">Pull an image</button>
+          <p class="tw:mt-3 tw:mb-5 tw:text-slate-600">This map shows every component: the client, the Docker host, and the registry. Choose a workflow and follow the moving marker. Each highlighted connection shows the next request, image transfer, or runtime action.</p>
+          <div class="tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Choose a workflow">
+            <button type="button" class="am-btn" data-workflow="run" aria-pressed="true">Run a container</button>
+            <button type="button" class="am-btn" data-workflow="build" aria-pressed="false">Build an image</button>
+            <button type="button" class="am-btn" data-workflow="push" aria-pressed="false">Push to registry</button>
+            <button type="button" class="am-btn" data-workflow="pull" aria-pressed="false">Pull an image</button>
           </div>
           <div class="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-            <label class="df-cache tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" data-cached> Image already on host</label>
-            <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm">Playback speed <select data-speed><option value="4500">Slow</option><option value="2800" selected>Normal</option><option value="1400">Fast</option></select></label>
+            <label class="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-sm" data-cache-option><input type="checkbox" class="tw:m-0 tw:size-[18px] tw:accent-teal-700" data-cached> Image already on host</label>
+            <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm">Playback speed <select class="tw:cursor-pointer tw:rounded-md tw:border tw:border-slate-300 tw:bg-white tw:p-1.5 tw:text-sm tw:text-[#172d40] tw:[font-family:inherit]" data-speed><option value="4500">Slow</option><option value="2800" selected>Normal</option><option value="1400">Fast</option></select></label>
           </div>
         </div>
-        <div class="df-scroll" tabindex="0" role="region" aria-label="Full Docker architecture diagram. Scroll horizontally on small screens.">
-          <div class="df-size"><div class="df-stage">
-            <div class="df-zone df-client"><span>CLIENT</span><p>Your terminal</p></div>
-            <div class="df-zone df-host"><span>DOCKER HOST</span><p>Linux environment · Docker Desktop on Windows 11</p></div>
-            <div class="df-zone df-registry"><span>REGISTRY</span><p>Image distribution</p></div>
-            <svg class="df-wires" viewBox="0 0 1040 650" aria-hidden="true">
-              <defs><marker id="df-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
-              <path class="df-support" d="M365 444V480 M365 544V570 M680 412H655V556H420V544"/>
-              <path class="df-wire" data-edge="request" d="M190 132 H290" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="api" d="M460 132 H520" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="build" d="M190 286 H290" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="output" d="M460 286 H580" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="lookup" d="M665 164 V250" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="push" d="M750 270 H860" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="pull" d="M860 302 H750" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="network" d="M520 145 H480 V412 H440" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="runtime" d="M550 164 V380" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="shim" d="M570 444 V480" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="kernel" d="M570 544 V570" marker-end="url(#df-arrow)"/>
-              <path class="df-wire" data-edge="start" d="M500 512 H440" marker-end="url(#df-arrow)"/>
-              <circle class="df-packet" r="6" cx="0" cy="0"/>
-            </svg>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="cli" style="left:40px;top:100px;width:150px;height:64px"><strong>Docker CLI</strong><span>PowerShell</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="buildx" style="left:40px;top:250px;width:150px;height:72px"><strong>Buildx</strong><span>Build client</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="api" style="left:290px;top:100px;width:170px;height:64px"><strong>Engine API</strong><span>Requests</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="daemon" style="left:520px;top:100px;width:180px;height:64px"><strong>dockerd</strong><span>Docker daemon</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="builder" style="left:290px;top:250px;width:170px;height:72px"><strong>BuildKit</strong><span>Build executor</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="images" style="left:580px;top:250px;width:170px;height:72px"><strong>Local images</strong><span>Layers + configuration</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="registry" style="left:860px;top:250px;width:150px;height:72px"><strong>Registry</strong><span>Hub / private registry</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="network" style="left:290px;top:380px;width:150px;height:64px"><strong>Networks</strong><span>Connect containers</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="containerd" style="left:500px;top:380px;width:140px;height:64px"><strong>containerd</strong><span>Manage lifecycle</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="runtime" style="left:500px;top:480px;width:140px;height:64px"><strong>shim / runc</strong><span>Supervise / launch</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="container" style="left:290px;top:480px;width:150px;height:64px"><strong>Container</strong><span>Nginx process</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="volume" style="left:680px;top:380px;width:100px;height:64px"><strong>Volumes</strong><span>Optional mounts</span></div>
-            <div class="df-node tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:bg-white tw:text-center" data-component="kernel" style="left:290px;top:570px;width:460px;height:54px"><strong>Linux kernel</strong><span>Namespaces · cgroups</span></div>
-            <div class="df-build-input">Dockerfile + source<br>↓ Buildx</div>
-            <span class="df-push-label">push →</span><span class="df-pull-label">← pull</span>
+        <div id="full-diagram" class="tw:overflow-x-auto tw:border-y tw:border-slate-200 tw:bg-slate-50 tw:focus-visible:outline-3 tw:focus-visible:outline-sky-600" data-scroll tabindex="0" role="region" aria-label="Complete Docker architecture diagram. Scroll horizontally on small screens.">
+          <div class="tw:relative" data-size><div class="tw:relative tw:h-[650px] tw:w-[1040px] tw:origin-top-left" data-stage>
+            <div class="am-zone tw:border-sky-200 tw:bg-sky-50 tw:text-sky-800 tw:left-[20px] tw:top-[20px] tw:w-[190px] tw:h-[440px]"><span class="am-zone-t">CLIENT</span><span class="am-zone-s">Your terminal</span></div>
+            <div class="am-zone tw:border-teal-200 tw:bg-teal-50 tw:text-teal-800 tw:left-[260px] tw:top-[20px] tw:w-[540px] tw:h-[620px]"><span class="am-zone-t">DOCKER HOST</span><span class="am-zone-s">Linux environment · Docker Desktop on Windows 11</span></div>
+            <div class="am-zone tw:border-orange-200 tw:bg-orange-50 tw:text-orange-800 tw:left-[840px] tw:top-[20px] tw:w-[190px] tw:h-[440px]"><span class="am-zone-t">REGISTRY</span><span class="am-zone-s">Image distribution</span></div>
+            <span class="am-dash tw:border-l-2 tw:left-[364px] tw:top-[444px] tw:h-[36px]"></span>
+            <span class="am-dash tw:border-l-2 tw:left-[364px] tw:top-[544px] tw:h-[26px]"></span>
+            <span class="am-dash tw:border-t-2 tw:border-l-2 tw:left-[654px] tw:top-[411px] tw:w-[26px] tw:h-[146px]"></span>
+            <span class="am-dash tw:border-b-2 tw:border-l-2 tw:left-[419px] tw:top-[544px] tw:w-[237px] tw:h-[13px]"></span>
+            <span class="am-dash tw:border-l-2 tw:left-[114px] tw:top-[322px] tw:h-[28px]"></span>
+            <div data-edge="request" data-points="190,132 290,132"><span class="am-h tw:left-[189px] tw:top-[131px] tw:w-[93px]"></span><span class="am-tip tw:left-[280px] tw:top-[127px]"></span></div>
+            <div data-edge="api" data-points="460,132 520,132"><span class="am-h tw:left-[459px] tw:top-[131px] tw:w-[53px]"></span><span class="am-tip tw:left-[510px] tw:top-[127px]"></span></div>
+            <div data-edge="build" data-points="190,286 290,286"><span class="am-h tw:left-[189px] tw:top-[285px] tw:w-[93px]"></span><span class="am-tip tw:left-[280px] tw:top-[281px]"></span></div>
+            <div data-edge="output" data-points="460,286 580,286"><span class="am-h tw:left-[459px] tw:top-[285px] tw:w-[113px]"></span><span class="am-tip tw:left-[570px] tw:top-[281px]"></span></div>
+            <div data-edge="lookup" data-points="665,164 665,250"><span class="am-v tw:left-[664px] tw:top-[163px] tw:h-[79px]"></span><span class="am-tip tw:left-[660px] tw:top-[240px] tw:rotate-90"></span></div>
+            <div data-edge="push" data-points="750,270 860,270"><span class="am-h tw:left-[749px] tw:top-[269px] tw:w-[103px]"></span><span class="am-tip tw:left-[850px] tw:top-[265px]"></span></div>
+            <div data-edge="pull" data-points="860,302 750,302"><span class="am-h tw:left-[758px] tw:top-[301px] tw:w-[103px]"></span><span class="am-tip tw:left-[750px] tw:top-[297px] tw:rotate-180"></span></div>
+            <div data-edge="network" data-points="520,145 480,145 480,412 440,412"><span class="am-h tw:left-[479px] tw:top-[144px] tw:w-[42px]"></span><span class="am-v tw:left-[479px] tw:top-[144px] tw:h-[269px]"></span><span class="am-h tw:left-[448px] tw:top-[411px] tw:w-[33px]"></span><span class="am-tip tw:left-[440px] tw:top-[407px] tw:rotate-180"></span></div>
+            <div data-edge="runtime" data-points="550,164 550,380"><span class="am-v tw:left-[549px] tw:top-[163px] tw:h-[209px]"></span><span class="am-tip tw:left-[545px] tw:top-[370px] tw:rotate-90"></span></div>
+            <div data-edge="shim" data-points="570,444 570,480"><span class="am-v tw:left-[569px] tw:top-[443px] tw:h-[29px]"></span><span class="am-tip tw:left-[565px] tw:top-[470px] tw:rotate-90"></span></div>
+            <div data-edge="kernel" data-points="570,544 570,570"><span class="am-v tw:left-[569px] tw:top-[543px] tw:h-[19px]"></span><span class="am-tip tw:left-[565px] tw:top-[560px] tw:rotate-90"></span></div>
+            <div data-edge="start" data-points="500,512 440,512"><span class="am-h tw:left-[448px] tw:top-[511px] tw:w-[53px]"></span><span class="am-tip tw:left-[440px] tw:top-[507px] tw:rotate-180"></span></div>
+            <div class="am-node tw:left-[40px] tw:top-[100px] tw:w-[150px] tw:h-[64px]" data-component="cli"><span class="am-t">Docker CLI</span><span class="am-s">PowerShell</span></div>
+            <div class="am-node tw:left-[40px] tw:top-[250px] tw:w-[150px] tw:h-[72px]" data-component="buildx"><span class="am-t">Buildx</span><span class="am-s">Build client</span></div>
+            <div class="am-node tw:left-[290px] tw:top-[100px] tw:w-[170px] tw:h-[64px]" data-component="api"><span class="am-t">Engine API</span><span class="am-s">Requests</span></div>
+            <div class="am-node tw:left-[520px] tw:top-[100px] tw:w-[180px] tw:h-[64px]" data-component="daemon"><span class="am-t">dockerd</span><span class="am-s">Docker daemon</span></div>
+            <div class="am-node tw:left-[290px] tw:top-[250px] tw:w-[170px] tw:h-[72px]" data-component="builder"><span class="am-t">BuildKit</span><span class="am-s">Build executor</span></div>
+            <div class="am-node tw:left-[580px] tw:top-[250px] tw:w-[170px] tw:h-[72px]" data-component="images"><span class="am-t">Local images</span><span class="am-s">Layers + configuration</span></div>
+            <div class="am-node tw:left-[860px] tw:top-[250px] tw:w-[150px] tw:h-[72px]" data-component="registry"><span class="am-t">Registry</span><span class="am-s">Hub / private registry</span></div>
+            <div class="am-node tw:left-[290px] tw:top-[380px] tw:w-[150px] tw:h-[64px]" data-component="network"><span class="am-t">Networks</span><span class="am-s">Connect containers</span></div>
+            <div class="am-node tw:left-[500px] tw:top-[380px] tw:w-[140px] tw:h-[64px]" data-component="containerd"><span class="am-t">containerd</span><span class="am-s">Manage lifecycle</span></div>
+            <div class="am-node tw:left-[500px] tw:top-[480px] tw:w-[140px] tw:h-[64px]" data-component="runtime"><span class="am-t">shim / runc</span><span class="am-s">Supervise / launch</span></div>
+            <div class="am-node tw:left-[290px] tw:top-[480px] tw:w-[150px] tw:h-[64px]" data-component="container"><span class="am-t">Container</span><span class="am-s">Nginx process</span></div>
+            <div class="am-node tw:left-[680px] tw:top-[380px] tw:w-[100px] tw:h-[64px]" data-component="volume"><span class="am-t tw:text-base">Volumes</span><span class="am-s">Optional mounts</span></div>
+            <div class="am-node tw:left-[290px] tw:top-[570px] tw:w-[460px] tw:h-[54px]" data-component="kernel"><span class="am-t">Linux kernel</span><span class="am-s">Namespaces · cgroups</span></div>
+            <div class="tw:absolute tw:flex tw:flex-col tw:items-center tw:justify-center tw:rounded-xl tw:border tw:border-dashed tw:border-sky-300 tw:bg-white/70 tw:text-center tw:text-sky-800 tw:left-[40px] tw:top-[350px] tw:w-[150px] tw:h-[50px]"><span class="tw:text-sm tw:leading-tight tw:font-bold">Dockerfile + source</span><span class="tw:mt-0.5 tw:text-[11px] tw:leading-tight tw:opacity-80">the build context</span></div>
+            <span class="am-tag tw:left-[197px] tw:top-[110px]">run · pull · push</span>
+            <span class="am-tag tw:left-[221px] tw:top-[265px]">build</span>
+            <span class="am-tag tw:left-[485px] tw:top-[265px]">image output</span>
+            <span class="am-tag tw:left-[673px] tw:top-[198px]">check image</span>
+            <span class="am-tag tw:text-orange-800 tw:left-[806px] tw:top-[250px]">push</span>
+            <span class="am-tag tw:text-orange-800 tw:left-[808px] tw:top-[309px]">pull</span>
+            <span class="am-tag tw:left-[372px] tw:top-[454px]">connect</span>
+            <span class="am-tag tw:left-[663px] tw:top-[466px]">mount</span>
+            <span class="tw:pointer-events-none tw:absolute tw:top-0 tw:left-0 tw:size-4 tw:animate-travel tw:rounded-full tw:border-4 tw:border-teal-600 tw:bg-white tw:shadow-[0_0_8px_#0b9d8580] tw:[offset-rotate:0deg] tw:motion-reduce:invisible" data-packet></span>
           </div></div>
         </div>
-        <div class="df-mobile-hint">Scroll across the diagram to see every component.</div>
-        <div class="tw:p-6 tw:border-t tw:border-slate-200">
-          <code class="df-command tw:block tw:overflow-x-auto tw:rounded-lg tw:bg-slate-900 tw:p-3 tw:text-sm tw:text-slate-100">docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine</code>
-          <div class="df-explanation tw:my-4" aria-live="polite" aria-atomic="true">
-            <p class="df-progress tw:text-sm tw:font-bold tw:text-teal-700"></p>
-            <h4 class="df-step-title tw:my-2 tw:text-xl"></h4>
-            <p class="df-step-copy tw:m-0 tw:text-slate-600"></p>
+        <div class="tw:bg-slate-50 tw:px-5 tw:py-2 tw:text-xs tw:text-slate-500 tw:md:hidden">Scroll across the diagram to see every component.</div>
+        <div class="tw:grid tw:grid-cols-1 tw:items-stretch tw:gap-2 tw:border-b tw:border-slate-200 tw:bg-slate-50 tw:p-4 tw:sm:grid-cols-[1fr_auto_1fr_auto_1fr]" role="group" aria-label="The image lifecycle. The highlighted stage is the one this workflow belongs to.">
+          <div class="am-phase" data-phase="build"><span class="am-phase-t tw:text-sky-700">BUILD</span><span>Dockerfile + source → image</span></div>
+          <span class="tw:rotate-90 tw:self-center tw:text-center tw:text-xl tw:leading-none tw:font-bold tw:text-slate-400 tw:sm:rotate-0" aria-hidden="true">→</span>
+          <div class="am-phase" data-phase="share"><span class="am-phase-t tw:text-orange-700">SHARE</span><span>Tag + push → registry</span></div>
+          <span class="tw:rotate-90 tw:self-center tw:text-center tw:text-xl tw:leading-none tw:font-bold tw:text-slate-400 tw:sm:rotate-0" aria-hidden="true">→</span>
+          <div class="am-phase" data-phase="run"><span class="am-phase-t tw:text-teal-700">RUN</span><span>Pull + create + start → container</span></div>
+        </div>
+        <div class="tw:p-6">
+          <code class="tw:block tw:overflow-x-auto tw:rounded-lg tw:bg-slate-900 tw:p-3 tw:font-mono tw:text-sm tw:whitespace-pre tw:text-slate-100" data-command>docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine</code>
+          <div class="tw:my-4 tw:min-h-[120px]" aria-live="polite" aria-atomic="true">
+            <p class="tw:m-0 tw:text-sm tw:font-bold tw:text-teal-700" data-progress></p>
+            <h4 class="tw:my-2 tw:text-xl" data-step-title></h4>
+            <p class="tw:m-0 tw:text-slate-600" data-step-copy></p>
           </div>
-          <div class="df-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-            <button type="button" data-control="previous">← Previous</button>
-            <button type="button" data-control="play">Play workflow</button>
-            <button type="button" data-control="next">Next →</button>
-            <button type="button" data-control="reset">Restart</button>
-            <span class="df-motion-note tw:text-sm tw:text-slate-600" hidden>Reduced motion enabled. Use the controls to follow each step.</span>
+          <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            <button type="button" class="am-btn" data-control="previous">← Previous</button>
+            <button type="button" class="am-btn" data-control="play" data-primary>Play workflow</button>
+            <button type="button" class="am-btn" data-control="next">Next →</button>
+            <button type="button" class="am-btn" data-control="reset">Restart</button>
+            <span class="tw:text-sm tw:text-slate-600" data-motion-note hidden>Reduced motion enabled. Use the controls to follow each step.</span>
           </div>
           <p class="tw:mt-4 tw:mb-0 tw:text-sm tw:text-slate-600">This is a teaching simulation of Linux containers using the default local builder. Volumes are optional in the Nginx example. A shim supervises the process after runc finishes launching it.</p>
-          <noscript><p>Enable JavaScript to play the workflows. The diagram shows all components, and the image below includes a written walkthrough.</p></noscript>
+          <details class="tw:mt-4 tw:rounded-xl tw:bg-slate-50 tw:px-4 tw:py-3 tw:text-sm"><summary class="tw:cursor-pointer tw:font-bold">Read the complete diagram</summary>
+            <p class="tw:mt-3 tw:mb-0"><span class="tw:font-bold">Build.</span> From PowerShell, the Docker CLI uses Buildx to submit a Dockerfile and build context to BuildKit. With the default local builder, the resulting image becomes available in the host’s image store. Other builder configurations can export directly to a registry.</p>
+            <p class="tw:mt-2 tw:mb-0"><span class="tw:font-bold">Share.</span> Tag and push an image to a repository in Docker Hub or a private registry. Another host can pull that image into its own image store.</p>
+            <p class="tw:mt-2 tw:mb-0"><span class="tw:font-bold">Run.</span> The CLI sends the request through the Engine API to dockerd. With the default pull policy, Docker pulls the image if it is missing locally, prepares a container and its networking, and coordinates its launch through containerd. The shim supervises the container process, while runc sets up and starts it.</p>
+            <p class="tw:mt-2 tw:mb-0"><span class="tw:font-bold">Host resources.</span> Containers connect to networks and can mount volumes for persistent data. The Linux kernel supplies namespaces for isolation and cgroups for resource control. Docker Desktop provides the Linux environment on Windows 11.</p>
+          </details>
+          <noscript><p>Enable JavaScript to play the workflows. The diagram shows all components, and “Read the complete diagram” describes each path in words.</p></noscript>
         </div>
       </section>
-
-
-      <figure class="architecture-poster" id="full-diagram">
-        <a href="../assets/docker-architecture.png" target="_blank" rel="noopener" aria-label="Open the complete Docker architecture diagram at full size">
-          <img src="../assets/docker-architecture.png" width="1536" height="1024" fetchpriority="high" alt="Complete Docker architecture. The client sends commands to the Engine API and dockerd. Buildx uses BuildKit to produce images. The host pushes images to a registry and pulls missing images. The daemon coordinates containerd, a shim and runc to launch containers, which connect to networks, mount volumes, and share the Linux kernel.">
-        </a>
-        <figcaption>
-          <div class="poster-actions"><a href="../assets/docker-architecture.png" target="_blank" rel="noopener">Open full-size image ↗</a><a href="../assets/docker-architecture.png" download="docker-architecture.png">Download diagram PNG ↓</a><a href="#arch-trace">Play the run workflow →</a></div>
-          <p>Follow the arrows from the client through the Docker host. The registry stores images for sharing, while the host creates and runs containers.</p>
-          <details><summary>Read the complete diagram</summary>
-            <p><strong>Build.</strong> From PowerShell, the Docker CLI uses Buildx to submit a Dockerfile and build context to BuildKit. With the default local builder, the resulting image becomes available in the host’s image store. Other builder configurations can export directly to a registry.</p>
-            <p><strong>Share.</strong> Tag and push an image to a repository in Docker Hub or a private registry. Another host can pull that image into its own image store.</p>
-            <p><strong>Run.</strong> The CLI sends the request through the Engine API to dockerd. With the default pull policy, Docker pulls the image if it is missing locally, prepares a container and its networking, and coordinates its launch through containerd. The shim supervises the container process, while runc sets up and starts it.</p>
-            <p><strong>Host resources.</strong> Containers connect to networks and can mount volumes for persistent data. The Linux kernel supplies namespaces for isolation and cgroups for resource control. Docker Desktop provides the Linux environment on Windows 11.</p>
-          </details>
-        </figcaption>
-      </figure>
 
 
 
@@ -365,46 +458,34 @@ docker ps</pre></div>
         <h3>Follow one <code>docker run</code> request</h3>
         <p>Trace the Nginx command from <a href="docker.html#win-web">Topic 5</a> using Docker’s default pull policy. The first run starts with an empty image store. On a later run, which step can Docker skip?</p>
         <div class="codebox"><div class="code-label">RUN NGINX</div><pre>docker run -d --name class-web -p 127.0.0.1:8080:80 nginx:alpine</pre></div>
-        <figure class="arch-flow" id="arch-player">
-          <div class="arch-map">
-            <svg viewBox="0 0 360 330" role="img" aria-labelledby="arch-map-title arch-map-desc">
-              <title id="arch-map-title">From PowerShell to a running Nginx container</title>
-              <desc id="arch-map-desc">The client calls the daemon. The daemon checks the local image store, which receives missing image layers from the registry. The daemon coordinates creation and the runtime launches Nginx.</desc>
-              <defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#84afa9"/></marker></defs>
-              <rect class="arch-host" x="3" y="108" width="354" height="218" rx="14"/>
-              <text class="arch-host-label" x="180" y="126">DOCKER HOST</text>
-              <g class="arch-paths" marker-end="url(#arch-arrow)">
-                <path data-route="request" d="M83 77v60"/>
-                <path data-route="lookup" d="M155 167h50"/>
-                <path data-route="fetch" d="M277 77v60"/>
-                <path data-route="create" d="M83 197v60"/>
-                <path data-route="start" d="M155 287h50"/>
-              </g>
-              <g class="arch-node" data-node="client" transform="translate(11 17)"><rect/><text x="72" y="25">Docker CLI</text><text class="sub" x="72" y="45">PowerShell</text></g>
-              <g class="arch-node" data-node="registry" transform="translate(205 17)"><rect/><text x="72" y="25">Registry</text><text class="sub" x="72" y="45">Docker Hub</text></g>
-              <g class="arch-node" data-node="daemon" transform="translate(11 137)"><rect/><text x="72" y="25">Daemon</text><text class="sub" x="72" y="45">dockerd</text></g>
-              <g class="arch-node" data-node="store" transform="translate(205 137)"><rect/><text x="72" y="25">Image store</text><text class="sub" x="72" y="45">on the Docker host</text></g>
-              <g class="arch-node" data-node="runtime" transform="translate(11 257)"><rect/><text x="72" y="25">Runtime</text><text class="sub" x="72" y="45">containerd · runc</text></g>
-              <g class="arch-node" data-node="web" transform="translate(205 257)"><rect/><text x="72" y="25">Container</text><text class="sub" x="72" y="45">Nginx process</text></g>
-            </svg>
+        <figure class="ad" id="arch-player" data-player data-interval="3000">
+          <div class="tw:grid tw:grid-cols-1 tw:items-center tw:gap-5 tw:lg:grid-cols-2">
+            <div class="tw:rounded-2xl tw:bg-slate-800 tw:p-3" role="img" aria-label="From PowerShell to a running Nginx container. The client calls the daemon. The daemon checks the local image store, which receives missing image layers from the registry. The daemon coordinates creation and the runtime launches Nginx.">
+              <div class="tw:grid tw:grid-cols-[1fr_2.5rem_1fr] tw:items-center tw:px-[13px] tw:pt-1">
+                <div class="at-node" data-node="client"><span class="at-t">Docker CLI</span><span class="at-s">PowerShell</span></div><span></span><div class="at-node" data-node="registry" data-dim-cached><span class="at-t">Registry</span><span class="at-s">Docker Hub</span></div>
+                <span class="at-ar tw:rotate-90 tw:py-2" data-wire="request" aria-hidden="true">→</span><span></span><span class="at-ar tw:rotate-90 tw:py-2" data-wire="fetch" data-dim-cached aria-hidden="true">→</span>
+              </div>
+              <div class="tw:rounded-[14px] tw:border tw:border-dashed tw:border-slate-500 tw:bg-slate-700/40 tw:px-3 tw:pb-3">
+                <div class="tw:grid tw:grid-cols-[1fr_2.5rem_1fr] tw:items-center">
+                  <div class="at-node" data-node="daemon"><span class="at-t">Daemon</span><span class="at-s">dockerd</span></div><span class="at-ar" data-wire="lookup" aria-hidden="true">→</span><div class="at-node" data-node="store"><span class="at-t">Image store</span><span class="at-s">on the Docker host</span></div>
+                  <span class="at-ar tw:rotate-90 tw:py-2" data-wire="create" aria-hidden="true">→</span><span class="tw:col-span-2 tw:text-center tw:text-[10px] tw:font-bold tw:tracking-[1.5px] tw:text-slate-300">DOCKER HOST</span>
+                  <div class="at-node" data-node="runtime"><span class="at-t">Runtime</span><span class="at-s">containerd · runc</span></div><span class="at-ar" data-wire="start" aria-hidden="true">→</span><div class="at-node" data-node="web"><span class="at-t">Container</span><span class="at-s">Nginx process</span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label class="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:py-2 tw:text-sm tw:font-bold tw:text-(--ink)" data-cache-option hidden><input type="checkbox" class="tw:m-0 tw:size-[18px] tw:accent-teal-700" data-cached> Image already on host</label>
+              <ol class="ad-seq" aria-label="Run sequence">
+                <li data-step data-wires="request" data-nodes="client daemon"><strong>Send the request.</strong> The CLI asks the daemon to create and start <code>class-web</code> with the given port mapping.</li>
+                <li data-step data-wires="lookup" data-nodes="daemon store"><strong>Check the image.</strong> Docker looks for <code>nginx:alpine</code> in this host’s image store.</li>
+                <li data-step data-wires="fetch" data-nodes="registry store" data-skip-cached><strong>Pull the missing image.</strong> Docker resolves the tag at the registry and downloads any layers the host still needs.</li>
+                <li data-step data-wires="create" data-nodes="daemon runtime"><strong>Prepare the container.</strong> Docker sets up the writable layer and networking, then hands the launch to containerd.</li>
+                <li data-step data-wires="start" data-nodes="runtime web"><strong>Start Nginx.</strong> On a typical Linux engine, containerd uses a shim and runc to launch the process. With <code>-d</code>, the CLI returns the container ID while Nginx keeps running.</li>
+              </ol>
+            </div>
           </div>
-          <div class="arch-sequence">
-            <label class="arch-cache" hidden><input type="checkbox"> Image already on host</label>
-            <ol aria-label="Run sequence">
-              <li data-route="request" data-nodes="client daemon"><strong>Send the request.</strong> The CLI asks the daemon to create and start <code>class-web</code> with the given port mapping.</li>
-              <li data-route="lookup" data-nodes="daemon store"><strong>Check the image.</strong> Docker looks for <code>nginx:alpine</code> in this host’s image store.</li>
-              <li data-route="fetch" data-nodes="registry store"><strong>Pull the missing image.</strong> Docker resolves the tag at the registry and downloads any layers the host still needs.</li>
-              <li data-route="create" data-nodes="daemon runtime"><strong>Prepare the container.</strong> Docker sets up the writable layer and networking, then hands the launch to containerd.</li>
-              <li data-route="start" data-nodes="runtime web"><strong>Start Nginx.</strong> On a typical Linux engine, containerd uses a shim and runc to launch the process. With <code>-d</code>, the CLI returns the container ID while Nginx keeps running.</li>
-            </ol>
-          </div>
-          <figcaption>After startup, requests to <code>127.0.0.1:8080</code> reach Nginx on port 80 through the published port. Once Nginx is running, the browser can load the page even if the registry is offline.</figcaption>
-          <div class="arch-controls" hidden>
-            <button type="button" data-action="back">Previous step</button>
-            <button type="button" data-action="play">Play flow</button>
-            <button type="button" data-action="next">Next step</button>
-            <output aria-live="polite"></output>
-          </div>
+          <div class="ad-controls" data-controls hidden><button type="button" class="am-btn" data-action="back">← Previous step</button><button type="button" class="am-btn" data-action="play" data-primary>Play</button><button type="button" class="am-btn" data-action="next">Next step →</button><output aria-live="polite"></output></div>
+          <figcaption class="ad-cap tw:text-left">After startup, requests to <code>127.0.0.1:8080</code> reach Nginx on port 80 through the published port. Once Nginx is running, the browser can load the page even if the registry is offline.</figcaption>
         </figure>
         <p class="source"><a href="https://www.blacksmith.sh/blog/docker-architecture-the-components-and-processes-part-1">Blacksmith’s walkthrough of Docker processes</a> · <a href="https://www.sysdig.com/learn-cloud-native/what-is-docker-architecture">Sysdig’s architecture guide</a> · <a href="../runtime.html">Explore the runtime stack</a></p>
       </section>
@@ -433,6 +514,27 @@ COPY index.html /usr/share/nginx/html/index.html</pre></div>
           <li><strong>Tag and push.</strong> To share it, tag <code>class-site:1</code> with a repository you can publish to. For a Docker Hub account named <code>exampleteam</code>, the reference could be <code>exampleteam/class-site:1</code>. After authenticating, the team pushes that reference to its registry.</li>
           <li><strong>Pull and run.</strong> A second Docker host pulls the published image. Each container created from that image starts with the same page. A new page release requires a new build and a replacement container.</li>
         </ol>
+        <figure class="ad" aria-label="Build on one host, push to a registry, pull and run on another host">
+          <span class="ad-label">One image: built once, run anywhere</span>
+          <div class="ad-row">
+            <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2 tw:rounded-xl tw:border tw:border-dashed tw:border-(--accent) tw:p-3">
+              <span class="ad-head">Your team’s host</span>
+              <div class="ad-node ad-sig"><span class="ad-t">Dockerfile + index.html</span><span class="ad-s">the build context</span></div>
+              <span class="tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-1 tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span class="ad-ar tw:lg:rotate-90 ad-sig-ar tw:[animation-delay:350ms]" aria-hidden="true">→</span>1 · docker build</span>
+              <div class="ad-node ad-sig tw:[animation-delay:700ms]"><span class="ad-t">Image class-site:1</span><span class="ad-s">tagged exampleteam/class-site:1</span></div>
+            </div>
+            <span class="tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-1 tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent) tw:lg:flex-col"><span>2 · push</span><span class="ad-ar ad-sig-ar tw:[animation-delay:1050ms]" aria-hidden="true">→</span></span>
+            <div class="ad-node ad-sig tw:[animation-delay:1400ms]"><span class="ad-t">Registry</span><span class="ad-s">stores exampleteam/class-site:1 for every host that has access</span></div>
+            <span class="tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-1 tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent) tw:lg:flex-col"><span>3 · pull</span><span class="ad-ar ad-sig-ar tw:[animation-delay:1750ms]" aria-hidden="true">→</span></span>
+            <div class="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2 tw:rounded-xl tw:border tw:border-dashed tw:border-(--accent) tw:p-3">
+              <span class="ad-head">A second Docker host</span>
+              <div class="ad-node ad-sig tw:[animation-delay:2100ms]"><span class="ad-t">The same image</span><span class="ad-s">the same layers, the same page</span></div>
+              <span class="tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-1 tw:font-mono tw:text-xs tw:font-bold tw:text-(--accent)"><span class="ad-ar tw:lg:rotate-90 ad-sig-ar tw:[animation-delay:2450ms]" aria-hidden="true">→</span>4 · docker run</span>
+              <div class="ad-node ad-solid ad-sig tw:[animation-delay:2800ms]"><span class="ad-t">Container</span><span class="ad-s">serves the team’s page</span></div>
+            </div>
+          </div>
+          <figcaption class="ad-cap">The image is built once and moves through the registry. No host builds it a second time.</figcaption>
+        </figure>
         <p>With a backend and database, Compose can describe the services, their shared network, and a database volume in one file. The Engine manages the resulting containers on the selected host.</p>
         <p class="source"><a href="https://docs.docker.com/build/concepts/overview/">Docker Build documentation</a> · <a href="https://nitizsharma.com/docker-architecture-components/">Build, pull, run, and Compose</a></p>
       </section>
@@ -449,93 +551,5 @@ COPY index.html /usr/share/nginx/html/index.html</pre></div>
       <footer class="finish"><a href="docker-commands.html">Continue to Topic 7 · Basic Docker commands</a> · <a href="docker.html#course-topics">Back to Docker topics</a> · <a href="../index.html">All courses</a></footer>
     </main>
   </div>
-  <script>
-    (() => {
-      const player = document.getElementById('arch-player');
-      const cacheOption = player.querySelector('.arch-cache');
-      const cached = cacheOption.querySelector('input');
-      const controls = player.querySelector('.arch-controls');
-      const previous = controls.querySelector('[data-action="back"]');
-      const play = controls.querySelector('[data-action="play"]');
-      const next = controls.querySelector('[data-action="next"]');
-      const status = controls.querySelector('output');
-      const steps = [...player.querySelectorAll('.arch-sequence li')];
-      const paths = player.querySelectorAll('.arch-paths path');
-      const nodes = player.querySelectorAll('.arch-node');
-      let sequence = steps;
-      let position = 0;
-      let timer = null;
-
-      function render() {
-        const current = sequence[position];
-        const activeNodes = current.dataset.nodes.split(' ');
-        const atEnd = position === sequence.length - 1;
-        for (const step of steps) {
-          step.classList.toggle('is-current', step === current);
-          if (step === current) step.setAttribute('aria-current', 'step');
-          else step.removeAttribute('aria-current');
-        }
-        for (const path of paths) {
-          path.classList.toggle('is-current', path.dataset.route === current.dataset.route);
-        }
-        for (const node of nodes) {
-          node.classList.toggle('is-current', activeNodes.includes(node.dataset.node));
-        }
-        player.classList.toggle('is-playing', timer !== null);
-        previous.disabled = position === 0;
-        next.disabled = atEnd;
-        play.textContent = timer !== null ? 'Pause flow' : atEnd ? 'Replay flow' : 'Play flow';
-        status.value = 'Step ' + (position + 1) + ' of ' + sequence.length + ' · ' + current.querySelector('strong').textContent;
-      }
-
-      function pause() {
-        clearInterval(timer);
-        timer = null;
-      }
-
-      function move(delta) {
-        pause();
-        position += delta;
-        render();
-      }
-
-      function resetSequence() {
-        pause();
-        position = 0;
-        for (const step of steps) {
-          step.hidden = cached.checked && step.dataset.route === 'fetch';
-        }
-        sequence = steps.filter(step => !step.hidden);
-        player.classList.toggle('image-cached', cached.checked);
-        render();
-      }
-
-      previous.addEventListener('click', () => move(-1));
-      next.addEventListener('click', () => move(1));
-      cached.addEventListener('change', resetSequence);
-      play.addEventListener('click', () => {
-        if (timer !== null) {
-          pause();
-        } else {
-          if (position === sequence.length - 1) position = 0;
-          timer = setInterval(() => {
-            position += 1;
-            if (position === sequence.length - 1) pause();
-            render();
-          }, 3000);
-        }
-        render();
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && timer !== null) {
-          pause();
-          render();
-        }
-      });
-      resetSequence();
-      cacheOption.hidden = false;
-      controls.hidden = false;
-    })();
-  </script>
 </body>
 </html>
