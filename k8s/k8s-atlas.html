@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kubernetes Mind Map &amp; Atlas</title>
+  <meta name="description" content="An interactive mind map and atlas of every page in the Kubernetes Concepts documentation: 14 domains, one line per concept, cluster diagrams and a progress checklist.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice (shared with the other course pages), else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+    /* Every colour is a token that flips with the theme, so the markup carries one set of classes. */
+    @theme inline {
+      --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-display: "Space Grotesk", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --color-canvas: var(--canvas); --color-panel: var(--panel); --color-sunk: var(--sunk); --color-line: var(--line);
+      --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint);
+      --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-accent-line: var(--accent-line); --color-accent-solid: var(--accent-solid);
+      --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
+    }
+    :root {
+      color-scheme: light;
+      --canvas:#f5f7fb; --panel:#ffffff; --sunk:#eff2f8; --line:#dde3ee; --ink:#0f1b2e; --muted:#536079; --faint:#6a768c;
+      --accent:#2a56cf; --accent-soft:#ebf0fe; --accent-line:#c1cff7; --accent-solid:#326ce5;
+      --warn:#b45309; --warn-soft:#fffbeb;
+    }
+    /* Dark tokens follow the shared course pages: navy panels, lighter accent. */
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas:#0b1020; --panel:#111833; --sunk:#171f3f; --line:#27315c; --ink:#f1f5f9; --muted:#c7cfe6; --faint:#9aa5c7;
+      --accent:#a9c1ff; --accent-soft:#1c2a57; --accent-line:#3a4f95; --accent-solid:#326ce5;
+      --warn:#fde68a; --warn-soft:#422006;
+    }
+    /* One hue per domain. Any element with .hue and --hue gets a line, a soft fill and an ink colour for both themes. */
+    .hue { --bl: oklch(0.6 0.14 var(--hue)); --bs: oklch(0.965 0.024 var(--hue)); --bi: oklch(0.4 0.12 var(--hue)); }
+    :root[data-theme="dark"] .hue { --bl: oklch(0.7 0.13 var(--hue)); --bs: oklch(0.29 0.055 var(--hue)); --bi: oklch(0.89 0.075 var(--hue)); }
+
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    code, .font-mono { font-variant-ligatures: none; }
+
+    .card { @apply rounded-2xl border border-line bg-panel shadow-sm; }
+    .eyebrow { @apply text-xs font-bold uppercase tracking-wider text-accent; }
+    .h2 { @apply mt-1 font-display text-2xl font-bold tracking-tight text-ink; }
+    .lead { @apply mt-2 max-w-3xl text-sm leading-relaxed text-muted; }
+    .btn { @apply cursor-pointer rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-sunk hover:text-ink; }
+    .btn[aria-pressed="true"] { @apply border-accent-line bg-accent-soft text-accent; }
+    .course-link { @apply flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent; }
+    .nav-a { @apply flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-accent-soft hover:text-accent; }
+    .nav-a.active { @apply bg-accent-soft font-semibold text-accent; }
+    .nav-h { @apply mt-5 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-faint; }
+    .tag { @apply inline-block rounded border px-1.5 align-middle text-[10px] font-semibold uppercase leading-[1.15rem] tracking-wide; }
+
+    /* ── Mind map ───────────────────────────────────────────────────────────────────────────────
+       One nested list, drawn two ways with Tailwind utilities: an indented outline on phones and a
+       two-sided map from md up. Connectors are borders on ::before / ::after. The left half is the
+       right half mirrored with direction: rtl, which is why every rule uses start / end utilities. */
+    .mm-canvas { background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+    .mm-root { @apply relative z-1 inline-flex shrink-0 items-center gap-2 rounded-2xl bg-accent-solid px-4 py-2.5 font-display text-sm leading-tight font-bold text-white shadow-lg; }
+    .mm-node { @apply inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-0.5 text-left text-[12.5px] leading-snug text-muted; direction: ltr; }
+    .mm-node a { @apply min-w-0 rounded-sm hover:underline; }
+    .mm-l1 { @apply cursor-pointer gap-2 rounded-xl border-2 px-3 py-1.5 font-display text-[13px] font-bold transition-shadow hover:shadow-md; border-color: var(--bl); background: var(--bs); color: var(--bi); }
+    .mm-l1[aria-expanded="true"] { border-color: var(--bi); background: var(--bi); color: var(--bs); }
+    .mm-l2 { @apply py-1 font-medium text-ink; border-color: var(--bl); }
+    .mm-count { @apply font-mono text-[11px] font-medium opacity-70; }
+    .mm-star { color: var(--bl); }
+    .mm-tog { @apply -me-1 grid h-5 min-w-5 shrink-0 cursor-pointer place-items-center rounded-full px-1 font-mono text-[10.5px] font-semibold transition-colors; background: var(--bs); color: var(--bi); }
+    .mm-tog:hover, .mm-tog[aria-expanded="true"] { background: var(--bi); color: var(--bs); }
+    .mm-node.hit { @apply ring-2 ring-accent ring-offset-1 ring-offset-panel; }
+    .mm-node.is-done a { @apply line-through opacity-60; }
+    .mm-item::before, .mm-item::after, .mm-side::before, .mm-kids::before { content: ""; border-color: var(--bl); }
+
+    /* Outline drawing (phones): each item hangs from a spine on its start edge. */
+    @media (max-width: 47.99rem) {
+      .mm-side { @apply ms-4; }
+      .mm-kids { @apply ms-3; }
+      .mm-item { @apply relative py-[3px] ps-5; }
+      .mm-item::before { @apply absolute start-0 top-0 h-[17px] w-3.5 rounded-es-lg border-s-2 border-b-2; }
+      .mm-side > .mm-item::before { @apply h-5; }
+      .mm-item::after { @apply absolute inset-y-0 start-0 border-s-2; }
+      .mm-item:last-child::after { @apply hidden; }
+      .mm-right > .mm-item:last-child::after { @apply block; }
+    }
+    /* Map drawing (md and up): children sit beside their parent, joined by a bracket with rounded ends. */
+    @media (min-width: 48rem) {
+      .mm { @apply mx-auto flex w-max items-center; }
+      .mm-root { @apply size-30 justify-center rounded-full text-center text-base flex-col gap-0; }
+      .mm-left { @apply -order-1; direction: rtl; }
+      .mm-node { max-width: 15rem; }
+      .mm-l1 { @apply max-w-none whitespace-nowrap; }
+      .mm-side, .mm-kids { @apply relative ms-5 flex flex-col; }
+      .mm-side::before, .mm-kids::before { @apply absolute -start-5 top-[calc(50%-1px)] w-5 border-t-2; }
+      .mm-side::before { border-color: var(--accent-solid); }
+      .mm-item { @apply relative flex items-center py-[3px] ps-6; }
+      .mm-side > .mm-item { @apply py-1.5; }
+      .mm-item::before { @apply absolute start-0 top-[calc(50%-1px)] w-6 border-t-2; }
+      .mm-item::after { @apply absolute inset-y-0 start-0 border-s-2; }
+      .mm-item:first-child::before { @apply bottom-0 rounded-ss-xl border-s-2; }
+      .mm-item:last-child::before { @apply top-0 bottom-[calc(50%-1px)] rounded-ss-none rounded-es-xl border-t-0 border-b-2 border-s-2; }
+      .mm-item:first-child::after, .mm-item:last-child::after { @apply hidden; }
+      .mm-item:only-child::before { @apply top-[calc(50%-1px)] bottom-auto rounded-none border-t-2 border-b-0 border-s-0; }
+    }
+
+    /* ── Diagram primitives, built from Tailwind v4 utilities on the light / dark tokens ── */
+    .dg-zone { @apply rounded-2xl border-2 border-dashed border-accent-line bg-accent-soft/40 p-3 sm:p-4; }
+    .dg-zone-h { @apply mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs font-bold uppercase tracking-wider text-accent; }
+    .dg-zone-h span + span { @apply font-medium normal-case tracking-normal text-muted; }
+    .dg-box { @apply block rounded-xl border border-line bg-panel px-3 py-2 text-left transition-colors; }
+    a.dg-box:hover { @apply border-accent-line bg-accent-soft; }
+    .dg-name { @apply block font-mono text-[12.5px] font-semibold text-ink; }
+    .dg-note { @apply mt-0.5 block text-[11.5px] leading-snug text-muted; }
+    .dg-arrow { @apply flex shrink-0 items-center justify-center gap-1.5 text-[11px] font-semibold text-faint lg:flex-col; }
+    .dg-arrow b { @apply text-xl leading-none font-normal text-accent; }
+    .lane { @apply grid gap-x-6 gap-y-2 p-4 md:grid-cols-[11rem_minmax(0,1fr)]; }
+    .lane-h { @apply font-display text-sm font-bold text-ink; }
+    .lane-p { @apply mt-0.5 text-[12px] leading-snug text-muted; }
+    .chain { @apply flex flex-wrap items-center gap-1.5; }
+    .obj { @apply inline-flex items-center rounded-md border px-2 py-1 font-mono text-[12px] font-medium transition-colors; border-color: var(--bl); background: var(--bs); color: var(--bi); }
+    a.obj:hover { background: var(--bi); color: var(--bs); border-color: var(--bi); }
+    .obj.pod, a.obj.pod:hover { @apply border-accent-solid bg-accent-solid font-semibold text-white; }
+    .to { @apply text-sm text-faint; }
+    .why { @apply ms-1 text-[11.5px] text-muted; }
+    .step-k { @apply font-mono text-[11px] font-semibold tracking-wide text-accent; }
+
+    /* ── Atlas tiles ── */
+    .topic { @apply relative flex scroll-mt-24 gap-2.5 rounded-xl border border-line bg-sunk p-3 transition-colors; }
+    .topic:hover { border-color: var(--bl); }
+    .topic.group { @apply bg-panel sm:col-span-full; border-color: var(--bl); border-inline-start-width: 4px; }
+    .topic.done { background: var(--bs); }
+    .topic.done .t-title { @apply line-through opacity-70; }
+    .topic:target { outline: 2px solid var(--bl); outline-offset: 2px; }
+    .t-title { @apply text-[13.5px] font-semibold text-ink hover:underline; }
+    .t-kind { @apply rounded border border-line bg-panel px-1.5 py-px font-mono text-[10.5px] text-muted; }
+    .topic input { accent-color: var(--bl); }
+  </style>
+</head>
+<body class="bg-canvas font-sans text-ink antialiased">
+<div class="min-h-screen lg:flex">
+  <aside class="z-20 border-b border-line bg-panel lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col lg:border-r lg:border-b-0">
+    <div class="flex items-center gap-3 border-b border-line p-5">
+      <div class="grid size-10 place-items-center rounded-xl bg-accent-solid font-display text-sm font-bold text-white" aria-hidden="true">K8s</div>
+      <div><div class="font-display font-bold tracking-tight">Kubernetes Atlas</div><div class="text-[11px] uppercase tracking-[.17em] text-faint">Mind map &amp; concept index</div></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-1">
+      <a class="course-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+      <a class="course-link" href="k8s.html"><span aria-hidden="true">▤</span> Kubernetes course</a>
+      <a class="course-link" href="k8s-setup.html"><span aria-hidden="true">⚙</span> Setup options</a>
+      <a class="course-link" href="k8s-api-postman.html"><span aria-hidden="true">⇄</span> API with Postman</a>
+    </div>
+    <nav class="hidden flex-1 overflow-y-auto px-4 pb-6 lg:block" aria-label="Page navigation">
+      <p class="nav-h !mt-2">On this page</p>
+      <a class="nav-a" href="#mindmap">Mind map</a>
+      <a class="nav-a" href="#anatomy">Cluster anatomy</a>
+      <a class="nav-a" href="#objects">Object map</a>
+      <a class="nav-a" href="#flow">From manifest to running Pod</a>
+      <a class="nav-a" href="#atlas">Atlas index</a>
+      <p class="nav-h">The 14 domains</p>
+      <div id="domain-nav"></div>
+    </nav>
+  </aside>
+
+  <main class="min-w-0 flex-1 lg:ml-72">
+    <header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur md:px-8">
+      <label class="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <span class="sr-only">Search concepts</span>
+        <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria-hidden="true">⌕</span>
+        <input id="search" type="search" autocomplete="off" placeholder="Search concepts: pod, pvc, rbac…" title="Press / to search, Esc to clear" class="w-full rounded-lg border border-line bg-panel py-2 pr-3 pl-9 text-sm text-ink outline-none placeholder:text-faint focus:border-accent-line focus:ring-2 focus:ring-accent-line">
+      </label>
+      <a id="hits" href="#atlas" hidden class="text-xs font-semibold text-accent hover:underline"></a>
+      <button id="core" type="button" class="btn" aria-pressed="false" title="Show only the topics to learn first">★ Essentials only</button>
+      <span id="progress-label" class="text-xs text-muted"></span>
+      <button id="theme" type="button" class="btn" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+    </header>
+
+    <div class="mx-auto max-w-[1500px] space-y-8 p-4 md:p-8">
+
+      <section aria-labelledby="title">
+        <p class="eyebrow">Kubernetes · Concepts documentation, v1.37</p>
+        <h1 id="title" class="mt-2 font-display text-4xl font-bold tracking-tight text-ink md:text-5xl">Kubernetes Mind Map &amp; Atlas</h1>
+        <p class="mt-4 max-w-3xl leading-relaxed text-muted">The whole <a class="font-semibold text-accent hover:underline" href="https://kubernetes.io/docs/concepts/" target="_blank" rel="noopener noreferrer">Concepts section</a> of the Kubernetes documentation on one page. The mind map shows how the domains branch out. The atlas gives every concept page one line of explanation and a link to the original.</p>
+        <div class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div class="card p-4"><div class="text-xs text-faint">Domains</div><div id="stat-domains" class="mt-1 font-display text-3xl font-bold">14</div><div class="mt-1 text-xs text-muted">Overview → Extending</div></div>
+          <div class="card p-4"><div class="text-xs text-faint">Concept pages</div><div id="stat-topics" class="mt-1 font-display text-3xl font-bold">—</div><div class="mt-1 text-xs text-muted">Each with a doc link</div></div>
+          <div class="card p-4"><div class="text-xs text-faint">Essentials <span aria-hidden="true">★</span></div><div id="stat-core" class="mt-1 font-display text-3xl font-bold">—</div><div class="mt-1 text-xs text-muted">Learn these first</div></div>
+          <div class="card p-4"><div class="text-xs text-faint">Your progress</div><div id="stat-pct" class="mt-1 font-display text-3xl font-bold">0%</div><div class="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk"><div id="progress-bar" class="h-full rounded-full bg-accent-solid transition-all" style="width:0%"></div></div></div>
+        </div>
+      </section>
+
+      <!-- ─────────── Mind map ─────────── -->
+      <section id="mindmap" class="card scroll-mt-20 p-5 md:p-7" aria-labelledby="mm-h">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="eyebrow">Mind map</p>
+            <h2 id="mm-h" class="h2">Kubernetes concepts, branch by branch</h2>
+            <p class="lead">Click a domain to open its branch. Click a topic to jump to its atlas entry. <span class="text-accent" aria-hidden="true">★</span> marks the essentials.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Mind map depth">
+            <span class="text-xs text-faint">Show</span>
+            <button type="button" class="btn" data-depth="1">Domains</button>
+            <button type="button" class="btn" data-depth="2">+ Topics</button>
+            <button type="button" class="btn" data-depth="3">Everything</button>
+          </div>
+        </div>
+        <div class="mm-canvas mt-5 overflow-x-auto rounded-2xl border border-line bg-sunk/50 p-4 md:p-8">
+          <div id="mm" class="mm"></div>
+        </div>
+      </section>
+
+      <!-- ─────────── Cluster anatomy ─────────── -->
+      <section id="anatomy" class="card scroll-mt-20 p-5 md:p-7" aria-labelledby="an-h">
+        <p class="eyebrow">Atlas plate 1</p>
+        <h2 id="an-h" class="h2">Cluster anatomy</h2>
+        <p class="lead">A cluster is a control plane plus a set of nodes. Every component talks to the API server, and only the API server talks to etcd.</p>
+
+        <div class="mt-6 grid items-stretch gap-3 lg:grid-cols-[minmax(0,10rem)_auto_minmax(0,1.3fr)_auto_minmax(0,1fr)]">
+          <div class="flex flex-col justify-center gap-2">
+            <p class="text-xs font-bold tracking-wider text-faint uppercase">Clients</p>
+            <a class="dg-box" href="#t-overview-kubectl"><span class="dg-name">kubectl</span><span class="dg-note">You, at a terminal</span></a>
+            <div class="dg-box"><span class="dg-name">CI/CD · UI</span><span class="dg-note">Any other API client</span></div>
+          </div>
+          <div class="dg-arrow"><span>HTTPS</span><b class="lg:hidden" aria-hidden="true">↓</b><b class="hidden lg:block" aria-hidden="true">→</b></div>
+
+          <div class="dg-zone">
+            <div class="dg-zone-h"><span>Control plane</span><span>decides for the whole cluster</span></div>
+            <a class="dg-box !border-accent-line !bg-accent-soft" href="#t-overview-kubernetes-api"><span class="dg-name">kube-apiserver</span><span class="dg-note">The front door. Serves the Kubernetes API and validates every request.</span></a>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+              <a class="dg-box" href="#t-overview-components"><span class="dg-name">etcd</span><span class="dg-note">Key-value store for all cluster data</span></a>
+              <a class="dg-box" href="#t-scheduling-eviction-kube-scheduler"><span class="dg-name">kube-scheduler</span><span class="dg-note">Picks a node for each new Pod</span></a>
+              <a class="dg-box" href="#t-architecture-controller"><span class="dg-name">kube-controller-manager</span><span class="dg-note">Runs the control loops</span></a>
+              <a class="dg-box" href="#t-architecture-cloud-controller"><span class="dg-name">cloud-controller-manager</span><span class="dg-note">Talks to the cloud provider (optional)</span></a>
+            </div>
+          </div>
+          <div class="dg-arrow"><span>watch · report status</span><b class="lg:hidden" aria-hidden="true">⇅</b><b class="hidden lg:block" aria-hidden="true">⇄</b></div>
+
+          <div class="dg-zone">
+            <div class="dg-zone-h"><span>Node × N</span><span>runs your Pods</span></div>
+            <div class="grid gap-2">
+              <a class="dg-box" href="#t-architecture-nodes"><span class="dg-name">kubelet</span><span class="dg-note">Agent that makes sure each Pod's containers run</span></a>
+              <a class="dg-box" href="#t-containers-cri"><span class="dg-name">container runtime</span><span class="dg-note">containerd, CRI-O… driven through the CRI</span></a>
+              <a class="dg-box" href="#t-cluster-administration-proxies"><span class="dg-name">kube-proxy</span><span class="dg-note">Network rules that implement Services (optional)</span></a>
+              <a class="dg-box !border-dashed" href="#t-workloads-pods">
+                <span class="dg-name">Pods</span>
+                <span class="mt-1.5 flex flex-wrap gap-1.5" aria-hidden="true">
+                  <span class="flex gap-1 rounded-lg border border-accent-line bg-accent-soft p-1"><span class="rounded bg-accent-solid px-1.5 py-0.5 font-mono text-[10px] text-white">app</span><span class="rounded bg-accent-solid/70 px-1.5 py-0.5 font-mono text-[10px] text-white">sidecar</span></span>
+                  <span class="flex gap-1 rounded-lg border border-accent-line bg-accent-soft p-1"><span class="rounded bg-accent-solid px-1.5 py-0.5 font-mono text-[10px] text-white">app</span></span>
+                  <span class="flex gap-1 rounded-lg border border-accent-line bg-accent-soft p-1"><span class="rounded bg-accent-solid px-1.5 py-0.5 font-mono text-[10px] text-white">app</span></span>
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <a href="#t-cluster-administration-addons" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-sunk px-4 py-2.5 text-[12.5px] text-muted transition-colors hover:border-accent-line hover:bg-accent-soft">
+          <span class="text-xs font-bold tracking-wider text-faint uppercase">Addons</span>
+          <span>Cluster DNS</span><span aria-hidden="true">·</span><span>Network plugin (CNI)</span><span aria-hidden="true">·</span><span>Metrics</span><span aria-hidden="true">·</span><span>Cluster-level logging</span><span aria-hidden="true">·</span><span>Dashboard</span>
+        </a>
+      </section>
+
+      <!-- ─────────── Object map ─────────── -->
+      <section id="objects" class="card scroll-mt-20 p-5 md:p-7" aria-labelledby="ob-h">
+        <p class="eyebrow">Atlas plate 2</p>
+        <h2 id="ob-h" class="h2">Object map: everything leads to a Pod</h2>
+        <p class="lead">Most Kubernetes objects exist to create, reach, feed, place, guard or scale Pods. Read each chain from left to right. Colours match the domains of the mind map.</p>
+
+        <div class="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line">
+          <div class="lane">
+            <div><p class="lane-h">Run it</p><p class="lane-p">Controllers create Pods and keep the right number alive.</p></div>
+            <div class="space-y-2">
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-deployment">Deployment</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-replicaset">ReplicaSet</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">stateless apps, rolling updates</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-statefulset">StatefulSet</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">stable names, own storage per replica</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-daemonset">DaemonSet</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">one copy on every node</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-cron-jobs">CronJob</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-job">Job</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">run to completion, on a schedule</span></div>
+            </div>
+          </div>
+          <div class="lane">
+            <div><p class="lane-h">Reach it</p><p class="lane-p">A stable address in front of Pods that come and go.</p></div>
+            <div class="space-y-2">
+              <div class="chain"><span class="obj hue" style="--hue:255">client</span><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:160" href="#t-services-networking-gateway">Gateway</a><span class="text-xs text-faint">or</span><a class="obj hue" style="--hue:160" href="#t-services-networking-ingress">Ingress</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:160" href="#t-services-networking-service">Service</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:160" href="#t-services-networking-endpoint-slices">EndpointSlice</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a></div>
+              <p class="text-[11.5px] text-muted">A Service finds its Pods by <a class="font-semibold text-accent hover:underline" href="#t-overview-working-with-objects-labels">label selector</a>. <a class="font-semibold text-accent hover:underline" href="#t-services-networking-dns-pod-service">Cluster DNS</a> gives the Service a name.</p>
+            </div>
+          </div>
+          <div class="lane">
+            <div><p class="lane-h">Feed it</p><p class="lane-p">Configuration and data, kept outside the container image.</p></div>
+            <div class="space-y-2">
+              <div class="chain"><a class="obj hue" style="--hue:90" href="#t-configuration-configmap">ConfigMap</a><a class="obj hue" style="--hue:90" href="#t-configuration-secret">Secret</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">as environment variables or mounted files</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:140" href="#t-storage-storage-classes">StorageClass</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:140" href="#t-storage-persistent-volumes">PersistentVolume</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:140" href="#t-storage-persistent-volumes">PersistentVolumeClaim</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">the class provisions a volume, the claim binds it, the Pod mounts the claim</span></div>
+            </div>
+          </div>
+          <div class="lane">
+            <div><p class="lane-h">Place it</p><p class="lane-p">The scheduler filters the nodes, scores them and binds the Pod.</p></div>
+            <div class="chain"><a class="obj hue" style="--hue:90" href="#t-configuration-manage-resources-containers">requests</a><a class="obj hue" style="--hue:20" href="#t-scheduling-eviction-assign-pod-node">affinity</a><a class="obj hue" style="--hue:20" href="#t-scheduling-eviction-taint-and-toleration">taints · tolerations</a><a class="obj hue" style="--hue:20" href="#t-scheduling-eviction-topology-spread-constraints">topology spread</a><a class="obj hue" style="--hue:20" href="#t-scheduling-eviction-pod-priority-preemption">priority</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:20" href="#t-scheduling-eviction-kube-scheduler">kube-scheduler</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:235" href="#t-architecture-nodes">Node</a></div>
+          </div>
+          <div class="lane">
+            <div><p class="lane-h">Guard it</p><p class="lane-p">A namespace is the boundary where limits and permissions apply.</p></div>
+            <div class="space-y-2">
+              <div class="chain"><a class="obj hue" style="--hue:255" href="#t-overview-working-with-objects-namespaces">Namespace</a><span class="to" aria-hidden="true">⊃</span><a class="obj hue" style="--hue:40" href="#t-policy-resource-quotas">ResourceQuota</a><a class="obj hue" style="--hue:40" href="#t-policy-limit-range">LimitRange</a><a class="obj hue" style="--hue:160" href="#t-services-networking-network-policies">NetworkPolicy</a><a class="obj hue" style="--hue:65" href="#t-security-pod-security-admission">Pod Security</a></div>
+              <div class="chain"><a class="obj hue" style="--hue:65" href="#t-security-service-accounts">ServiceAccount</a><span class="text-xs text-faint">+</span><a class="obj hue" style="--hue:65" href="#t-security-rbac-good-practices">RBAC</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">what the Pod may do through the API</span></div>
+            </div>
+          </div>
+          <div class="lane">
+            <div><p class="lane-h">Scale it</p><p class="lane-p">Three autoscalers, three different knobs.</p></div>
+            <div class="space-y-2">
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-autoscaling-horizontal-pod-autoscale">HorizontalPodAutoscaler</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:185" href="#t-workloads-controllers-deployment">Deployment</a><span class="why">more or fewer replicas</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:185" href="#t-workloads-autoscaling-vertical-pod-autoscale">VerticalPodAutoscaler</a><span class="to" aria-hidden="true">→</span><a class="obj pod" href="#t-workloads-pods">Pod</a><span class="why">bigger or smaller requests</span></div>
+              <div class="chain"><a class="obj hue" style="--hue:330" href="#t-cluster-administration-node-autoscaling">Node autoscaling</a><span class="to" aria-hidden="true">→</span><a class="obj hue" style="--hue:235" href="#t-architecture-nodes">Node</a><span class="why">more or fewer machines</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─────────── Flow ─────────── -->
+      <section id="flow" class="card scroll-mt-20 p-5 md:p-7" aria-labelledby="fl-h">
+        <p class="eyebrow">Atlas plate 3</p>
+        <h2 id="fl-h" class="h2">From manifest to running Pod</h2>
+        <p class="lead">What happens after <code class="rounded bg-sunk px-1.5 py-0.5 font-mono text-[.86em] text-accent">kubectl apply -f deployment.yaml</code>. You declare the desired state; control loops do the rest.</p>
+        <ol class="mt-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+          <li class="dg-box"><span class="step-k">01 · DECLARE</span><span class="dg-name mt-1.5">kubectl apply</span><span class="dg-note">You send a manifest that describes the desired state.</span></li>
+          <li class="dg-box"><span class="step-k">02 · ADMIT</span><span class="dg-name mt-1.5">kube-apiserver</span><span class="dg-note">Authentication, then authorization, then admission control.</span></li>
+          <li class="dg-box"><span class="step-k">03 · STORE</span><span class="dg-name mt-1.5">etcd</span><span class="dg-note">The Deployment object is saved. Nothing runs yet.</span></li>
+          <li class="dg-box !border-accent-line !bg-accent-soft"><span class="step-k">04 · RECONCILE</span><span class="dg-name mt-1.5">Controllers</span><span class="dg-note">The Deployment gets a ReplicaSet, which creates the Pod objects.</span></li>
+          <li class="dg-box"><span class="step-k">05 · SCHEDULE</span><span class="dg-name mt-1.5">kube-scheduler</span><span class="dg-note">Filters and scores the nodes, then binds each Pod to one.</span></li>
+          <li class="dg-box"><span class="step-k">06 · RUN</span><span class="dg-name mt-1.5">kubelet + runtime</span><span class="dg-note">Pulls images, starts containers, runs probes, reports status.</span></li>
+        </ol>
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-accent-line bg-accent-soft px-4 py-3 text-[13px] text-ink">
+          <span class="font-display font-bold text-accent">↻ Control loop</span>
+          <span class="font-mono text-[12px]">observe → compare with desired state → act</span>
+          <span class="text-muted">If a container crashes or a node fails, steps 4 to 6 repeat until the current state matches again.</span>
+        </div>
+      </section>
+
+      <!-- ─────────── Atlas ─────────── -->
+      <section id="atlas" class="scroll-mt-20" aria-labelledby="at-h">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="eyebrow">Atlas index</p>
+            <h2 id="at-h" class="h2 !text-3xl">Every concept, one line each</h2>
+            <p class="lead">Titles open the official page. Tick a concept when you have reviewed it; the checklist is saved in this browser.</p>
+          </div>
+          <button id="reset" type="button" class="btn">Reset progress</button>
+        </div>
+        <div id="atlas-grid" class="mt-5 space-y-5"></div>
+        <div id="empty" hidden class="card mt-5 p-10 text-center text-sm text-muted">No concept matches. <button id="clear" type="button" class="font-semibold text-accent hover:underline">Clear the filters</button></div>
+      </section>
+
+      <footer class="py-6 text-center text-xs text-faint">Kubernetes Mind Map &amp; Atlas · Independent learning reference built from the <a class="text-accent hover:underline" href="https://kubernetes.io/docs/concepts/" target="_blank" rel="noopener noreferrer">Kubernetes Concepts documentation ↗</a> (v1.37) · <a class="text-accent hover:underline" href="k8s.html">Kubernetes course</a> · <a class="text-accent hover:underline" href="k8s-setup.html">Setup options</a> · <a class="text-accent hover:underline" href="k8s-api-postman.html">API with Postman</a></footer>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Data: the Concepts section of kubernetes.io, in sidebar order ──────────────────────────────
+// Section: n name, m short map label, hue, p path, d description, t topics.
+// Topic:   t title, p path (relative to the section), d one-line description, k kinds / search keywords,
+//          e essential (learn first), s state tag (alpha, beta, legacy, removed), c child topics.
+const DOCS = 'https://kubernetes.io/docs/concepts/';
+const S = [
+ {n:'Overview', hue:255, p:'overview/', d:'What Kubernetes is, the parts of a cluster, and how everything is described as API objects.', t:[
+  {t:'Kubernetes Components', p:'components/', e:1, d:'The control plane, the node components and the addons that make up a cluster.', k:['kube-apiserver','etcd','kubelet']},
+  {t:'Objects In Kubernetes', p:'working-with-objects/', e:1, d:'Persistent entities that record the desired state (spec) and the observed state (status).', k:['spec','status'], c:[
+   {t:'Kubernetes Object Management', p:'working-with-objects/object-management/', d:'Three ways to manage objects with kubectl: imperative commands, imperative configuration, declarative configuration.', k:['kubectl apply']},
+   {t:'Object Names and IDs', p:'working-with-objects/names/', d:'Every object has a name, unique for its type within a namespace, and a cluster-wide UID.', k:['UID']},
+   {t:'Labels and Selectors', p:'working-with-objects/labels/', e:1, d:'Key/value pairs that identify objects, and the selectors that pick groups of them.', k:['matchLabels']},
+   {t:'Namespaces', p:'working-with-objects/namespaces/', e:1, d:'Isolate groups of resources inside one cluster. Names only need to be unique within a namespace.', k:['Namespace']},
+   {t:'Annotations', p:'working-with-objects/annotations/', d:'Attach non-identifying metadata to objects for tools and libraries to read.'},
+   {t:'Field Selectors', p:'working-with-objects/field-selectors/', d:'Select objects by the value of resource fields, such as status.phase.', k:['--field-selector']},
+   {t:'Finalizers', p:'working-with-objects/finalizers/', d:'Keys that make Kubernetes wait for cleanup to finish before it fully deletes an object.'},
+   {t:'Owners and Dependents', p:'working-with-objects/owners-dependents/', d:'Owner references link objects, so deleting an owner can clean up its dependents.', k:['ownerReferences']},
+   {t:'Recommended Labels', p:'working-with-objects/common-labels/', d:'A shared set of app.kubernetes.io labels that tools understand.', k:['app.kubernetes.io/name']},
+   {t:'Storage Versions', p:'working-with-objects/storage-version/', d:'The API version used to serialize an object in the cluster\'s backing store.'}]},
+  {t:'The Kubernetes API', p:'kubernetes-api/', e:1, d:'The HTTP API served by kube-apiserver. Every read and every change of cluster state goes through it.', k:['OpenAPI','API groups']},
+  {t:'The kubectl command-line tool', p:'kubectl/', e:1, d:'The command-line client that talks to the Kubernetes API to create, inspect and change objects.', k:['kubectl']}]},
+
+ {n:'Cluster Architecture', hue:235, p:'architecture/', d:'The architectural concepts behind Kubernetes: control plane, nodes and control loops.', t:[
+  {t:'Nodes', p:'nodes/', e:1, d:'Worker machines, virtual or physical, that run Pods and are managed by the control plane.', k:['Node','kubelet']},
+  {t:'Communication between Nodes and the Control Plane', p:'control-plane-node-communication/', d:'The paths between the API server and the nodes, and how to secure them.'},
+  {t:'Controllers', p:'controller/', e:1, d:'Control loops that watch the cluster state and move it toward the desired state.', k:['control loop','reconcile']},
+  {t:'Leases', p:'leases/', d:'Lease objects used for node heartbeats, leader election and API server identity.', k:['Lease']},
+  {t:'Cloud Controller Manager', p:'cloud-controller/', d:'Links the cluster to a cloud provider\'s API: nodes, routes and load balancers.', k:['cloud-controller-manager']},
+  {t:'About cgroup v2', p:'cgroups/', d:'The unified Linux control group hierarchy used to enforce resource limits on Pods and containers.', k:['cgroups']},
+  {t:'Kubernetes Self-Healing', p:'self-healing/', e:1, d:'Restarts failed containers, replaces lost Pods and reschedules work when a node becomes unavailable.'},
+  {t:'Garbage Collection', p:'garbage-collection/', d:'Cleans up cluster resources: finished Pods and Jobs, objects without owners, unused containers and images.'},
+  {t:'Mixed Version Proxy', p:'mixed-version-proxy/', s:'beta', d:'Lets an API server proxy a request to a peer API server that serves the resource, during upgrades.'}]},
+
+ {n:'Containers', hue:210, p:'containers/', d:'Technology for packaging an application together with its runtime dependencies.', t:[
+  {t:'Images', p:'images/', e:1, d:'Container images: names and tags, the pull policy, and credentials for private registries.', k:['imagePullPolicy','imagePullSecrets']},
+  {t:'Container Environment', p:'container-environment/', d:'What a container sees: its filesystem, hostname, environment variables and cluster information.'},
+  {t:'Runtime Class', p:'runtime-class/', d:'Selects the container runtime configuration used to run a Pod\'s containers.', k:['RuntimeClass']},
+  {t:'Container Lifecycle Hooks', p:'container-lifecycle-hooks/', d:'Run handlers at the PostStart and PreStop events of a container.', k:['postStart','preStop']},
+  {t:'Container Runtime Interface (CRI)', p:'cri/', d:'The gRPC plugin interface between the kubelet and container runtimes such as containerd or CRI-O.', k:['CRI','containerd']}]},
+
+ {n:'Workloads', hue:185, p:'workloads/', d:'Pods, the smallest deployable compute unit, and the higher-level objects that run and scale them.', t:[
+  {t:'Pods', p:'pods/', e:1, d:'The smallest deployable unit: one or more containers that share network and storage.', k:['Pod'], c:[
+   {t:'Pod Lifecycle', p:'pods/pod-lifecycle/', e:1, d:'Pod phases from Pending to Running to Succeeded or Failed, container states and restart policy.', k:['restartPolicy','CrashLoopBackOff']},
+   {t:'Pod Conditions', p:'pods/pod-condition/', d:'Markers of a Pod\'s actual state, such as PodScheduled, Initialized and Ready, that complement its phase.'},
+   {t:'Init Containers', p:'pods/init-containers/', e:1, d:'Containers that run to completion, in order, before the app containers start.', k:['initContainers']},
+   {t:'Termination of Pods', p:'pods/pod-termination/', d:'Graceful shutdown: SIGTERM first, then SIGKILL once the grace period expires.', k:['terminationGracePeriodSeconds']},
+   {t:'Sidecar Containers', p:'pods/sidecar-containers/', d:'Helper containers that start before the main app and keep running alongside it.'},
+   {t:'Ephemeral Containers', p:'pods/ephemeral-containers/', d:'Temporary containers added to a running Pod for troubleshooting.', k:['kubectl debug']},
+   {t:'Liveness, Readiness, and Startup Probes', p:'pods/probes/', e:1, d:'Kubelet health checks that restart unhealthy containers or stop traffic to unready ones.', k:['livenessProbe','readinessProbe','startupProbe']},
+   {t:'Disruptions', p:'pods/disruptions/', d:'Voluntary and involuntary disruptions, and the PodDisruptionBudgets that limit them.', k:['PodDisruptionBudget','PDB']},
+   {t:'Pod Hostname', p:'pods/pod-hostname/', d:'How a Pod gets its hostname, and how to set it with the hostname and subdomain fields.'},
+   {t:'Pod Quality of Service Classes', p:'pods/pod-qos/', d:'Guaranteed, Burstable and BestEffort: classes derived from requests and limits that guide eviction.', k:['QoS']},
+   {t:'Scheduling Group', p:'pods/scheduling-group/', s:'beta', d:'Links a Pod to a PodGroup so the scheduler applies group policies, such as gang scheduling.', k:['schedulingGroup']},
+   {t:'Static Pods', p:'pods/static-pods/', d:'Pods managed directly by the kubelet on one node, without the API server watching them.'},
+   {t:'User Namespaces', p:'pods/user-namespaces/', d:'Map users inside a container to different, unprivileged users on the host.', k:['hostUsers']},
+   {t:'Downward API', p:'pods/downward-api/', d:'Expose Pod and container fields to the running container as environment variables or files.', k:['fieldRef']},
+   {t:'Advanced Pod Configuration', p:'pods/advanced-pod-config/', d:'Deeper Pod settings: PriorityClasses, RuntimeClasses, security context and scheduling controls.'}]},
+  {t:'Workload Management', p:'controllers/', e:1, d:'Higher-level APIs that create and manage sets of Pods for you.', c:[
+   {t:'Deployments', p:'controllers/deployment/', e:1, d:'Declarative updates for stateless Pods: rollouts, rollbacks and scaling through ReplicaSets.', k:['Deployment','rollout']},
+   {t:'ReplicaSet', p:'controllers/replicaset/', e:1, d:'Keeps a stable number of identical Pod replicas running. Usually managed by a Deployment.', k:['ReplicaSet']},
+   {t:'StatefulSets', p:'controllers/statefulset/', e:1, d:'Runs stateful apps with stable Pod names, ordered rollout and storage per Pod.', k:['StatefulSet']},
+   {t:'DaemonSet', p:'controllers/daemonset/', e:1, d:'Runs a copy of a Pod on every node, or on selected nodes.', k:['DaemonSet']},
+   {t:'Jobs', p:'controllers/job/', e:1, d:'Runs Pods until a set number of them complete successfully. For one-off and batch tasks.', k:['Job']},
+   {t:'Automatic Cleanup for Finished Jobs', p:'controllers/ttlafterfinished/', d:'A TTL controller deletes Jobs some time after they finish.', k:['ttlSecondsAfterFinished']},
+   {t:'CronJob', p:'controllers/cron-jobs/', e:1, d:'Creates Jobs on a repeating cron schedule.', k:['CronJob']},
+   {t:'ReplicationController', p:'controllers/replicationcontroller/', s:'legacy', d:'The older way to keep Pod replicas running. Replaced by Deployments and ReplicaSets.'}]},
+  {t:'Managing Workloads', p:'management/', d:'Organize manifests, roll out updates, scale, and run canary deployments with kubectl.'},
+  {t:'Autoscaling Workloads', p:'autoscaling/', e:1, d:'Scale workloads manually or automatically: horizontally (more Pods) or vertically (bigger Pods).', c:[
+   {t:'Horizontal Pod Autoscaling', p:'autoscaling/horizontal-pod-autoscale/', e:1, d:'Adjusts the replica count to match demand, from CPU, memory or custom metrics.', k:['HorizontalPodAutoscaler','HPA']},
+   {t:'Vertical Pod Autoscaling', p:'autoscaling/vertical-pod-autoscale/', d:'Adjusts container resource requests and limits to match actual usage.', k:['VerticalPodAutoscaler','VPA']}]},
+  {t:'Workload API', p:'workload-api/', s:'beta', d:'Describes the scheduling needs and structure of a multi-Pod application. PodGroups track its runtime state.', k:['Workload'], c:[
+   {t:'Pod Group Disruption and Priority', p:'workload-api/disruption-and-priority/', d:'A disruption mode and a group priority control how the scheduler may preempt a PodGroup.'},
+   {t:'PodGroup Scheduling Policies', p:'workload-api/policies/', d:'A basic or gang policy decides how the scheduler treats the Pods of a group.'},
+   {t:'Topology-Aware Workload Scheduling', p:'workload-api/topology-aware-scheduling/', s:'alpha', d:'Co-locates all Pods of a PodGroup in one topology domain, such as a rack or a zone.'},
+   {t:'Scheduling Building Block APIs and the workloadbuilder Library', p:'workload-api/workloadbuilder/', d:'Reusable API building blocks, and a library controllers use to produce Workload and PodGroup objects.'}]},
+  {t:'PodGroup API', p:'podgroup-api/', s:'beta', d:'A runtime object for a group of Pods scheduled together as one unit, with its policy and status.', k:['PodGroup'], c:[
+   {t:'PodGroup Lifecycle', p:'podgroup-api/lifecycle/', d:'A PodGroup is scheduled as a unit and protected from deletion while its Pods still run.'}]},
+  {t:'CompositePodGroup API', p:'compositepodgroup-api/', s:'alpha', d:'A non-leaf node in a multi-level workload hierarchy. Carries scheduling policies for its child groups.', k:['CompositePodGroup'], c:[
+   {t:'CompositePodGroup Lifecycle', p:'compositepodgroup-api/lifecycle/', d:'The lifecycle of a CompositePodGroup inside a PodGroup hierarchy, from creation to deletion.'}]}]},
+
+ {n:'Services, Load Balancing, and Networking', m:'Services & Networking', hue:160, p:'services-networking/', d:'How Pods reach each other, and how traffic gets into the cluster.', t:[
+  {t:'Service', p:'service/', e:1, d:'A stable name and virtual IP in front of a changing set of Pods.', k:['Service','ClusterIP','NodePort','LoadBalancer']},
+  {t:'Ingress', p:'ingress/', e:1, d:'HTTP and HTTPS routing rules from outside the cluster to Services.', k:['Ingress']},
+  {t:'Ingress Controllers', p:'ingress-controllers/', d:'The controller that must run in the cluster for Ingress rules to take effect.'},
+  {t:'Gateway API', p:'gateway/', e:1, d:'Role-oriented, extensible routing APIs: GatewayClass, Gateway and HTTPRoute.', k:['Gateway','HTTPRoute','GatewayClass']},
+  {t:'EndpointSlices', p:'endpoint-slices/', d:'Track the IP addresses of the Pods behind a Service, in scalable slices.', k:['EndpointSlice']},
+  {t:'Network Policies', p:'network-policies/', e:1, d:'Rules for which Pods and network endpoints may talk to each other, at IP and port level.', k:['NetworkPolicy']},
+  {t:'DNS for Services and Pods', p:'dns-pod-service/', e:1, d:'Cluster DNS gives Services and Pods names, so workloads find each other by name.', k:['CoreDNS','svc.cluster.local']},
+  {t:'IPv4/IPv6 dual-stack', p:'dual-stack/', d:'Assign both IPv4 and IPv6 addresses to Pods and Services.'},
+  {t:'Topology Aware Routing', p:'topology-aware-routing/', d:'Prefers endpoints in the same zone as the client, to keep traffic local.'},
+  {t:'Networking on Windows', p:'windows-networking/', d:'How Kubernetes networking works for Windows containers and nodes.'},
+  {t:'Service ClusterIP allocation', p:'cluster-ip-allocation/', d:'How ClusterIPs are assigned, dynamically or statically, from the Service IP range.'},
+  {t:'Service Internal Traffic Policy', p:'service-traffic-policy/', d:'Restricts in-cluster traffic to endpoints on the same node as the client.', k:['internalTrafficPolicy']}]},
+
+ {n:'Storage', hue:140, p:'storage/', d:'Ways to provide long-term and temporary storage to the Pods in your cluster.', t:[
+  {t:'Volumes', p:'volumes/', e:1, d:'Directories mounted into a Pod\'s containers. They outlive container restarts and can be shared.', k:['emptyDir','hostPath','volumeMounts']},
+  {t:'Persistent Volumes', p:'persistent-volumes/', e:1, d:'A PersistentVolume is storage in the cluster. A PersistentVolumeClaim is a request for it.', k:['PersistentVolume','PersistentVolumeClaim','PV','PVC']},
+  {t:'Projected Volumes', p:'projected-volumes/', d:'Map several sources (Secret, ConfigMap, downward API, service account token) into one directory.'},
+  {t:'Ephemeral Volumes', p:'ephemeral-volumes/', d:'Volumes that live and die with the Pod, such as emptyDir and generic ephemeral volumes.'},
+  {t:'Storage Classes', p:'storage-classes/', e:1, d:'Named classes of storage an administrator offers: provisioner, parameters and reclaim policy.', k:['StorageClass']},
+  {t:'Volume Attributes Classes', p:'volume-attributes-classes/', d:'Mutable classes of volume attributes that an administrator offers for existing volumes.', k:['VolumeAttributesClass']},
+  {t:'Dynamic Volume Provisioning', p:'dynamic-provisioning/', e:1, d:'Creates storage volumes on demand when a claim asks for a StorageClass.'},
+  {t:'Volume Snapshots', p:'volume-snapshots/', d:'A point-in-time copy of a volume, exposed as VolumeSnapshot objects.', k:['VolumeSnapshot']},
+  {t:'Volume Snapshot Classes', p:'volume-snapshot-classes/', d:'Named classes of snapshot behaviour: what a StorageClass is to volumes.', k:['VolumeSnapshotClass']},
+  {t:'CSI Volume Cloning', p:'volume-pvc-datasource/', d:'Create a new volume pre-filled with the contents of an existing claim.', k:['dataSource']},
+  {t:'Volume Populators and Data Sources', p:'volume-populators-and-data-sources/', d:'Controllers that fill a new claim\'s volume from the source named in dataSourceRef.', k:['dataSourceRef']},
+  {t:'Storage Capacity', p:'storage-capacity/', d:'Lets the scheduler take the remaining storage capacity into account when it places Pods.', k:['CSIStorageCapacity']},
+  {t:'Node-specific Volume Limits', p:'storage-limits/', d:'The maximum number of volumes that can be attached to one node.'},
+  {t:'Local ephemeral storage', p:'ephemeral-storage/', d:'Node-local scratch space for emptyDir volumes, logs and writable layers, with requests and limits.', k:['ephemeral-storage']},
+  {t:'Volume Health Monitoring', p:'volume-health-monitoring/', d:'CSI drivers report abnormal volume conditions as events on claims or Pods.'},
+  {t:'Windows Storage', p:'windows-storage/', d:'Persistent and ephemeral storage behaviour on Windows nodes.'}]},
+
+ {n:'Configuration', hue:90, p:'configuration/', d:'Mechanisms for giving configuration and resources to Pods.', t:[
+  {t:'ConfigMaps', p:'configmap/', e:1, d:'Non-confidential key/value configuration, used as environment variables, arguments or files.', k:['ConfigMap']},
+  {t:'Secrets', p:'secret/', e:1, d:'Small pieces of sensitive data, such as passwords, tokens and keys, kept out of Pod specs and images.', k:['Secret']},
+  {t:'Resource Management for Pods and Containers', p:'manage-resources-containers/', e:1, d:'CPU and memory requests guide scheduling. Limits cap what a container may use.', k:['requests','limits']},
+  {t:'Organizing Cluster Access Using kubeconfig Files', p:'organize-cluster-access-kubeconfig/', e:1, d:'Files that hold clusters, users and contexts, so kubectl knows where and how to connect.', k:['kubeconfig','context']},
+  {t:'Resource Management for Windows nodes', p:'windows-resource-management/', d:'How CPU and memory are managed and reserved on Windows nodes.'}]},
+
+ {n:'Security', hue:65, p:'security/', d:'Concepts for keeping your cloud-native workload secure.', t:[
+  {t:'Cloud Native Security', p:'cloud-native-security/', d:'Security across the workload lifecycle: develop, distribute, deploy and run.'},
+  {t:'Pod Security Standards', p:'pod-security-standards/', e:1, d:'Three policy levels for Pods: Privileged, Baseline and Restricted.'},
+  {t:'Pod Security Admission', p:'pod-security-admission/', e:1, d:'The built-in admission controller that enforces the Pod Security Standards per namespace.', k:['pod-security.kubernetes.io']},
+  {t:'Service Accounts', p:'service-accounts/', e:1, d:'Identities for processes that run in Pods, used to authenticate to the API server.', k:['ServiceAccount']},
+  {t:'Pod Security Policies', p:'pod-security-policy/', s:'removed', d:'Removed in v1.25. Use Pod Security Admission or a third-party admission plugin instead.', k:['PodSecurityPolicy']},
+  {t:'Security For Linux Nodes', p:'linux-security/', d:'Security considerations and practices specific to Linux nodes.'},
+  {t:'Security For Windows Nodes', p:'windows-security/', d:'Security considerations and practices specific to Windows nodes.'},
+  {t:'Controlling Access to the Kubernetes API', p:'controlling-access/', e:1, d:'Every API request passes authentication, authorization and admission control.', k:['authn','authz','RBAC']},
+  {t:'Role Based Access Control Good Practices', p:'rbac-good-practices/', d:'Least privilege, and how to avoid privilege-escalation paths when you design RBAC.', k:['RBAC','Role','ClusterRole']},
+  {t:'Good practices for Kubernetes Secrets', p:'secrets-good-practices/', d:'Encrypt at rest, restrict access, and other guidance for administrators and developers.'},
+  {t:'Multi-tenancy', p:'multi-tenancy/', d:'Sharing one cluster between teams or customers: isolating the control plane and the data plane.'},
+  {t:'Hardening Guide - Authentication Mechanisms', p:'hardening-guide/authentication-mechanisms/', d:'Compares the API server\'s authentication mechanisms and when each one is appropriate.'},
+  {t:'Hardening Guide - Dynamic Resource Allocation', p:'hardening-guide/dynamic-resource-allocation/', d:'Least-privilege access for the components that take part in Dynamic Resource Allocation.'},
+  {t:'Hardening Guide - Scheduler Configuration', p:'hardening-guide/scheduler/', d:'Securing kube-scheduler through its command-line options and plugin configuration.'},
+  {t:'Kubernetes API Server Bypass Risks', p:'api-server-bypass-risks/', d:'Ways to reach workloads without passing the API server, such as static Pods and the kubelet API.'},
+  {t:'Linux kernel security constraints for Pods and containers', p:'linux-kernel-security-constraints/', d:'seccomp, AppArmor and SELinux, and how Pods use them.', k:['seccomp','AppArmor','SELinux']},
+  {t:'Security Checklist', p:'security-checklist/', d:'A baseline checklist for cluster security: access, network, Pods, secrets and images.'},
+  {t:'Application Security Checklist', p:'application-security-checklist/', d:'Baseline security guidance for developers who deploy applications to Kubernetes.'}]},
+
+ {n:'Policies', hue:40, p:'policy/', d:'Limits and quotas that keep resource usage under control.', t:[
+  {t:'Limit Ranges', p:'limit-range/', d:'Default, minimum and maximum resource values per container, Pod or claim in a namespace.', k:['LimitRange']},
+  {t:'Resource Quotas', p:'resource-quotas/', e:1, d:'Caps the total resource consumption and the number of objects per namespace.', k:['ResourceQuota']},
+  {t:'Process ID Limits And Reservations', p:'pid-limiting/', d:'Limit how many process IDs a Pod may use, and reserve PIDs for the node itself.'}]},
+
+ {n:'Scheduling, Preemption and Eviction', hue:20, p:'scheduling-eviction/', d:'How Pods are matched to nodes, and how Pods are removed when resources run short.', t:[
+  {t:'Kubernetes Scheduler', p:'kube-scheduler/', e:1, d:'kube-scheduler picks a node for each new Pod: it filters the feasible nodes, then scores them.', k:['kube-scheduler']},
+  {t:'Running multiple schedulers', p:'running-multiple-schedulers/', d:'Run more than one scheduler and choose one per Pod with schedulerName.', k:['schedulerName']},
+  {t:'Assigning Pods to Nodes', p:'assign-pod-node/', e:1, d:'nodeSelector, node affinity, and Pod affinity or anti-affinity steer where Pods run.', k:['nodeSelector','affinity']},
+  {t:'Pod Overhead', p:'pod-overhead/', d:'Accounts for the resources the Pod sandbox uses on top of its containers.'},
+  {t:'Pod Scheduling Readiness', p:'pod-scheduling-readiness/', d:'Scheduling gates hold a Pod back until it is ready to be scheduled.', k:['schedulingGates']},
+  {t:'Pod Topology Spread Constraints', p:'topology-spread-constraints/', d:'Spread Pods evenly across zones, nodes or other topology domains.', k:['topologySpreadConstraints']},
+  {t:'Taints and Tolerations', p:'taint-and-toleration/', e:1, d:'A taint repels Pods from a node. A toleration lets chosen Pods schedule there anyway.', k:['NoSchedule','NoExecute']},
+  {t:'Scheduling Framework', p:'scheduling-framework/', d:'The plugin architecture of kube-scheduler, with extension points in the scheduling and binding cycles.'},
+  {t:'Gang Scheduling', p:'gang-scheduling/', s:'beta', d:'All-or-nothing scheduling: a group of Pods is bound only if the whole group fits.'},
+  {t:'Scheduler Performance Tuning', p:'scheduler-perf-tuning/', d:'Trade scheduling speed against placement quality in large clusters.', k:['percentageOfNodesToScore']},
+  {t:'PodGroup Scheduling', p:'podgroup-scheduling/', s:'beta', d:'The scheduling cycle that evaluates the Pods of a PodGroup as one unit.'},
+  {t:'Resource Bin Packing', p:'resource-bin-packing/', d:'Scoring strategies that pack Pods tightly onto nodes to use resources efficiently.'},
+  {t:'Workload-Aware Preemption', p:'workload-aware-preemption/', s:'beta', d:'Treats a PodGroup as one preemptor when it searches for Pods to evict.'},
+  {t:'Topology-Aware Workload Scheduling', p:'topology-aware-scheduling/', s:'alpha', d:'The placement algorithm that puts all Pods of a PodGroup in the same topology domain.'},
+  {t:'Pod Priority and Preemption', p:'pod-priority-preemption/', e:1, d:'Higher-priority Pods are scheduled first and can evict lower-priority Pods.', k:['PriorityClass']},
+  {t:'Node-pressure Eviction', p:'node-pressure-eviction/', d:'The kubelet evicts Pods to reclaim memory, disk or PIDs when a node is under pressure.'},
+  {t:'API-initiated Eviction', p:'api-eviction/', d:'Use the Eviction API to remove a Pod gracefully, respecting PodDisruptionBudgets.', k:['kubectl drain']},
+  {t:'Node Declared Features', p:'node-declared-features/', d:'Nodes report the features they support, so Pods only land on capable nodes.'}]},
+
+ {n:'Resource Management', hue:355, p:'resource-management/', d:'How Kubernetes represents, requests, allocates and constrains the resources that workloads consume.', t:[
+  {t:'Effective Pod requests and limits', p:'effective-pod-requests-limits/', d:'How a Pod\'s effective request and limit are calculated from its containers.'},
+  {t:'Resource managers', p:'resource-managers/', d:'Kubelet managers (CPU, memory, device, topology) that align node resources for demanding Pods.', k:['CPU Manager','Topology Manager']},
+  {t:'Dynamic Resource Allocation', p:'dynamic-resource-allocation/', d:'Request and share devices, such as GPUs, among Pods through claims and drivers.', k:['DRA','ResourceClaim'], c:[
+   {t:'DRA API Objects', p:'dynamic-resource-allocation/dra-api/', d:'DeviceClass, ResourceClaim, ResourceClaimTemplate and ResourceSlice.', k:['DeviceClass','ResourceSlice']},
+   {t:'How DRA Works', p:'dynamic-resource-allocation/how-dra-works/', d:'Drivers publish ResourceSlices. Devices are allocated by matching ResourceClaims against them.'},
+   {t:'Observability of Dynamic Resources', p:'dynamic-resource-allocation/dra-observability/', d:'Observe the status and health of dynamically allocated devices.'},
+   {t:'DRA Features', p:'dynamic-resource-allocation/dra-features/', d:'Optional DRA capabilities for advanced use cases. Some need driver support.'},
+   {t:'Device Taints and Tolerations', p:'dynamic-resource-allocation/device-taints/', d:'Keep Pods off specific devices, or evict the Pods that already use them.', k:['DeviceTaintRule']}]},
+  {t:'Pod-level resource managers', p:'pod-level-resource-managers/', s:'beta', d:'Lets the kubelet resource managers allocate from a Pod-level resources budget.'}]},
+
+ {n:'Cluster Administration', hue:330, p:'cluster-administration/', d:'Lower-level detail relevant to creating or administering a cluster.', t:[
+  {t:'Node Shutdowns', p:'node-shutdown/', d:'Graceful and non-graceful node shutdown, and what happens to the Pods.'},
+  {t:'Swap memory management', p:'swap-memory-management/', d:'Configure nodes so that Pods may use swap memory.'},
+  {t:'Node Autoscaling', p:'node-autoscaling/', d:'Automatically add or remove nodes to match what the workloads need.', k:['Cluster Autoscaler','Karpenter']},
+  {t:'Certificates', p:'certificates/', d:'Generate the TLS certificates a cluster needs, with tools such as easyrsa, openssl or cfssl.'},
+  {t:'Cluster Networking', p:'networking/', e:1, d:'The network model: every Pod gets its own IP and can reach every other Pod without NAT.', k:['CNI']},
+  {t:'Observability', p:'observability/', d:'Understand cluster health through metrics, logs and traces.'},
+  {t:'Admission Webhook Good Practices', p:'admission-webhooks-good-practices/', d:'Design advice for mutating and validating admission webhooks.'},
+  {t:'Good practices for Dynamic Resource Allocation as a Cluster Admin', p:'dra/', d:'Operate DRA drivers and device access safely and reliably.'},
+  {t:'Logging Architecture', p:'logging/', e:1, d:'Container logs, log rotation on the node, and cluster-level logging patterns.', k:['kubectl logs']},
+  {t:'Compatibility Version For Kubernetes Control Plane Components', p:'compatibility-version/', d:'Make control plane components emulate an earlier version with --emulated-version.'},
+  {t:'Metrics For Kubernetes System Components', p:'system-metrics/', d:'Prometheus-format metrics exposed by control plane and node components.', k:['/metrics']},
+  {t:'Metrics for Kubernetes Object States', p:'kube-state-metrics/', d:'kube-state-metrics, an add-on agent, turns the state of API objects into metrics.', k:['kube-state-metrics']},
+  {t:'System Logs', p:'system-logs/', d:'Logs of the system components: klog, verbosity levels and structured logging.'},
+  {t:'Traces For Kubernetes System Components', p:'system-traces/', d:'OpenTelemetry traces that record request latency across system components.'},
+  {t:'Proxies in Kubernetes', p:'proxies/', d:'The proxies you meet: kubectl proxy, the apiserver proxy, kube-proxy and load balancers.', k:['kube-proxy']},
+  {t:'API Priority and Fairness', p:'flow-control/', d:'Classifies and queues API requests, so one client cannot overload the API server.', k:['FlowSchema']},
+  {t:'Installing Addons', p:'addons/', d:'Addons that extend a cluster: networking, DNS, dashboard and more.'},
+  {t:'Coordinated Leader Election', p:'coordinated-leader-election/', s:'beta', d:'Deterministic leader selection for control plane components, useful during upgrades.', k:['LeaseCandidate']}]},
+
+ {n:'Windows in Kubernetes', hue:305, p:'windows/', d:'Kubernetes supports worker nodes that run Microsoft Windows.', t:[
+  {t:'Windows containers in Kubernetes', p:'intro/', d:'What works, what differs and what is not supported when you add Windows nodes.'},
+  {t:'Guide for Running Windows Containers in Kubernetes', p:'user-guide/', d:'Deploy a Windows workload and schedule it to the right nodes.'}]},
+
+ {n:'Extending Kubernetes', hue:280, p:'extend-kubernetes/', d:'Different ways to change the behaviour of your Kubernetes cluster.', t:[
+  {t:'Compute, Storage, and Networking Extensions', p:'compute-storage-net/', d:'Plugin interfaces at the infrastructure layer: network plugins, storage plugins and device plugins.', c:[
+   {t:'Network Plugins', p:'compute-storage-net/network-plugins/', d:'CNI plugins implement the Kubernetes network model.', k:['CNI']},
+   {t:'Device Plugins', p:'compute-storage-net/device-plugins/', d:'Advertise node hardware, such as GPUs or NICs, to the kubelet.'}]},
+  {t:'Extending the Kubernetes API', p:'api-extension/', d:'Add new resource types with CustomResourceDefinitions or with the aggregation layer.', c:[
+   {t:'Custom Resources', p:'api-extension/custom-resources/', e:1, d:'Your own API types, stored and served by the API server like the built-in ones.', k:['CustomResourceDefinition','CRD']},
+   {t:'Kubernetes API Aggregation Layer', p:'api-extension/apiserver-aggregation/', d:'Serve extra APIs from your own API server, registered behind kube-apiserver.', k:['APIService']}]},
+  {t:'Operator pattern', p:'operator/', e:1, d:'A custom controller plus custom resources that automate running one specific application.', k:['Operator']}]}
+];
+
+// ── Helpers ────────────────────────────────────────────────────────────────────────────────────
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const slug = p => p.replace(/\/$/, '').replaceAll('/', '-');
+const tid = (sec, t) => 't-' + slug(sec.p + t.p);
+const sid = sec => 's-' + slug(sec.p);
+// Each section's topics as one flat list in sidebar order; children remember their parent.
+S.forEach(sec => { sec.all = sec.t.flatMap(t => [{ t }, ...(t.c || []).map(c => ({ t: c, parent: t }))]); });
+const TOTAL = S.reduce((n, sec) => n + sec.all.length, 0);
+const CORE = S.reduce((n, sec) => n + sec.all.filter(x => x.t.e).length, 0);
+const STATE = { alpha:'border-warn/40 bg-warn-soft text-warn', beta:'border-warn/40 bg-warn-soft text-warn', legacy:'border-line bg-panel text-faint', removed:'border-line bg-panel text-faint' };
+
+// ── Mind map ───────────────────────────────────────────────────────────────────────────────────
+const mm = $('#mm');
+const leaf = (sec, t, depth) => {
+  const id = tid(sec, t), kids = t.c;
+  return `<li class="mm-item"><span class="mm-node mm-l${depth}" data-t="${id}">${t.e ? '<span class="mm-star" aria-hidden="true">★</span>' : ''}<a href="#${id}" title="${esc(t.d)}">${esc(t.t)}</a>${kids ? `<button type="button" class="mm-tog" aria-expanded="false" aria-label="Sub-topics of ${esc(t.t)}">+${kids.length}</button>` : ''}</span>${kids ? `<ul class="mm-kids" hidden>${kids.map(c => leaf(sec, c, 3)).join('')}</ul>` : ''}</li>`;
+};
+const branch = sec => `<li class="mm-item hue" style="--hue:${sec.hue}"><button type="button" class="mm-node mm-l1" aria-expanded="false" title="${esc(sec.d)}"><span class="mm-count">${pad(S.indexOf(sec) + 1)}</span><span>${esc(sec.m || sec.n)}</span><span class="mm-count">${sec.all.length}</span></button><ul class="mm-kids" hidden>${sec.t.map(t => leaf(sec, t, 2)).join('')}</ul></li>`;
+const half = Math.ceil(S.length / 2);
+mm.innerHTML = `<div class="mm-root"><span class="text-2xl leading-none md:text-3xl" aria-hidden="true">⎈</span><span>Kubernetes<br class="hidden md:block"> Concepts</span></div><ul class="mm-side mm-right">${S.slice(0, half).map(branch).join('')}</ul><ul class="mm-side mm-left">${S.slice(half).map(branch).join('')}</ul>`;
+
+function setOpen(li, open) {
+  const kids = li.querySelector(':scope > .mm-kids'); if (!kids) return;
+  kids.hidden = !open;
+  const btn = li.querySelector(':scope > .mm-l1, :scope > .mm-node > .mm-tog');
+  btn.setAttribute('aria-expanded', String(open));
+  if (btn.classList.contains('mm-tog')) btn.textContent = open ? '−' : '+' + kids.children.length;
+}
+mm.addEventListener('click', e => {
+  const btn = e.target.closest('.mm-l1, .mm-tog'); if (!btn) return;
+  const li = btn.closest('.mm-item');
+  const kids = li.querySelector(':scope > .mm-kids');
+  setOpen(li, kids.hidden);
+  if (!kids.hidden) reveal(kids);
+});
+// The map scrolls sideways inside its canvas; the page itself never moves.
+const canvas = mm.parentElement;
+// Bring a branch that just opened into view without pushing its parent out of the other edge.
+function reveal(el) {
+  const c = canvas.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = 16;
+  if (r.right > c.right - pad) canvas.scrollLeft += Math.max(0, Math.min(r.right - c.right + pad, r.left - c.left - pad));
+  else if (r.left < c.left + pad) canvas.scrollLeft -= Math.max(0, Math.min(c.left + pad - r.left, c.right - pad - r.right));
+}
+function centerMap() {
+  const c = canvas.getBoundingClientRect(), r = $('.mm-root', mm).getBoundingClientRect();
+  canvas.scrollLeft += (r.left + r.width / 2) - (c.left + c.width / 2);
+}
+function setDepth(d) {
+  $$('.mm-side > .mm-item', mm).forEach(li => { setOpen(li, d >= 2); $$(':scope > .mm-kids > .mm-item', li).forEach(k => setOpen(k, d >= 3)); });
+  centerMap();
+}
+$$('[data-depth]').forEach(b => b.addEventListener('click', () => setDepth(Number(b.dataset.depth))));
+
+// ── Atlas ──────────────────────────────────────────────────────────────────────────────────────
+const KEY = 'k8s-atlas-reviewed-v1';
+let reviewed = new Set();
+try { reviewed = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) {}
+const tile = (sec, t, parent) => {
+  const id = tid(sec, t);
+  return `<div id="${id}" class="topic${t.c ? ' group' : ''}">
+    <input type="checkbox" class="mt-0.5 size-4 shrink-0 cursor-pointer" aria-label="Mark ${esc(t.t)} as reviewed">
+    <div class="min-w-0">
+      ${parent ? `<div class="mb-0.5 text-[11px] text-faint">${esc(parent.t)} ›</div>` : ''}
+      <a class="t-title" href="${DOCS + sec.p + t.p}" target="_blank" rel="noopener noreferrer">${esc(t.t)}<span class="font-normal text-faint" aria-hidden="true"> ↗</span></a>
+      ${t.e ? '<span class="tag ml-1 border-accent-line bg-accent-soft text-accent">★ Essential</span>' : ''}${t.s ? `<span class="tag ml-1 ${STATE[t.s]}">${t.s}</span>` : ''}
+      <p class="mt-1 text-[12.5px] leading-relaxed text-muted">${esc(t.d)}</p>
+      ${t.k || t.c ? `<div class="mt-1.5 flex flex-wrap items-center gap-1">${(t.k || []).map(k => `<span class="t-kind">${esc(k)}</span>`).join('')}${t.c ? `<span class="text-[11px] text-faint">${t.c.length} sub-topics below</span>` : ''}</div>` : ''}
+    </div>
+  </div>`;
+};
+$('#atlas-grid').innerHTML = S.map((sec, i) => `
+  <article id="${sid(sec)}" class="card hue scroll-mt-20 overflow-hidden" style="--hue:${sec.hue}">
+    <header class="flex flex-wrap items-start gap-4 border-t-4 border-b border-line p-5" style="border-top-color:var(--bl)">
+      <span class="grid size-11 shrink-0 place-items-center rounded-xl font-display text-base font-bold" style="background:var(--bs);color:var(--bi)">${pad(i + 1)}</span>
+      <div class="min-w-0 flex-1 basis-64">
+        <h3 class="font-display text-lg font-bold text-ink">${esc(sec.n)}</h3>
+        <p class="mt-0.5 text-sm text-muted">${esc(sec.d)}</p>
+      </div>
+      <div class="text-xs text-faint sm:text-right">
+        <a class="font-semibold text-accent hover:underline" href="${DOCS + sec.p}" target="_blank" rel="noopener noreferrer">Section in the docs ↗</a>
+        <div class="mt-1"><span data-done>0</span> of ${sec.all.length} reviewed<span data-shown></span></div>
+      </div>
+    </header>
+    <div class="grid gap-2 p-4 sm:grid-cols-2 2xl:grid-cols-3">${sec.all.map(x => tile(sec, x.t, x.parent)).join('')}</div>
+  </article>`).join('');
+$('#domain-nav').innerHTML = S.map((sec, i) => `<a class="nav-a hue" style="--hue:${sec.hue}" href="#${sid(sec)}"><span class="font-mono text-[11px] font-semibold" style="color:var(--bl)">${pad(i + 1)}</span><span class="min-w-0 flex-1 truncate">${esc(sec.m || sec.n)}</span><span class="font-mono text-[10.5px] text-faint" data-nav-done></span></a>`).join('');
+
+// Index every tile once; filtering and progress only toggle attributes afterwards.
+const tiles = S.flatMap(sec => sec.all.map(x => {
+  const id = tid(sec, x.t), el = document.getElementById(id);
+  return { id, el, sec, core: !!x.t.e, box: $('input', el), node: mm.querySelector(`[data-t="${id}"]`),
+    text: [x.t.t, x.t.d, (x.t.k || []).join(' '), x.t.s || '', x.parent ? x.parent.t : '', sec.n].join(' ').toLowerCase() };
+}));
+S.forEach(sec => { sec.el = document.getElementById(sid(sec)); sec.tiles = tiles.filter(t => t.sec === sec); });
+const navDone = $$('[data-nav-done]');
+
+function paintProgress() {
+  let n = 0;
+  S.forEach((sec, i) => {
+    const d = sec.tiles.filter(t => reviewed.has(t.id)).length; n += d;
+    $('[data-done]', sec.el).textContent = d;
+    navDone[i].textContent = d + '/' + sec.tiles.length;
+  });
+  const pct = Math.round(n / TOTAL * 100);
+  $('#progress-label').textContent = `${n} / ${TOTAL} reviewed`;
+  $('#stat-pct').textContent = pct + '%';
+  $('#progress-bar').style.width = pct + '%';
+}
+function paintTile(t) {
+  const on = reviewed.has(t.id);
+  t.box.checked = on; t.el.classList.toggle('done', on); t.node.classList.toggle('is-done', on);
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify([...reviewed])); } catch (e) {} }
+$('#atlas-grid').addEventListener('change', e => {
+  const t = tiles.find(x => x.box === e.target); if (!t) return;
+  e.target.checked ? reviewed.add(t.id) : reviewed.delete(t.id);
+  paintTile(t); paintProgress(); save();
+});
+$('#reset').addEventListener('click', () => { if (!reviewed.size || confirm('Clear all reviewed concepts?')) { reviewed.clear(); tiles.forEach(paintTile); paintProgress(); save(); } });
+
+// ── Search and the essentials filter ───────────────────────────────────────────────────────────
+const search = $('#search'), coreBtn = $('#core'), hits = $('#hits');
+let onlyCore = false;
+function applyFilter() {
+  const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const active = terms.length > 0 || onlyCore;
+  let shown = 0;
+  S.forEach(sec => {
+    let n = 0;
+    sec.tiles.forEach(t => {
+      const ok = (!onlyCore || t.core) && terms.every(w => t.text.includes(w));
+      t.el.hidden = !ok; if (ok) n++;
+      // The mind map marks search matches and opens the branches that hold them.
+      const hit = ok && terms.length > 0 && terms.join('').length >= 2;
+      t.node.classList.toggle('hit', hit);
+      if (hit) for (let li = t.node.closest('.mm-item').parentElement.closest('.mm-item'); li; li = li.parentElement.closest('.mm-item')) setOpen(li, true);
+    });
+    sec.el.hidden = n === 0; shown += n;
+    $('[data-shown]', sec.el).textContent = active ? ` · ${n} shown` : '';
+  });
+  $('#empty').hidden = shown > 0;
+  hits.hidden = !active;
+  hits.textContent = `${shown} ${shown === 1 ? 'match' : 'matches'} ↓`;
+}
+function clearFilters() { search.value = ''; onlyCore = false; coreBtn.setAttribute('aria-pressed', 'false'); applyFilter(); }
+search.addEventListener('input', applyFilter);
+coreBtn.addEventListener('click', () => { onlyCore = !onlyCore; coreBtn.setAttribute('aria-pressed', String(onlyCore)); applyFilter(); });
+$('#clear').addEventListener('click', clearFilters);
+// A link from the mind map or a diagram must always land: drop the filters if they hide its target.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#t-"], a[href^="#s-"]'); if (!a) return;
+  const el = document.getElementById(a.getAttribute('href').slice(1));
+  if (el && (el.hidden || el.closest('article').hidden)) clearFilters();
+});
+
+// ── Sidebar highlight, theme, shortcuts ────────────────────────────────────────────────────────
+const navLinks = $$('#domain-nav .nav-a');
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-20% 0px -70% 0px' });
+S.forEach(sec => spy.observe(sec.el));
+
+const themeBtn = $('#theme');
+const paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = d ? '☀ Light' : '☾ Dark'; themeBtn.setAttribute('aria-pressed', String(d)); };
+themeBtn.addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} paintTheme(); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && e.target === search) { clearFilters(); search.blur(); return; }
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.key === '/') { e.preventDefault(); search.focus(); }
+  else if (e.key === 't' || e.key === 'T') themeBtn.click();
+});
+
+// ── First paint ────────────────────────────────────────────────────────────────────────────────
+$('#stat-domains').textContent = S.length;
+$('#stat-topics').textContent = TOTAL;
+$('#stat-core').textContent = CORE;
+tiles.forEach(paintTile); paintProgress(); paintTheme();
+// Tailwind styles the generated markup a moment after it is inserted, so centre the map and settle a deep link once layout is final.
+setTimeout(() => {
+  centerMap();
+  if (location.hash.length > 1) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+}, 350);
+</script>
+</body>
+</html>
