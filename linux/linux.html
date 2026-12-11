@@ -1381,6 +1381,71 @@ MaxAuthTries 3</span>
   </div>
 </section>
 
+<!-- 25b. zip & unzip -->
+<section class="slide" data-title="zip & unzip">
+  <header>
+    <span class="kicker">Cross-platform archives</span>
+    <h2>zip and unzip</h2>
+    <p class="lead">tar is the Linux native, but <code>.zip</code> is what Windows, macOS, browsers, and many cloud services (AWS Lambda packages, for example) expect. One file both archives and compresses.</p>
+  </header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <pre><code><span class="c"># Install (not always present on minimal Ubuntu Server)</span>
+<span class="p">$</span> <span class="k">sudo apt</span> install zip unzip
+
+<span class="c"># Create</span>
+<span class="p">$</span> <span class="k">zip</span> notes.zip a.txt b.txt              <span class="c"># specific files</span>
+<span class="p">$</span> <span class="k">zip</span> -r site.zip /var/www/site          <span class="c"># -r recurse into directories</span>
+<span class="p">$</span> <span class="k">zip</span> -r app.zip . -x '*.git*' 'node_modules/*'   <span class="c"># exclude patterns</span>
+<span class="p">$</span> <span class="k">zip</span> -9 -r small.zip logs/              <span class="c"># -0 store only … -9 best compression</span>
+<span class="p">$</span> <span class="k">zip</span> -q -r quiet.zip dir/               <span class="c"># no per-file output (scripts)</span>
+
+<span class="c"># Update an existing archive</span>
+<span class="p">$</span> <span class="k">zip</span> site.zip new.html                  <span class="c"># add or replace a file</span>
+<span class="p">$</span> <span class="k">zip</span> -u site.zip -r /var/www/site       <span class="c"># only newer/changed files</span>
+<span class="p">$</span> <span class="k">zip</span> -d site.zip 'old/*'                <span class="c"># delete entries</span>
+
+<span class="c"># Inspect</span>
+<span class="p">$</span> <span class="k">unzip</span> -l site.zip                      <span class="c"># list contents</span>
+<span class="p">$</span> <span class="k">unzip</span> -t site.zip                      <span class="c"># test integrity</span>
+<span class="p">$</span> <span class="k">unzip</span> -p site.zip index.html | <span class="k">head</span>   <span class="c"># print one file to stdout</span>
+
+<span class="c"># Extract</span>
+<span class="p">$</span> <span class="k">unzip</span> site.zip                         <span class="c"># into current directory</span>
+<span class="p">$</span> <span class="k">unzip</span> site.zip -d /restore             <span class="c"># into a target directory</span>
+<span class="p">$</span> <span class="k">unzip</span> site.zip 'css/*'                 <span class="c"># only matching entries</span>
+<span class="p">$</span> <span class="k">unzip</span> -o site.zip                      <span class="c"># overwrite without asking</span>
+<span class="p">$</span> <span class="k">unzip</span> -n site.zip                      <span class="c"># never overwrite</span>
+<span class="p">$</span> <span class="k">unzip</span> -j site.zip -d flat/             <span class="c"># junk paths: drop folder structure</span>
+
+<span class="c"># Password protection (weak legacy crypto, avoid for secrets)</span>
+<span class="p">$</span> <span class="k">zip</span> -e -r private.zip docs/            <span class="c"># prompts for a password</span></code></pre>
+    <div class="space-y-4">
+      <div class="card">
+        <h3>zip vs tar.gz</h3>
+        <table class="mt-2 w-full text-sm">
+          <thead><tr><th></th><th>zip</th><th>tar.gz</th></tr></thead>
+          <tbody>
+            <tr><td>Compression</td><td>Per file</td><td>Whole stream (usually smaller)</td></tr>
+            <tr><td>Random access</td><td>Yes, extract one file fast</td><td>Must read the stream</td></tr>
+            <tr><td>Permissions &amp; owners</td><td>Partial</td><td>Fully preserved</td></tr>
+            <tr><td>Best for</td><td>Sharing with Windows/macOS, Lambda, downloads</td><td>Linux backups, server-to-server</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Gotchas</h3>
+        <ul>
+          <li>Forgetting <code>-r</code> zips the directory entry only, not its contents.</li>
+          <li><code>unzip</code> without <code>-d</code> can spray files into the current directory. Run <code>unzip -l</code> first.</li>
+          <li>Paths are stored as given: <code>zip -r a.zip /var/www</code> stores <code>var/www/…</code>. <code>cd</code> in first for clean paths.</li>
+          <li><code>zip -e</code> uses ZipCrypto, which is easily broken. Use <code>gpg</code> or <code>7z -p</code> (AES) for real secrets.</li>
+        </ul>
+      </div>
+      <div class="lab"><strong>Lab 17b.</strong> From <code>/etc</code>, run <code>sudo zip -r ~/ssh.zip ssh -x 'ssh/*.pub'</code>, list the archive, test it with <code>unzip -t</code>, then extract only <code>sshd_config</code> into <code>/tmp/restore</code>. Compare the size with an equivalent <code>tar czf</code>.</div>
+    </div>
+  </div>
+</section>
+
 <!-- 26. Bash scripting -->
 <section class="slide" data-title="Bash scripting">
   <header>
