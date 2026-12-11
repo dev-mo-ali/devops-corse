@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fafc">
+  <meta name="description" content="Call the Kubernetes API from Postman: connect through kubectl proxy or a service account token, import the OpenAPI spec as a collection, and manage a Deployment with HTTP requests.">
+  <title>Kubernetes API with Postman</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+    }
+    @layer components {
+      .card { @apply rounded-2xl border border-slate-200 bg-white p-6 sm:p-8; }
+      .step { @apply text-xs font-bold tracking-[0.14em] text-blue-700 uppercase; }
+      .h2 { @apply mt-2 font-display text-2xl font-bold text-slate-950; }
+      .p { @apply mt-3 leading-7 text-slate-600; }
+      .code { @apply mt-4 overflow-x-auto rounded-xl bg-slate-900 p-4 font-mono text-[13px] leading-6 text-slate-100; }
+      .ic { @apply rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800; }
+      .warn { @apply mt-4 rounded-xl border-l-4 border-amber-500 bg-amber-50 p-4 text-sm leading-6 text-amber-900; }
+      .note { @apply mt-4 rounded-xl border-l-4 border-blue-500 bg-blue-50 p-4 text-sm leading-6 text-blue-900; }
+      .th { @apply bg-slate-100 px-3 py-2 text-left text-xs font-bold tracking-wide text-slate-600 uppercase; }
+      .td { @apply border-t border-slate-200 px-3 py-2 align-top; }
+      .get { @apply rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-800; }
+      .post { @apply rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-800; }
+      .patch { @apply rounded bg-violet-100 px-1.5 py-0.5 font-mono text-xs font-bold text-violet-800; }
+      .del { @apply rounded bg-rose-100 px-1.5 py-0.5 font-mono text-xs font-bold text-rose-800; }
+      .box { @apply rounded-xl border-2 px-4 py-3 text-center text-sm font-semibold; }
+      .arrow { @apply flex flex-col items-center justify-center text-xs font-semibold text-slate-500; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <a href="k8s.html" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">← Kubernetes (K8s)</a>
+      <a href="docker/docker-api-postman.html" class="rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100">Docker Engine API with Postman <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+    <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">Kubernetes · API lesson</p>
+    <h1 class="mt-3 max-w-4xl font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Kubernetes API with Postman</h1>
+    <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">Everything in Kubernetes goes through one HTTP API, served by the API server. In this lesson you call it from Postman: you connect to a cluster, import the API description as a collection, then create, scale and delete a Deployment without <code class="ic">kubectl</code>.</p>
+
+    <div class="mt-10 space-y-6">
+
+      <section class="card" aria-labelledby="s1">
+        <p class="step">Step 1 · Concept</p>
+        <h2 id="s1" class="h2">kubectl is only an API client</h2>
+        <p class="p">The API server <code class="ic">kube-apiserver</code> is the front door of the cluster. <code class="ic">kubectl</code>, the dashboard, controllers and the kubelet all read and write objects through it.</p>
+
+        <div class="mt-6 grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <div class="space-y-3">
+            <div class="box border-slate-300 bg-slate-50 text-slate-700">kubectl</div>
+            <div class="box border-orange-300 bg-orange-50 text-orange-800">Postman</div>
+          </div>
+          <div class="arrow"><span>HTTPS + JSON</span><span class="text-2xl leading-none" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-blue-300 bg-blue-50 text-blue-900">
+            <span>kube-apiserver</span>
+            <span class="mt-1 text-xs font-normal">authentication → authorization (RBAC) → admission</span>
+          </div>
+          <div class="arrow"><span>stores</span><span class="text-2xl leading-none" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-slate-300 bg-white text-slate-700">
+            <span>etcd</span>
+            <span class="mt-1 text-xs font-normal">Pods · Deployments · Services · …</span>
+          </div>
+        </div>
+
+        <p class="p">Ask <code class="ic">kubectl</code> to show the requests it sends:</p>
+        <pre class="code">kubectl get pods -v=8
+# GET https://127.0.0.1:6443/api/v1/namespaces/default/pods?limit=500</pre>
+      </section>
+
+      <section class="card" aria-labelledby="s2">
+        <p class="step">Step 2 · Setup, option A</p>
+        <h2 id="s2" class="h2">Connect through kubectl proxy</h2>
+        <p class="p">This is the quickest route for a lab. The proxy listens on your machine, adds your kubeconfig credentials to each request, and handles TLS for you.</p>
+        <pre class="code">kubectl proxy --port=8001
+# Starting to serve on 127.0.0.1:8001</pre>
+        <p class="p">Leave it running. In Postman, set a collection variable <code class="ic">baseUrl</code> to <code class="ic">http://localhost:8001</code> and send <span class="get">GET</span> <code class="ic">{{baseUrl}}/version</code>.</p>
+        <div class="warn"><strong>The proxy acts as you.</strong> Any program on your machine can use port 8001 with your cluster permissions while it runs. Stop it with <kbd class="ic">Ctrl+C</kbd> after the lesson.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s3">
+        <p class="step">Step 2 · Setup, option B</p>
+        <h2 id="s3" class="h2">Connect directly with a token</h2>
+        <p class="p">This is how real API clients connect. You need three things: the server address, a bearer token, and the cluster CA certificate.</p>
+
+        <h3 class="mt-6 font-bold text-slate-900">1. Server address</h3>
+        <pre class="code">kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'</pre>
+
+        <h3 class="mt-6 font-bold text-slate-900">2. Service account and short-lived token</h3>
+        <pre class="code">kubectl create serviceaccount postman
+kubectl create rolebinding postman-edit --clusterrole=edit --serviceaccount=default:postman -n default
+kubectl create token postman --duration=1h</pre>
+        <p class="p">In Postman open the collection's <strong>Authorization</strong> tab, choose <strong>Bearer Token</strong>, and paste the token. Every request in the collection inherits it.</p>
+
+        <h3 class="mt-6 font-bold text-slate-900">3. CA certificate</h3>
+        <pre class="code">kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d &gt; ca.crt</pre>
+        <p class="p">In Postman open <strong>Settings → Certificates</strong>, turn on <strong>CA certificates</strong>, and select <code class="ic">ca.crt</code>. If the command prints nothing, your kubeconfig points to a CA file instead (minikube does this); find its path under <code class="ic">certificate-authority</code> in <code class="ic">kubectl config view</code>.</p>
+
+        <div class="note"><strong>Read the error codes.</strong> <code class="ic">401</code> means the API server does not know who you are (missing or expired token). <code class="ic">403</code> means it knows you, but RBAC does not allow the action. The binding above grants <code class="ic">edit</code> in the <code class="ic">default</code> namespace only, so listing all namespaces returns <code class="ic">403</code>.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s4">
+        <p class="step">Step 3 · Collection</p>
+        <h2 id="s4" class="h2">Import the API as a Postman collection</h2>
+        <p class="p">Each cluster serves its own OpenAPI description, including any custom resources installed in it. Save it and import it into Postman.</p>
+        <pre class="code">kubectl get --raw /openapi/v2 &gt; k8s-openapi.json</pre>
+        <ol class="mt-4 list-decimal space-y-2 pl-5 leading-7 text-slate-600">
+          <li>In Postman select <strong>Import</strong> and drop <code class="ic">k8s-openapi.json</code>.</li>
+          <li>Keep <strong>Postman Collection</strong> as the import type. The file is large, so the import takes a moment.</li>
+          <li>Set the collection variable <code class="ic">baseUrl</code> to the address from option A or option B.</li>
+        </ol>
+
+        <h3 class="mt-6 font-bold text-slate-900">How the paths are built</h3>
+        <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[560px] border-collapse text-sm">
+            <thead><tr><th class="th">Group</th><th class="th">Path pattern</th><th class="th">Examples</th></tr></thead>
+            <tbody>
+              <tr><td class="td">Core</td><td class="td"><code class="font-mono text-xs">/api/v1/namespaces/{ns}/{resource}</code></td><td class="td">pods, services, configmaps, secrets</td></tr>
+              <tr><td class="td">Named groups</td><td class="td"><code class="font-mono text-xs">/apis/{group}/{version}/namespaces/{ns}/{resource}</code></td><td class="td">apps/v1 deployments, batch/v1 jobs</td></tr>
+              <tr><td class="td">Cluster-wide</td><td class="td"><code class="font-mono text-xs">/api/v1/{resource}</code></td><td class="td">nodes, namespaces, persistentvolumes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s5">
+        <p class="step">Step 4 · Lab</p>
+        <h2 id="s5" class="h2">Manage a Deployment with HTTP requests</h2>
+        <p class="p">Send these requests in order. Each one matches a <code class="ic">kubectl</code> command.</p>
+        <div class="mt-5 overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[680px] border-collapse text-sm">
+            <thead><tr><th class="th">#</th><th class="th">Request</th><th class="th">kubectl equivalent</th><th class="th">Success</th></tr></thead>
+            <tbody>
+              <tr><td class="td">1</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/version</code></td><td class="td"><code class="font-mono text-xs">kubectl version</code></td><td class="td">200</td></tr>
+              <tr><td class="td">2</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/api/v1/namespaces/default/pods</code></td><td class="td"><code class="font-mono text-xs">kubectl get pods</code></td><td class="td">200</td></tr>
+              <tr><td class="td">3</td><td class="td"><span class="post">POST</span> <code class="font-mono text-xs">/apis/apps/v1/namespaces/default/deployments</code></td><td class="td"><code class="font-mono text-xs">kubectl create deployment web --image=nginx:alpine</code></td><td class="td">201</td></tr>
+              <tr><td class="td">4</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/apis/apps/v1/namespaces/default/deployments/web</code></td><td class="td"><code class="font-mono text-xs">kubectl get deployment web -o json</code></td><td class="td">200</td></tr>
+              <tr><td class="td">5</td><td class="td"><span class="patch">PATCH</span> <code class="font-mono text-xs">/apis/apps/v1/namespaces/default/deployments/web/scale</code></td><td class="td"><code class="font-mono text-xs">kubectl scale deployment web --replicas=3</code></td><td class="td">200</td></tr>
+              <tr><td class="td">6</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/api/v1/namespaces/default/pods?labelSelector=app%3Dweb</code></td><td class="td"><code class="font-mono text-xs">kubectl get pods -l app=web</code></td><td class="td">200</td></tr>
+              <tr><td class="td">7</td><td class="td"><span class="del">DELETE</span> <code class="font-mono text-xs">/apis/apps/v1/namespaces/default/deployments/web</code></td><td class="td"><code class="font-mono text-xs">kubectl delete deployment web</code></td><td class="td">200</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="p">Request 3 sends the Deployment as JSON. It is the same object you would write in a YAML manifest. Choose <strong>Body → raw → JSON</strong>:</p>
+        <pre class="code">{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": { "name": "web" },
+  "spec": {
+    "replicas": 1,
+    "selector": { "matchLabels": { "app": "web" } },
+    "template": {
+      "metadata": { "labels": { "app": "web" } },
+      "spec": {
+        "containers": [ { "name": "nginx", "image": "nginx:alpine" } ]
+      }
+    }
+  }
+}</pre>
+
+        <p class="p">Request 5 changes one field. Set the header <code class="ic">Content-Type: application/merge-patch+json</code> and send:</p>
+        <pre class="code">{ "spec": { "replicas": 3 } }</pre>
+        <div class="note"><strong>Watch it converge.</strong> After request 5, repeat request 4 and compare <code class="ic">spec.replicas</code> (what you asked for) with <code class="ic">status.readyReplicas</code> (what exists now). That gap closing is the Kubernetes control loop at work.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s6">
+        <p class="step">Step 5 · Automate</p>
+        <h2 id="s6" class="h2">Run the collection from the terminal</h2>
+        <p class="p">Export your seven requests as a collection file and run them in order with the Postman CLI.</p>
+        <pre class="code">postman collection run k8s-api-lab.postman_collection.json</pre>
+      </section>
+
+      <section class="card" aria-labelledby="s7">
+        <p class="step">Check yourself</p>
+        <h2 id="s7" class="h2">Assignment</h2>
+        <ol class="mt-4 list-decimal space-y-2 pl-5 leading-7 text-slate-600">
+          <li>Create a ConfigMap with <span class="post">POST</span> <code class="ic">/api/v1/namespaces/default/configmaps</code> and read it back.</li>
+          <li>With the token from option B, send <span class="get">GET</span> <code class="ic">/api/v1/nodes</code>. Explain the status code you get.</li>
+          <li>Clean up: <code class="ic">kubectl delete rolebinding postman-edit</code> and <code class="ic">kubectl delete serviceaccount postman</code>, then stop the proxy.</li>
+        </ol>
+      </section>
+    </div>
+
+    <p class="mt-8 text-sm text-slate-500">References: <a class="underline" href="https://kubernetes.io/docs/concepts/overview/kubernetes-api/" target="_blank" rel="noopener noreferrer">The Kubernetes API</a> · <a class="underline" href="https://kubernetes.io/docs/tasks/administer-cluster/access-cluster-api/" target="_blank" rel="noopener noreferrer">Access clusters using the Kubernetes API</a> · <a class="underline" href="https://kubernetes.io/docs/reference/kubernetes-api/" target="_blank" rel="noopener noreferrer">Kubernetes API reference</a></p>
+  </main>
+</body>
+</html>

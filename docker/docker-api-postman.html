@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fafc">
+  <meta name="description" content="Call the Docker Engine API from Postman: expose the daemon safely, import the OpenAPI spec as a collection, and run a container with HTTP requests.">
+  <title>Docker Engine API with Postman</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+    }
+    @layer components {
+      .card { @apply rounded-2xl border border-slate-200 bg-white p-6 sm:p-8; }
+      .step { @apply text-xs font-bold tracking-[0.14em] text-sky-700 uppercase; }
+      .h2 { @apply mt-2 font-display text-2xl font-bold text-slate-950; }
+      .p { @apply mt-3 leading-7 text-slate-600; }
+      .code { @apply mt-4 overflow-x-auto rounded-xl bg-slate-900 p-4 font-mono text-[13px] leading-6 text-slate-100; }
+      .ic { @apply rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800; }
+      .warn { @apply mt-4 rounded-xl border-l-4 border-amber-500 bg-amber-50 p-4 text-sm leading-6 text-amber-900; }
+      .note { @apply mt-4 rounded-xl border-l-4 border-sky-500 bg-sky-50 p-4 text-sm leading-6 text-sky-900; }
+      .th { @apply bg-slate-100 px-3 py-2 text-left text-xs font-bold tracking-wide text-slate-600 uppercase; }
+      .td { @apply border-t border-slate-200 px-3 py-2 align-top; }
+      .get { @apply rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-800; }
+      .post { @apply rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-800; }
+      .del { @apply rounded bg-rose-100 px-1.5 py-0.5 font-mono text-xs font-bold text-rose-800; }
+      .box { @apply rounded-xl border-2 px-4 py-3 text-center text-sm font-semibold; }
+      .arrow { @apply flex flex-col items-center justify-center text-xs font-semibold text-slate-500; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <a href="docker.html" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">← Docker course</a>
+      <a href="../k8s-api-postman.html" class="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800 transition hover:bg-sky-100">Kubernetes API with Postman <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+    <p class="text-xs font-bold tracking-[0.16em] text-sky-700 uppercase">Docker · API lesson</p>
+    <h1 class="mt-3 max-w-4xl font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Docker Engine API with Postman</h1>
+    <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">Every <code class="ic">docker</code> command is an HTTP request to the Docker daemon. In this lesson you send those requests yourself from Postman: you import the official API description as a collection, then pull an image and run a container without the CLI.</p>
+
+    <div class="mt-10 space-y-6">
+
+      <section class="card" aria-labelledby="s1">
+        <p class="step">Step 1 · Concept</p>
+        <h2 id="s1" class="h2">The CLI is only an API client</h2>
+        <p class="p">The daemon <code class="ic">dockerd</code> serves a REST API called the Docker Engine API. The <code class="ic">docker</code> CLI, Docker Desktop, Compose and Postman are all clients of that same API.</p>
+
+        <div class="mt-6 grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <div class="space-y-3">
+            <div class="box border-slate-300 bg-slate-50 text-slate-700">docker CLI</div>
+            <div class="box border-orange-300 bg-orange-50 text-orange-800">Postman</div>
+          </div>
+          <div class="arrow"><span>HTTP + JSON</span><span class="text-2xl leading-none" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-sky-300 bg-sky-50 text-sky-900">
+            <span>Docker Engine API</span>
+            <span class="mt-1 font-mono text-xs font-normal">/var/run/docker.sock</span>
+            <span class="font-mono text-xs font-normal">or tcp://127.0.0.1:2375</span>
+          </div>
+          <div class="arrow"><span>runs</span><span class="text-2xl leading-none" aria-hidden="true">→</span></div>
+          <div class="box flex flex-col justify-center border-slate-300 bg-white text-slate-700">
+            <span>dockerd</span>
+            <span class="mt-1 text-xs font-normal">images · containers · networks · volumes</span>
+          </div>
+        </div>
+
+        <p class="p">You can see this with <code class="ic">curl</code> on Linux or macOS, which can talk to the Unix socket directly:</p>
+        <pre class="code">curl --unix-socket /var/run/docker.sock http://localhost/version</pre>
+      </section>
+
+      <section class="card" aria-labelledby="s2">
+        <p class="step">Step 2 · Setup</p>
+        <h2 id="s2" class="h2">Give Postman a TCP address</h2>
+        <p class="p">By default the daemon listens only on a Unix socket (Linux, macOS) or a named pipe (Windows). Postman needs an <code class="ic">http://</code> address, so open one on the loopback interface.</p>
+
+        <h3 class="mt-6 font-bold text-slate-900">Windows · Docker Desktop</h3>
+        <p class="p">Open <strong>Settings → General</strong> and turn on <strong>Expose daemon on tcp://localhost:2375 without TLS</strong>, then select <strong>Apply &amp; restart</strong>.</p>
+
+        <h3 class="mt-6 font-bold text-slate-900">Linux and macOS · temporary proxy</h3>
+        <p class="p">Forward a local port to the socket with <code class="ic">socat</code>. The port closes when you press <kbd class="ic">Ctrl+C</kbd>.</p>
+        <pre class="code">socat TCP-LISTEN:2375,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:/var/run/docker.sock</pre>
+
+        <h3 class="mt-6 font-bold text-slate-900">Check the address</h3>
+        <pre class="code">curl http://localhost:2375/_ping
+# OK</pre>
+
+        <div class="warn"><strong>Port 2375 has no login.</strong> Anyone who can reach it controls Docker, which is the same as root on the host. Bind it to <code class="ic">127.0.0.1</code> only, use it on a lab machine, and turn it off after the lesson. For real remote access use SSH or TLS on port 2376.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s3">
+        <p class="step">Step 3 · Collection</p>
+        <h2 id="s3" class="h2">Import the API as a Postman collection</h2>
+        <p class="p">Docker publishes an OpenAPI (Swagger) file for each API version. Postman turns that file into a collection with one request per endpoint.</p>
+        <ol class="mt-4 list-decimal space-y-2 pl-5 leading-7 text-slate-600">
+          <li>Find the API version of your daemon:
+            <pre class="code">docker version --format '{{.Server.APIVersion}}'</pre>
+          </li>
+          <li>Open the <a class="font-semibold text-sky-700 underline" href="https://docs.docker.com/reference/api/engine/" target="_blank" rel="noopener noreferrer">Docker Engine API reference</a>, choose that version, and download its OpenAPI YAML file.</li>
+          <li>In Postman select <strong>Import</strong>, drop the YAML file, and keep <strong>Postman Collection</strong> as the import type.</li>
+          <li>Open the new collection, go to <strong>Variables</strong>, and set <code class="ic">baseUrl</code> to <code class="ic">http://localhost:2375</code>.</li>
+        </ol>
+        <div class="note">The version prefix is optional. <code class="ic">/containers/json</code> and <code class="ic">/v1.47/containers/json</code> reach the same endpoint; the prefix pins the behaviour to one API version.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s4">
+        <p class="step">Step 4 · Lab</p>
+        <h2 id="s4" class="h2">Run a container with HTTP requests</h2>
+        <p class="p">Send these requests in order. Each one matches a CLI command you already know.</p>
+        <div class="mt-5 overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[640px] border-collapse text-sm">
+            <thead><tr><th class="th">#</th><th class="th">Request</th><th class="th">CLI equivalent</th><th class="th">Success</th></tr></thead>
+            <tbody>
+              <tr><td class="td">1</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/version</code></td><td class="td"><code class="font-mono text-xs">docker version</code></td><td class="td">200</td></tr>
+              <tr><td class="td">2</td><td class="td"><span class="post">POST</span> <code class="font-mono text-xs">/images/create?fromImage=nginx&amp;tag=alpine</code></td><td class="td"><code class="font-mono text-xs">docker pull nginx:alpine</code></td><td class="td">200</td></tr>
+              <tr><td class="td">3</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/images/json</code></td><td class="td"><code class="font-mono text-xs">docker images</code></td><td class="td">200</td></tr>
+              <tr><td class="td">4</td><td class="td"><span class="post">POST</span> <code class="font-mono text-xs">/containers/create?name=web</code></td><td class="td"><code class="font-mono text-xs">docker create --name web -p 8080:80 nginx:alpine</code></td><td class="td">201</td></tr>
+              <tr><td class="td">5</td><td class="td"><span class="post">POST</span> <code class="font-mono text-xs">/containers/web/start</code></td><td class="td"><code class="font-mono text-xs">docker start web</code></td><td class="td">204</td></tr>
+              <tr><td class="td">6</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/containers/json?all=true</code></td><td class="td"><code class="font-mono text-xs">docker ps -a</code></td><td class="td">200</td></tr>
+              <tr><td class="td">7</td><td class="td"><span class="get">GET</span> <code class="font-mono text-xs">/containers/web/logs?stdout=true&amp;stderr=true</code></td><td class="td"><code class="font-mono text-xs">docker logs web</code></td><td class="td">200</td></tr>
+              <tr><td class="td">8</td><td class="td"><span class="post">POST</span> <code class="font-mono text-xs">/containers/web/stop</code></td><td class="td"><code class="font-mono text-xs">docker stop web</code></td><td class="td">204</td></tr>
+              <tr><td class="td">9</td><td class="td"><span class="del">DELETE</span> <code class="font-mono text-xs">/containers/web</code></td><td class="td"><code class="font-mono text-xs">docker rm web</code></td><td class="td">204</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="p">Request 4 needs a JSON body. In Postman choose <strong>Body → raw → JSON</strong>:</p>
+        <pre class="code">{
+  "Image": "nginx:alpine",
+  "ExposedPorts": { "80/tcp": {} },
+  "HostConfig": {
+    "PortBindings": { "80/tcp": [ { "HostPort": "8080" } ] }
+  }
+}</pre>
+        <p class="p">After request 5, open <code class="ic">http://localhost:8080</code> in a browser to see the nginx welcome page.</p>
+        <div class="note"><strong>Status codes tell the story.</strong> <code class="ic">404</code> means no such image or container, <code class="ic">409</code> means a conflict such as a name already in use, and <code class="ic">304</code> on start or stop means the container was already in that state.</div>
+      </section>
+
+      <section class="card" aria-labelledby="s5">
+        <p class="step">Step 5 · Automate</p>
+        <h2 id="s5" class="h2">Run the collection from the terminal</h2>
+        <p class="p">Export your nine requests as a collection file and run them in order with the Postman CLI. This is how an API check becomes a pipeline step.</p>
+        <pre class="code">postman collection run docker-engine-lab.postman_collection.json</pre>
+      </section>
+
+      <section class="card" aria-labelledby="s6">
+        <p class="step">Check yourself</p>
+        <h2 id="s6" class="h2">Assignment</h2>
+        <ol class="mt-4 list-decimal space-y-2 pl-5 leading-7 text-slate-600">
+          <li>Create a volume with <span class="post">POST</span> <code class="ic">/volumes/create</code> and list it with <span class="get">GET</span> <code class="ic">/volumes</code>.</li>
+          <li>Start a second container on host port 8081 and find its IP address in <span class="get">GET</span> <code class="ic">/containers/{id}/json</code>.</li>
+          <li>Remove everything you created, then turn off the TCP address from step 2.</li>
+        </ol>
+      </section>
+    </div>
+
+    <p class="mt-8 text-sm text-slate-500">References: <a class="underline" href="https://docs.docker.com/reference/api/engine/" target="_blank" rel="noopener noreferrer">Docker Engine API</a> · <a class="underline" href="https://docs.docker.com/engine/daemon/remote-access/" target="_blank" rel="noopener noreferrer">Configure remote access for the Docker daemon</a> · <a class="underline" href="https://learning.postman.com/docs/getting-started/importing-and-exporting/importing-data/" target="_blank" rel="noopener noreferrer">Postman · Import data</a></p>
+  </main>
+</body>
+</html>
