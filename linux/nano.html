@@ -1,0 +1,1037 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A visual lesson on the GNU nano text editor: reading the screen, the save and exit workflow, moving, cutting and pasting, search and replace, command-line options, the nanorc configuration file, and editing system files safely. Companion deep dive to the Linux slides.">
+  <title>The nano editor — Linux</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html and linux-processes-lesson.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      /* Dark theme (default). Every colour on the page is one of these tokens. */
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+      /* Diagram animations, same vocabulary as the slide deck. Stagger with ad-<ms> and adur-<ms>. */
+      --animate-step: step 6s ease-in-out infinite;          /* "now this one": a ring passes from box to box */
+      --animate-spot: spot 6s ease-in-out infinite;          /* same idea, by brightness */
+      --animate-mark: mark 6s ease-in-out infinite;          /* same idea for rows: a bar and a tint */
+      --animate-travel-x: travel-x 3.2s ease-in-out infinite; /* a packet crossing its track */
+      --animate-blink: blink 1.1s steps(1, end) infinite;    /* terminal cursor */
+      --animate-grow: grow 6s linear infinite;               /* a bar growing from the left edge */
+      --animate-type: type 6s steps(14, end) infinite;       /* characters being typed into a prompt */
+      @keyframes step {
+        0%, 26%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        5%, 16% { box-shadow: 0 0 0 3px var(--ring, var(--color-tux)); transform: scale(1.03); }
+      }
+      @keyframes spot {
+        0%, 26%, 100% { opacity: 0.45; }
+        5%, 16% { opacity: 1; }
+      }
+      @keyframes mark {
+        0%, 26%, 100% { box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+        5%, 16% { box-shadow: inset 4px 0 0 0 var(--ring, var(--color-tux)), inset 0 0 0 99rem rgb(128 128 128 / 0.16); }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        10%, 90% { opacity: 1; }
+        100% { left: calc(100% - 0.625rem); opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+      @keyframes grow {
+        0% { width: 0; }
+        75%, 100% { width: 100%; }
+      }
+      @keyframes type {
+        0%, 10% { width: 0; }
+        60%, 100% { width: 100%; }
+      }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    :root { color-scheme: dark; }
+    /* Light theme: same tokens, new values. Selected by data-theme on <html>. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb;
+      --color-panel: #ffffff;
+      --color-panel-2: #e9edf6;
+      --color-line: #d3dae8;
+      --color-tux: #a16207;
+      --color-mint: #047857;
+      --color-sky: #1d4ed8;
+      --color-rose: #be123c;
+      --color-violet: #6d28d9;
+      --color-muted: #5b6886;
+      --color-fg: #0f172a;
+      --color-fg-2: #1e293b;
+      --color-fg-3: #334155;
+      --color-heading: #0b1020;
+      --color-code-bg: #111833;
+      --color-code-inline: #f3ebd3;
+    }
+    /* Terminal blocks stay dark in both themes, so keep their accents vivid. */
+    pre, .term { --color-ink: #0b1020; --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-violet: #a78bfa; --color-line: #27315c; --color-muted: #9aa5c7; --color-fg: #f1f5f9; --color-heading: #ffffff; --color-panel-2: #171f3f; --color-code-fg: #f1f5f9; }
+    html { scroll-padding-top: 1.5rem; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+
+    /* Layout: same sidebar as the slide deck */
+    #content { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+
+    /* Components shared with the slide deck */
+    .section { @apply scroll-mt-6 border-b border-line/60 py-14 first:pt-10 last:border-0; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight; }
+    .section h3 { @apply text-lg font-bold text-heading; }
+    .lead { @apply mt-3 mb-6 text-muted text-base sm:text-lg max-w-3xl; }
+    .prose-p { @apply my-4 max-w-3xl text-[15px] sm:text-base leading-relaxed text-fg-2; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply mb-2; }
+    .card p { @apply text-sm sm:text-[15px] leading-relaxed text-fg-3; }
+    .tag { @apply text-[11px] font-extrabold tracking-[0.12em] text-mint; }
+    .cap { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted; }
+    pre { @apply rounded-b-xl bg-code-bg p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    .code { @apply my-5 max-w-3xl rounded-xl border border-line overflow-hidden; }
+    .code > header { @apply px-4 py-2 text-xs font-semibold border-b; background: #171f3f; color: #9aa5c7; border-color: #27315c; }
+    .code pre { @apply rounded-none; }
+    .c { color: #6b7aa6; } .p { color: var(--color-mint); } .k { color: var(--color-tux); } .s { color: var(--color-sky); }
+    .tip, .warn, .lab { @apply my-5 max-w-3xl rounded-xl border-l-4 px-4 py-3 text-sm sm:text-[15px] text-fg; }
+    .tip { @apply border-mint bg-mint/10; }
+    .warn { @apply border-rose bg-rose/10; }
+    .lab { @apply border-sky bg-sky/10; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2.5 pr-3 align-top text-fg-2; }
+    tr:last-child td { @apply border-0; }
+    code { @apply font-mono; }
+    td code, p code, li code, span code, dd code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux; }
+    kbd { @apply inline-block rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs font-semibold text-heading whitespace-nowrap; box-shadow: inset 0 -2px 0 0 var(--color-line); }
+    .kb { @apply inline-flex min-w-9 items-center justify-center rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 font-mono text-sm font-bold text-heading; box-shadow: inset 0 -3px 0 0 var(--color-line); }
+    .slide-link { @apply inline-flex items-center gap-1.5 rounded-full border border-tux/40 bg-tux/10 px-3 py-1 text-xs font-semibold text-tux hover:bg-tux/20; }
+    .node { @apply rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold; }
+    .track { @apply relative h-2.5 rounded-full bg-line/60; }
+    .packet { @apply absolute top-0 h-2.5 w-2.5 rounded-full; }
+    .rev { animation-direction: reverse; }
+
+    .grid > * { min-width: 0; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+    @media print { #sidebar, #topbar, .theme-toggle { display: none !important; } #content { margin-left: 0 !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to lesson</a>
+
+<!-- Sidebar (same structure as linux.html) -->
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-tux/15 text-tux font-mono font-bold">&gt;_</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Linux</p>
+      <p class="truncate text-[11px] text-muted">Deep dive · The nano editor</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close navigation">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading">
+    <span aria-hidden="true">←</span> All courses
+  </a>
+  <a href="linux.html#44" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-tux/40 bg-tux/10 px-3 py-2 text-[13px] font-semibold text-tux hover:bg-tux/20">
+    <span aria-hidden="true">▤</span> Back to Linux slides
+  </a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4">
+    <p class="toc-part">Start</p>
+    <a class="toc-link" href="#why"><span class="n">01</span><span class="truncate">Why nano</span></a>
+    <a class="toc-link" href="#screen"><span class="n">02</span><span class="truncate">Reading the screen</span></a>
+    <p class="toc-part">Core workflow</p>
+    <a class="toc-link" href="#basics"><span class="n">03</span><span class="truncate">Open, edit, save, exit</span></a>
+    <a class="toc-link" href="#move"><span class="n">04</span><span class="truncate">Moving around</span></a>
+    <a class="toc-link" href="#edit"><span class="n">05</span><span class="truncate">Select, cut, copy, paste</span></a>
+    <a class="toc-link" href="#search"><span class="n">06</span><span class="truncate">Search and replace</span></a>
+    <a class="toc-link" href="#tools"><span class="n">07</span><span class="truncate">Undo, toggles, tools</span></a>
+    <p class="toc-part">Beyond the basics</p>
+    <a class="toc-link" href="#options"><span class="n">08</span><span class="truncate">Command-line options</span></a>
+    <a class="toc-link" href="#config"><span class="n">09</span><span class="truncate">Configure: nanorc</span></a>
+    <a class="toc-link" href="#admin"><span class="n">10</span><span class="truncate">System files and sudo</span></a>
+    <p class="toc-part">Reference</p>
+    <a class="toc-link" href="#cheatsheet"><span class="n">11</span><span class="truncate">Cheat sheet</span></a>
+    <a class="toc-link" href="#labs"><span class="n">12</span><span class="truncate">Hands-on labs</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">13</span><span class="truncate">Quick check</span></a>
+    <p class="toc-part">Related slides</p>
+    <a class="toc-link" href="linux.html#44"><span class="n">44</span><span class="truncate">Text: the universal interface</span></a>
+    <a class="toc-link" href="linux.html#10"><span class="n">10</span><span class="truncate">The shell</span></a>
+    <a class="toc-link" href="linux.html#15"><span class="n">15</span><span class="truncate">The environment</span></a>
+    <a class="toc-link" href="linux.html#34"><span class="n">34</span><span class="truncate">A service: from a text file</span></a>
+    <a class="toc-link" href="linux.html#41"><span class="n">41</span><span class="truncate">SSH</span></a>
+  </nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">Companion to slide 44 · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<!-- Mobile top bar -->
+<div id="topbar" class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-panel/90 px-4 py-3 backdrop-blur lg:hidden">
+  <button id="menu" class="rounded-lg border border-line px-2.5 py-1 hover:bg-panel-2" aria-label="Open navigation">☰</button>
+  <span class="truncate text-sm font-bold">The nano editor</span>
+  <a href="linux.html#44" class="ml-auto shrink-0 text-xs font-semibold text-tux">Slides →</a>
+  <button type="button" class="theme-toggle shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+</div>
+<!-- Desktop: same top-right position as the course index -->
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 hidden lg:inline-flex rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<div id="content">
+  <!-- Hero -->
+  <header id="top" class="border-b border-line bg-gradient-to-br from-panel to-ink">
+    <div class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:px-12 md:px-16 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-20">
+      <div>
+        <span class="kicker">Deep dive · A practical visual lesson</span>
+        <h1 class="mt-3 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">Edit any file, on any server, with <span class="text-tux">nano</span></h1>
+        <p class="mt-5 max-w-2xl text-lg text-muted">Half of Linux administration is changing a line in a text file over SSH. nano is the editor that is already installed, shows its commands on screen, and gets out of your way. Learn the five keys you need today and the twenty that make you fast.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#why" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
+          <a href="#cheatsheet" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Jump to the cheat sheet</a>
+        </div>
+      </div>
+      <div class="card">
+        <p class="text-[11px] font-extrabold tracking-[0.14em] text-muted">THE FIVE KEYS THAT COVER 90%</p>
+        <div class="mt-3 space-y-2.5 text-sm">
+          <div class="grid grid-cols-[4.5rem_1fr] items-center gap-3"><kbd class="justify-self-start text-sm">^O</kbd><strong class="rounded-lg border-l-4 border-mint bg-panel-2 px-3 py-2">Save (write <strong class="text-mint">O</strong>ut), then <kbd>Enter</kbd></strong></div>
+          <div class="grid grid-cols-[4.5rem_1fr] items-center gap-3"><kbd class="justify-self-start text-sm">^X</kbd><strong class="rounded-lg border-l-4 border-rose bg-panel-2 px-3 py-2">E<strong class="text-rose">x</strong>it (asks to save if needed)</strong></div>
+          <div class="grid grid-cols-[4.5rem_1fr] items-center gap-3"><kbd class="justify-self-start text-sm">^W</kbd><strong class="rounded-lg border-l-4 border-sky bg-panel-2 px-3 py-2">Search (<strong class="text-sky">W</strong>here is)</strong></div>
+          <div class="grid grid-cols-[4.5rem_1fr] items-center gap-3"><kbd class="justify-self-start text-sm">^K&nbsp;^U</kbd><strong class="rounded-lg border-l-4 border-violet bg-panel-2 px-3 py-2">Cut a line, paste it back</strong></div>
+          <div class="grid grid-cols-[4.5rem_1fr] items-center gap-3"><kbd class="justify-self-start text-sm">^G</kbd><strong class="rounded-lg border-l-4 border-tux bg-panel-2 px-3 py-2">Help: every other key, on screen</strong></div>
+        </div>
+        <p class="mt-4 text-xs text-muted"><code>^</code> means hold <kbd>Ctrl</kbd>. <code>M-</code> means hold <kbd>Alt</kbd>. Letters are not case-sensitive.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-6xl px-6 pb-24 sm:px-12 md:px-16">
+
+    <!-- 01 -->
+    <section class="section" id="why">
+      <span class="kicker">01 · Orientation</span>
+      <h2>Why learn nano at all?</h2>
+      <p class="lead">Because on Linux nearly everything is configured by editing a text file, and nano is the editor you can rely on being there.</p>
+      <div class="grid gap-4 md:grid-cols-3">
+        <article class="card"><span class="tag">ALWAYS THERE</span><h3 class="mt-1">Installed by default</h3><p>Ubuntu and Debian make nano the default <code>editor</code>. Fedora made it the default <code>EDITOR</code> in release 33. Cloud images, Raspberry Pi OS and most rescue systems ship it. When you SSH into an unfamiliar server, <code>nano</code> almost always works.</p></article>
+        <article class="card"><span class="tag">NO MODES</span><h3 class="mt-1">What you type appears</h3><p>Unlike Vim, nano has no insert mode or command mode. You open a file, type, and the keys do what the two rows at the bottom say. There is nothing to memorise before you can make your first change.</p></article>
+        <article class="card"><span class="tag">SMALL BUT COMPLETE</span><h3 class="mt-1">More than a notepad</h3><p>Search and replace with regular expressions, undo and redo, multiple open files, syntax highlighting, macros, a spell checker, mouse support, and a configuration file. Enough for daily server work.</p></article>
+      </div>
+      <div class="grid gap-5 mt-8 lg:grid-cols-[1fr_1.2fr] items-start">
+        <div>
+          <h3>Where it comes from</h3>
+          <ol class="mt-3 space-y-2 text-sm">
+            <li class="node animate-mark adur-8000 flex gap-3"><span class="font-mono text-tux shrink-0">1989</span><span class="font-normal text-fg-2">The University of Washington ships <strong>Pine</strong>, a Unix mail client, with <strong>Pico</strong> as its message composer.</span></li>
+            <li class="node animate-mark adur-8000 ad-2000 flex gap-3"><span class="font-mono text-tux shrink-0">1999</span><span class="font-normal text-fg-2">Pico's licence is not free software. Chris Allegretta writes a clone named <strong>TIP</strong>, "TIP Isn't Pico".</span></li>
+            <li class="node animate-mark adur-8000 ad-4000 flex gap-3"><span class="font-mono text-tux shrink-0">2000</span><span class="font-normal text-fg-2">Renamed <strong>nano</strong> because Unix already had a program called <code>tip</code>.</span></li>
+            <li class="node animate-mark adur-8000 ad-6000 flex gap-3"><span class="font-mono text-tux shrink-0">2001</span><span class="font-normal text-fg-2">Adopted by the GNU project: <strong>GNU nano</strong>. Still actively developed; the 9.x series arrived in 2026.</span></li>
+          </ol>
+        </div>
+        <div>
+          <h3>When to reach for it, and when not</h3>
+          <table class="mt-3">
+            <thead><tr><th>Situation</th><th>Use</th></tr></thead>
+            <tbody>
+              <tr><td>Change a value in <code>/etc/ssh/sshd_config</code> over SSH</td><td><strong class="text-mint">nano.</strong> Open, find, edit, save, done.</td></tr>
+              <tr><td>Write a short script or a systemd unit</td><td><strong class="text-mint">nano.</strong> Line numbers and syntax colours help.</td></tr>
+              <tr><td>Refactor a 2,000-line program for an hour</td><td>Use your IDE and copy the file over, or learn Vim's motions. nano works, but it is slower.</td></tr>
+              <tr><td>A container image with no editor</td><td>Install it (<code>apk add nano</code>) or edit on the host. Images are usually kept editor-free on purpose.</td></tr>
+            </tbody>
+          </table>
+          <div class="tip mt-4"><strong>Check what you have:</strong> <code>nano --version</code>. Ubuntu 24.04 ships 7.2 and Debian 13 ships 8.4, while the current upstream release is 9.x. Everything on this page works on nano 4 and later unless a version is named.</div>
+        </div>
+      </div>
+      <a class="slide-link mt-4" href="linux.html#44">▤ Slide 44 · Text: the universal interface</a>
+    </section>
+
+    <!-- 02 -->
+    <section class="section" id="screen">
+      <span class="kicker">02 · The interface</span>
+      <h2>Reading the screen</h2>
+      <p class="lead">Four zones. Watch each light up: the title bar, the editing window, the status line, and the two rows of shortcuts.</p>
+      <div class="grid gap-5 lg:grid-cols-[1.35fr_1fr] items-start">
+        <!-- Terminal mock-up. Each zone and its legend item pulse together. -->
+        <div class="term overflow-hidden rounded-xl border border-line bg-code-bg font-mono text-[12px] sm:text-[13px] leading-relaxed text-code-fg shadow-lg shadow-black/30" role="img" aria-label="A nano window: title bar showing the version and file name, the text being edited, a status line and two rows of shortcuts.">
+          <div class="animate-mark adur-8000 flex justify-between gap-3 bg-fg px-3 py-1 text-ink" style="--ring: var(--color-tux)"><span class="truncate">GNU nano 8.4</span><span class="truncate font-bold">/etc/hosts</span><span class="truncate">Modified</span></div>
+          <div class="animate-mark adur-8000 ad-2000 min-h-40 px-3 py-2" style="--ring: var(--color-sky)">
+            <div><span class="text-muted">1 </span>127.0.0.1   localhost</div>
+            <div><span class="text-muted">2 </span>127.0.1.1   web-01</div>
+            <div><span class="text-muted">3 </span></div>
+            <div><span class="text-muted">4 </span><span class="text-muted"># internal services</span></div>
+            <div><span class="text-muted">5 </span>10.0.1.20   api.internal<span class="ml-px inline-block h-[1.1em] w-[0.6em] translate-y-[3px] bg-code-fg animate-blink" aria-hidden="true"></span></div>
+          </div>
+          <div class="animate-mark adur-8000 ad-4000 py-1 text-center" style="--ring: var(--color-mint)"><span class="bg-fg px-2 text-ink">[ line 5/5 (100%), col 25/25 (100%), char 112/112 (100%) ]</span></div>
+          <div class="animate-mark adur-8000 ad-6000 grid grid-cols-3 gap-x-3 gap-y-0.5 px-2 py-1.5 sm:grid-cols-6" style="--ring: var(--color-violet)">
+            <span><b class="bg-fg px-1 text-ink">^G</b> Help</span><span><b class="bg-fg px-1 text-ink">^O</b> Write Out</span><span><b class="bg-fg px-1 text-ink">^W</b> Where Is</span><span><b class="bg-fg px-1 text-ink">^K</b> Cut</span><span><b class="bg-fg px-1 text-ink">^T</b> Execute</span><span><b class="bg-fg px-1 text-ink">^C</b> Location</span>
+            <span><b class="bg-fg px-1 text-ink">^X</b> Exit</span><span><b class="bg-fg px-1 text-ink">^R</b> Read File</span><span><b class="bg-fg px-1 text-ink">^\</b> Replace</span><span><b class="bg-fg px-1 text-ink">^U</b> Paste</span><span><b class="bg-fg px-1 text-ink">^J</b> Justify</span><span><b class="bg-fg px-1 text-ink">^/</b> Go To Line</span>
+          </div>
+        </div>
+        <ol class="space-y-2 text-sm">
+          <li class="node animate-mark adur-8000 font-normal" style="--ring: var(--color-tux)"><span class="cap text-tux">1 · Title bar</span><br>Version, file name, and <strong>Modified</strong> once you have unsaved changes. New files say <em>New Buffer</em>. <em>[DOS Format]</em> appears for Windows line endings; nano keeps whatever the file had.</li>
+          <li class="node animate-mark adur-8000 ad-2000 font-normal" style="--ring: var(--color-sky)"><span class="cap text-sky">2 · Edit window</span><br>Your text. The cursor is a block; type and the characters appear. Line numbers show when turned on with <kbd>M-N</kbd> or <code>-l</code>.</li>
+          <li class="node animate-mark adur-8000 ad-4000 font-normal" style="--ring: var(--color-mint)"><span class="cap text-mint">3 · Status line</span><br>Messages such as <em>[ Wrote 5 lines ]</em>, search results, and the prompts where you type a file name or a search string.</li>
+          <li class="node animate-mark adur-8000 ad-6000 font-normal" style="--ring: var(--color-violet)"><span class="cap text-violet">4 · Shortcut rows</span><br>The most common commands. They change with context: during a search they show search options. <kbd>M-X</kbd> hides them when you know them.</li>
+        </ol>
+      </div>
+
+      <h3 class="mt-10">How to read the notation</h3>
+      <p class="prose-p">nano writes shortcuts the way old terminals did. The caret <code>^</code> stands for the Control key, <code>M-</code> stands for Meta, which is <kbd>Alt</kbd> on a PC keyboard, and <code>Sh-</code> is Shift. Letter case does not matter: <kbd>^X</kbd> is Ctrl plus x.</p>
+      <div class="grid gap-3 sm:grid-cols-3 max-w-3xl">
+        <div class="card p-4 text-center">
+          <div class="animate-spot adur-5000"><span class="kb">^O</span></div>
+          <div class="my-2 text-muted text-xs">means</div>
+          <div class="animate-spot adur-5000 ad-2500 flex justify-center gap-1.5"><span class="kb">Ctrl</span><span class="kb">O</span></div>
+        </div>
+        <div class="card p-4 text-center">
+          <div class="animate-spot adur-5000 ad-800"><span class="kb">M-U</span></div>
+          <div class="my-2 text-muted text-xs">means</div>
+          <div class="animate-spot adur-5000 ad-3300 flex justify-center gap-1.5"><span class="kb">Alt</span><span class="kb">U</span></div>
+        </div>
+        <div class="card p-4 text-center">
+          <div class="animate-spot adur-5000 ad-1600"><span class="kb">M-6</span></div>
+          <div class="my-2 text-muted text-xs">also works as</div>
+          <div class="animate-spot adur-5000 ad-4100 flex justify-center gap-1.5"><span class="kb">Esc</span><span class="text-muted self-center text-xs">then</span><span class="kb">6</span></div>
+        </div>
+      </div>
+      <div class="tip"><strong>If Alt does nothing</strong> (common in macOS Terminal and some remote setups), press <kbd>Esc</kbd> and then the key: <kbd>Esc</kbd> <kbd>U</kbd> is the same as <kbd>M-U</kbd>. On a Mac you can also enable "Use Option as Meta key" in the terminal's profile.</div>
+    </section>
+
+    <!-- 03 -->
+    <section class="section" id="basics">
+      <span class="kicker">03 · Core workflow</span>
+      <h2>Open, edit, save, exit</h2>
+      <p class="lead">One command opens a file or creates it. Two keys save it. One key leaves. This loop is the whole job most days.</p>
+      <div class="code"><header>Opening files</header><pre><code><span class="p">$</span> <span class="k">nano</span>                        <span class="c"># empty "New Buffer"; you name it when saving</span>
+<span class="p">$</span> <span class="k">nano</span> notes.txt              <span class="c"># open, or create on first save</span>
+<span class="p">$</span> <span class="k">nano</span> +42 app.py             <span class="c"># open with the cursor on line 42</span>
+<span class="p">$</span> <span class="k">nano</span> +42,8 app.py           <span class="c"># line 42, column 8</span>
+<span class="p">$</span> <span class="k">sudo nano</span> /etc/hosts        <span class="c"># system file: needs root (see section 10 for a safer way)</span>
+<span class="p">$</span> <span class="k">ls</span> -l /etc | <span class="k">nano</span> -         <span class="c"># "-" reads standard input into a buffer</span></code></pre></div>
+
+      <h3 class="mt-8">The save-and-exit sequence</h3>
+      <ol class="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <li class="node animate-step adur-7500" style="--ring: var(--color-mint)"><kbd>^O</kbd> Write Out</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-1500 font-mono font-normal text-fg-2" style="--ring: var(--color-mint)">File Name to Write: <span class="text-heading">notes.txt</span></li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-3000" style="--ring: var(--color-mint)"><kbd>Enter</kbd></li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-4500 font-mono font-normal text-fg-2" style="--ring: var(--color-mint)">[ Wrote 12 lines ]</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-6000" style="--ring: var(--color-rose)"><kbd>^X</kbd> Exit</li>
+      </ol>
+      <p class="prose-p">The prompt after <kbd>^O</kbd> already contains the current name, so saving is usually <kbd>^O</kbd> <kbd>Enter</kbd>. Type a different name to <em>save as</em>; nano then asks whether to switch to it. <kbd>^S</kbd> saves straight away with no prompt. When you press <kbd>^X</kbd> with unsaved changes, nano asks <em>Save modified buffer?</em> Answer <kbd>Y</kbd> to save, <kbd>N</kbd> to throw the changes away, or <kbd>^C</kbd> to cancel and keep editing.</p>
+      <div class="grid gap-4 md:grid-cols-3 max-w-4xl">
+        <div class="card p-4"><span class="tag">AT THE ^O PROMPT</span><p class="mt-1"><kbd>^T</kbd> opens a file browser to pick a directory. <kbd>M-A</kbd> appends to an existing file instead of overwriting it, <kbd>M-P</kbd> prepends. <kbd>M-B</kbd> toggles writing a backup copy first.</p></div>
+        <div class="card p-4"><span class="tag">SAVE PART OF A FILE</span><p class="mt-1">Mark a region (section 05), then press <kbd>^O</kbd>. The prompt changes to <em>Write Selection to File</em> and only the marked lines are written.</p></div>
+        <div class="card p-4"><span class="tag">INSERT ANOTHER FILE</span><p class="mt-1"><kbd>^R</kbd> reads a file into the cursor position. Press <kbd>M-F</kbd> at that prompt to open it in a new buffer instead, or <kbd>^X</kbd> to insert the output of a command.</p></div>
+      </div>
+      <div class="warn"><strong>Permission denied on save?</strong> You opened a file you cannot write, for example something under <code>/etc</code> without <code>sudo</code>. Do not lose your work: press <kbd>^O</kbd>, type a path in your home directory such as <code>~/hosts.new</code>, save there, then copy it into place with <code>sudo cp</code>.</div>
+      <a class="slide-link" href="linux.html#20">▤ Slide 20 · Permissions: who may do what</a>
+    </section>
+
+    <!-- 04 -->
+    <section class="section" id="move">
+      <span class="kicker">04 · Navigation</span>
+      <h2>Moving around a file</h2>
+      <p class="lead">Arrow keys, Home, End, Page Up and Page Down all work. The extra keys matter when a file is long and you know where you are going.</p>
+      <div class="grid gap-5 lg:grid-cols-2">
+        <table>
+          <thead><tr><th>Go to</th><th>Keys</th></tr></thead>
+          <tbody>
+            <tr><td>Start / end of the line</td><td><kbd>^A</kbd> / <kbd>^E</kbd>, or <kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+            <tr><td>Previous / next word</td><td><kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<kbd>→</kbd></td></tr>
+            <tr><td>Previous / next paragraph</td><td><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>↓</kbd></td></tr>
+            <tr><td>One screen up / down</td><td><kbd>^Y</kbd> / <kbd>^V</kbd>, or <kbd>PgUp</kbd> / <kbd>PgDn</kbd></td></tr>
+            <tr><td>First / last line of the file</td><td><kbd>M-\</kbd> / <kbd>M-/</kbd>, or <kbd>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>Ctrl</kbd>+<kbd>End</kbd></td></tr>
+            <tr><td>A specific line (and column)</td><td><kbd>^/</kbd> or <kbd>^_</kbd>, then <code>42</code> or <code>42,8</code> and <kbd>Enter</kbd></td></tr>
+            <tr><td>The matching bracket</td><td><kbd>M-]</kbd></td></tr>
+            <tr><td>Scroll without moving the cursor</td><td><kbd>M--</kbd> / <kbd>M-+</kbd></td></tr>
+            <tr><td>Where am I?</td><td><kbd>^C</kbd> prints line, column and character position</td></tr>
+          </tbody>
+        </table>
+        <div>
+          <!-- Go-to-line: the prompt being typed, then the viewport jumping -->
+          <div class="term overflow-hidden rounded-xl border border-line bg-code-bg font-mono text-[12px] sm:text-[13px] text-code-fg" role="img" aria-label="Pressing Ctrl and slash opens the prompt 'Enter line number, column number', typing 120 and Enter jumps the view to line 120.">
+            <div class="px-3 pt-2 text-muted">  1  #!/usr/bin/env bash</div>
+            <div class="px-3 text-muted">  2  set -euo pipefail</div>
+            <div class="px-3 text-muted">  …</div>
+            <div class="px-3 animate-mark adur-6000 ad-3600" style="--ring: var(--color-tux)"><span class="text-muted">120  </span><span class="text-tux">deploy()</span> {</div>
+            <div class="px-3 text-muted">121    rsync -a build/ "$TARGET"</div>
+            <div class="px-3 pb-2 text-muted">122  }</div>
+            <div class="border-t border-line px-3 py-1.5"><span class="bg-fg px-1 text-ink">Enter line number, column number:</span> <span class="inline-block overflow-hidden whitespace-nowrap align-bottom animate-type adur-6000 w-[3ch]">120</span><span class="inline-block h-[1.1em] w-[0.6em] translate-y-[3px] bg-code-fg animate-blink" aria-hidden="true"></span></div>
+            <div class="grid grid-cols-3 gap-x-3 px-2 py-1 text-[11px] sm:grid-cols-4"><span><b class="bg-fg px-1 text-ink">^G</b> Help</span><span><b class="bg-fg px-1 text-ink">^Y</b> First Line</span><span><b class="bg-fg px-1 text-ink">^V</b> Last Line</span><span><b class="bg-fg px-1 text-ink">^C</b> Cancel</span></div>
+          </div>
+          <p class="prose-p mt-4">Error messages from compilers, linters and <code>systemd</code> name a file and a line. <code>nano +120 deploy.sh</code> lands exactly there, or press <kbd>^/</kbd> inside an open file. Turn on line numbers with <kbd>M-N</kbd> while you work through a list of them.</p>
+        </div>
+      </div>
+      <div class="tip"><strong>Long lines.</strong> By default nano scrolls sideways to show a long line. <kbd>M-S</kbd> switches on <em>soft wrap</em>, which shows the whole line folded over several screen rows without changing the file. The old behaviour of inserting real line breaks at the screen edge is off since nano 4; it is called hard wrap and <kbd>M-L</kbd> toggles it.</div>
+    </section>
+
+    <!-- 05 -->
+    <section class="section" id="edit">
+      <span class="kicker">05 · Editing</span>
+      <h2>Select, cut, copy, paste</h2>
+      <p class="lead">nano has one clipboard, called the <em>cutbuffer</em>. Cut or copy fills it; paste empties it onto the cursor. It survives until you cut or copy again.</p>
+      <!-- Cutbuffer diagram: a line travels from the buffer to the cutbuffer and back -->
+      <div class="grid max-w-3xl items-center gap-4 sm:grid-cols-[1fr_8rem_1fr]" role="img" aria-label="Ctrl K or Alt 6 moves the current line or marked region from the buffer into the cutbuffer; Ctrl U pastes it back at the cursor.">
+        <div class="overflow-hidden rounded-xl border-2 border-sky/50 bg-panel">
+          <h3 class="bg-sky/15 px-4 py-2.5 text-base">The buffer (your file)</h3>
+          <div class="term divide-y divide-line bg-code-bg px-4 py-2 font-mono text-[13px] text-code-fg">
+            <p class="py-1">server {</p>
+            <p class="py-1 animate-spot adur-6400 text-tux">  listen 80;</p>
+            <p class="py-1">  listen 443 ssl;</p>
+            <p class="py-1">}</p>
+          </div>
+        </div>
+        <div class="space-y-5 px-1 text-center text-xs font-semibold">
+          <div><div class="mb-1 text-tux"><kbd>^K</kbd> cut · <kbd>M-6</kbd> copy</div><div class="track"><span class="packet bg-tux animate-travel-x"></span></div></div>
+          <div><div class="track"><span class="packet bg-mint animate-travel-x rev ad-1600"></span></div><div class="mt-1 text-mint"><kbd>^U</kbd> paste</div></div>
+        </div>
+        <div class="overflow-hidden rounded-xl border-2 border-violet/50 bg-panel">
+          <h3 class="bg-violet/15 px-4 py-2.5 text-base">The cutbuffer</h3>
+          <div class="term bg-code-bg px-4 py-2 font-mono text-[13px] text-code-fg min-h-24">
+            <p class="py-1 animate-spot adur-6400 ad-1600 text-tux">  listen 80;</p>
+            <p class="py-1 text-muted">one slot, kept until the next cut or copy</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid gap-5 mt-8 lg:grid-cols-2">
+        <div>
+          <h3>Whole lines, no selection needed</h3>
+          <p class="prose-p">With nothing selected, <kbd>^K</kbd> cuts the <strong>entire current line</strong> and <kbd>M-6</kbd> copies it. Press <kbd>^K</kbd> several times in a row and the lines pile up in the cutbuffer together; one <kbd>^U</kbd> pastes them all back. That is the fastest way to move a block: <kbd>^K</kbd> <kbd>^K</kbd> <kbd>^K</kbd>, move, <kbd>^U</kbd>. Pasting does not empty the cutbuffer, so <kbd>^U</kbd> twice duplicates a line.</p>
+          <h3 class="mt-6">Selecting a region</h3>
+          <p class="prose-p">Press <kbd>M-A</kbd> (or <kbd>^6</kbd>, which on US keyboards is the same as <kbd>^^</kbd>) to <em>set the mark</em>, move the cursor, and the text between is highlighted. Then <kbd>^K</kbd> cuts it, <kbd>M-6</kbd> copies it, <kbd>M-Del</kbd> deletes it without touching the cutbuffer. Holding <kbd>Shift</kbd> with the arrow keys also selects, as in a word processor. <kbd>M-A</kbd> again cancels the mark. With the mouse enabled (<kbd>M-M</kbd>), a double click selects too.</p>
+        </div>
+        <div>
+          <h3>Deleting</h3>
+          <table class="mt-3">
+            <tbody>
+              <tr><td>Character under the cursor</td><td><kbd>^D</kbd> or <kbd>Delete</kbd></td></tr>
+              <tr><td>Character to the left</td><td><kbd>Backspace</kbd> or <kbd>^H</kbd></td></tr>
+              <tr><td>Word to the right</td><td><kbd>Ctrl</kbd>+<kbd>Delete</kbd></td></tr>
+              <tr><td>Word to the left</td><td><kbd>Alt</kbd>+<kbd>Backspace</kbd> or <kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>Delete</kbd></td></tr>
+              <tr><td>Current line or marked region, without changing the cutbuffer ("zap")</td><td><kbd>M-Del</kbd></td></tr>
+              <tr><td>From the cursor to the end of the file</td><td><kbd>M-T</kbd></td></tr>
+            </tbody>
+          </table>
+          <div class="warn mt-4"><strong><kbd>^K</kbd> on a long line takes the whole line</strong>, not just the part after the cursor. To cut from the cursor to the end of the line instead, turn on <em>cut from cursor</em> with <kbd>M-K</kbd> or <code>set cutfromcursor</code>.</div>
+        </div>
+      </div>
+      <div class="tip"><strong>Pasting from outside.</strong> Text copied in another window arrives through your terminal's paste (usually <kbd>Shift</kbd>+<kbd>Insert</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, or a right click). nano receives it as typed input. nano 4.8 and later recognise a paste, switch auto-indent off while it arrives, and let a single <kbd>M-U</kbd> undo the whole paste.</div>
+    </section>
+
+    <!-- 06 -->
+    <section class="section" id="search">
+      <span class="kicker">06 · Search</span>
+      <h2>Search and replace</h2>
+      <p class="lead"><kbd>^W</kbd> finds. <kbd>^\</kbd> finds and replaces. Both accept regular expressions and both wrap around the end of the file.</p>
+      <div class="grid gap-5 lg:grid-cols-2">
+        <div>
+          <h3>Finding text</h3>
+          <p class="prose-p">Press <kbd>^W</kbd>, type the text, press <kbd>Enter</kbd>. The cursor jumps to the next match after the cursor and the search continues from the top when it reaches the end. <kbd>M-W</kbd> repeats the last search forward and <kbd>M-Q</kbd> backward, so you can walk through every match without retyping. nano 8 and later also bind <kbd>^F</kbd> and <kbd>^B</kbd> to forward and backward search.</p>
+          <p class="prose-p">While the search prompt is open, the shortcut rows switch to search options:</p>
+          <table>
+            <tbody>
+              <tr><td><kbd>M-C</kbd></td><td>Case sensitive on or off. Off by default.</td></tr>
+              <tr><td><kbd>M-R</kbd></td><td>Treat the text as a regular expression.</td></tr>
+              <tr><td><kbd>M-B</kbd></td><td>Search backward.</td></tr>
+              <tr><td><kbd>^R</kbd></td><td>Switch this search into a replace.</td></tr>
+              <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Recall earlier search strings.</td></tr>
+              <tr><td><kbd>^C</kbd></td><td>Cancel.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Replacing</h3>
+          <!-- Replace flow: each prompt lights in order -->
+          <ol class="mt-3 space-y-2 text-sm" role="img" aria-label="Replace flow: press Ctrl backslash, type the search text, type the replacement, then answer Y, N or A for each match.">
+            <li class="node animate-mark adur-7500" style="--ring: var(--color-sky)"><kbd>^\</kbd> <span class="text-muted font-normal">or</span> <kbd>M-R</kbd> <span class="font-normal text-fg-2">opens the replace prompt</span></li>
+            <li class="node animate-mark adur-7500 ad-1500 font-mono font-normal" style="--ring: var(--color-sky)"><span class="bg-fg px-1 text-ink">Search (to replace):</span> listen 80 <span class="text-muted">↵</span></li>
+            <li class="node animate-mark adur-7500 ad-3000 font-mono font-normal" style="--ring: var(--color-sky)"><span class="bg-fg px-1 text-ink">Replace with:</span> listen 8080 <span class="text-muted">↵</span></li>
+            <li class="node animate-mark adur-7500 ad-4500 font-mono font-normal" style="--ring: var(--color-sky)"><span class="bg-fg px-1 text-ink">Replace this instance?</span> <kbd>Y</kbd> yes · <kbd>N</kbd> skip · <kbd>A</kbd> all · <kbd>^C</kbd> stop</li>
+            <li class="node animate-mark adur-7500 ad-6000 font-mono font-normal text-mint" style="--ring: var(--color-mint)">[ Replaced 3 occurrences ]</li>
+          </ol>
+          <p class="prose-p">Mark a region first and the replace is limited to it. With <kbd>M-R</kbd> regular expressions on, groups in the pattern can be reused in the replacement as <code>\1</code>, <code>\2</code> and so on. An empty replacement deletes every match.</p>
+        </div>
+      </div>
+      <div class="code"><header>A regular-expression replace: swap "key = value" into "key: value"</header><pre><code><span class="c"># ^\  then  M-R  to turn on regex, then:</span>
+Search (to replace): <span class="s">^([a-z_]+) = (.*)$</span>
+Replace with:        <span class="s">\1: \2</span>
+Replace this instance? <span class="k">A</span></code></pre></div>
+      <p class="prose-p">The pattern language is the same one <code>grep -E</code> and <code>sed</code> use, covered on slide 44. For a one-off change across many files, <code>sed -i</code> is the better tool; inside one file you are already looking at, nano's replace is quicker and shows you each match before it changes it.</p>
+      <a class="slide-link" href="linux.html#44">▤ Slide 44 · Patterns: regular expressions</a>
+    </section>
+
+    <!-- 07 -->
+    <section class="section" id="tools">
+      <span class="kicker">07 · More tools</span>
+      <h2>Undo, toggles, and the tools behind <kbd>^T</kbd></h2>
+      <p class="lead">Everything here is optional, and each item saves real time once it becomes a habit.</p>
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <article class="card"><span class="tag">SAFETY NET</span><h3 class="mt-1">Undo and redo</h3><p><kbd>M-U</kbd> undoes the last change, <kbd>M-E</kbd> redoes it. The history covers the whole session, so a chain of <kbd>M-U</kbd> can walk back a bad replace-all. Nothing is written to disk until you save, so <kbd>^X</kbd> <kbd>N</kbd> is the ultimate undo.</p></article>
+        <article class="card"><span class="tag">CODE</span><h3 class="mt-1">Indent and comment</h3><p>Mark some lines, then <kbd>M-}</kbd> indents and <kbd>M-{</kbd> unindents. <kbd>M-3</kbd> comments or uncomments the current line or the marked lines, using the comment style of the detected file type. <kbd>M-]</kbd> jumps to the matching bracket.</p></article>
+        <article class="card"><span class="tag">REPEAT</span><h3 class="mt-1">Macros</h3><p><kbd>M-:</kbd> starts recording your keystrokes; <kbd>M-:</kbd> again stops. <kbd>M-;</kbd> replays them. Record one edit to a line, then replay it on the next twenty lines.</p></article>
+        <article class="card"><span class="tag">TEXT</span><h3 class="mt-1">Justify and count</h3><p><kbd>^J</kbd> reflows the current paragraph to the fill width (72 columns by default), <kbd>M-J</kbd> does the whole file. <kbd>M-D</kbd> counts words, lines and characters. <kbd>M-V</kbd> inserts the next key verbatim, for a literal Tab or control character.</p></article>
+      </div>
+
+      <h3 class="mt-10">Toggles you can flip while editing</h3>
+      <p class="prose-p">Each of these is an <kbd>M-</kbd> key that switches a setting on or off for this session. The same settings can be made permanent in <code>nanorc</code> (section 09).</p>
+      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl text-sm">
+        <div class="node flex items-center gap-3"><kbd>M-N</kbd><span class="font-normal text-fg-2">Line numbers</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-S</kbd><span class="font-normal text-fg-2">Soft wrap long lines</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-P</kbd><span class="font-normal text-fg-2">Show tabs and trailing spaces</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-I</kbd><span class="font-normal text-fg-2">Auto-indent new lines</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-M</kbd><span class="font-normal text-fg-2">Mouse: click to place the cursor</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-C</kbd><span class="font-normal text-fg-2">Always show the cursor position</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-Y</kbd><span class="font-normal text-fg-2">Syntax colouring</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-X</kbd><span class="font-normal text-fg-2">Hide or show the shortcut rows</span></div>
+        <div class="node flex items-center gap-3"><kbd>M-O</kbd><span class="font-normal text-fg-2">Typed Tab becomes spaces</span></div>
+      </div>
+
+      <div class="grid gap-5 mt-10 lg:grid-cols-2">
+        <div>
+          <h3>The <kbd>^T</kbd> menu: spell check, lint, run a command</h3>
+          <p class="prose-p">In nano 5 and later, <kbd>^T</kbd> opens <em>Command to execute</em>. Type a shell command and its output is inserted at the cursor: <code>date</code>, <code>hostname -I</code>, <code>cat ~/.ssh/id_ed25519.pub</code>. From the same prompt, <kbd>^S</kbd> (or <kbd>^T</kbd> again) runs the spell checker over the file (or the marked region), <kbd>^Y</kbd> runs the linter configured for the file type, and <kbd>^O</kbd> runs a formatter if one is configured.</p>
+          <p class="prose-p">The spell checker needs <code>spell</code> or <code>aspell</code> installed; <code>set speller "aspell -x -c"</code> in <code>nanorc</code> picks the better one. On nano 4 and earlier, <kbd>^T</kbd> was the spell checker directly.</p>
+        </div>
+        <div>
+          <h3>Several files at once</h3>
+          <p class="prose-p"><code>nano a.conf b.conf</code> opens each file in its own <em>buffer</em>. <kbd>M-,</kbd> and <kbd>M-.</kbd> (Alt with the comma and period keys, or Alt with the left and right arrows) switch between them, <kbd>^R</kbd> then <kbd>M-F</kbd> opens another file into a new buffer, and <kbd>^X</kbd> closes the current buffer, leaving nano only when the last one closes. The cutbuffer is shared, so cut in one file and paste in another.</p>
+          <div class="flex flex-wrap items-center gap-2 text-sm font-semibold" role="img" aria-label="Three open buffers; Alt comma and Alt period move the highlight between them.">
+            <kbd>M-,</kbd>
+            <span class="node animate-spot adur-6000 ad-4000 font-mono">nginx.conf</span>
+            <span class="node animate-spot adur-6000 ad-2000 font-mono border-tux/50">sites/app.conf</span>
+            <span class="node animate-spot adur-6000 font-mono">.env</span>
+            <kbd>M-.</kbd>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>Suspend, do something, come back.</strong> <kbd>^T</kbd> then <kbd>^Z</kbd> pauses nano and drops you at the shell prompt, the way <kbd>^Z</kbd> alone does for other programs. Run your command, then <code>fg</code> returns to the editor with everything as you left it. Since nano 6, plain <kbd>^Z</kbd> only prints a reminder; <code>bind ^Z suspend main</code> in <code>nanorc</code> brings the single key back. Slide 23 covers jobs and suspension.</div>
+      <a class="slide-link" href="linux.html#23">▤ Slide 23 · The life of a process</a>
+    </section>
+
+    <!-- 08 -->
+    <section class="section" id="options">
+      <span class="kicker">08 · Command line</span>
+      <h2>Options worth knowing</h2>
+      <p class="lead">Most options have a short form, a long form, and a matching <code>set</code> line for <code>nanorc</code>. Options on the command line win over the configuration file.</p>
+      <div class="grid gap-5 lg:grid-cols-[1.2fr_1fr] items-start">
+        <table>
+          <thead><tr><th>Option</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td><code>+N</code>, <code>+N,C</code></td><td>Start at line N, optionally column C</td></tr>
+            <tr><td><code>-l</code> <code>--linenumbers</code></td><td>Show line numbers</td></tr>
+            <tr><td><code>-m</code> <code>--mouse</code></td><td>Enable the mouse</td></tr>
+            <tr><td><code>-c</code> <code>--constantshow</code></td><td>Always show the cursor position</td></tr>
+            <tr><td><code>-i</code> <code>--autoindent</code></td><td>New lines copy the previous line's indentation</td></tr>
+            <tr><td><code>-E</code> <code>--tabstospaces</code></td><td>Typed tabs become spaces</td></tr>
+            <tr><td><code>-T 4</code> <code>--tabsize=4</code></td><td>Width of a tab character (default 8)</td></tr>
+            <tr><td><code>-S</code> <code>--softwrap</code></td><td>Fold long lines on screen</td></tr>
+            <tr><td><code>-B</code> <code>--backup</code></td><td>Keep the previous version as <code>file~</code> on every save</td></tr>
+            <tr><td><code>-C dir</code> <code>--backupdir=dir</code></td><td>Put uniquely named backups in <code>dir</code> instead</td></tr>
+            <tr><td><code>-v</code> <code>--view</code></td><td>Read-only: look without the risk of changing anything</td></tr>
+            <tr><td><code>-R</code> <code>--restricted</code></td><td>No saving under another name, no reading other files, no shell commands. For editors exposed to untrusted users.</td></tr>
+            <tr><td><code>-Y sh</code> <code>--syntax=sh</code></td><td>Force a syntax highlighting definition</td></tr>
+            <tr><td><code>-x</code> <code>--nohelp</code></td><td>Hide the two shortcut rows</td></tr>
+            <tr><td><code>-I</code> <code>--ignorercfiles</code></td><td>Start with factory settings, ignoring every <code>nanorc</code></td></tr>
+            <tr><td><code>--modernbindings</code></td><td>nano 8+: <kbd>^Q</kbd> quits, <kbd>^X</kbd> <kbd>^C</kbd> <kbd>^V</kbd> cut, copy, paste, <kbd>^Z</kbd> <kbd>^Y</kbd> undo, redo. Familiar, but not what the shortcut rows on other machines show.</td></tr>
+          </tbody>
+        </table>
+        <div>
+          <div class="code my-0"><header>Typical invocations</header><pre><code><span class="c"># Read-only look at a config file with line numbers</span>
+<span class="p">$</span> <span class="k">nano</span> -lv /etc/ssh/sshd_config
+
+<span class="c"># Python: 4-space indentation, no tab characters</span>
+<span class="p">$</span> <span class="k">nano</span> -iET4 -l app.py
+
+<span class="c"># Keep a backup of the previous version while editing</span>
+<span class="p">$</span> <span class="k">nano</span> -B ~/.bashrc
+
+<span class="c"># Jump straight to the line an error message named</span>
+<span class="p">$</span> <span class="k">nano</span> +87 deploy.sh
+
+<span class="c"># Which version, and the full option list</span>
+<span class="p">$</span> <span class="k">nano</span> --version
+<span class="p">$</span> <span class="k">man</span> nano</code></pre></div>
+          <p class="prose-p">Short options combine: <code>-iET4</code> is <code>-i -E -T 4</code>. If you keep typing the same ones, they belong in <code>nanorc</code>.</p>
+        </div>
+      </div>
+      <a class="slide-link" href="linux.html#16">▤ Slide 16 · The system explains itself: man pages</a>
+    </section>
+
+    <!-- 09 -->
+    <section class="section" id="config">
+      <span class="kicker">09 · Configuration</span>
+      <h2>Make it yours: <code>nanorc</code></h2>
+      <p class="lead">nano reads a system-wide file, then your personal one, then the command line. Later wins. Your file is a list of <code>set</code> lines, one option each.</p>
+      <!-- Precedence diagram -->
+      <ol class="flex flex-wrap items-center gap-2 text-sm font-semibold" role="img" aria-label="Settings precedence from lowest to highest: built-in defaults, /etc/nanorc, your ~/.config/nano/nanorc, command-line options, then toggles pressed inside the editor.">
+        <li class="node animate-step adur-7500 font-normal text-fg-2" style="--ring: var(--color-muted)">Built-in defaults</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-1500 font-mono" style="--ring: var(--color-sky)">/etc/nanorc</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-3000 font-mono border-tux/50" style="--ring: var(--color-tux)">~/.config/nano/nanorc</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-4500 font-mono" style="--ring: var(--color-mint)">nano -lm file</li>
+        <li aria-hidden="true" class="text-tux">→</li>
+        <li class="node animate-step adur-7500 ad-6000" style="--ring: var(--color-violet)"><kbd>M-N</kbd> and friends, this session only</li>
+      </ol>
+      <p class="prose-p">The personal file lives at <code>~/.config/nano/nanorc</code>, or the older <code>~/.nanorc</code>; create whichever you prefer. <code>/etc/nanorc</code> is the distribution's copy with every option listed and commented out, so it doubles as documentation. Leave it alone and put your changes in your own file: package upgrades never touch that.</p>
+
+      <div class="grid gap-5 lg:grid-cols-2 items-start">
+        <div class="code my-0"><header>~/.config/nano/nanorc · a sensible starting point</header><pre><code><span class="c">## Display</span>
+<span class="k">set</span> linenumbers
+<span class="k">set</span> constantshow
+<span class="k">set</span> softwrap
+<span class="k">set</span> atblanks
+<span class="k">set</span> indicator
+
+<span class="c">## Editing</span>
+<span class="k">set</span> autoindent
+<span class="k">set</span> tabsize <span class="s">4</span>
+<span class="k">set</span> tabstospaces
+<span class="k">set</span> smarthome
+<span class="k">set</span> mouse
+
+<span class="c">## Memory between sessions</span>
+<span class="k">set</span> positionlog
+<span class="k">set</span> historylog
+
+<span class="c">## Backups: run  mkdir -p ~/.cache/nano/backups  first</span>
+<span class="k">set</span> backup
+<span class="k">set</span> backupdir <span class="s">"~/.cache/nano/backups/"</span>
+
+<span class="c">## Tools</span>
+<span class="k">set</span> speller <span class="s">"aspell -x -c"</span>
+
+<span class="c">## Syntax highlighting shipped with nano</span>
+<span class="k">include</span> <span class="s">"/usr/share/nano/*.nanorc"</span>
+<span class="k">include</span> <span class="s">"/usr/share/nano/extra/*.nanorc"</span></code></pre></div>
+        <div>
+          <dl class="space-y-3 text-sm">
+            <div><dt class="font-bold text-heading"><code>softwrap</code> + <code>atblanks</code></dt><dd class="text-fg-3">Fold long lines on screen, and break them between words rather than mid-word.</dd></div>
+            <div><dt class="font-bold text-heading"><code>indicator</code></dt><dd class="text-fg-3">A scroll bar on the right edge, so you can see where you are in a long file (nano 5+).</dd></div>
+            <div><dt class="font-bold text-heading"><code>smarthome</code></dt><dd class="text-fg-3"><kbd>Home</kbd> goes to the first non-blank character first, then to column 1.</dd></div>
+            <div><dt class="font-bold text-heading"><code>positionlog</code></dt><dd class="text-fg-3">Reopen a file and the cursor is where you left it.</dd></div>
+            <div><dt class="font-bold text-heading"><code>historylog</code></dt><dd class="text-fg-3">Search and replace strings are remembered across sessions; recall them with <kbd>↑</kbd>.</dd></div>
+            <div><dt class="font-bold text-heading"><code>include</code></dt><dd class="text-fg-3">Loads the colouring rules for shell, Python, YAML, nginx, systemd units and dozens more. Ubuntu enables the first line in <code>/etc/nanorc</code> already.</dd></div>
+          </dl>
+          <div class="warn mt-5"><strong>One option per line, comments on their own line.</strong> A <code>#</code> after a <code>set</code> on the same line is read as part of the value and nano reports an error at start-up. The error names the line, so it is easy to fix.</div>
+        </div>
+      </div>
+
+      <div class="grid gap-5 mt-10 lg:grid-cols-2 items-start">
+        <div>
+          <h3>Rebinding keys</h3>
+          <p class="prose-p"><code>bind</code> attaches a key to a function in a menu; <code>main</code> is the editing window and <code>all</code> means everywhere. <code>unbind</code> removes one. Function names are listed in <code>man nanorc</code>.</p>
+          <div class="code my-0"><header>Key bindings</header><pre><code><span class="c"># Ctrl+Z suspends with one key, as in other programs</span>
+<span class="k">bind</span> ^Z suspend main
+
+<span class="c"># Ctrl+Y as redo; PgUp still pages up</span>
+<span class="k">bind</span> ^Y redo main
+
+<span class="c"># Alt+/ toggles a comment (M-3 is awkward on some layouts)</span>
+<span class="k">bind</span> M-/ comment main
+
+<span class="c"># Never justify by accident</span>
+<span class="k">unbind</span> ^J main</code></pre></div>
+        </div>
+        <div>
+          <h3>A small syntax definition</h3>
+          <p class="prose-p">Colouring is a list of regular expressions per file type. This one colours <code>.env</code> files: keys cyan, quoted values yellow, comments dim. Add it below your settings.</p>
+          <div class="code my-0"><header>Append to ~/.config/nano/nanorc</header><pre><code><span class="k">syntax</span> <span class="s">"dotenv"</span> <span class="s">"\.env(\..+)?$"</span>
+<span class="k">comment</span> <span class="s">"#"</span>
+<span class="k">color</span> brightcyan <span class="s">"^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*="</span>
+<span class="k">color</span> yellow <span class="s">"\"[^\"]*\"|'[^']*'"</span>
+<span class="k">color</span> brightblack <span class="s">"(^|[[:space:]])#.*$"</span></code></pre></div>
+        </div>
+      </div>
+      <a class="slide-link" href="linux.html#15">▤ Slide 15 · The environment: files that configure your shell</a>
+    </section>
+
+    <!-- 10 -->
+    <section class="section" id="admin">
+      <span class="kicker">10 · Administration</span>
+      <h2>System files, <code>sudo</code>, and being the default editor</h2>
+      <p class="lead">The files that matter most belong to root. There is a quick way and a careful way to edit them.</p>
+      <div class="grid gap-5 lg:grid-cols-2 items-start">
+        <div>
+          <h3><code>sudo nano</code> versus <code>sudoedit</code></h3>
+          <p class="prose-p"><code>sudo nano /etc/hosts</code> works and everyone does it. It runs the whole editor as root: with root's <code>nanorc</code>, not yours, and with <kbd>^T</kbd> able to run any command as root. <code>sudoedit /etc/hosts</code> (the same as <code>sudo -e</code>) copies the file to a temporary location, opens it <strong>as you</strong> in your <code>$EDITOR</code>, and copies it back as root when you exit. Your settings apply, the editor never has root's power, and only that one file can change.</p>
+          <div class="code my-0"><header>Editing a root-owned file</header><pre><code><span class="c"># quick</span>
+<span class="p">$</span> <span class="k">sudo nano</span> /etc/hosts
+
+<span class="c"># careful: your editor, your settings, one file</span>
+<span class="p">$</span> <span class="k">sudoedit</span> /etc/hosts
+
+<span class="c"># special files have their own checked editors; both use $EDITOR</span>
+<span class="p">$</span> <span class="k">sudo visudo</span>                 <span class="c"># /etc/sudoers, syntax-checked before saving</span>
+<span class="p">$</span> <span class="k">sudo systemctl edit</span> nginx    <span class="c"># an override file for a unit</span>
+<span class="p">$</span> <span class="k">crontab</span> -e                  <span class="c"># your scheduled jobs</span></code></pre></div>
+        </div>
+        <div>
+          <h3>Telling programs to use nano</h3>
+          <p class="prose-p">Many commands open "the editor" for you: <code>git commit</code>, <code>crontab -e</code>, <code>visudo</code>, <code>systemctl edit</code>, <code>less</code> when you press <kbd>v</kbd>. They look at the environment variables <code>VISUAL</code> and <code>EDITOR</code>, in that order. If both are empty, Debian and Ubuntu fall back to the <code>editor</code> alternative, which already points at nano.</p>
+          <div class="code my-0"><header>Make nano the default</header><pre><code><span class="c"># For your account: add to ~/.bashrc, then open a new shell</span>
+<span class="k">export</span> VISUAL=nano
+<span class="k">export</span> EDITOR=nano
+
+<span class="c"># Debian / Ubuntu: the system-wide "editor" command</span>
+<span class="p">$</span> <span class="k">sudo update-alternatives</span> --config editor
+
+<span class="c"># Git only</span>
+<span class="p">$</span> <span class="k">git config</span> --global core.editor nano</code></pre></div>
+        </div>
+      </div>
+
+      <div class="grid gap-4 mt-8 md:grid-cols-3">
+        <article class="card p-4"><span class="tag">INSTALLING</span><h3 class="mt-1 text-base">If <code>nano</code> is missing</h3>
+          <table class="mt-2 text-[13px]"><tbody>
+            <tr><td>Debian, Ubuntu</td><td><code>sudo apt install nano</code></td></tr>
+            <tr><td>Fedora, RHEL, Amazon Linux 2023</td><td><code>sudo dnf install nano</code></td></tr>
+            <tr><td>Amazon Linux 2, CentOS 7</td><td><code>sudo yum install nano</code></td></tr>
+            <tr><td>Arch</td><td><code>sudo pacman -S nano</code></td></tr>
+            <tr><td>openSUSE</td><td><code>sudo zypper install nano</code></td></tr>
+            <tr><td>Alpine, incl. containers</td><td><code>apk add nano</code></td></tr>
+          </tbody></table>
+        </article>
+        <article class="card p-4"><span class="tag">GOTCHA</span><h3 class="mt-1 text-base">The terminal froze</h3><p>You pressed <kbd>^S</kbd> and nothing responds. Some terminals still treat Ctrl+S as "stop output" (XOFF). Press <kbd>^Q</kbd> to resume; nothing was lost. Since nano 2.9, <kbd>^S</kbd> is <em>save</em>, so once your terminal passes it through, it is a useful key.</p></article>
+        <article class="card p-4"><span class="tag">GOTCHA</span><h3 class="mt-1 text-base">"File is being edited" on open</h3><p>With <code>set locking</code>, nano leaves a hidden <code>.name.swp</code> lock file while a file is open and warns if it finds one. The warning usually means another session, or a crashed one, had the file. Check, then continue; a stale lock can simply be deleted.</p></article>
+      </div>
+      <div class="tip"><strong>In a container,</strong> images are deliberately small and often ship no editor at all. For a quick look, <code>docker exec -it web sh</code> then <code>apk add nano</code> or <code>apt-get update &amp;&amp; apt-get install -y nano</code>. For anything permanent, change the file in the image source or mount it from the host instead; an edit inside a running container disappears with the container.</div>
+      <a class="slide-link" href="linux.html#34">▤ Slide 34 · A service: from a text file to a supervised process</a>
+    </section>
+
+    <!-- 11 -->
+    <section class="section" id="cheatsheet">
+      <span class="kicker">11 · Reference</span>
+      <h2>Cheat sheet</h2>
+      <p class="lead">Pick a group. These are the default bindings of nano 4 and later; <kbd>^G</kbd> inside nano shows the list for your exact version.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Shortcut groups">
+        <button type="button" class="ns-tab" role="tab" data-group="files" aria-selected="true">Files &amp; exit</button>
+        <button type="button" class="ns-tab" role="tab" data-group="move" aria-selected="false">Move</button>
+        <button type="button" class="ns-tab" role="tab" data-group="edit" aria-selected="false">Edit</button>
+        <button type="button" class="ns-tab" role="tab" data-group="search" aria-selected="false">Search</button>
+        <button type="button" class="ns-tab" role="tab" data-group="toggles" aria-selected="false">Toggles &amp; tools</button>
+      </div>
+      <div class="card mt-4 max-w-4xl p-0 overflow-hidden">
+        <div data-panel="files" class="p-5 sm:p-6">
+          <table><tbody>
+            <tr><td class="w-40"><kbd>^O</kbd> then <kbd>Enter</kbd></td><td>Save (write out). Type another name to save as.</td></tr>
+            <tr><td><kbd>^S</kbd></td><td>Save without a prompt</td></tr>
+            <tr><td><kbd>^X</kbd></td><td>Exit, or close the current buffer. Asks <kbd>Y</kbd> / <kbd>N</kbd> / <kbd>^C</kbd> if unsaved.</td></tr>
+            <tr><td><kbd>^R</kbd></td><td>Insert a file at the cursor; <kbd>^T</kbd> there browses, <kbd>M-F</kbd> opens a new buffer</td></tr>
+            <tr><td><kbd>M-,</kbd> / <kbd>M-.</kbd></td><td>Previous / next open buffer</td></tr>
+            <tr><td><kbd>^G</kbd></td><td>Help (<kbd>^X</kbd> closes it)</td></tr>
+            <tr><td><kbd>^C</kbd></td><td>Show cursor position</td></tr>
+            <tr><td><kbd>^T</kbd> <kbd>^Z</kbd></td><td>Suspend to the shell; <code>fg</code> returns</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="move" class="hidden p-5 sm:p-6">
+          <table><tbody>
+            <tr><td class="w-40"><kbd>^A</kbd> / <kbd>^E</kbd></td><td>Start / end of line</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>Previous / next word</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></td><td>Previous / next paragraph</td></tr>
+            <tr><td><kbd>^Y</kbd> / <kbd>^V</kbd></td><td>Page up / page down</td></tr>
+            <tr><td><kbd>M-\</kbd> / <kbd>M-/</kbd></td><td>First / last line of the file</td></tr>
+            <tr><td><kbd>^/</kbd> or <kbd>^_</kbd></td><td>Go to line (and column): <code>42</code> or <code>42,8</code></td></tr>
+            <tr><td><kbd>M-]</kbd></td><td>Matching bracket</td></tr>
+            <tr><td><kbd>M--</kbd> / <kbd>M-+</kbd></td><td>Scroll one line without moving the cursor</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="edit" class="hidden p-5 sm:p-6">
+          <table><tbody>
+            <tr><td class="w-40"><kbd>M-A</kbd> or <kbd>^6</kbd></td><td>Set the mark; move to select. <kbd>Shift</kbd>+arrows also select.</td></tr>
+            <tr><td><kbd>^K</kbd></td><td>Cut the line or the selection into the cutbuffer</td></tr>
+            <tr><td><kbd>M-6</kbd></td><td>Copy the line or the selection</td></tr>
+            <tr><td><kbd>^U</kbd></td><td>Paste the cutbuffer</td></tr>
+            <tr><td><kbd>M-Del</kbd></td><td>Delete the line or selection without touching the cutbuffer</td></tr>
+            <tr><td><kbd>M-T</kbd></td><td>Cut from the cursor to the end of the file</td></tr>
+            <tr><td><kbd>^D</kbd> / <kbd>^H</kbd></td><td>Delete character under / before the cursor</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Del</kbd> / <kbd>Alt</kbd>+<kbd>Bksp</kbd></td><td>Delete word right / left</td></tr>
+            <tr><td><kbd>M-U</kbd> / <kbd>M-E</kbd></td><td>Undo / redo</td></tr>
+            <tr><td><kbd>M-}</kbd> / <kbd>M-{</kbd></td><td>Indent / unindent the line or selection</td></tr>
+            <tr><td><kbd>M-3</kbd></td><td>Comment or uncomment</td></tr>
+            <tr><td><kbd>^J</kbd> / <kbd>M-J</kbd></td><td>Justify the paragraph / the whole file</td></tr>
+            <tr><td><kbd>M-V</kbd></td><td>Insert the next keystroke verbatim</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="search" class="hidden p-5 sm:p-6">
+          <table><tbody>
+            <tr><td class="w-40"><kbd>^W</kbd></td><td>Search forward (wraps at the end)</td></tr>
+            <tr><td><kbd>M-W</kbd> / <kbd>M-Q</kbd></td><td>Repeat the search forward / backward</td></tr>
+            <tr><td><kbd>^\</kbd> or <kbd>M-R</kbd></td><td>Search and replace; answer <kbd>Y</kbd>, <kbd>N</kbd>, <kbd>A</kbd> (all), <kbd>^C</kbd></td></tr>
+            <tr><td colspan="2" class="pt-4 text-[11px] font-extrabold tracking-[0.12em] text-muted">AT THE SEARCH PROMPT</td></tr>
+            <tr><td><kbd>M-C</kbd></td><td>Case sensitive on / off</td></tr>
+            <tr><td><kbd>M-R</kbd></td><td>Regular expression on / off</td></tr>
+            <tr><td><kbd>M-B</kbd></td><td>Search backward</td></tr>
+            <tr><td><kbd>^R</kbd></td><td>Turn the search into a replace</td></tr>
+            <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Earlier search strings</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="toggles" class="hidden p-5 sm:p-6">
+          <table><tbody>
+            <tr><td class="w-40"><kbd>M-N</kbd></td><td>Line numbers</td></tr>
+            <tr><td><kbd>M-S</kbd></td><td>Soft wrap</td></tr>
+            <tr><td><kbd>M-P</kbd></td><td>Show whitespace</td></tr>
+            <tr><td><kbd>M-I</kbd></td><td>Auto-indent</td></tr>
+            <tr><td><kbd>M-M</kbd></td><td>Mouse</td></tr>
+            <tr><td><kbd>M-C</kbd></td><td>Constant cursor position</td></tr>
+            <tr><td><kbd>M-Y</kbd></td><td>Syntax colouring</td></tr>
+            <tr><td><kbd>M-X</kbd></td><td>Hide / show shortcut rows</td></tr>
+            <tr><td><kbd>M-K</kbd></td><td>Cut from cursor instead of whole line</td></tr>
+            <tr><td><kbd>^T</kbd></td><td>Execute a command; then <kbd>^S</kbd> spell check, <kbd>^Y</kbd> lint, <kbd>^O</kbd> format, <kbd>^Z</kbd> suspend</td></tr>
+            <tr><td><kbd>M-:</kbd> / <kbd>M-;</kbd></td><td>Record a macro / replay it</td></tr>
+            <tr><td><kbd>M-D</kbd></td><td>Word, line and character count</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <p class="prose-p text-sm text-muted">Printing this page gives you a paper copy; the sidebar and controls are hidden in print.</p>
+    </section>
+
+    <!-- 12 -->
+    <section class="section" id="labs">
+      <span class="kicker">12 · Practice</span>
+      <h2>Ten minutes at a real prompt</h2>
+      <p class="lead">Do these in order on any Linux machine or container you can type into. Each one uses only your home directory until the last.</p>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div>
+          <h3>Lab 1 · The loop: open, type, save, exit</h3>
+          <div class="code"><header>First file</header><pre><code><span class="p">$</span> <span class="k">nano</span> ~/nano-lab.txt
+<span class="c"># type three lines, then:  ^O  Enter  ^X</span>
+<span class="p">$</span> <span class="k">cat</span> ~/nano-lab.txt</code></pre></div>
+          <p class="prose-p">Reopen it, change a word, and press <kbd>^X</kbd> straight away. Read the prompt, answer <kbd>N</kbd>, and <code>cat</code> the file again: nothing changed. That is the <em>Save modified buffer?</em> question, and it is your safety net.</p>
+        </div>
+        <div>
+          <h3>Lab 2 · Move lines with the cutbuffer</h3>
+          <ol class="my-4 list-decimal space-y-2 pl-5 text-[15px] text-fg-2">
+            <li>Open the file again. Put the cursor on line 1.</li>
+            <li>Press <kbd>^K</kbd> twice. Both lines vanish into the cutbuffer.</li>
+            <li>Move to the end with <kbd>M-/</kbd>, press <kbd>^U</kbd>. The two lines reappear, in order.</li>
+            <li>Press <kbd>^U</kbd> once more: a duplicate. Then <kbd>M-U</kbd> twice to undo both pastes.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Lab 3 · Replace all, with a check</h3>
+          <div class="code"><header>Work on a copy of a real file</header><pre><code><span class="p">$</span> <span class="k">cp</span> /etc/passwd ~/passwd.copy
+<span class="p">$</span> <span class="k">nano</span> ~/passwd.copy
+<span class="c"># ^\   search: /bin/bash   replace: /bin/zsh   then A</span>
+<span class="c"># ^O Enter ^X</span>
+<span class="p">$</span> <span class="k">grep</span> -c zsh ~/passwd.copy
+<span class="p">$</span> <span class="k">diff</span> /etc/passwd ~/passwd.copy</code></pre></div>
+          <p class="prose-p"><code>diff</code> shows exactly which lines changed. Make a habit of this when editing configuration: copy, edit, diff, then move into place.</p>
+        </div>
+        <div>
+          <h3>Lab 4 · Line numbers and go-to-line</h3>
+          <div class="code"><header>Read-only, so nothing can go wrong</header><pre><code><span class="p">$</span> <span class="k">nano</span> -lv /etc/services
+<span class="c"># ^/  then 100 Enter      jump to line 100</span>
+<span class="c"># ^C                      where am I?</span>
+<span class="c"># ^W  then ssh Enter      find; M-W for the next match</span>
+<span class="c"># M-N                     toggle the numbers off and on</span>
+<span class="c"># ^X</span></code></pre></div>
+        </div>
+        <div>
+          <h3>Lab 5 · A personal nanorc</h3>
+          <div class="code"><header>Settings that stay</header><pre><code><span class="p">$</span> <span class="k">mkdir</span> -p ~/.config/nano ~/.cache/nano/backups
+<span class="p">$</span> <span class="k">nano</span> ~/.config/nano/nanorc
+<span class="c"># paste the starting point from section 09, save, exit</span>
+<span class="p">$</span> <span class="k">nano</span> ~/nano-lab.txt
+<span class="c"># line numbers, a scroll indicator and the cursor position are on</span>
+<span class="c"># without any options. Save once: ~/.cache/nano/backups now has a copy.</span></code></pre></div>
+        </div>
+        <div>
+          <h3>Lab 6 · Edit a system file the careful way</h3>
+          <div class="code"><header>On a machine where you have sudo</header><pre><code><span class="p">$</span> <span class="k">sudoedit</span> /etc/motd
+<span class="c"># add a line such as:  Managed by ops. Changes are logged.</span>
+<span class="c"># ^O Enter ^X   (your nanorc applied; the title bar shows a temp file)</span>
+<span class="p">$</span> <span class="k">cat</span> /etc/motd
+<span class="p">$</span> <span class="k">ls</span> -l /etc/motd              <span class="c"># still owned by root</span></code></pre></div>
+          <div class="lab">The message of the day is shown at the next login. Remove your line the same way when you are done. If <code>sudoedit</code> complains that no editor is set, run <code>export EDITOR=nano</code> first.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section class="section" id="quiz">
+      <span class="kicker">13 · Check your understanding</span>
+      <h2>Three questions before you go</h2>
+      <div class="mt-6 grid gap-5 lg:grid-cols-3">
+        <div class="card" data-quiz="1">
+          <h3>You press <kbd>^X</kbd> and see "Save modified buffer?". What does <kbd>N</kbd> do?</h3>
+          <div class="mt-4 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Saves the file and exits.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Exits and discards every unsaved change.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Cancels and returns to editing.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="2">
+          <h3>Which key copies the current line without removing it?</h3>
+          <div class="mt-4 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><kbd>^K</kbd></button>
+            <button type="button" data-answer="b" class="quiz-opt"><kbd>M-6</kbd></button>
+            <button type="button" data-answer="c" class="quiz-opt"><kbd>^U</kbd></button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="3">
+          <h3>Where do personal settings belong so a package upgrade cannot overwrite them?</h3>
+          <div class="mt-4 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><code>/etc/nanorc</code></button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>/usr/share/nano/</code></button>
+            <button type="button" data-answer="c" class="quiz-opt"><code>~/.config/nano/nanorc</code> or <code>~/.nanorc</code></button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="linux.html#44" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Back to the slides: text tools →</a>
+        <a href="linux-processes-lesson.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Deep dive: processes &amp; isolation</a>
+        <a href="../index.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">All courses</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
+    <p>Linux · Deep dive: the nano editor</p>
+    <p class="mt-2 text-xs">Sources: the GNU nano manual and <code>nanorc(5)</code>; Red Hat, <a class="underline underline-offset-2 hover:text-heading" href="https://www.redhat.com/en/blog/getting-started-nano">“Getting started with Nano”</a>; centron, <a class="underline underline-offset-2 hover:text-heading" href="https://www.centron.de/en/tutorials/how-to-use-nano-editor-on-linux-a-complete-guide">“How to Use Nano Editor on Linux: A Complete Guide”</a>. Further reading: <a class="underline underline-offset-2 hover:text-heading" href="https://medium.com/@aliakbarhosseinzadeh/how-to-use-nano-essential-linux-commands-cheat-sheet-19b7ff85f035">“How to Use Nano: Essential Linux Commands Cheat Sheet”</a> (Medium). Key bindings reflect nano 4 through 9 defaults; press <kbd>^G</kbd> for your installed version.</p>
+  </footer>
+</div>
+
+<style type="text/tailwindcss">
+  .ns-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+  .ns-tab[aria-selected="true"] { @apply border-tux bg-tux/15 text-tux; }
+  .quiz-opt { @apply block w-full rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-sky/60; }
+  .quiz-opt.right { @apply border-mint bg-mint/15 text-heading; }
+  .quiz-opt.wrong { @apply border-rose bg-rose/10; }
+</style>
+
+<script>
+(() => {
+  // Cheat-sheet groups
+  const tabs = document.querySelectorAll('.ns-tab[data-group]');
+  const panels = document.querySelectorAll('[data-panel]');
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+    panels.forEach(p => p.classList.toggle('hidden', p.dataset.panel !== tab.dataset.group));
+  }));
+
+  // Quiz: one correct answer per card
+  const answers = {
+    1: ['b', 'Correct. N discards the changes and exits; nothing was written to disk. ^C would have cancelled and kept you editing.', 'Not quite. Y saves, ^C cancels. N is the "throw it away" answer.'],
+    2: ['b', 'Correct. M-6 copies into the cutbuffer and leaves the line in place; ^U then pastes it.', 'Not quite. ^K cuts (removes) the line and ^U pastes. M-6 is copy.'],
+    3: ['c', 'Correct. Your own file is read after /etc/nanorc and is never touched by package upgrades.', 'Not quite. /etc/nanorc and /usr/share/nano belong to the distribution and can be replaced on upgrade.']
+  };
+  document.querySelectorAll('[data-quiz]').forEach(card => {
+    const [right, okText, noText] = answers[card.dataset.quiz];
+    const fb = card.querySelector('.feedback');
+    card.querySelectorAll('[data-answer]').forEach(btn => btn.addEventListener('click', () => {
+      card.querySelectorAll('[data-answer]').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = btn.dataset.answer === right;
+      btn.classList.add(ok ? 'right' : 'wrong');
+      fb.className = 'feedback mt-4 min-h-6 text-sm font-semibold ' + (ok ? 'text-mint' : 'text-rose');
+      fb.textContent = ok ? okText : noText;
+    }));
+  });
+
+  // Sidebar open/close on small screens
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const open = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const close = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  document.getElementById('menu').addEventListener('click', open);
+  document.getElementById('sidebar-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 't' || e.key === 'T') toggleTheme();
+  });
+
+  // Light / dark theme: persisted choice, otherwise follows the system setting
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+  sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+
+  // Scrollspy: highlight the section in view
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+
+  // Tailwind's browser build styles the page after first paint, which shifts
+  // layout; re-apply the URL #anchor (e.g. from a slide link) once it settles.
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    let userMoved = false;
+    const stop = () => { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
+    const pin = () => { if (!userMoved) target.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    new ResizeObserver(pin).observe(document.getElementById('main'));
+    [150, 600, 1200, 2000].forEach(ms => setTimeout(pin, ms));
+    setTimeout(stop, 2200);
+  }
+})();
+</script>
+</body>
+</html>
