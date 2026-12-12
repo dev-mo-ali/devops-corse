@@ -51,6 +51,16 @@
       --animate-float: float 4s ease-in-out infinite;
       --animate-breathe: breathe 3s ease-in-out infinite;
       --animate-orbit: spin 40s linear infinite;
+      --animate-grow: grow 6s linear infinite;             /* a timeline bar that starts at the left edge */
+      --animate-grow-late: grow-late 6s linear infinite;   /* ...and one that has to wait for the first */
+      @keyframes grow {
+        0% { width: 0; }
+        75%, 100% { width: 100%; }
+      }
+      @keyframes grow-late {
+        0%, 34% { width: 0; }
+        75%, 100% { width: 100%; }
+      }
       @keyframes step {
         0%, 26%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
         5%, 16% { box-shadow: 0 0 0 3px var(--ring, var(--color-tux)); transform: scale(1.03); }
@@ -124,7 +134,9 @@
     /* Components sit in their own layer so a utility class on an element can always override them. */
     @layer components {
     /* Deck shell */
-    .slide { @apply hidden min-h-dvh flex-col px-6 pt-10 pb-28 sm:px-12 md:px-16 xl:px-20 max-w-7xl mx-auto w-full; overflow-x: clip; }
+    /* Each slide is a size container. Layout classes inside a slide (@xl:, @2xl:, @4xl:) answer to the slide's
+       own width, not the window's, so the layout stays right whether the sidebar is open or closed. */
+    .slide { @apply hidden min-h-dvh flex-col px-6 pt-10 pb-28 sm:px-12 md:px-16 xl:px-20 max-w-7xl mx-auto w-full; overflow-x: clip; container-type: inline-size; }
     .slide.active { @apply flex; }
     #deck { @apply transition-[margin] duration-300 lg:ml-72; }
     #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
@@ -178,6 +190,10 @@
     .node { @apply rounded-lg border border-line bg-panel px-3 py-2 text-center text-[13px] font-semibold leading-snug text-fg; }
     .node small { @apply mt-0.5 block font-mono text-[11px] font-normal leading-snug text-muted; }
     .cap { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted; }
+    /* A small labelled cell inside a diagram: a table entry, an address, a file name */
+    .chip { @apply inline-block rounded border border-line bg-panel px-1.5 py-0.5 font-mono text-[11px] font-normal leading-snug text-fg; }
+    /* One message in a sequence diagram: <p class="msg">text</p><span class="wx"></span> */
+    .msg { @apply mb-1 font-mono text-[11px] leading-snug text-muted; overflow-wrap: anywhere; }
     .c-tux { @apply border-tux/50 bg-tux/15; }
     .c-mint { @apply border-mint/50 bg-mint/15; }
     .c-sky { @apply border-sky/50 bg-sky/15; }
@@ -186,20 +202,32 @@
     /* Wires: dashes march in the direction data flows. --w sets the colour. */
     .wx { @apply relative block h-0.5 min-w-5 flex-1 shrink-0 self-center animate-march-x bg-[linear-gradient(90deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:12px_100%]; }
     .wy { @apply relative mx-auto block h-5 w-0.5 shrink-0 animate-march-y bg-[linear-gradient(180deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:100%_12px]; }
-    /* .wire is vertical on phones and horizontal from md up, for flows that stack on small screens. */
-    .wire { @apply relative mx-auto block h-5 w-0.5 shrink-0 animate-march-y bg-[linear-gradient(180deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:100%_12px] md:mx-0 md:h-0.5 md:w-auto md:min-w-5 md:flex-1 md:self-center md:animate-march-x md:bg-[linear-gradient(90deg,var(--w,var(--color-muted))_50%,transparent_50%)] md:bg-[length:12px_100%]; }
-    .wx::after, .wy::after, .wire::after { content: ""; position: absolute; border: 4px solid transparent; }
+    /* A .wire stands upright while its row is stacked and lies flat once the row does. Pick the one that
+       matches the row: .wire-sm with @xl:flex-row, .wire with @2xl:flex-row, .wire-lg with @4xl:flex-row. */
+    .wire, .wire-sm, .wire-lg { @apply relative mx-auto block h-5 w-0.5 shrink-0 animate-march-y bg-[linear-gradient(180deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:100%_12px]; }
+    .wx::after, .wy::after, .wire::after, .wire-sm::after, .wire-lg::after { content: ""; position: absolute; border: 4px solid transparent; }
     .wx::after { right: -3px; top: 50%; translate: 0 -50%; border-left: 6px solid var(--w, var(--color-muted)); border-right-width: 0; }
-    .wy::after, .wire::after { bottom: -3px; left: 50%; translate: -50% 0; border-top: 6px solid var(--w, var(--color-muted)); border-bottom-width: 0; }
-    @media (min-width: 48rem) {
-      .wire::after { bottom: auto; left: auto; right: -3px; top: 50%; translate: 0 -50%; border: 4px solid transparent; border-left: 6px solid var(--w, var(--color-muted)); border-right-width: 0; }
-    }
+    .wy::after, .wire::after, .wire-sm::after, .wire-lg::after { bottom: -3px; left: 50%; translate: -50% 0; border-top: 6px solid var(--w, var(--color-muted)); border-bottom-width: 0; }
     /* Wire labels: <span class="wx"><span class="wl">exec()</span></span> */
     .wl { @apply absolute whitespace-nowrap font-mono text-[11px] leading-none text-muted; }
     .wx > .wl { bottom: 6px; left: 50%; translate: -50% 0; }
-    .wy > .wl, .wire > .wl { left: 8px; top: 50%; translate: 0 -50%; }
-    @media (min-width: 48rem) { .wire > .wl { left: 50%; top: auto; bottom: 6px; translate: -50% 0; } }
-    .back.wx, .back.wy, .back.wire { animation-direction: reverse; }
+    .wy > .wl, .wire > .wl, .wire-sm > .wl, .wire-lg > .wl { left: 8px; top: 50%; translate: 0 -50%; }
+    @container (min-width: 36rem) {
+      .wire-sm { @apply mx-0 h-0.5 w-auto min-w-5 flex-1 self-center animate-march-x bg-[linear-gradient(90deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:12px_100%]; }
+      .wire-sm::after { bottom: auto; left: auto; right: -3px; top: 50%; translate: 0 -50%; border: 4px solid transparent; border-left: 6px solid var(--w, var(--color-muted)); border-right-width: 0; }
+      .wire-sm > .wl { left: 50%; top: auto; bottom: 6px; translate: -50% 0; }
+    }
+    @container (min-width: 42rem) {
+      .wire { @apply mx-0 h-0.5 w-auto min-w-5 flex-1 self-center animate-march-x bg-[linear-gradient(90deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:12px_100%]; }
+      .wire::after { bottom: auto; left: auto; right: -3px; top: 50%; translate: 0 -50%; border: 4px solid transparent; border-left: 6px solid var(--w, var(--color-muted)); border-right-width: 0; }
+      .wire > .wl { left: 50%; top: auto; bottom: 6px; translate: -50% 0; }
+    }
+    @container (min-width: 56rem) {
+      .wire-lg { @apply mx-0 h-0.5 w-auto min-w-5 flex-1 self-center animate-march-x bg-[linear-gradient(90deg,var(--w,var(--color-muted))_50%,transparent_50%)] bg-[length:12px_100%]; }
+      .wire-lg::after { bottom: auto; left: auto; right: -3px; top: 50%; translate: 0 -50%; border: 4px solid transparent; border-left: 6px solid var(--w, var(--color-muted)); border-right-width: 0; }
+      .wire-lg > .wl { left: 50%; top: auto; bottom: 6px; translate: -50% 0; }
+    }
+    .back.wx, .back.wy, .back.wire, .back.wire-sm, .back.wire-lg { animation-direction: reverse; }
     .back.wx::after { right: auto; left: -3px; rotate: 180deg; }
     .back.wy::after { bottom: auto; top: -3px; rotate: 180deg; }
     /* A tiny 3-column table for showing what a text tool keeps: <div class="mini"><i></i><i class="on"></i>…</div> */
@@ -263,10 +291,10 @@
 <section class="slide justify-center" data-title="Title" data-part="Start">
   <div class="flex flex-col gap-6">
     <span class="kicker">Start here · Linux</span>
-    <h1 class="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.05] text-heading">
+    <h1 class="text-5xl @xl:text-6xl @4xl:text-7xl font-extrabold tracking-tight leading-[1.05] text-heading">
       Linux, <span class="text-tux">understood</span>
     </h1>
-    <p class="text-muted text-lg sm:text-xl max-w-2xl">
+    <p class="text-muted text-lg @xl:text-xl max-w-2xl">
       Not a list of commands. A working picture of the machine: what each part is for, why it exists, and how the parts fit together. Once you have the picture, the commands explain themselves.
     </p>
     <div class="flex flex-wrap gap-2 mt-2">
@@ -293,7 +321,7 @@
     <h2>Understand first. The commands follow.</h2>
     <p class="lead">People who memorize commands are stuck the moment something unexpected happens. People who know how the system is built can reason their way to the answer, and look up the exact command in a minute.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1fr_1.35fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1fr_1.35fr]">
     <div class="card">
       <h3>Every slide answers four questions</h3>
       <div class="mt-3 space-y-3">
@@ -306,7 +334,7 @@
     <div class="card">
       <h3>The path: each part answers one question</h3>
       <!-- Roadmap: the ring walks through the nine parts in order -->
-      <div class="mt-3 grid gap-2.5 sm:grid-cols-3">
+      <div class="mt-3 grid gap-2.5 @xl:grid-cols-3">
         <div class="node c-tux text-left animate-step adur-10800"><span class="cap">Part 1</span><br>The big picture<small>What is an operating system actually doing?</small></div>
         <div class="node c-tux text-left animate-step adur-10800 ad-1200"><span class="cap">Part 2</span><br>The shell<small>What happens when I press Enter?</small></div>
         <div class="node c-tux text-left animate-step adur-10800 ad-2400"><span class="cap">Part 3</span><br>Files<small>What is a file, and who may touch it?</small></div>
@@ -320,7 +348,7 @@
       <p class="mt-3 text-muted">Yellow is the foundation. Blue is one machine at work. Violet is the machine among other machines. Later parts lean on earlier ones, so go in order the first time.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> Green boxes hold the one sentence to remember from a slide. If you keep only these, you keep the course.</p>
     <p class="warn"><strong>Common trap.</strong> Red boxes mark the places where almost everyone holds a wrong picture at first.</p>
     <p class="lab"><strong>See it yourself.</strong> Blue boxes are experiments. Any Linux will do: a virtual machine, WSL on Windows, a cloud server, or a container. They only read things unless they say otherwise.</p>
@@ -336,7 +364,7 @@
     <h2>Why does an operating system exist?</h2>
     <p class="lead">Bare hardware can serve one program at a time, trusts that program completely, and speaks a different dialect for every device. An operating system exists to hide all three facts.</p>
   </header>
-  <div class="grid gap-4 md:grid-cols-3">
+  <div class="grid gap-4 @2xl:grid-cols-3">
     <div class="card">
       <span class="lbl why">Problem 1 · Sharing</span>
       <h3>Many programs, one machine</h3>
@@ -356,13 +384,13 @@
       <p class="text-mint">So the system offers one simple, uniform way to ask: "read this file", "send these bytes".</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-[1.35fr_1fr] mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-[1.35fr_1fr] mt-4">
     <div class="card">
       <span class="lbl model">Mental model · Abstraction</span>
       <h3>You already do this with a car</h3>
       <p>To understand something complicated, ignore most of its details and hold on to what each piece is <em>for</em>. How much detail you need depends on your job.</p>
       <!-- Three levels of knowing the same machine; the ring moves one level deeper each time -->
-      <div class="mt-3 grid gap-2.5 sm:grid-cols-3">
+      <div class="mt-3 grid gap-2.5 @xl:grid-cols-3">
         <div class="node c-mint animate-step adur-4500"><span class="cap">Passenger</span><br>It takes me places<small>door, seat belt</small><small class="text-mint">Linux: someone using an app</small></div>
         <div class="node c-tux animate-step adur-4500 ad-1500"><span class="cap">Driver</span><br>The car, the controls, the road<small>three pieces, how they interact</small><small class="text-tux">Linux: you, after this course</small></div>
         <div class="node c-violet animate-step adur-4500 ad-3000"><span class="cap">Mechanic</span><br>Every bolt in the engine<small>needed to build it, not to drive it</small><small class="text-violet">Linux: a kernel developer</small></div>
@@ -390,7 +418,7 @@
     <h2>The whole system in three layers</h2>
     <p class="lead">Every part of Linux sits somewhere between you and the hardware. If you remember one picture from this course, make it this one.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.15fr_1fr]">
     <div class="space-y-4">
     <div class="card">
       <span class="lbl model">Mental model</span>
@@ -398,7 +426,7 @@
       <div class="mt-1">
         <div class="rounded-xl border border-mint/40 bg-mint/10 p-3">
           <div class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="cap text-mint">User space · processes</span><span class="cap">user mode: restricted</span></div>
-          <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div class="mt-2 grid grid-cols-2 gap-2 @xl:grid-cols-4">
             <div class="node animate-step">Your program<small>cat notes.txt</small></div>
             <div class="node">Shell</div><div class="node">Web server</div><div class="node">Desktop</div>
           </div>
@@ -407,7 +435,7 @@
         <div class="rounded-xl border border-tux/50 bg-tux/10 p-3">
           <div class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="cap text-tux">Kernel</span><span class="cap">kernel mode: unrestricted</span></div>
           <div class="node c-tux mt-2 animate-step ad-1200">System calls<small>the only door between the two worlds</small></div>
-          <div class="mt-2 grid gap-2 sm:grid-cols-3">
+          <div class="mt-2 grid gap-2 @xl:grid-cols-3">
             <div class="node">Process management</div><div class="node">Memory management</div>
             <div class="node animate-step ad-2400">Device drivers</div>
           </div>
@@ -415,7 +443,7 @@
         <div class="flex justify-around"><span class="wy [--w:var(--color-sky)]"></span><span class="wy back [--w:var(--color-sky)]"></span></div>
         <div class="rounded-xl border border-sky/40 bg-sky/10 p-3">
           <span class="cap text-sky">Hardware</span>
-          <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div class="mt-2 grid grid-cols-2 gap-2 @xl:grid-cols-4">
             <div class="node">CPU</div><div class="node">Memory (RAM)</div>
             <div class="node animate-step ad-3600">Disk</div><div class="node">Network port</div>
           </div>
@@ -452,17 +480,17 @@
     <h2>Main memory: where everything lives</h2>
     <p class="lead">The running kernel and every running program are just patterns of bits in memory. The CPU does one thing: it reads from memory, computes, and writes back to memory.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.25fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model</span>
       <h3>The CPU is an operator on memory</h3>
       <!-- CPU reads and writes memory; memory is divided between the kernel and processes -->
       <div class="dg mt-2">
-        <div class="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-          <div class="node c-sky md:w-28 animate-breathe">CPU<small>reads · computes · writes</small></div>
-          <div class="flex flex-row justify-center gap-6 md:w-14 md:shrink-0 md:flex-col md:gap-3">
-            <span class="wire md:w-full md:flex-none [--w:var(--color-sky)]"></span>
-            <span class="wire back md:w-full md:flex-none [--w:var(--color-sky)]"></span>
+        <div class="flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+          <div class="node c-sky @2xl:w-28 animate-breathe">CPU<small>reads · computes · writes</small></div>
+          <div class="flex flex-row justify-center gap-6 @2xl:w-14 @2xl:shrink-0 @2xl:flex-col @2xl:gap-3">
+            <span class="wire @2xl:w-full @2xl:flex-none [--w:var(--color-sky)]"></span>
+            <span class="wire back @2xl:w-full @2xl:flex-none [--w:var(--color-sky)]"></span>
           </div>
           <div class="flex-1">
             <p class="cap mb-1">Main memory (RAM)</p>
@@ -478,7 +506,7 @@
         </div>
       </div>
       <p class="mt-3">The kernel's first duty is to divide this memory, give each process its share, and make sure each one keeps to it. That is why we start here: almost everything the kernel does comes back to memory.</p>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+      <div class="mt-4 grid gap-3 @xl:grid-cols-2">
         <div>
           <h3>State: an arrangement of bits</h3>
           <p>A <em>bit</em> is one slot holding 0 or 1. A <strong>state</strong> is one particular arrangement of bits. With four bits, these are three different states:</p>
@@ -515,7 +543,7 @@
     <h2>Kernel job 1: one CPU, many programs</h2>
     <p class="lead">A CPU core runs exactly one thing at a time. The feeling that everything runs at once is an illusion the kernel produces by switching very quickly.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.4fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · time slices</span>
       <h3>Everybody gets a short turn</h3>
@@ -540,14 +568,14 @@
       </div>
       <p class="mt-3">Each <strong>time slice</strong> is a small fraction of a second: long enough for real work, far too short for a human to notice. Handing the CPU from one process to the next is a <strong>context switch</strong>. Here is what happens inside that yellow sliver:</p>
       <!-- The seven steps of a context switch -->
-      <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="mt-3 grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-4">
         <div class="node text-left animate-step adur-9800"><span class="cap text-tux">1 · interrupt</span><br><span class="font-normal">A hardware timer fires. The CPU stops the process, enters kernel mode and hands over to the kernel.</span></div>
         <div class="node text-left animate-step adur-9800 ad-1400"><span class="cap text-tux">2 · save</span><br><span class="font-normal">The kernel records the state of the CPU and memory so this process can resume later.</span></div>
         <div class="node text-left animate-step adur-9800 ad-2800"><span class="cap text-tux">3 · chores</span><br><span class="font-normal">It handles what came up meanwhile, such as data that arrived from a disk or the network.</span></div>
         <div class="node text-left animate-step adur-9800 ad-4200"><span class="cap text-tux">4 · choose</span><br><span class="font-normal">It looks at the processes that are ready to run and picks one.</span></div>
         <div class="node text-left animate-step adur-9800 ad-5600"><span class="cap text-tux">5 · prepare</span><br><span class="font-normal">It sets up memory for that process, then the CPU.</span></div>
         <div class="node text-left animate-step adur-9800 ad-7000"><span class="cap text-tux">6 · set the timer</span><br><span class="font-normal">It tells the CPU how long this slice will last.</span></div>
-        <div class="node text-left animate-step adur-9800 ad-8400 sm:col-span-2"><span class="cap text-tux">7 · hand over</span><br><span class="font-normal">It switches the CPU back to user mode and gives it to the process, which continues as if nothing happened.</span></div>
+        <div class="node text-left animate-step adur-9800 ad-8400 @xl:col-span-2"><span class="cap text-tux">7 · hand over</span><br><span class="font-normal">It switches the CPU back to user mode and gives it to the process, which continues as if nothing happened.</span></div>
       </div>
     </div>
     <div class="space-y-4">
@@ -573,11 +601,11 @@
     <h2>Kernel job 2: every process thinks it is alone</h2>
     <p class="lead">Processes are never given real memory addresses. Each one gets a private, made-up view of memory, and the hardware translates on every single access.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.25fr_1fr]">
     <div class="card">
       <span class="lbl why">Why it exists</span>
       <h3>Six things that must all be true at once</h3>
-      <ul class="sm:columns-2 sm:gap-8">
+      <ul class="@xl:columns-2 @xl:gap-8">
         <li>The kernel needs a private area that no process can reach.</li>
         <li>Each process needs its own section of memory.</li>
         <li>One process must not read or change another's memory.</li>
@@ -599,7 +627,7 @@
     <div>
       <!-- Two processes use the same virtual addresses; the MMU maps them to different frames -->
       <div class="dg mt-1">
-        <div class="grid items-center justify-center gap-3 md:grid-cols-[minmax(0,17rem)_auto_minmax(0,17rem)] md:gap-4">
+        <div class="grid items-center justify-center gap-3 @2xl:grid-cols-[minmax(0,17rem)_auto_minmax(0,17rem)] @2xl:gap-4">
           <div class="space-y-3">
             <div class="rounded-lg border border-mint/40 bg-mint/10 p-2.5">
               <p class="cap mb-1.5 text-mint">Process A sees</p>
@@ -619,10 +647,10 @@
               </div>
             </div>
           </div>
-          <div class="flex flex-col items-center gap-1 md:flex-row md:gap-2">
-            <span class="wire md:w-10 md:flex-none [--w:var(--color-tux)]"></span>
+          <div class="flex flex-col items-center gap-1 @2xl:flex-row @2xl:gap-2">
+            <span class="wire @2xl:w-10 @2xl:flex-none [--w:var(--color-tux)]"></span>
             <div class="node c-tux w-32 shrink-0">MMU<small>hardware in the CPU</small><small>looks up the page table</small></div>
-            <span class="wire md:w-10 md:flex-none [--w:var(--color-tux)]"></span>
+            <span class="wire @2xl:w-10 @2xl:flex-none [--w:var(--color-tux)]"></span>
           </div>
           <div>
             <p class="cap mb-1.5">Physical memory, in frames</p>
@@ -644,7 +672,7 @@
           </div>
         </div>
       </div>
-      <ul class="mt-4 lg:columns-2 lg:gap-10">
+      <ul class="mt-4 @4xl:columns-2 @4xl:gap-10">
         <li>Both processes use address <code>0x1000</code>, yet land in different frames. Neither can even <em>name</em> the other's memory.</li>
         <li>The <strong>MMU</strong> (memory management unit) is hardware inside the CPU. It translates each access using a map the kernel maintains, called the <strong>page table</strong>. Memory is handled in fixed chunks called <em>pages</em>, usually 4 KiB.</li>
         <li>One copy of the C library sits in frame 5 and appears in both maps: sharing, without either process knowing.</li>
@@ -653,7 +681,7 @@
       </ul>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="tip"><strong>Key idea.</strong> A process cannot touch what is not in its map. Isolation is not a rule that processes obey; it is a fact about what they are able to see.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>cat /proc/self/maps</code> prints the memory map of the <code>cat</code> process itself. <code>getconf PAGESIZE</code> prints the page size. A "Segmentation fault" is a process reaching for an address that is not in its map.</p>
   </div>
@@ -666,7 +694,7 @@
     <h2>Kernel jobs 3 and 4: devices and system calls</h2>
     <p class="lead">Only the kernel may operate hardware. Everything a process cannot do for itself, it must ask for, and there is exactly one way to ask.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl why">Job 3 · Device drivers</span>
       <h3>One interface in front of a thousand devices</h3>
@@ -698,25 +726,25 @@
       </ul>
       <!-- fork then exec: how the shell runs ls -->
       <div class="dg mt-3">
-        <div class="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-          <div class="node c-mint animate-step md:w-20 md:shrink-0">shell</div>
+        <div class="flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+          <div class="node c-mint animate-step @2xl:w-20 @2xl:shrink-0">shell</div>
           <span class="wire"><span class="wl">waits for the child</span></span>
-          <div class="node c-mint animate-step ad-4800 md:w-24 md:shrink-0">shell<small>prompt returns</small></div>
+          <div class="node c-mint animate-step ad-4800 @2xl:w-24 @2xl:shrink-0">shell<small>prompt returns</small></div>
         </div>
-        <p class="mt-2 font-mono text-[11px] text-tux md:ml-8">↓ fork()</p>
-        <div class="mt-1 flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-          <div class="node animate-step ad-1200 md:w-24 md:shrink-0">copy of shell</div>
-          <span class="wire md:min-w-16 [--w:var(--color-tux)]"><span class="wl text-tux">exec(ls)</span></span>
-          <div class="node c-sky animate-step ad-2400 md:w-16 md:shrink-0">ls<small>runs</small></div>
+        <p class="mt-2 font-mono text-[11px] text-tux @2xl:ml-8">↓ fork()</p>
+        <div class="mt-1 flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+          <div class="node animate-step ad-1200 @2xl:w-24 @2xl:shrink-0">copy of shell</div>
+          <span class="wire @2xl:min-w-16 [--w:var(--color-tux)]"><span class="wl text-tux">exec(ls)</span></span>
+          <div class="node c-sky animate-step ad-2400 @2xl:w-16 @2xl:shrink-0">ls<small>runs</small></div>
           <span class="wire"></span>
-          <div class="node border-dashed text-muted animate-step ad-3600 md:w-16 md:shrink-0">exits</div>
+          <div class="node border-dashed text-muted animate-step ad-3600 @2xl:w-16 @2xl:shrink-0">exits</div>
         </div>
       </div>
       <p class="mt-3">Apart from the very first process, <strong>every process on the system was born from a fork</strong>. Why two steps instead of one "start program" call? Because in the moment between them, the copy can rearrange its own surroundings: point its output at a file, change directory, give up privileges. Then it becomes the new program. Part 2 shows the shell doing exactly this.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
-    <div class="card md:col-span-2">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
+    <div class="card @2xl:col-span-2">
       <span class="lbl how">How it shows up</span>
       <h3>A few system calls, grouped by the kernel job they belong to</h3>
       <table>
@@ -743,7 +771,7 @@
     <h2>User space: where the real action is</h2>
     <p class="lead">To the kernel all processes are equal. To us they form rough levels, from tiny background helpers up to the applications people touch. And every one of them belongs to a user.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · service levels</span>
       <h3>Processes lean on other processes</h3>
@@ -761,7 +789,7 @@
         <div class="flex justify-around"><span class="wy"></span><span class="wy"></span></div>
         <div class="rounded-lg border border-mint/40 bg-mint/10 p-2.5">
           <p class="cap text-mint mb-1.5">Basic services: small, single-purpose</p>
-          <div class="grid gap-2 sm:grid-cols-3"><div class="node animate-step adur-4800 ad-2400">Network configuration</div><div class="node">Message bus</div><div class="node animate-step adur-4800 ad-3600">Logging</div></div>
+          <div class="grid gap-2 @xl:grid-cols-3"><div class="node animate-step adur-4800 ad-2400">Network configuration</div><div class="node">Message bus</div><div class="node animate-step adur-4800 ad-3600">Logging</div></div>
         </div>
       </div>
       <p class="mt-3">A browser asks the name-caching service to turn a name into an address; that service relies on the network having been configured; all of them write log messages. A component uses others at its own level or below.</p>
@@ -802,23 +830,23 @@
   <div class="card">
     <span class="lbl model">Mental model · three separate things</span>
     <!-- Keystrokes travel right, characters travel back -->
-    <div class="mt-1 flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-      <div class="node md:w-40">You<small>keyboard and screen</small></div>
-      <span class="wire md:w-8 md:flex-none"></span>
-      <div class="node c-sky md:flex-1">Terminal<small>the window. Shows characters, passes on keystrokes. Understands nothing.</small></div>
-      <span class="wire md:w-8 md:flex-none"></span>
-      <div class="node c-mint md:flex-1">Shell<small>a process (bash). Understands the line and decides what to run.</small></div>
-      <span class="wire md:w-8 md:flex-none [--w:var(--color-tux)]"></span>
-      <div class="node c-tux md:w-40">Kernel<small>starts the programs</small></div>
+    <div class="mt-1 flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+      <div class="node @2xl:w-40">You<small>keyboard and screen</small></div>
+      <span class="wire @2xl:w-8 @2xl:flex-none"></span>
+      <div class="node c-sky @2xl:flex-1">Terminal<small>the window. Shows characters, passes on keystrokes. Understands nothing.</small></div>
+      <span class="wire @2xl:w-8 @2xl:flex-none"></span>
+      <div class="node c-mint @2xl:flex-1">Shell<small>a process (bash). Understands the line and decides what to run.</small></div>
+      <span class="wire @2xl:w-8 @2xl:flex-none [--w:var(--color-tux)]"></span>
+      <div class="node c-tux @2xl:w-40">Kernel<small>starts the programs</small></div>
     </div>
     <p class="mt-3 text-muted">The name fits the picture from Part 1: the <em>kernel</em> is the seed at the centre, the <em>shell</em> is the layer around it that you can touch. The word was coined for the Multics system around 1965, before Unix existed.</p>
   </div>
-  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-2 mt-4">
     <div class="card">
       <span class="lbl model">What the shell does, forever</span>
       <h3>A six-step loop</h3>
       <!-- The shell's read-run loop -->
-      <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div class="mt-2 grid grid-cols-2 gap-2 @xl:grid-cols-3">
         <div class="node text-left animate-step adur-7200"><span class="cap text-mint">1 · prompt</span><br><span class="font-mono text-xs">sara@web01:~$ <span class="animate-blink">▌</span></span><small>"I am ready"</small></div>
         <div class="node text-left animate-step adur-7200 ad-1200"><span class="cap text-mint">2 · read</span><br>Take one line<small>until you press Enter</small></div>
         <div class="node text-left animate-step adur-7200 ad-2400"><span class="cap text-mint">3 · rewrite</span><br>Expand it<small><code>*</code>, <code>~</code>, <code>$VAR</code> are replaced</small></div>
@@ -841,7 +869,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="warn"><strong>Common trap.</strong> "Terminal" and "shell" are not synonyms. Close the window and the shell dies with it; start a different shell and the window does not care. Likewise <kbd>Ctrl</kbd>+<kbd>C</kbd> does not copy here: it has meant "interrupt" since long before graphical desktops.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ps -p $$</code> shows that your shell is a process with a PID like any other (<code>$$</code> is the shell's own PID). <code>tty</code> names the terminal device it is attached to. <code>echo $SHELL</code> shows which program was started for you.</p>
   </div>
@@ -854,7 +882,7 @@
     <h2>What is a command, really?</h2>
     <p class="lead">The first word you type is a name. The shell has to turn that name into something it can run, and there are exactly four things it might be.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Anatomy of a line</span>
       <!-- A command line cut into its parts -->
@@ -886,7 +914,7 @@
       <p class="mt-3">The command <code>type</code> tells you which kind a name is. It matters, because it tells you where the documentation lives: <code>help cd</code> for a builtin, <code>man ls</code> for a program.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr] mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr] mt-4">
     <div class="card">
       <span class="lbl why">Why PATH exists</span>
       <h3>Searching the whole disk would be slow and dangerous</h3>
@@ -894,11 +922,11 @@
       <!-- PATH search: left to right, stop at the first hit -->
       <div class="dg mt-3">
         <p class="cap mb-2">Looking for "ls" in PATH</p>
-        <div class="flex flex-col items-stretch gap-2 font-mono text-[12px] sm:flex-row sm:items-center">
+        <div class="flex flex-col items-stretch gap-2 font-mono text-[12px] @xl:flex-row @xl:items-center">
           <div class="node flex-1 animate-step adur-4500">/usr/local/bin<small class="text-rose">not here</small></div>
-          <span class="wire sm:w-6 sm:flex-none"></span>
+          <span class="wire-sm @xl:w-6 @xl:flex-none"></span>
           <div class="node c-mint flex-1 animate-step adur-4500 ad-1500">/usr/bin<small class="text-mint">found: /usr/bin/ls</small></div>
-          <span class="wire sm:w-6 sm:flex-none opacity-30"></span>
+          <span class="wire-sm @xl:w-6 @xl:flex-none opacity-30"></span>
           <div class="node flex-1 opacity-50">/bin<small>never checked</small></div>
         </div>
       </div>
@@ -913,6 +941,15 @@
         <span class="lbl why">Why builtins exist</span>
         <h3><code>cd</code> cannot be a program</h3>
         <p>The current directory belongs to a process. If <code>cd</code> were a separate program, the shell would fork a copy, the <em>copy</em> would change directory, exit, and your shell would still be where it was. Anything that must change the shell itself has to be done by the shell itself.</p>
+        <!-- Thought experiment: cd as a separate program moves the copy, never the shell -->
+        <div class="dg mt-3">
+          <p class="cap mb-2">If cd were a program on disk</p>
+          <div class="node c-mint text-left animate-step adur-6000">your shell<small>standing in <span class="text-fg">/home/sara</span></small></div>
+          <span class="wy ml-6 h-6"><span class="wl">fork, then exec cd</span></span>
+          <div class="node c-sky text-left animate-step adur-6000 ad-1500">the copy runs <span class="font-mono">cd /tmp</span><small>the <em>copy</em> is now standing in <span class="text-fg">/tmp</span></small></div>
+          <span class="wy ml-6 h-6"><span class="wl">the copy exits</span></span>
+          <div class="node c-rose text-left animate-step adur-6000 ad-3000 [--ring:var(--color-rose)]">your shell<small>still standing in <span class="text-fg">/home/sara</span>. Nothing changed.</small></div>
+        </div>
       </div>
       <p class="tip"><strong>Key idea.</strong> A child process can never reach back and change its parent. This one fact explains builtins here, environment variables two slides on, and why a script cannot change your prompt's directory.</p>
       <p class="lab"><strong>See it yourself.</strong> <code>type cd ls type</code> names the kind of each. <code>type -a echo</code> shows that <code>echo</code> exists twice, as a builtin and as a file, and which one wins. <code>echo $PATH</code> prints your search list.</p>
@@ -933,18 +970,18 @@
     <p class="font-mono text-[13px] text-fg">You type: <span class="text-tux">echo {a,b}.txt ~/notes $USER $(date +%Y) $((2+2)) *.log</span></p>
     <!-- Each expansion in the order bash performs it -->
     <div class="mt-3 grid gap-1.5 font-mono text-[12px]">
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400"><span class="font-sans font-semibold text-[13px]">1 · Brace expansion</span><span class="text-muted">{a,b}.txt</span><span class="text-mint">a.txt b.txt</span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-1200"><span class="font-sans font-semibold text-[13px]">2 · Tilde</span><span class="text-muted">~/notes</span><span class="text-mint">/home/sara/notes</span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-2400"><span class="font-sans font-semibold text-[13px]">3 · Variable</span><span class="text-muted">$USER</span><span class="text-mint">sara</span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-3600"><span class="font-sans font-semibold text-[13px]">4 · Command substitution</span><span class="text-muted">$(date +%Y)</span><span class="text-mint">2026 <span class="text-muted">(runs the command, uses its output)</span></span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-4800"><span class="font-sans font-semibold text-[13px]">5 · Arithmetic</span><span class="text-muted">$((2+2))</span><span class="text-mint">4</span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-6000"><span class="font-sans font-semibold text-[13px]">6 · Word splitting</span><span class="text-muted">the results so far</span><span class="text-mint">cut into separate words at spaces</span></div>
-      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 sm:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-7200"><span class="font-sans font-semibold text-[13px]">7 · Pathname (wildcards)</span><span class="text-muted">*.log</span><span class="text-mint">app.log db.log <span class="text-muted">(files that exist here)</span></span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400"><span class="font-sans font-semibold text-[13px]">1 · Brace expansion</span><span class="text-muted">{a,b}.txt</span><span class="text-mint">a.txt b.txt</span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-1200"><span class="font-sans font-semibold text-[13px]">2 · Tilde</span><span class="text-muted">~/notes</span><span class="text-mint">/home/sara/notes</span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-2400"><span class="font-sans font-semibold text-[13px]">3 · Variable</span><span class="text-muted">$USER</span><span class="text-mint">sara</span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-3600"><span class="font-sans font-semibold text-[13px]">4 · Command substitution</span><span class="text-muted">$(date +%Y)</span><span class="text-mint">2026 <span class="text-muted">(runs the command, uses its output)</span></span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-4800"><span class="font-sans font-semibold text-[13px]">5 · Arithmetic</span><span class="text-muted">$((2+2))</span><span class="text-mint">4</span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-6000"><span class="font-sans font-semibold text-[13px]">6 · Word splitting</span><span class="text-muted">the results so far</span><span class="text-mint">cut into separate words at spaces</span></div>
+      <div class="grid items-center gap-x-3 rounded-lg border border-line px-3 py-1.5 @xl:grid-cols-[11rem_1fr_1fr] animate-mark adur-8400 ad-7200"><span class="font-sans font-semibold text-[13px]">7 · Pathname (wildcards)</span><span class="text-muted">*.log</span><span class="text-mint">app.log db.log <span class="text-muted">(files that exist here)</span></span></div>
     </div>
     <p class="mt-3 font-mono text-[13px] text-fg">echo receives: <span class="text-mint">a.txt b.txt /home/sara/notes sara 2026 4 app.log db.log</span></p>
     <p class="mt-2 text-muted">The program gets a finished list of words. It has no idea what you originally typed. (Steps 3 to 5 are really one pass from left to right; they are separated here to show each kind.)</p>
   </div>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr] mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr] mt-4">
     <div class="card">
       <span class="lbl how">Quoting: telling the shell "hands off"</span>
       <h3>Three strengths</h3>
@@ -982,16 +1019,16 @@
   </header>
   <div class="card">
     <span class="lbl model">Mental model · three numbered channels</span>
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid gap-4 @4xl:grid-cols-2">
       <!-- Default wiring: everything goes to the terminal -->
       <div class="dg">
         <p class="cap mb-3">By default: <span class="normal-case tracking-normal text-fg">sort</span></p>
         <div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-x-2 gap-y-5">
-          <div class="node row-span-2 px-1.5 sm:px-3">keyboard</div>
+          <div class="node row-span-2 px-1 @xl:px-3">keyboard</div>
           <span class="wx row-span-2 min-w-12"><span class="wl">0 · stdin</span></span>
-          <div class="node c-mint row-span-2 px-1.5 animate-breathe sm:px-3">sort<small>a process</small></div>
+          <div class="node c-mint row-span-2 px-1 animate-breathe @xl:px-3">sort<small>a process</small></div>
           <span class="wx min-w-14 [--w:var(--color-mint)]"><span class="wl text-mint">1 · stdout</span></span>
-          <div class="node row-span-2 px-1.5 sm:px-3">screen</div>
+          <div class="node row-span-2 px-1 @xl:px-3">screen</div>
           <span class="wx min-w-14 [--w:var(--color-rose)]"><span class="wl text-rose">2 · stderr</span></span>
         </div>
       </div>
@@ -999,22 +1036,22 @@
       <div class="dg">
         <p class="cap mb-3">Redirected: <span class="normal-case tracking-normal text-fg">sort &lt; names.txt &gt; sorted.txt 2&gt; errors.log</span></p>
         <div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-x-2 gap-y-2">
-          <div class="node c-sky row-span-2 px-1.5 sm:px-3">names.txt</div>
+          <div class="node c-sky row-span-2 px-1 @xl:px-3">names.txt</div>
           <span class="wx row-span-2 min-w-12"><span class="wl">0 · stdin</span></span>
-          <div class="node c-mint row-span-2 px-1.5 animate-breathe sm:px-3">sort<small>unchanged</small></div>
+          <div class="node c-mint row-span-2 px-1 animate-breathe @xl:px-3">sort<small>unchanged</small></div>
           <span class="wx min-w-14 [--w:var(--color-mint)]"><span class="wl text-mint">1 · stdout</span></span>
-          <div class="node c-sky px-1.5 sm:px-3">sorted.txt</div>
+          <div class="node c-sky px-1 @xl:px-3">sorted.txt</div>
           <span class="wx min-w-14 [--w:var(--color-rose)]"><span class="wl text-rose">2 · stderr</span></span>
-          <div class="node c-sky px-1.5 sm:px-3">errors.log</div>
+          <div class="node c-sky px-1 @xl:px-3">errors.log</div>
         </div>
       </div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-2">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-2">
       <p>The numbers 0, 1 and 2 are <strong>file descriptors</strong>: a process's handles on whatever it has open. <em>Standard input</em> is where it reads, <em>standard output</em> is for results, <em>standard error</em> is for messages and complaints.</p>
       <p><strong>Why two outputs?</strong> So that when you send the results into a file, the error messages still reach your screen, and never get mixed into your data.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-[1fr_1.15fr] mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-[1fr_1.15fr] mt-4">
     <div class="card">
       <span class="lbl how">How it shows up</span>
       <table>
@@ -1029,12 +1066,51 @@
         </tbody>
       </table>
       <p class="mt-3">Run <code>cat</code> with nothing after it and it seems to hang. It is not stuck. It is reading channel 0, which is your keyboard. <kbd>Ctrl</kbd>+<kbd>D</kbd> on an empty line says "end of input".</p>
+      <!-- Why the order of redirections matters: each one is applied in turn, left to right -->
+      <div class="dg @container mt-3">
+        <p class="cap mb-2">Redirections are applied left to right</p>
+        <div class="grid gap-3 @xs:grid-cols-2">
+          <div>
+            <p class="msg text-mint">cmd &gt; file 2&gt;&amp;1<br><span class="font-sans">both end up in the file</span></p>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1 rounded px-1.5 py-1 animate-mark adur-6000"><span class="basis-full font-mono text-[11px] text-muted">&gt; file</span><span class="chip c-sky">1 → file</span><span class="chip">2 → screen</span></div>
+              <div class="flex flex-wrap items-center gap-1 rounded px-1.5 py-1 animate-mark adur-6000 ad-1500"><span class="basis-full font-mono text-[11px] text-muted">2&gt;&amp;1</span><span class="chip c-sky">1 → file</span><span class="chip c-sky">2 → file</span></div>
+            </div>
+          </div>
+          <div>
+            <p class="msg text-rose">cmd 2&gt;&amp;1 &gt; file<br><span class="font-sans">errors stay on the screen</span></p>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1 rounded px-1.5 py-1 animate-mark adur-6000 ad-3000 [--ring:var(--color-rose)]"><span class="basis-full font-mono text-[11px] text-muted">2&gt;&amp;1</span><span class="chip">1 → screen</span><span class="chip">2 → screen</span></div>
+              <div class="flex flex-wrap items-center gap-1 rounded px-1.5 py-1 animate-mark adur-6000 ad-4500 [--ring:var(--color-rose)]"><span class="basis-full font-mono text-[11px] text-muted">&gt; file</span><span class="chip c-sky">1 → file</span><span class="chip c-rose">2 → screen</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="cap mt-3 normal-case tracking-normal"><span class="text-fg">2&gt;&amp;1</span> means "point 2 at whatever 1 points at right now". It copies the destination once. It does not tie the two channels together.</p>
+      </div>
     </div>
     <div class="space-y-4">
       <div class="card">
         <span class="lbl model">Who does the rewiring</span>
         <h3>The shell, in the gap between fork and exec</h3>
         <p>Remember the two-step start from Part 1. After <code>fork</code>, the copy of the shell re-points its own channels: 1 to <code>sorted.txt</code>, 2 to <code>errors.log</code>. Then it calls <code>exec</code> and becomes <code>sort</code>, which inherits the channels as they are. <code>sort</code> never sees the <code>&gt;</code>. It just writes to channel 1, as always.</p>
+        <!-- The table of open channels at three moments: only the middle step changes it -->
+        <div class="dg mt-3">
+          <p class="cap mb-2 normal-case tracking-normal"><span class="text-fg">sort &lt; names.txt &gt; sorted.txt 2&gt; errors.log</span></p>
+          <div class="node text-left animate-step adur-6000">
+            <span class="cap normal-case tracking-normal">1 · your shell, bash</span>
+            <div class="mt-1 flex flex-wrap gap-1"><span class="chip">0 → keyboard</span><span class="chip">1 → screen</span><span class="chip">2 → screen</span></div>
+          </div>
+          <span class="wy ml-6 h-6"><span class="wl">fork()</span></span>
+          <div class="node c-tux text-left animate-step adur-6000 ad-1500">
+            <span class="cap normal-case tracking-normal text-tux">2 · the copy, still bash, re-points its own channels</span>
+            <div class="mt-1 flex flex-wrap gap-1"><span class="chip c-sky">0 → names.txt</span><span class="chip c-sky">1 → sorted.txt</span><span class="chip c-sky">2 → errors.log</span></div>
+          </div>
+          <span class="wy ml-6 h-6"><span class="wl">exec("sort")</span></span>
+          <div class="node c-mint text-left animate-step adur-6000 ad-3000 [--ring:var(--color-mint)]">
+            <span class="cap normal-case tracking-normal text-mint">3 · the same process is now sort; the channels came with it</span>
+            <div class="mt-1 flex flex-wrap gap-1"><span class="chip c-sky">0 → names.txt</span><span class="chip c-sky">1 → sorted.txt</span><span class="chip c-sky">2 → errors.log</span></div>
+          </div>
+        </div>
       </div>
       <p class="warn"><strong>Common traps, all explained by "the shell does it first".</strong> <code>sort f &gt; f</code> destroys <code>f</code>: the shell empties it before <code>sort</code> starts reading. <code>sudo echo x &gt; /etc/f</code> fails: <em>your</em> shell opens the file, without root's rights, before <code>sudo</code> even starts. And <code>2&gt;&amp;1 &gt; file</code> leaves errors on screen: it is read left to right, and "send 2 where 1 points <em>now</em>" came too early.</p>
       <p class="lab"><strong>See it yourself.</strong> <code>ls -l /proc/$$/fd</code> lists your shell's open channels: 0, 1 and 2 all point at your terminal. Then <code>ls /nope &gt; out.txt</code>: the complaint still appears on screen and <code>out.txt</code> is empty.</p>
@@ -1053,23 +1129,23 @@
     <span class="lbl model">Mental model · an assembly line for text</span>
     <h3>Question: which address causes the most server errors?</h3>
     <!-- A six-stage pipeline; each box shows the text as it leaves that stage -->
-    <div class="mt-3 flex flex-col items-stretch gap-1.5 lg:flex-row">
-      <div class="node flex-1 text-left animate-step adur-8400 lg:flex-[1.4]"><code>grep ' 500'</code><small>keep lines with status 500</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">10.0.0.7 /pay 500<br>10.0.0.3 /api 500<br>10.0.0.7 /pay 500</small></div>
-      <span class="wire lg:w-4 lg:flex-none [--w:var(--color-tux)]"></span>
+    <div class="mt-3 flex flex-col items-stretch gap-1.5 @4xl:flex-row">
+      <div class="node flex-1 text-left animate-step adur-8400 @4xl:flex-[1.4]"><code>grep ' 500'</code><small>keep lines with status 500</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">10.0.0.7 /pay 500<br>10.0.0.3 /api 500<br>10.0.0.7 /pay 500</small></div>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none [--w:var(--color-tux)]"></span>
       <div class="node flex-1 text-left animate-step adur-8400 ad-1400"><code>cut -d' ' -f1</code><small>keep the first column</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">10.0.0.7<br>10.0.0.3<br>10.0.0.7</small></div>
-      <span class="wire lg:w-4 lg:flex-none [--w:var(--color-tux)]"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none [--w:var(--color-tux)]"></span>
       <div class="node flex-1 text-left animate-step adur-8400 ad-2800"><code>sort</code><small>put equal lines together</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">10.0.0.3<br>10.0.0.7<br>10.0.0.7</small></div>
-      <span class="wire lg:w-4 lg:flex-none [--w:var(--color-tux)]"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none [--w:var(--color-tux)]"></span>
       <div class="node flex-1 text-left animate-step adur-8400 ad-4200"><code>uniq -c</code><small>merge repeats, count them</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">1 10.0.0.3<br>2 10.0.0.7<br>&nbsp;</small></div>
-      <span class="wire lg:w-4 lg:flex-none [--w:var(--color-tux)]"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none [--w:var(--color-tux)]"></span>
       <div class="node flex-1 text-left animate-step adur-8400 ad-5600"><code>sort -rn</code><small>biggest number first</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">2 10.0.0.7<br>1 10.0.0.3<br>&nbsp;</small></div>
-      <span class="wire lg:w-4 lg:flex-none [--w:var(--color-tux)]"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none [--w:var(--color-tux)]"></span>
       <div class="node c-mint flex-1 text-left animate-step adur-8400 ad-7000"><code>head -1</code><small>keep the first line</small><small class="mt-1.5 rounded bg-panel-2 p-1.5 text-fg">2 10.0.0.7<br>&nbsp;<br>&nbsp;</small></div>
     </div>
 <pre class="mt-3"><span class="p">$</span> <span class="k">grep ' 500' access.log | cut -d' ' -f1 | sort | uniq -c | sort -rn | head -1</span></pre>
     <p class="mt-2 text-muted">Nobody wrote a "worst client" program. Six general tools, none of which knows about web servers, answer the question in one line. Build such lines one stage at a time: run the first, look at the output, add the next.</p>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl why">Why it works</span>
       <h3>Three agreements</h3>
@@ -1108,22 +1184,22 @@
     <h2>The environment: settings that are inherited</h2>
     <p class="lead">Every process carries a small table of <code class="text-tux">NAME=value</code> text. When a process starts a child, the child receives a copy. That is how settings travel through a system with no central registry.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.1fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · copied downward at birth</span>
       <!-- Parent shell: exported variables are copied to the child, private ones are not -->
       <div class="dg mt-1">
-        <div class="rounded-lg border border-mint/40 bg-mint/10 p-3">
+        <div class="rounded-lg border border-mint/40 bg-mint/10 p-2 @xl:p-3">
           <p class="cap text-mint mb-2">Your shell (parent)</p>
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 @xl:grid-cols-2">
             <div class="rounded border border-tux/40 bg-panel p-2 font-mono text-[12px] animate-step adur-6000"><span class="cap text-tux">environment</span><br>PATH=/usr/bin:/bin<br>HOME=/home/sara<br>EDITOR=vim</div>
             <div class="rounded border border-dashed border-line bg-panel p-2 font-mono text-[12px]"><span class="cap">shell variables (private)</span><br>count=5<br>PS1='\u@\h:\w\$ '</div>
           </div>
         </div>
-        <div class="flex items-center justify-center gap-3"><span class="wy mx-0 h-7 [--w:var(--color-tux)]"><span class="wl text-tux">fork: a copy is made</span></span></div>
+        <div class="flex items-center gap-3 pl-10 @xl:justify-center @xl:pl-0"><span class="wy mx-0 h-7 [--w:var(--color-tux)]"><span class="wl text-tux">fork: a copy is made</span></span></div>
         <div class="rounded-lg border border-sky/40 bg-sky/10 p-3">
           <p class="cap text-sky mb-2">Any program it starts (child)</p>
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 @xl:grid-cols-2">
             <div class="rounded border border-tux/40 bg-panel p-2 font-mono text-[12px] animate-step adur-6000 ad-2400"><span class="cap text-tux">its own copy</span><br>PATH=/usr/bin:/bin<br>HOME=/home/sara<br>EDITOR=vim</div>
             <div class="grid place-items-center rounded border border-dashed border-line p-2 text-center font-mono text-[11px] text-muted">count? never heard of it</div>
           </div>
@@ -1154,7 +1230,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common trap.</strong> There is no system-wide environment to edit. Changing <code>~/.bashrc</code> affects shells started <em>afterwards</em>. And a script that runs <code>export X=1</code> changes only its own copy, which vanishes when it ends. To run a file inside your current shell, use <code>source file</code>.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>x=5; bash -c 'echo "[$x]"'</code> prints <code>[]</code>. Then <code>export x; bash -c 'echo "[$x]"'</code> prints <code>[5]</code>. <code>printenv</code> lists what your shell will hand down.</p>
     <p class="tip"><strong>Go deeper.</strong> The companion course <a class="font-semibold underline decoration-mint underline-offset-2" href="../environment-variables.html">Environment Variables</a> practises all of this in Bash and PowerShell, up to <code>PATH</code> and Terraform inputs.</p>
@@ -1168,7 +1244,7 @@
     <h2>The system explains itself, if you know how to read it</h2>
     <p class="lead">Nobody remembers every option. Experienced people remember where the answer is written, and they read error messages literally, because Unix errors usually say exactly what went wrong.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Anatomy of an error message</span>
       <!-- An error message in three parts -->
@@ -1178,7 +1254,7 @@
           <span class="rounded border border-sky/50 bg-sky/15 px-2 py-1.5 animate-step adur-4500 ad-1500">cannot access '/etc/nope':</span>
           <span class="rounded border border-rose/50 bg-rose/15 px-2 py-1.5 animate-step adur-4500 ad-3000">No such file or directory</span>
         </div>
-        <div class="mt-3 grid gap-1 text-[12px] sm:grid-cols-3">
+        <div class="mt-3 grid gap-1 text-[12px] @xl:grid-cols-3">
           <span class="text-tux">1 · who is speaking<br><span class="font-sans text-muted">the program's name</span></span>
           <span class="text-sky">2 · what it was doing<br><span class="font-sans text-muted">the file or thing involved</span></span>
           <span class="text-rose">3 · why it failed<br><span class="font-sans text-muted">usually the kernel's own answer</span></span>
@@ -1224,7 +1300,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> When a program prints a flood of errors, fix the <em>first</em> one. The rest are usually consequences. A line containing "warning" is not an error: the program carried on.</p>
     <p class="warn"><strong>Common trap.</strong> <code>bash: foo: command not found</code> is the <em>shell</em> speaking (look at part 1 of the message). It never got as far as running anything, so the problem is the name or your <code>PATH</code>, not the program.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ls /etc/nope; echo $?</code> prints the complaint, then a non-zero status. <code>man 2 open</code> has an ERRORS section listing the very messages in the table above.</p>
@@ -1240,7 +1316,7 @@
     <h2>One tree for everything</h2>
     <p class="lead">Linux has no drive letters. Every file on every disk, and a good deal that is on no disk at all, hangs from a single root, written <code class="text-tux">/</code>.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1fr_1.1fr]">
     <div class="card">
       <span class="lbl why">Why one tree</span>
       <p>A program should be able to name anything with one kind of name, without knowing which disk it is on. So disks are not separate worlds; each is <em>attached</em> at some directory of the one tree (Part 5 shows how). And because every distribution follows the same layout, a person or a program can find things on a machine it has never seen.</p>
@@ -1265,7 +1341,7 @@
     <div class="card">
       <span class="lbl model">Mental model · where a file lives depends on what it is</span>
       <!-- The standard layout, grouped by the question each directory answers -->
-      <div class="mt-1 grid gap-2 sm:grid-cols-2 font-mono text-[12px]">
+      <div class="mt-1 grid gap-2 @xl:grid-cols-2 font-mono text-[12px]">
         <div class="rounded-lg border border-tux/40 bg-tux/10 p-2.5"><p class="cap text-tux mb-1">Programs: same on every machine</p><span class="text-fg">/usr/bin</span> <span class="font-sans text-muted">commands</span><br><span class="text-fg">/usr/lib</span> <span class="font-sans text-muted">shared code they use</span><br><span class="text-fg">/usr/share</span> <span class="font-sans text-muted">manuals, data</span><br><span class="text-fg">/usr/local, /opt</span> <span class="font-sans text-muted">added by you</span></div>
         <div class="rounded-lg border border-sky/40 bg-sky/10 p-2.5"><p class="cap text-sky mb-1">Settings: this machine only</p><span class="text-fg">/etc</span> <span class="font-sans text-muted">configuration, as plain text you can read: users, network, services</span></div>
         <div class="rounded-lg border border-violet/40 bg-violet/10 p-2.5"><p class="cap text-violet mb-1">Data that changes while running</p><span class="text-fg">/var/log</span> <span class="font-sans text-muted">logs</span><br><span class="text-fg">/var/lib</span> <span class="font-sans text-muted">databases, saved state</span><br><span class="text-fg">/tmp</span> <span class="font-sans text-muted">scratch space, wiped</span><br><span class="text-fg">/run</span> <span class="font-sans text-muted">gone at every reboot</span></div>
@@ -1277,7 +1353,7 @@
       <p class="text-muted">Old books show <code>/bin</code>, <code>/sbin</code> and <code>/lib</code> as separate directories. They were split off in the 1970s because disks were tiny. On every major distribution today they are just links into <code>/usr</code>.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common traps.</strong> <code>/usr</code> holds no user files, despite the sound of it. <code>/root</code> (a home directory) is not <code>/</code> (the root of the tree). And Linux has no file extensions: <code>.txt</code> is part of the name, a hint for humans. Names are case sensitive.</p>
     <p class="tip"><strong>Key idea.</strong> Separating "the system" (<code>/usr</code>) from "this machine's choices" (<code>/etc</code>) and "this machine's data" (<code>/var</code>, <code>/home</code>) is why you can upgrade or rebuild one without losing the others.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ls -l /</code> shows the whole top level, including <code>bin -&gt; usr/bin</code>. <code>pwd</code> says where you stand; <code>cd -</code> jumps back to where you were. <code>man hier</code> describes the layout.</p>
@@ -1295,7 +1371,7 @@
     <span class="lbl model">Mental model · names point to inodes, inodes point to data</span>
     <!-- Directory entries -> inodes -> data blocks -->
     <div class="dg mt-1">
-      <div class="grid gap-3 md:grid-cols-[1fr_auto_1.15fr_auto_1fr] md:items-center">
+      <div class="grid gap-3 @2xl:grid-cols-[1fr_auto_1.15fr_auto_1fr] @2xl:items-center">
         <div class="space-y-2">
           <p class="cap">Directories: tables of names</p>
           <div class="rounded-lg border border-line bg-panel p-2 font-mono text-[12px]">
@@ -1309,14 +1385,14 @@
             <div class="flex justify-between rounded px-1.5 py-0.5 animate-mark adur-8000 ad-4000"><span>report.txt</span><span class="text-tux">→ 15</span></div>
           </div>
         </div>
-        <span class="wire md:w-8 md:flex-none"></span>
+        <span class="wire @2xl:w-8 @2xl:flex-none"></span>
         <div class="space-y-2">
           <p class="cap">Inodes: one record per file, no name inside</p>
           <div class="rounded-lg border border-sky/50 bg-sky/10 p-2 font-mono text-[12px]"><span class="font-semibold text-sky">13</span> · file · owner sara · rw-r--r-- · <span class="text-fg">links 1</span></div>
           <div class="rounded-lg border border-tux/50 bg-tux/10 p-2 font-mono text-[12px] animate-step adur-8000 ad-1300"><span class="font-semibold text-tux">15</span> · file · owner sara · rw-r--r-- · <span class="font-semibold text-fg">links 2</span></div>
           <div class="rounded-lg border border-violet/50 bg-violet/10 p-2 font-mono text-[12px]"><span class="font-semibold text-violet">20</span> · symbolic link · <span class="text-fg">links 1</span></div>
         </div>
-        <span class="wire md:w-8 md:flex-none"></span>
+        <span class="wire @2xl:w-8 @2xl:flex-none"></span>
         <div class="space-y-2">
           <p class="cap">Data blocks: the contents</p>
           <div class="rounded-lg border border-sky/40 bg-panel p-2 font-mono text-[12px] text-muted">"buy milk, call bank…"</div>
@@ -1325,13 +1401,13 @@
         </div>
       </div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p>A <strong>directory</strong> is only a table: name, inode number. That is all it holds.</p>
       <p>An <strong>inode</strong> is the file's record: type, owner, permissions, size, times, where the data is, and how many names point to it (the <em>link count</em>).</p>
       <p>The <strong>data blocks</strong> hold the contents. The file's <em>name</em> appears in none of this except the directory.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-2 mt-4">
     <div class="card">
       <span class="lbl how">Two kinds of link</span>
       <table>
@@ -1353,6 +1429,24 @@
         <li><strong>You can delete a file you cannot write.</strong> Deleting changes the <em>directory</em>, so the directory's permissions decide (next slides).</li>
         <li><strong>There is no undelete.</strong> Once the last name is gone, nothing points to the inode any more.</li>
       </ul>
+      <!-- Deleting an open file: the name goes at once, the data only when the last holder lets go -->
+      <div class="dg mt-3">
+        <p class="cap mb-2 normal-case tracking-normal">"I deleted a 9 GB log and the disk is still full"</p>
+        <div class="space-y-1.5">
+          <div class="node text-left animate-mark adur-7500">
+            <span class="cap">1 · a service is writing its log</span>
+            <div class="mt-1 flex flex-wrap items-center gap-1"><span class="chip c-tux">name: app.log</span><span class="text-muted">→</span><span class="chip c-sky">inode 31 · links 1 · open by 1 process</span><span class="text-muted">→</span><span class="chip">9 GB of data</span></div>
+          </div>
+          <div class="node text-left animate-mark adur-7500 ad-2500 [--ring:var(--color-rose)]">
+            <span class="cap text-rose">2 · rm app.log</span>
+            <div class="mt-1 flex flex-wrap items-center gap-1"><span class="chip border-dashed text-muted line-through">name: app.log</span><span class="text-rose">✕</span><span class="chip c-sky">inode 31 · links 0 · still open by 1 process</span><span class="text-muted">→</span><span class="chip c-rose">9 GB, still on disk</span></div>
+          </div>
+          <div class="node text-left animate-mark adur-7500 ad-5000 [--ring:var(--color-mint)]">
+            <span class="cap text-mint">3 · the service restarts and lets go</span>
+            <div class="mt-1 flex flex-wrap items-center gap-1"><span class="chip c-mint">links 0, open by nobody</span><span class="text-muted">→</span><span class="chip c-mint">inode and 9 GB are freed</span></div>
+          </div>
+        </div>
+      </div>
       <p class="mt-3 text-muted">Think of a library: catalogue cards (names) carry a shelf number (inode); the book sits on the shelf (data). Two cards may lead to one book. Throwing away a card does not destroy the book, until it was the last card.</p>
     </div>
   </div>
@@ -1366,22 +1460,22 @@
     <h2>Everything is a file, or made to look like one</h2>
     <p class="lead">A disk, a keyboard, a random-number source and the kernel's own statistics all appear as names in the tree, and all answer to the same four operations: open, read, write, close.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · one interface, many things behind it</span>
       <!-- One program, one set of calls, five very different back ends -->
       <div class="dg mt-1">
-        <div class="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-          <div class="node c-mint md:w-24 md:shrink-0">cat<small>any program</small></div>
-          <span class="wire md:w-6 md:flex-none"></span>
-          <div class="node c-tux md:w-32 md:shrink-0">Kernel<small>open · read<br>write · close</small><small>one set of calls</small></div>
-          <span class="wire md:w-6 md:flex-none"></span>
+        <div class="flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+          <div class="node c-mint @2xl:w-20 @2xl:shrink-0">cat<small>any program</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node c-tux px-2 @2xl:w-28 @2xl:shrink-0">Kernel<small>open · read<br>write · close</small><small>one set of calls</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
           <div class="grid flex-1 gap-1.5 text-left">
-            <div class="node text-left animate-spot adur-6000"><code>/etc/hostname</code><small>bytes stored on a disk</small></div>
-            <div class="node text-left animate-spot adur-6000 ad-1200"><code>/dev/nvme0n1</code><small>the raw disk itself, block by block</small></div>
-            <div class="node text-left animate-spot adur-6000 ad-2400"><code>/dev/urandom</code><small>random bytes, produced on demand</small></div>
-            <div class="node text-left animate-spot adur-6000 ad-3600"><code>/proc/uptime</code><small>text the kernel writes as you read it</small></div>
-            <div class="node text-left animate-spot adur-6000 ad-4800">a pipe<small>whatever another process is sending</small></div>
+            <div class="node px-2 text-left animate-spot adur-6000"><code>/etc/hostname</code><small>bytes stored on a disk</small></div>
+            <div class="node px-2 text-left animate-spot adur-6000 ad-1200"><code>/dev/nvme0n1</code><small>the raw disk itself, block by block</small></div>
+            <div class="node px-2 text-left animate-spot adur-6000 ad-2400"><code>/dev/urandom</code><small>random bytes, produced on demand</small></div>
+            <div class="node px-2 text-left animate-spot adur-6000 ad-3600"><code>/proc/uptime</code><small>text the kernel writes as you read it</small></div>
+            <div class="node px-2 text-left animate-spot adur-6000 ad-4800">a pipe<small>whatever another process is sending</small></div>
           </div>
         </div>
       </div>
@@ -1416,7 +1510,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> To a program, a file is not "something on a disk". It is anything the kernel will let it open, read and write. The name in the tree is just how you ask.</p>
     <p class="warn"><strong>Common trap.</strong> The slogan is not quite literal. A network card has no file in <code>/dev</code>, for example. The exact version: almost everything is reached through a <em>file descriptor</em>, like channels 0, 1 and 2.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ls -l /dev/null /dev/sda /etc/hostname</code> shows three different first letters (your disk may be <code>nvme0n1</code> or <code>vda</code>). Run <code>cat /proc/uptime</code> twice: a "file" whose content changes by itself. <code>ls -l /proc/uptime</code> claims its size is 0.</p>
@@ -1430,7 +1524,7 @@
     <h2>Permissions: who may do what</h2>
     <p class="lead">Unix was built for many people sharing one computer, so a way was needed to protect users from each other. Today the same mechanism protects services from each other, and you from your own mistakes.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · three audiences, three rights</span>
       <p>Every inode stores an owner, a group, and nine on/off switches.</p>
@@ -1479,14 +1573,46 @@
     </div>
   </div>
   <div class="card mt-4">
+    <span class="lbl model">Mental model · every directory on the way is a gate</span>
+    <p>To open <code>/srv/team/report.txt</code> the kernel walks the path one name at a time. It needs <code>x</code> on every directory it passes through, and only at the end does it look at the file's own switches.</p>
+    <!-- Path walk: x on each directory, then the file's own permission -->
+    <div class="dg mt-3 space-y-5">
+      <div>
+        <p class="cap mb-2 normal-case tracking-normal"><span class="text-mint">sara</span> reads the file. She is "other" at every step, and every gate opens.</p>
+        <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
+          <div class="node flex-1 animate-step adur-6000"><span class="font-mono">/</span><small>drwxr-xr-<span class="font-bold text-mint">x</span><br>may pass</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node flex-1 animate-step adur-6000 ad-1200"><span class="font-mono">srv/</span><small>drwxr-xr-<span class="font-bold text-mint">x</span><br>may pass</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node flex-1 animate-step adur-6000 ad-2400"><span class="font-mono">team/</span><small>drwxr-xr-<span class="font-bold text-mint">x</span><br>may pass</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node c-mint flex-1 animate-step adur-6000 ad-3600 [--ring:var(--color-mint)]"><span class="font-mono">report.txt</span><small>-rw-r--<span class="font-bold text-mint">r</span>--<br>may read: opened</small></div>
+        </div>
+      </div>
+      <div>
+        <p class="cap mb-2 normal-case tracking-normal">After <span class="text-fg">chmod 750 /srv/team</span>, the same request stops at the third gate.</p>
+        <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
+          <div class="node flex-1 animate-step adur-6000"><span class="font-mono">/</span><small>drwxr-xr-<span class="font-bold text-mint">x</span><br>may pass</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node flex-1 animate-step adur-6000 ad-1200"><span class="font-mono">srv/</span><small>drwxr-xr-<span class="font-bold text-mint">x</span><br>may pass</small></div>
+          <span class="wire @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node c-rose flex-1 animate-step adur-6000 ad-2400 [--ring:var(--color-rose)]"><span class="font-mono">team/</span><small>drwxr-x--<span class="font-bold text-rose">-</span><br>Permission denied</small></div>
+          <span class="wire opacity-30 @2xl:w-5 @2xl:flex-none"></span>
+          <div class="node flex-1 opacity-50"><span class="font-mono">report.txt</span><small>-rw-r--r--<br>never reached</small></div>
+        </div>
+      </div>
+    </div>
+    <p class="mt-3 text-muted">The file's own switches did not change, and they would have allowed the read. When a "Permission denied" makes no sense, look at the directories above the file: <code>namei -l /srv/team/report.txt</code> prints the switches of every step on the path.</p>
+  </div>
+  <div class="card mt-4">
     <span class="lbl how">Three extra switches for special cases</span>
-    <div class="grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p><strong>setuid</strong> (<code>-rw<span class="text-rose">s</span>r-xr-x</code>): the program runs with the identity of the file's <em>owner</em>, not of whoever started it. This is how an ordinary user can run <code>passwd</code> and change a protected file. Next slide.</p>
       <p><strong>setgid on a directory</strong> (<code>drwxrw<span class="text-rose">s</span>r-x</code>): new files inside inherit the directory's group. Made for shared team folders.</p>
       <p><strong>sticky bit</strong> (<code>drwxrwxrw<span class="text-rose">t</span></code>): in a directory everyone can write to, only a file's owner may delete it. This is what keeps <code>/tmp</code> civilised.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common traps.</strong> <code>chmod -R 777</code> "to make it work" switches the protection off for everyone. Giving a directory <code>644</code> removes <code>x</code>, and suddenly nobody can enter it. Directories need <code>x</code>; data files do not.</p>
     <p class="tip"><strong>Key idea.</strong> "Permission denied" is the kernel answering one precise question: this user, this action, this inode. Work through the four questions above and you will find which switch said no.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ls -ld /tmp</code> ends in <code>t</code>. <code>ls -l /usr/bin/passwd</code> shows an <code>s</code>. <code>stat -c '%a %U:%G %n' ~/.bashrc</code> prints mode, owner and group. <code>umask</code> prints your mask.</p>
@@ -1500,13 +1626,13 @@
     <h2>Identity: users are numbers</h2>
     <p class="lead">The kernel has never heard of "sara". It knows user number 1000. Names, passwords and logins are all arranged in user space, on top of that one number.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.25fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · a name table, readable by all</span>
       <p><code>/etc/passwd</code> is the table that turns numbers into names. One line per user, seven fields.</p>
       <!-- One line of /etc/passwd, field by field -->
       <div class="dg mt-2">
-        <div class="grid grid-cols-2 gap-1.5 font-mono text-[12px] sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-1.5 font-mono text-[12px] @xl:grid-cols-4">
           <div class="rounded border border-line bg-panel p-1.5 text-center animate-step adur-8400">sara<p class="cap mt-1 normal-case tracking-normal">login name</p></div>
           <div class="rounded border border-line bg-panel p-1.5 text-center animate-step adur-8400 ad-1200">x<p class="cap mt-1 normal-case tracking-normal">password is elsewhere</p></div>
           <div class="rounded border border-tux/50 bg-tux/15 p-1.5 text-center animate-step adur-8400 ad-2400">1000<p class="cap mt-1 normal-case tracking-normal text-tux">UID: the real identity</p></div>
@@ -1557,7 +1683,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common trap.</strong> Setuid programs are the gates between users, so a careless one is a hole in the wall. A setuid-root copy of a shell would hand the whole system to any local user. Never "fix" a problem by adding that switch.</p>
     <p class="tip"><strong>Still true in 2026.</strong> On Ubuntu 26.04 the <code>sudo</code> command is a new implementation written in Rust (sudo-rs). The file, the switch and the five steps are exactly the same. Tools change; the model stays.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>id</code> prints your numbers. <code>getent passwd $USER</code> prints your line of the table. <code>ls -l /etc/passwd /etc/shadow</code> shows who may read each. <code>sudo -l</code> lists what you are allowed to run.</p>
@@ -1573,7 +1699,7 @@
     <h2>A process: a program in motion, plus a record</h2>
     <p class="lead">To share a machine fairly, the kernel needs a unit to keep accounts on: who is using the CPU, whose memory is this, which files are open, who answers for it. That unit is the process.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · the record the kernel keeps</span>
       <h3>Everything about a process, and where to read it</h3>
@@ -1620,7 +1746,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> Most processes are asleep most of the time, waiting for a keystroke, a packet or a timer. A machine with 300 processes typically has one or two that actually want the CPU at any instant.</p>
     <p class="warn"><strong>Common trap.</strong> <code>ps</code> alone shows only the processes of your own terminal, which is why it looks so empty. <code>ps aux</code> (or <code>ps -ef</code>) shows everybody's.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ps -ef --forest | less</code> draws the tree. <code>ls -l /proc/$$/</code> opens your own shell's record: follow <code>cwd</code> and <code>exe</code>, list <code>fd</code>.</p>
@@ -1637,38 +1763,38 @@
   <div class="card">
     <span class="lbl model">Mental model · from fork to wait</span>
     <!-- The whole life cycle, left to right -->
-    <div class="mt-1 flex flex-col items-stretch gap-1.5 lg:flex-row">
+    <div class="mt-1 flex flex-col items-stretch gap-1.5 @4xl:flex-row">
       <div class="node c-mint flex-1 animate-step adur-9800">fork()<small>the parent asks for a copy of itself</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node flex-1 animate-step adur-9800 ad-1400">a child<small>same program, same open files, new PID</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-sky flex-1 animate-step adur-9800 ad-2800">exec()<small>the child turns into a different program</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node flex-1 animate-step adur-9800 ad-4200">runs and waits<small>a turn on the CPU, then asleep, again and again</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-9800 ad-5600">exit(n)<small>done. Memory and files are released.</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-rose flex-1 animate-step adur-9800 ad-7000">zombie<small>only the number n is kept, for the parent</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-mint flex-1 animate-step adur-9800 ad-8400">wait()<small>the parent reads n. The record is erased.</small></div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p><strong>Is copying a whole process slow?</strong> No. The kernel copies only the <em>map</em>. Parent and child share the same memory pages until one of them writes to a page, and only that page is then copied.</p>
       <p><strong>Why "runs and waits"?</strong> When a process asks for something that is not ready (a key press, a disk block, a reply from the network), the kernel puts it to sleep and gives the CPU to someone else. It wakes when the thing arrives.</p>
       <p><strong>The number n</strong> is the exit status from Part 2: 0 for success. If a signal ended the process, the shell reports 128 plus the signal number, so 137 means "killed by signal 9".</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-2 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-2 mt-4">
     <div class="card">
       <span class="lbl model">Mental model · three places a process can be</span>
       <!-- Scheduler states -->
       <div class="dg mt-1">
-        <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-          <div class="node flex-1 animate-step adur-4500">Ready<small>wants the CPU, is queueing (R)</small></div>
-          <span class="wire sm:min-w-12"><span class="wl">chosen</span></span>
-          <div class="node c-mint flex-1 animate-step adur-4500 ad-1500">On a CPU<small>actually running (R)</small></div>
-          <span class="wire sm:min-w-14"><span class="wl">must wait</span></span>
-          <div class="node c-sky flex-1 animate-step adur-4500 ad-3000">Asleep<small>waiting for something (S, D)</small></div>
+        <div class="flex flex-col items-stretch gap-2 @xl:flex-row @xl:items-center">
+          <div class="node flex-1 px-2 animate-step adur-4500">Ready<small>wants the CPU, is queueing (R)</small></div>
+          <span class="wire-sm @xl:min-w-12"><span class="wl">chosen</span></span>
+          <div class="node c-mint flex-1 px-2 animate-step adur-4500 ad-1500">On a CPU<small>actually running (R)</small></div>
+          <span class="wire-sm @xl:min-w-14"><span class="wl">must wait</span></span>
+          <div class="node c-sky flex-1 px-2 animate-step adur-4500 ad-3000">Asleep<small>waiting for something (S, D)</small></div>
         </div>
         <p class="cap mt-3 normal-case tracking-normal">When the thing it waited for arrives, it goes back to "Ready". If its time slice runs out first, it also goes back to "Ready".</p>
       </div>
@@ -1682,9 +1808,52 @@
         <li>Zombies vanish the moment the parent calls <code>wait()</code>. A zombie that stays for hours points to a bug in its <em>parent</em>.</li>
         <li>An <strong>orphan</strong> is a child whose parent died first. The kernel hands it to PID 1, which adopts it and collects its status when it ends. This is one of the reasons PID 1 must never exit.</li>
       </ul>
+      <!-- A zombie waits for its parent; an orphan is re-parented to PID 1 -->
+      <div class="@container mt-3"><div class="grid gap-2 @sm:grid-cols-2">
+        <div class="dg p-3">
+          <p class="cap mb-1.5 text-rose">Zombie: finished, not yet read</p>
+          <div class="whitespace-pre font-mono text-[12px] leading-5 text-fg">bash (4101)
+<span class="rounded animate-ring adur-5000 [--ring:var(--color-rose)]">└─ [sleep] &lt;defunct&gt;  Z</span></div>
+          <p class="cap mt-1.5 normal-case tracking-normal">It goes when bash calls wait().</p>
+        </div>
+        <div class="dg p-3">
+          <p class="cap mb-1.5 text-mint">Orphan: the parent died first</p>
+          <div class="whitespace-pre font-mono text-[12px] leading-5 text-fg">systemd (1)
+├─ <span class="text-muted line-through">bash (4101)</span>
+<span class="rounded animate-ring adur-5000 ad-2500 [--ring:var(--color-mint)]">└─ backup.sh (4242)</span></div>
+          <p class="cap mt-1.5 normal-case tracking-normal">Its parent is now PID 1.</p>
+        </div>
+      </div></div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="card mt-4">
+    <span class="lbl model">Mental model · why fork is cheap: copy on write</span>
+    <div class="grid gap-4 @3xl:grid-cols-2">
+      <!-- Right after fork: two maps, one set of pages -->
+      <div class="dg">
+        <p class="cap mb-3">Just after fork(): two maps, one set of pages</p>
+        <div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-x-2 gap-y-2">
+          <span class="cap normal-case tracking-normal text-mint">parent's map</span><span></span><span class="cap text-center normal-case tracking-normal">memory</span><span></span><span class="cap text-right normal-case tracking-normal text-sky">child's map</span>
+          <span class="chip c-mint">page 1</span><span class="wx"></span><span class="chip c-tux text-center">frame 7 · shared</span><span class="wx back"></span><span class="chip c-sky">page 1</span>
+          <span class="chip c-mint">page 2</span><span class="wx"></span><span class="chip c-tux text-center">frame 2 · shared</span><span class="wx back"></span><span class="chip c-sky">page 2</span>
+          <span class="chip c-mint">page 3</span><span class="wx"></span><span class="chip c-tux text-center">frame 5 · shared</span><span class="wx back"></span><span class="chip c-sky">page 3</span>
+        </div>
+      </div>
+      <!-- After a write: one page copied, the rest still shared -->
+      <div class="dg">
+        <p class="cap mb-3">The child writes to page 2: one page is copied</p>
+        <div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-x-2 gap-y-2">
+          <span class="cap normal-case tracking-normal text-mint">parent's map</span><span></span><span class="cap text-center normal-case tracking-normal">memory</span><span></span><span class="cap text-right normal-case tracking-normal text-sky">child's map</span>
+          <span class="chip c-mint">page 1</span><span class="wx"></span><span class="chip c-tux text-center">frame 7 · shared</span><span class="wx back"></span><span class="chip c-sky">page 1</span>
+          <span class="chip c-mint">page 2</span><span class="wx"></span><span class="chip c-mint text-center">frame 2 · parent's</span><span></span><span></span>
+          <span></span><span></span><span class="chip c-sky text-center animate-step adur-4000 [--ring:var(--color-sky)]">frame 9 · a new copy</span><span class="wx back [--w:var(--color-sky)]"></span><span class="chip c-sky animate-step adur-4000 [--ring:var(--color-sky)]">page 2</span>
+          <span class="chip c-mint">page 3</span><span class="wx"></span><span class="chip c-tux text-center">frame 5 · shared</span><span class="wx back"></span><span class="chip c-sky">page 3</span>
+        </div>
+      </div>
+    </div>
+    <p class="mt-3">While pages are shared they are marked read-only. The first write to one traps into the kernel, which copies that single page and lets the writer carry on. A shell that forks and at once calls <code>exec</code> copies almost nothing, which is why starting a program costs so little.</p>
+  </div>
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="tip"><strong>Key idea.</strong> There is no "create process running program X" operation in Unix. There is only copy, then replace. Everything a child starts with (its user, directory, environment, open files) it has because its parent had it.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>sleep 300 &amp;</code> then <code>ps -o pid,ppid,stat,cmd</code>: the PPID of <code>sleep</code> is your shell's PID, its state is <code>S</code>. <code>bash -c 'exit 3'; echo $?</code> prints 3: your shell called <code>wait()</code> and read the report.</p>
   </div>
@@ -1697,20 +1866,20 @@
     <h2>Signals: a tap on the shoulder</h2>
     <p class="lead">A process is busy with its own work. Something outside it happens: you press Ctrl+C, the terminal closes, an administrator wants it to stop. Signals are how that news is delivered.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.15fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · a numbered message, delivered by the kernel</span>
       <!-- Who sends, who delivers, and the three things a process can do about it -->
       <div class="dg mt-1">
-        <div class="grid items-center gap-2 md:grid-cols-[1fr_auto_auto_auto_1.2fr]">
+        <div class="grid items-center gap-2 @2xl:grid-cols-[1fr_auto_auto_auto_1.2fr]">
           <div class="grid gap-1.5">
             <div class="node text-left">You<small><code>kill</code>, Ctrl+C, Ctrl+Z</small></div>
             <div class="node text-left">Another program<small>a service manager stopping a service</small></div>
             <div class="node text-left">The kernel itself<small>illegal memory access, a child ended</small></div>
           </div>
-          <span class="wire md:w-6 md:flex-none"></span>
+          <span class="wire @2xl:w-6 @2xl:flex-none"></span>
           <div class="node c-tux">Kernel<small>delivers it</small></div>
-          <span class="wire md:w-6 md:flex-none"></span>
+          <span class="wire @2xl:w-6 @2xl:flex-none"></span>
           <div class="grid gap-1.5">
             <div class="node c-mint text-left animate-spot adur-4500">Handle it<small>run its own clean-up: save, close, then exit</small></div>
             <div class="node text-left animate-spot adur-4500 ad-1500">Ignore it<small>carry on</small></div>
@@ -1737,6 +1906,24 @@
         <span class="lbl model">Job control</span>
         <h3>One foreground, many backgrounds</h3>
         <p>A terminal has one <strong>foreground</strong> job: it receives your typing, and Ctrl+C goes to it. Everything else you started there is in the <strong>background</strong>, out of the keyboard's reach.</p>
+        <!-- The three places a job can be, and what moves it between them -->
+        <div class="dg @container my-3 p-3 @xl:p-4">
+          <div class="node c-mint animate-step adur-6000 [--ring:var(--color-mint)]">Foreground<small>has the keyboard; Ctrl+C reaches it</small></div>
+          <div class="grid grid-cols-[1fr_auto_1fr] gap-1 font-mono text-[11px] leading-tight text-muted @2xs:gap-2">
+            <div class="flex items-center justify-center gap-1.5 py-1"><span class="wy mx-0 h-7"></span><span>Ctrl+Z</span><span class="wy back mx-0 ml-1 h-7 @2xs:ml-2"></span><span>fg</span></div>
+            <span class="w-6 @2xs:w-12"></span>
+            <div class="flex items-center justify-center gap-1.5 py-1"><span class="wy back mx-0 h-7"></span><span>fg</span></div>
+          </div>
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 @2xs:gap-2">
+            <div class="node c-tux px-1 text-[11px] animate-step adur-6000 ad-2000 @2xs:px-2 @2xs:text-[13px]">Stopped<small>frozen, still in memory</small></div>
+            <div class="w-6 @2xs:w-12"><p class="msg text-center">bg</p><span class="wx"></span></div>
+            <div class="node c-sky px-1 text-[11px] animate-step adur-6000 ad-4000 [--ring:var(--color-sky)] @2xs:px-2 @2xs:text-[13px]">Background<small>running, no keyboard</small></div>
+          </div>
+          <div class="grid grid-cols-[1fr_auto_1fr] gap-1 font-mono text-[11px] leading-tight text-muted @2xs:gap-2">
+            <span></span><span class="w-6 @2xs:w-12"></span>
+            <div class="flex items-center justify-center gap-1.5 pt-1"><span class="wy back mx-0 h-6"></span><span>command &amp;<br>starts here</span></div>
+          </div>
+        </div>
         <ul>
           <li><code>command &amp;</code> starts a job in the background; the prompt returns at once.</li>
           <li>Ctrl+Z freezes the foreground job. <code>bg</code> lets it continue in the background; <code>fg</code> brings it back to the front. <code>jobs</code> lists them.</li>
@@ -1757,13 +1944,13 @@
     <h2>CPU: who is using it, and who is waiting for it</h2>
     <p class="lead">Three resources are shared out by the kernel: CPU, memory and input/output. The tools that report on them are only useful if you know what each number counts.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.25fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · load average is a queue length</span>
       <h3>Think of supermarket checkouts</h3>
       <p>Each CPU core is a checkout. The <strong>load</strong> is the number of customers being served <em>plus</em> those standing in line. The <strong>load average</strong> is that number averaged over the last 1, 5 and 15 minutes.</p>
       <!-- Four cores under three different loads -->
-      <div class="mt-3 grid gap-2 sm:grid-cols-3">
+      <div class="mt-3 grid gap-2 @xl:grid-cols-3">
         <div class="dg p-3 text-center">
           <p class="font-mono text-lg font-bold text-mint">2.0</p>
           <div class="mx-auto mt-1 grid w-24 grid-cols-4 gap-1">
@@ -1828,7 +2015,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="warn"><strong>Common trap.</strong> Panicking at a high load. If the machine still answers quickly, the processes are simply sharing the CPU and each takes a little longer. High load <em>and</em> sluggishness together usually mean memory or disk, covered next.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>time sleep 2</code>: real is 2 s, user and sys are about 0, because sleeping is pure waiting. <code>top</code>, then press <kbd>1</kbd> to see each core and <kbd>H</kbd> to see threads. <code>uptime</code> and <code>nproc</code> side by side tell you how full the machine is.</p>
   </div>
@@ -1843,7 +2030,7 @@
   </header>
   <div class="card">
     <span class="lbl model">Mental model · three kinds of memory, not two</span>
-    <div class="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+    <div class="grid gap-5 @4xl:grid-cols-[1.2fr_1fr]">
       <!-- The same machine just after boot and after a day of work -->
       <div class="dg">
         <p class="cap mb-1">Just after boot</p>
@@ -1876,11 +2063,24 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl model">Loaded on demand</span>
       <h3>Page faults</h3>
       <p>A program is not read into memory in one piece. Its map is set up, and each page is filled in the first time it is touched. Touching a page that is not ready is a <strong>page fault</strong>: the kernel steps in, prepares the page, and the program continues unaware.</p>
+      <!-- A page fault, from the touch to the program carrying on -->
+      <div class="dg my-3">
+        <div class="node animate-step adur-7500">the program touches a page<small>in its map, but not in memory yet</small></div>
+        <span class="wy"></span>
+        <div class="node c-tux animate-step adur-7500 ad-1500">page fault<small>the CPU pauses the program and calls the kernel</small></div>
+        <div class="grid grid-cols-2 gap-2"><span class="wy [--w:var(--color-mint)]"></span><span class="wy [--w:var(--color-rose)]"></span></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="node c-mint px-1.5 animate-step adur-7500 ad-3000 [--ring:var(--color-mint)]">minor<small>the data is in memory: fix the map</small></div>
+          <div class="node c-rose px-1.5 animate-step adur-7500 ad-3000 [--ring:var(--color-rose)]">major<small>fetch it from disk first</small></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2"><span class="wy [--w:var(--color-mint)]"></span><span class="wy [--w:var(--color-rose)]"></span></div>
+        <div class="node animate-step adur-7500 ad-4500">the program continues<small>it never noticed</small></div>
+      </div>
       <ul>
         <li><strong>Minor</strong> fault: the data is already in memory, only the map needs updating. Costs almost nothing.</li>
         <li><strong>Major</strong> fault: the data must be fetched from disk. Slow. A few at start-up are normal; a constant stream is a warning.</li>
@@ -1889,10 +2089,19 @@
     <div class="card">
       <span class="lbl why">When memory really runs out</span>
       <h3>Swap, then the OOM killer</h3>
+      <!-- What the kernel tries, in order, as memory fills up -->
+      <div class="mb-3 space-y-1.5">
+        <p class="cap">as memory fills up, the kernel tries ↓</p>
+        <div class="node c-mint text-left animate-mark adur-8000 [--ring:var(--color-mint)]"><span class="cap text-mint">1</span> Hand out free memory<small>instant</small></div>
+        <div class="node c-mint text-left animate-mark adur-8000 ad-2000 [--ring:var(--color-mint)]"><span class="cap text-mint">2</span> Give back file cache<small>instant: the files are still on disk</small></div>
+        <div class="node c-tux text-left animate-mark adur-8000 ad-4000"><span class="cap text-tux">3</span> Move idle pages out to swap<small>slow: a disk write now, a disk read later</small></div>
+        <div class="node c-rose text-left animate-mark adur-8000 ad-6000 [--ring:var(--color-rose)]"><span class="cap text-rose">4</span> The OOM killer ends a process<small>the last resort</small></div>
+        <p class="cap normal-case tracking-normal">Steps 2 and 3 overlap in practice. The order is the idea.</p>
+      </div>
       <p>With nothing left to drop, the kernel moves pages that have not been used lately out to <strong>swap</strong> space on disk. Some swap in use is harmless. Pages moving in and out <em>continuously</em> is <strong>thrashing</strong>: the machine spends its time shuffling instead of working.</p>
       <p>If even that is not enough, the kernel's <strong>out-of-memory killer</strong> picks a process and ends it with signal 9, to save the rest. The kernel log says so: "Out of memory: Killed process …".</p>
     </div>
-    <div class="space-y-4">
+    <div class="grid content-start items-start gap-4 @2xl:col-span-2 @2xl:grid-cols-2 @4xl:col-span-1 @4xl:grid-cols-1">
       <div class="card">
         <span class="lbl how">Two sizes per process</span>
         <p><code>VSZ</code> is the size of the map: everything the process has been <em>promised</em>. <code>RSS</code> is what is actually in memory right now. VSZ is often huge and harmless. Adding up everyone's RSS overstates usage, because shared libraries are counted in each process.</p>
@@ -1910,7 +2119,7 @@
     <h2>Seeing inside, and setting limits</h2>
     <p class="lead">The system hides nothing. Every monitoring tool answers one plain question, and one kernel feature turns watching into controlling.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1fr_1.1fr]">
     <div class="card">
       <span class="lbl how">Start from the question, not the tool</span>
       <table>
@@ -1947,7 +2156,7 @@
   </div>
   <div class="card mt-4">
     <span class="lbl why">From watching to limiting · control groups</span>
-    <div class="grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+    <div class="grid gap-5 @4xl:grid-cols-[1fr_1.15fr]">
       <div>
         <h3>Why <code>nice</code> is not enough</h3>
         <p>A web server is not one process; it is dozens, starting and exiting all the time. You want to say: "<em>all of these together</em> may use at most 2 GB of memory and half a core", and to see their combined usage. Per-process tools cannot express that.</p>
@@ -1973,7 +2182,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> A cgroup answers "how much may this <em>group</em> use?" It does not change what the processes can <em>see</em>. Restricting the view is a different feature, namespaces, and the two together make a container.</p>
     <p class="warn"><strong>Updated since the books.</strong> Older texts describe two cgroup versions side by side. Version 1 has been removed from current systemd and distributions. Today there is one tree, as drawn here.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>cat /proc/self/cgroup</code> prints one line: the group your shell is in. <code>systemd-cgtop</code> is <code>top</code> for groups. <code>systemctl status ssh</code> shows the service's CGroup and every process in it.</p>
@@ -1989,13 +2198,13 @@
     <h2>Devices: a door in <span class="font-mono">/dev</span>, a driver behind it</h2>
     <p class="lead">A device file holds no data. It is a named door. Open it, and the kernel passes whatever you read or write to the driver for that piece of hardware.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · what a device file is made of</span>
 <pre><span class="p">$</span> <span class="k">ls -l /dev/sda1 /dev/null</span>
 <span class="o"><span class="text-tux">b</span>rw-rw---- 1 root disk <span class="text-mint">8</span>, <span class="text-sky">1</span>  /dev/sda1</span>
 <span class="o"><span class="text-tux">c</span>rw-rw-rw- 1 root root <span class="text-mint">1</span>, <span class="text-sky">3</span>  /dev/null</span></pre>
-      <div class="mt-3 grid gap-2 sm:grid-cols-3">
+      <div class="mt-3 grid gap-2 @xl:grid-cols-3">
         <div class="node text-left animate-step adur-4500"><span class="cap text-tux">type</span><br><code>b</code> or <code>c</code><small>block or character</small></div>
         <div class="node text-left animate-step adur-4500 ad-1500"><span class="cap text-mint">major number</span><br>which driver<small>8 = the disk driver</small></div>
         <div class="node text-left animate-step adur-4500 ad-3000"><span class="cap text-sky">minor number</span><br>which device<small>1 = first partition of the first disk</small></div>
@@ -2028,11 +2237,33 @@
       <div class="card">
         <span class="lbl why">Why stable names are needed</span>
         <p>The kernel hands out <code>sda</code>, <code>sdb</code>, <code>sdc</code> in the order it happens to find the disks. Remove the middle one and yesterday's <code>sdc</code> is today's <code>sdb</code>. Anything that referred to a disk by that name now points at the wrong one.</p>
+        <!-- Kernel names follow the order of discovery; udev's links follow the disk -->
+        <div class="dg my-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="cap mb-1.5">Yesterday</p>
+              <div class="space-y-1">
+                <div class="chip block">sda → disk A</div>
+                <div class="chip block">sdb → disk B</div>
+                <div class="chip c-tux block">sdc → disk C</div>
+              </div>
+            </div>
+            <div>
+              <p class="cap mb-1.5">Today, B removed</p>
+              <div class="space-y-1">
+                <div class="chip block">sda → disk A</div>
+                <div class="chip c-rose block animate-step adur-5000 [--ring:var(--color-rose)]">sdb → disk C <span class="font-bold text-rose">!</span></div>
+                <div class="chip block border-dashed text-muted">sdc → nothing</div>
+              </div>
+            </div>
+          </div>
+          <div class="chip c-mint mt-2 block animate-step adur-5000 ad-2500 [--ring:var(--color-mint)]">by-uuid/5a1c… → disk C <span class="font-sans text-muted">on both days</span></div>
+        </div>
         <p>So udev adds names that do not move, as symbolic links: <code>/dev/disk/by-id/…</code> (model and serial number) and <code>/dev/disk/by-uuid/…</code> (an identifier stored inside the filesystem itself).</p>
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Two views of one device.</strong> <code>/dev</code> is for <em>using</em> a device. <code>/sys</code> is for <em>describing</em> it: a directory per device, laid out along the real hardware path, full of small files with its properties.</p>
     <p class="warn"><strong>Common trap.</strong> A device file gives raw access, beneath all files and permissions on that disk. One command writing to the wrong <code>/dev/sdX</code> erases it without a question. Check the name with <code>lsblk</code> every time.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>lsblk</code> draws your disks and partitions. <code>ls -l /dev/disk/by-uuid</code> shows the stable links and where they point. Run <code>udevadm monitor</code>, then plug in a USB stick and watch steps 2 to 5 scroll past.</p>
@@ -2046,18 +2277,18 @@
     <h2>From a disk to a directory</h2>
     <p class="lead">A disk is a long row of numbered blocks and nothing else. Getting from "block 81,234" to <code class="text-tux">/home/sara/notes.txt</code> takes several layers, each solving one problem.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.25fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · the storage stack, built from the bottom up</span>
       <!-- Each layer adds one idea; the highlight climbs from the disk to the path -->
       <div class="mt-1 grid gap-1.5 text-[13px]">
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-mint/50 bg-mint/10 px-3 py-2 animate-mark adur-9600 ad-8000 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap text-mint">7 · path</span><span><code>/home/sara/notes.txt</code> <span class="text-muted">what programs use</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">ls, cat, …</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-6667 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap">6 · mount</span><span><strong>Attach</strong> the filesystem at <code>/home</code> <span class="text-muted">puts it in the one tree</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">mount, /etc/fstab</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-5333 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap">5 · filesystem</span><span><strong>ext4</strong> <span class="text-muted">turns blocks into names, directories and files</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">mkfs</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-dashed border-violet/60 bg-violet/10 px-3 py-2 animate-mark adur-9600 ad-4000 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap text-violet">4 · optional</span><span><strong>Logical volume</strong> <span class="text-muted">a flexible "partition" that can grow or span disks</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">lvcreate</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-2667 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap">3 · partition</span><span><code>/dev/nvme0n1p3</code> <span class="text-muted">one slice, presented as its own block device</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">lsblk</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-1333 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap">2 · table</span><span><strong>Partition table</strong> <span class="text-muted">a short list at the start: where each slice begins and ends</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">fdisk, parted</span></div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 rounded-lg border border-sky/50 bg-sky/10 px-3 py-2 animate-mark adur-9600 sm:grid-cols-[7rem_1fr_9rem]"><span class="cap text-sky">1 · disk</span><span><code>/dev/nvme0n1</code> <span class="text-muted">numbered blocks, nothing more</span></span><span class="hidden font-mono text-[11px] text-muted sm:block">the hardware</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-mint/50 bg-mint/10 px-3 py-2 animate-mark adur-9600 ad-8000 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap text-mint">7 · path</span><span><code>/home/sara/notes.txt</code> <span class="text-muted">what programs use</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">ls, cat, …</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-6667 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap">6 · mount</span><span><strong>Attach</strong> the filesystem at <code>/home</code> <span class="text-muted">puts it in the one tree</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">mount, /etc/fstab</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-5333 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap">5 · filesystem</span><span><strong>ext4</strong> <span class="text-muted">turns blocks into names, directories and files</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">mkfs</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-dashed border-violet/60 bg-violet/10 px-3 py-2 animate-mark adur-9600 ad-4000 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap text-violet">4 · optional</span><span><strong>Logical volume</strong> <span class="text-muted">a flexible "partition" that can grow or span disks</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">lvcreate</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-2667 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap">3 · partition</span><span><code>/dev/nvme0n1p3</code> <span class="text-muted">one slice, presented as its own block device</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">lsblk</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-line px-3 py-2 animate-mark adur-9600 ad-1333 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap">2 · table</span><span><strong>Partition table</strong> <span class="text-muted">a short list at the start: where each slice begins and ends</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">fdisk, parted</span></div>
+        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-2 rounded-lg border border-sky/50 bg-sky/10 px-3 py-2 animate-mark adur-9600 @xl:grid-cols-[7rem_1fr_9rem]"><span class="cap text-sky">1 · disk</span><span><code>/dev/nvme0n1</code> <span class="text-muted">numbered blocks, nothing more</span></span><span class="hidden font-mono text-[11px] text-muted @xl:block">the hardware</span></div>
       </div>
       <!-- One disk, drawn to show what the table describes -->
       <p class="cap mt-4 mb-1">The same disk, seen from the side</p>
@@ -2090,7 +2321,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-[1.4fr_1fr] mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-[1.4fr_1fr] mt-4">
     <div class="lab"><strong>See it yourself.</strong> One command shows the whole stack as a tree:
 <pre class="mt-2 text-[12px]"><span class="p">$</span> <span class="k">lsblk -f</span>
 <span class="o">NAME          FSTYPE       UUID    MOUNTPOINTS</span>
@@ -2112,11 +2343,11 @@
     <h2>Mounting: attaching a filesystem to the tree</h2>
     <p class="lead">A filesystem on a disk is invisible until it is mounted. To mount is to say: from now on, this directory shows what is inside that filesystem.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · a directory becomes a doorway</span>
       <!-- Before and after mounting a filesystem on /home -->
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div class="grid gap-3 @xl:grid-cols-2">
         <div class="dg font-mono text-[12px] leading-6">
           <p class="cap mb-1">Before</p>
           <div>/</div>
@@ -2138,7 +2369,7 @@
       <p class="mt-3">The kernel needs three facts to mount: <strong>what</strong> (a device or an identifier), <strong>which type</strong> of filesystem it holds, and <strong>where</strong> (the mount point, which is any ordinary directory). Programs then walk through <code>/home</code> without ever noticing that they crossed onto another disk.</p>
       <h3 class="mt-4"><code>/etc/fstab</code>: what to mount at boot</h3>
       <!-- One fstab line, field by field -->
-      <div class="grid grid-cols-2 gap-1.5 font-mono text-[12px] sm:grid-cols-3">
+      <div class="grid grid-cols-2 gap-1.5 font-mono text-[12px] @xl:grid-cols-3">
         <div class="rounded border border-tux/50 bg-tux/15 p-1.5 animate-step adur-7200">UUID=b600fe63-…<p class="cap mt-1 normal-case tracking-normal text-tux">what: found by its ID</p></div>
         <div class="rounded border border-line bg-panel p-1.5 animate-step adur-7200 ad-1200">/home<p class="cap mt-1 normal-case tracking-normal">where</p></div>
         <div class="rounded border border-line bg-panel p-1.5 animate-step adur-7200 ad-2400">ext4<p class="cap mt-1 normal-case tracking-normal">which type</p></div>
@@ -2154,12 +2385,12 @@
         <h3>A write is not on the disk yet</h3>
         <!-- write() returns at once; the disk catches up later -->
         <div class="dg mt-1">
-          <div class="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-            <div class="node px-2 md:shrink-0">program<small>write()</small></div>
-            <span class="wire md:min-w-12 [--w:var(--color-mint)]"><span class="wl text-mint">at once</span></span>
-            <div class="node c-tux px-2 md:shrink-0">memory<small>kernel cache</small></div>
-            <span class="wire md:min-w-12 [animation-duration:2.4s]"><span class="wl">later</span></span>
-            <div class="node c-sky px-2 md:shrink-0">disk</div>
+          <div class="flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+            <div class="node px-1.5 @2xl:shrink-0">program<small>write()</small></div>
+            <span class="wire @2xl:min-w-11 [--w:var(--color-mint)]"><span class="wl text-mint">at once</span></span>
+            <div class="node c-tux px-1.5 @2xl:shrink-0">memory<small>kernel cache</small></div>
+            <span class="wire @2xl:min-w-11 [animation-duration:2.4s]"><span class="wl">later</span></span>
+            <div class="node c-sky px-1.5 @2xl:shrink-0">disk</div>
           </div>
         </div>
         <p class="mt-3">For speed, the kernel accepts your data into memory, tells the program "done", and writes to the disk when convenient, usually within seconds. Unmounting forces everything out first. <code>sync</code> does the same without unmounting.</p>
@@ -2175,7 +2406,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common traps.</strong> Mounting onto a directory that already has files <em>hides</em> them until you unmount; they are not lost. And "target is busy" on <code>umount</code> means some process is still standing in that directory or has a file open there.</p>
     <p class="tip"><strong>Key idea.</strong> <code>/proc</code>, <code>/sys</code>, <code>/dev</code> and <code>/run</code> are mounted filesystems too, with no disk behind them. "Mount" simply means "make this tree-shaped thing appear at that directory".</p>
     <p class="lab"><strong>See it yourself.</strong> <code>findmnt</code> prints every mount as a tree. <code>df -hT</code> adds the type and fullness of each. <code>cat /etc/fstab</code> shows what your own system mounts at boot.</p>
@@ -2189,7 +2420,7 @@
     <h2>Inside a filesystem, and the ones that are not on disk</h2>
     <p class="lead">A filesystem is a database. Its job is to turn a row of numbered blocks into names, directories and files, and to survive the power being cut in the middle of a change.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · what <code>mkfs</code> writes onto an empty partition</span>
       <!-- The on-disk structures of a traditional filesystem -->
@@ -2207,7 +2438,7 @@
       <p>Creating a file therefore touches four places: claim an inode, mark blocks as used, write the data, add a name to a directory. That is where the danger lies.</p>
       <h3 class="mt-4">Why a journal exists</h3>
       <!-- Journaling: note the intention, do the work, tick it off -->
-      <div class="grid gap-1.5 sm:grid-cols-3">
+      <div class="grid gap-1.5 @xl:grid-cols-3">
         <div class="node text-left animate-step adur-4500"><span class="cap text-tux">1 · note it</span><br><span class="font-normal">Write "I am about to do these four things" into a small log, the journal.</span></div>
         <div class="node text-left animate-step adur-4500 ad-1500"><span class="cap text-tux">2 · do it</span><br><span class="font-normal">Make the real changes in their four places.</span></div>
         <div class="node text-left animate-step adur-4500 ad-3000"><span class="cap text-tux">3 · tick it off</span><br><span class="font-normal">Mark the journal entry as finished.</span></div>
@@ -2249,7 +2480,7 @@
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> A journal protects the filesystem's <em>structure</em>, not necessarily the contents of the file you were writing. After a crash the filesystem is consistent; your last few seconds of data may still be gone.</p>
     <p class="warn"><strong>Common trap.</strong> Never run <code>fsck</code> on a mounted filesystem. It would be repairing a database that the kernel is changing at the same moment.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>df -hT</code> lists the type of everything mounted; count how many are not disks. <code>cat /proc/filesystems</code> lists the types your kernel understands. <code>swapon --show</code> shows your swap.</p>
@@ -2268,33 +2499,55 @@
   <div class="card">
     <span class="lbl model">Mental model · seven hand-overs</span>
     <!-- The boot relay; the ring passes the baton from stage to stage -->
-    <div class="mt-1 flex flex-col items-stretch gap-1.5 lg:flex-row">
+    <div class="mt-1 flex flex-col items-stretch gap-1.5 @4xl:flex-row">
       <div class="node c-sky flex-1 animate-step adur-9800"><span class="cap text-sky">1 · firmware</span><br>UEFI<small>checks hardware, finds a boot loader on a small FAT partition</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-sky flex-1 animate-step adur-9800 ad-1400"><span class="cap text-sky">2 · boot loader</span><br>GRUB<small>loads the kernel file and a helper archive into memory</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-9800 ad-2800"><span class="cap text-tux">3 · kernel</span><br>Initialises<small>CPU, memory, buses, devices, drivers</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 border-dashed animate-step adur-9800 ad-4200"><span class="cap text-tux">4 · initramfs</span><br>Temporary root<small>a tiny system in memory holding the disk drivers</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-9800 ad-5600"><span class="cap text-tux">5 · real root</span><br>Mount <span class="font-mono">/</span><small>the kernel can now reach the real disk</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-mint flex-1 animate-step adur-9800 ad-7000"><span class="cap text-mint">6 · PID 1</span><br>systemd<small>the first process. User space begins here.</small></div>
-      <span class="wire lg:w-3 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-3 @4xl:flex-none"></span>
       <div class="node c-mint flex-1 animate-step adur-9800 ad-8400"><span class="cap text-mint">7 · services</span><br>Login<small>network, SSH, your applications, a prompt</small></div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+    <div class="mt-4 grid gap-x-8 gap-y-3 @2xl:grid-cols-2">
       <div>
         <h3>Why stage 2 exists: the first chicken-and-egg</h3>
+        <!-- A needs B and B needs A; the boot loader breaks the circle -->
+        <div class="dg @container mb-3">
+          <div class="grid items-center gap-2 @2xs:grid-cols-[1fr_auto_1fr]">
+            <div class="node c-rose px-2">loading the kernel<small>it is a file in a filesystem</small></div>
+            <div class="flex items-center justify-center gap-2 font-mono text-[11px] text-muted @2xs:hidden"><span>needs</span><span class="wy mx-0 h-6 [--w:var(--color-rose)]"></span><span class="wy back mx-0 h-6 [--w:var(--color-rose)]"></span><span>needs</span></div>
+            <div class="hidden w-14 @2xs:block"><p class="msg text-center">needs</p><span class="wx [--w:var(--color-rose)]"></span><span class="wx back mt-3 [--w:var(--color-rose)]"></span><p class="msg mb-0 mt-1 text-center">needs</p></div>
+            <div class="node c-rose px-2">reading a filesystem<small>a skill only the kernel has</small></div>
+          </div>
+          <span class="wy h-6 [--w:var(--color-mint)]"></span>
+          <div class="node c-mint animate-step adur-5000 [--ring:var(--color-mint)]">the way out: a boot loader<small>with its own small, read-only filesystem reader</small></div>
+        </div>
         <p>The kernel is a file inside a filesystem. But the thing that knows how to read filesystems <em>is the kernel</em>. So the boot loader carries its own small, read-only copy of that skill, and borrows the firmware's slow but universal way of reading disks. It needs to be good enough for exactly one job: fetch the kernel.</p>
       </div>
       <div>
         <h3>Why stage 4 exists: the second chicken-and-egg</h3>
+        <!-- The same circle one level up; the initramfs breaks it -->
+        <div class="dg @container mb-3">
+          <div class="grid items-center gap-2 @2xs:grid-cols-[1fr_auto_1fr]">
+            <div class="node c-rose px-2">mounting the real disk<small>takes that disk's driver</small></div>
+            <div class="flex items-center justify-center gap-2 font-mono text-[11px] text-muted @2xs:hidden"><span>needs</span><span class="wy mx-0 h-6 [--w:var(--color-rose)]"></span><span class="wy back mx-0 h-6 [--w:var(--color-rose)]"></span><span>needs</span></div>
+            <div class="hidden w-14 @2xs:block"><p class="msg text-center">needs</p><span class="wx [--w:var(--color-rose)]"></span><span class="wx back mt-3 [--w:var(--color-rose)]"></span><p class="msg mb-0 mt-1 text-center">needs</p></div>
+            <div class="node c-rose px-2">loading the driver<small>it is a file on that disk</small></div>
+          </div>
+          <span class="wy h-6 [--w:var(--color-mint)]"></span>
+          <div class="node c-mint animate-step adur-5000 ad-2500 [--ring:var(--color-mint)]">the way out: an initramfs<small>the drivers, already in memory when the kernel starts</small></div>
+        </div>
         <p>To mount the real disk the kernel needs that disk's driver. Drivers are files, stored on the disk it cannot read yet. So the boot loader also loads the <strong>initramfs</strong>: a small archive, unpacked in memory, that holds just those drivers and a few tools. Once the real root is mounted, the temporary one is thrown away.</p>
       </div>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl how">The hand-over note</span>
       <h3>Kernel parameters</h3>
@@ -2309,6 +2562,14 @@ ro quiet splash</span></pre>
       <p><strong>UEFI</strong> firmware can read a FAT filesystem by itself. The boot loader is an ordinary file there, on the <em>EFI System Partition</em>, usually mounted at <code>/boot/efi</code>.</p>
       <p>The older <strong>BIOS</strong> could only load the first 512 bytes of a disk, which then had to find the rest.</p>
       <p><strong>Secure Boot</strong> makes each stage check a signature on the next: firmware, a small signed "shim", boot loader, kernel. If a link is not trusted, the relay stops.</p>
+      <!-- Secure Boot: a chain of trust, each stage vouching for the next -->
+      <div class="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
+        <span class="chip c-sky animate-step adur-6000 [--ring:var(--color-sky)]">firmware</span><span class="font-mono text-[11px] text-mint">✓→</span>
+        <span class="chip animate-step adur-6000 ad-1500">shim</span><span class="font-mono text-[11px] text-mint">✓→</span>
+        <span class="chip animate-step adur-6000 ad-3000">boot loader</span><span class="font-mono text-[11px] text-mint">✓→</span>
+        <span class="chip c-tux animate-step adur-6000 ad-4500">kernel</span>
+      </div>
+      <p class="cap mt-2 normal-case tracking-normal"><span class="text-mint">✓→</span> checks the signature of the next stage, then starts it.</p>
     </div>
     <div class="space-y-4">
       <div class="card">
@@ -2328,7 +2589,7 @@ ro quiet splash</span></pre>
     <h2>systemd: reach a goal, not run a list</h2>
     <p class="lead">PID 1 has one job: bring the system from "kernel only" to "everything running", and keep it that way. systemd treats this as a goal to be reached, and works out what the goal requires.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1fr_1.2fr]">
     <div class="space-y-4">
       <div class="card">
         <span class="lbl why">Why the old way was replaced</span>
@@ -2357,24 +2618,24 @@ ro quiet splash</span></pre>
     <div class="card">
       <span class="lbl model">Mental model · a graph, activated from the bottom</span>
       <!-- Unit dependency graph; units in the same row light up together because they start in parallel -->
-      <div class="dg mt-1 text-center">
+      <div class="dg mt-1 p-2 text-center @xl:p-5">
         <div class="node c-violet mx-auto max-w-56 animate-step adur-7500 ad-6000">graphical.target<small>a desktop, if there is one</small></div>
         <span class="wy back"></span>
         <div class="node c-violet mx-auto max-w-56 animate-step adur-7500 ad-4500">multi-user.target<small>"a working server"</small></div>
-        <div class="grid grid-cols-4 gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
-        <div class="grid grid-cols-4 gap-2">
-          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 sm:px-1.5">ssh<small>.service</small></div>
-          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 sm:px-1.5">nginx<small>.service</small></div>
-          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 sm:px-1.5">cron<small>.service</small></div>
-          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 sm:px-1.5">dbus<small>.service</small></div>
+        <div class="grid grid-cols-4 gap-1 @xl:gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
+        <div class="grid grid-cols-4 gap-1 @xl:gap-2">
+          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 @xl:px-1.5">ssh<small>.service</small></div>
+          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 @xl:px-1.5">nginx<small>.service</small></div>
+          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 @xl:px-1.5">cron<small>.service</small></div>
+          <div class="node c-mint px-0.5 animate-step adur-7500 ad-3000 @xl:px-1.5">dbus<small>.service</small></div>
         </div>
-        <div class="grid grid-cols-4 gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
+        <div class="grid grid-cols-4 gap-1 @xl:gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
         <div class="node c-tux animate-step adur-7500 ad-1500">basic.target<small>the minimum everything else can rely on</small></div>
-        <div class="grid grid-cols-3 gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
-        <div class="grid grid-cols-3 gap-2">
-          <div class="node px-0.5 animate-step adur-7500 sm:px-1.5">local filesystems<small>.mount units</small></div>
-          <div class="node px-0.5 animate-step adur-7500 sm:px-1.5">journald<small>logging</small></div>
-          <div class="node px-0.5 animate-step adur-7500 sm:px-1.5">udevd<small>devices</small></div>
+        <div class="grid grid-cols-3 gap-1 @xl:gap-2"><span class="wy back"></span><span class="wy back"></span><span class="wy back"></span></div>
+        <div class="grid grid-cols-3 gap-1 @xl:gap-2">
+          <div class="node px-0.5 animate-step adur-7500 @xl:px-1.5">local filesystems<small>.mount units</small></div>
+          <div class="node px-0.5 animate-step adur-7500 @xl:px-1.5">journald<small>logging</small></div>
+          <div class="node px-0.5 animate-step adur-7500 @xl:px-1.5">udevd<small>devices</small></div>
         </div>
       </div>
       <p class="mt-3 text-muted">Simplified. Units on the same row have no need of each other, so they start at the same moment. It is a graph, not a tree: several units can lean on the same one below.</p>
@@ -2386,10 +2647,28 @@ ro quiet splash</span></pre>
           <tr><td>In what order?</td><td><code>After=</code>, <code>Before=</code></td><td>Wait until that unit is up. Without this, both start together.</td></tr>
         </tbody>
       </table>
+      <!-- The two questions on a time axis: what starts, and when -->
+      <div class="dg @container mt-3 space-y-4">
+        <div>
+          <p class="msg"><span class="text-fg">Wants=db.service</span> alone: both are started at the same moment</p>
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2"><span class="w-7 shrink-0 font-mono text-[11px] text-sky">db</span><div class="h-4 flex-1 overflow-hidden rounded bg-line/50"><div class="h-full rounded bg-sky/70 animate-grow"></div></div></div>
+            <div class="flex items-center gap-2"><span class="w-7 shrink-0 font-mono text-[11px] text-mint">app</span><div class="h-4 flex-1 overflow-hidden rounded bg-line/50"><div class="h-full rounded bg-mint/70 animate-grow"></div></div></div>
+          </div>
+        </div>
+        <div>
+          <p class="msg"><span class="text-fg">Wants=db.service</span> and <span class="text-fg">After=db.service</span>: the app is held back until db is up</p>
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2"><span class="w-7 shrink-0 font-mono text-[11px] text-sky">db</span><div class="relative h-4 flex-1 overflow-hidden rounded bg-line/50"><div class="h-full rounded bg-sky/70 animate-grow"></div><span class="absolute inset-y-0 left-[45%] border-l-2 border-dashed border-tux"></span></div></div>
+            <div class="flex items-center gap-2"><span class="w-7 shrink-0 font-mono text-[11px] text-mint">app</span><div class="h-4 flex-1 overflow-hidden rounded bg-line/50"><div class="ml-[45%] h-full border-l-2 border-dashed border-tux"><div class="h-full rounded-r bg-mint/70 animate-grow-late"></div></div></div></div>
+            <div class="flex gap-2"><span class="w-7 shrink-0"></span><div class="flex flex-1 justify-between font-mono text-[11px] text-muted"><span class="ml-[45%] text-tux">▲ db is up</span><span class="hidden @2xs:inline">time →</span></div></div>
+          </div>
+        </div>
+      </div>
       <p class="mt-3">Keeping the two apart is what makes fast boots possible: everything is parallel unless an order is explicitly demanded. And <code>Wants</code> is the usual choice, for good reason: if a database fails to start, you still want a login prompt so that you can fix it.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> You do not tell systemd <em>how</em> to boot. You describe each piece and what it needs, and name the state you want to reach. The order is worked out, not written down.</p>
     <p class="warn"><strong>Common trap.</strong> Thinking systemd is "the thing that runs at boot". It stays as PID 1 for the whole uptime: restarting failed services, reacting to devices appearing, firing timers, adopting orphans.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>systemctl get-default</code> names your goal. <code>systemctl list-dependencies multi-user.target</code> prints what it pulls in. <code>systemd-analyze critical-chain</code> shows which chain of units your boot actually waited for.</p>
@@ -2403,7 +2682,7 @@ ro quiet splash</span></pre>
     <h2>A service: from a text file to a supervised process</h2>
     <p class="lead">To run your own program as a service you write about ten lines. Reading those lines, and the status report systemd gives back, uses almost everything in this course so far.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl how">Anatomy of a unit file</span>
 <pre class="text-[12.5px]"><span class="c"># /etc/systemd/system/shop.service</span>
@@ -2430,7 +2709,7 @@ WantedBy=multi-user.target</pre>
         <li>Files shipped by the distribution live in <code>/usr/lib/systemd/system</code>. Yours go in <code>/etc/systemd/system</code>, which takes priority. The rule from Part 3 again: change <code>/etc</code>, never <code>/usr</code>.</li>
       </ul>
       <h3 class="mt-4">"Start" and "enable" are different things</h3>
-      <div class="grid gap-2 sm:grid-cols-2">
+      <div class="grid gap-2 @xl:grid-cols-2">
         <div class="node c-mint text-left animate-step adur-4000"><code>systemctl start shop</code><small class="text-fg-2">Run it now. Says nothing about the next boot.</small></div>
         <div class="node c-sky text-left animate-step adur-4000 ad-2000"><code>systemctl enable shop</code><small class="text-fg-2">Hook it into <code>multi-user.target</code>, by creating a symbolic link. It will start at every boot. Does not start it now.</small></div>
       </div>
@@ -2450,6 +2729,21 @@ WantedBy=multi-user.target</pre>
 <span class="o">           └─1184 /usr/bin/python3 /srv/shop/app.py</span>
 <span class="c">Dec 09 09:15 python3[1110]: listening on :8000</span></pre>
         <p>File and boot setting, state and since when, the main process, its memory against its limit, <em>every</em> process that belongs to it, and its latest log lines. One command, one place.</p>
+        <!-- The states behind the "Active:" line, and what moves a service between them -->
+        <div class="dg @container mt-3">
+          <p class="cap mb-2 normal-case tracking-normal">The <span class="text-fg">Active:</span> line names one of these states</p>
+          <div class="node animate-step adur-6000">inactive (dead)<small>known to systemd, not running</small></div>
+          <div class="grid gap-x-2 gap-y-1 py-0.5 font-mono text-[11px] leading-tight text-muted @2xs:grid-cols-2">
+            <div class="flex items-center gap-2 py-1 pl-3"><span class="wy mx-0 h-6 @2xs:h-8"></span><span class="min-w-0 break-words">systemctl start, or boot if enabled</span></div>
+            <div class="flex items-center gap-2 py-1 pl-3 @2xs:pl-0"><span class="wy back mx-0 h-6 @2xs:h-8"></span><span class="min-w-0 break-words">systemctl stop</span></div>
+          </div>
+          <div class="node c-mint animate-step adur-6000 ad-2000 [--ring:var(--color-mint)]">active (running)<small>the main process is alive</small></div>
+          <div class="grid gap-x-2 gap-y-1 py-0.5 font-mono text-[11px] leading-tight text-muted @2xs:grid-cols-2">
+            <div class="flex items-center gap-2 py-1 pl-3"><span class="wy mx-0 h-6 [--w:var(--color-rose)] @2xs:h-8"></span><span class="min-w-0 break-words">the process exits with an error</span></div>
+            <div class="flex items-center gap-2 py-1 pl-3 @2xs:pl-0"><span class="wy back mx-0 h-6 [--w:var(--color-mint)] @2xs:h-8"></span><span class="min-w-0 break-words"><span class="text-mint">Restart=on-failure</span>: systemd starts it again</span></div>
+          </div>
+          <div class="node c-rose animate-step adur-6000 ad-4000 [--ring:var(--color-rose)]">failed<small>it stays here if nothing restarts it, or after too many quick restarts</small></div>
+        </div>
       </div>
       <div class="card">
         <span class="lbl why">How systemd never loses track</span>
@@ -2468,7 +2762,7 @@ WantedBy=multi-user.target</pre>
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="warn"><strong>Common traps.</strong> Enabling a service and wondering why it is not running (enable does not start). Editing a file under <code>/usr/lib</code>, then losing the change at the next package update. Confusing <code>daemon-reload</code> (systemd re-reads unit files) with <code>reload</code> (the service re-reads its <em>own</em> configuration).</p>
     <p class="lab"><strong>See it yourself.</strong> <code>systemctl status ssh</code> and find each of the six pieces above. <code>systemctl cat ssh</code> prints its unit file. <code>ls -l /etc/systemd/system/multi-user.target.wants/</code> shows what "enabled" really is: a directory of symbolic links.</p>
   </div>
@@ -2481,7 +2775,7 @@ WantedBy=multi-user.target</pre>
     <h2>Logs, clocks and schedules</h2>
     <p class="lead">Three small services that every other part of the system leans on: a place to record what happened, an agreed idea of what time it is, and a way to make things happen later.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-3">
+  <div class="grid gap-4 @4xl:grid-cols-3">
     <div class="card">
       <span class="lbl why">Logging</span>
       <h3>One place to look</h3>
@@ -2489,9 +2783,9 @@ WantedBy=multi-user.target</pre>
       <!-- Everything flows into journald -->
       <div class="dg mt-2 text-center">
         <div class="grid grid-cols-3 gap-1.5">
-          <div class="node px-1 animate-spot adur-4500">kernel<small>messages</small></div>
-          <div class="node px-1 animate-spot adur-4500 ad-1500">services<small>stdout, stderr</small></div>
-          <div class="node px-1 animate-spot adur-4500 ad-3000">programs<small>log calls</small></div>
+          <div class="node px-0.5 text-[12px] animate-spot adur-4500">kernel<small>messages</small></div>
+          <div class="node px-0.5 text-[12px] animate-spot adur-4500 ad-1500">services<small>stdout, stderr</small></div>
+          <div class="node px-0.5 text-[12px] animate-spot adur-4500 ad-3000">programs<small>log calls</small></div>
         </div>
         <div class="grid grid-cols-3 gap-1.5"><span class="wy"></span><span class="wy"></span><span class="wy"></span></div>
         <div class="node c-tux">systemd-journald<small>adds time, unit, PID, user</small></div>
@@ -2551,7 +2845,7 @@ WantedBy=multi-user.target</pre>
       <p class="mt-2 text-muted">Distributions have moved most of their own housekeeping to timers. cron survives because one line is hard to beat.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> When something goes wrong and you do not know where to start, read the log. Find the time of the failure, then read what happened just <em>before</em> it. The cause is usually a line or two above the symptom.</p>
     <p class="warn"><strong>Common trap.</strong> A job that works when you type it but fails from cron. cron starts it with almost no environment: a short <code>PATH</code>, no startup files, no terminal. This is Part 2's inheritance rule at work. Use full paths.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>date +%s</code> prints the kernel's one number. <code>TZ=Asia/Tokyo date</code> shows the same instant, presented differently. <code>timedatectl</code> reports whether the clock is being synchronised. <code>systemctl list-timers</code> shows every scheduled job and when it next fires.</p>
@@ -2567,7 +2861,7 @@ WantedBy=multi-user.target</pre>
     <h2>Networking: two questions, four layers</h2>
     <p class="lead">Sending data between computers comes down to two questions. How does the sender know <em>where</em> to send it? How does the receiver know <em>what</em> it has just received? Each layer answers part of one.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · envelopes inside envelopes</span>
       <!-- Encapsulation: the ring moves outward as each layer wraps the one above -->
@@ -2618,7 +2912,7 @@ WantedBy=multi-user.target</pre>
       <p class="tip"><strong>Key idea.</strong> Layers are how you debug a network. "Can I reach the machine at all?" is a network-layer question. "Is the program listening?" is transport. "Does it answer sensibly?" is application. Test from the bottom up and you will find the layer that is broken.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <p class="warn"><strong>Common trap.</strong> "The network is down" is rarely one thing. A machine can have a perfect link and address but no route out; or a route but no name service; or everything, with the one program you want not running.</p>
     <p class="lab"><strong>See it yourself.</strong> Climb the layers with three commands: <code>ip -br link</code> (is the link up?), <code>ping -c 3 1.1.1.1</code> (can packets reach another network?), <code>curl -sI https://example.org</code> (does an application answer?).</p>
   </div>
@@ -2631,7 +2925,7 @@ WantedBy=multi-user.target</pre>
     <h2>Addresses and routes: where does this packet go next?</h2>
     <p class="lead">The internet is a great many small networks joined by routers. An address says which network a machine is on and which machine it is. A routing table tells the kernel where to hand each packet.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · an address has two parts</span>
       <!-- 10.23.2.4/24 split into network and host -->
@@ -2651,6 +2945,19 @@ WantedBy=multi-user.target</pre>
       </ul>
       <h3 class="mt-4">How a machine gets its address</h3>
       <p>Usually it asks. A new machine shouts onto its local network: "anyone, give me a configuration". A <strong>DHCP</strong> server (on a home network, the router) answers with an address, the subnet size, the gateway and the name servers, on loan for a limited time.</p>
+      <!-- DHCP: four messages -->
+      <div class="dg my-3">
+        <div class="flex items-stretch justify-between gap-3">
+          <div class="node c-mint px-2">new machine<small>no address yet</small></div>
+          <div class="node c-sky px-2">DHCP server<small>often the router</small></div>
+        </div>
+        <div class="mt-2 space-y-1.5">
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000"><p class="msg">1 · DISCOVER, shouted to everyone: "I need a configuration"</p><span class="wx"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-2000 [--ring:var(--color-sky)]"><p class="msg text-right">2 · OFFER: "you could have 10.23.2.4"</p><span class="wx back [--w:var(--color-sky)]"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-4000"><p class="msg">3 · REQUEST: "yes, I will take that one"</p><span class="wx"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-6000 [--ring:var(--color-sky)]"><p class="msg text-right">4 · ACK: "yours for 24 hours", plus subnet size, gateway and name servers</p><span class="wx back [--w:var(--color-sky)]"></span></div>
+        </div>
+      </div>
       <p class="text-muted">IPv4's 4.3 billion addresses ran out long ago. <strong>IPv6</strong> addresses are 128 bits, written in hexadecimal (<code>2001:db8:a0b:12f0::8b6e</code>). The model is the same: a network part, a host part, a routing table. Most machines today run both side by side.</p>
     </div>
     <div class="card">
@@ -2676,9 +2983,21 @@ WantedBy=multi-user.target</pre>
       </ul>
       <h3 class="mt-4">The last step: finding the hardware</h3>
       <p>Frames on the cable are addressed by hardware (MAC) address, not IP. So before sending to a neighbour, the kernel asks everyone on the local network "who has 10.23.2.132?" and remembers the answer. This is <strong>ARP</strong>. For a far-away destination it only needs the router's hardware address. After that, the packet is somebody else's problem.</p>
+      <!-- ARP: one question to everybody, one answer -->
+      <div class="dg mt-3">
+        <div class="flex items-stretch justify-between gap-3">
+          <div class="node c-mint px-2">you<small>10.23.2.4</small></div>
+          <div class="node px-2">the neighbour<small>10.23.2.132</small></div>
+        </div>
+        <div class="mt-2 space-y-1.5">
+          <div class="rounded px-2 py-1.5 animate-mark adur-6000"><p class="msg">to everyone on the subnet: "who has 10.23.2.132?"</p><span class="wx"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-6000 ad-3000 [--ring:var(--color-mint)]"><p class="msg text-right">"I do. My hardware address is 52:54:00:ab:cd:ef"</p><span class="wx back [--w:var(--color-mint)]"></span></div>
+        </div>
+        <p class="cap mt-2 normal-case tracking-normal">The answer is remembered for a while, so the question is not repeated for every packet.</p>
+      </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> A machine does not know the path to anywhere. It knows its own subnet and one exit. Every router along the way makes the same small decision, and the packet gets there one hop at a time.</p>
     <p class="warn"><strong>Common trap.</strong> Addresses beginning <code>10.</code>, <code>192.168.</code> and <code>172.16.</code>–<code>172.31.</code> are <em>private</em>: free for anyone to use inside their own network, and meaningless on the internet. Two offices can both be <code>192.168.1.0/24</code>. How they still reach the internet is on the slide after next.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ip -br addr</code> lists your interfaces and addresses. <code>ip route get 1.1.1.1</code> asks the kernel which rule it would use for that destination, and shows its answer. <code>ip neigh</code> shows the hardware addresses it has learned.</p>
@@ -2695,26 +3014,57 @@ WantedBy=multi-user.target</pre>
   <div class="card">
     <span class="lbl model">Mental model · the lookup chain</span>
     <!-- From the program's question to the answer -->
-    <div class="mt-1 flex flex-col items-stretch gap-1.5 lg:flex-row">
+    <div class="mt-1 flex flex-col items-stretch gap-1.5 @4xl:flex-row">
       <div class="node c-mint flex-1 animate-step adur-8400">A program<small>"where is example.org?" It calls a standard library function.</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node flex-1 animate-step adur-8400 ad-1400">/etc/nsswitch.conf<small>the order to try: <span class="text-fg">files</span>, then <span class="text-fg">dns</span></small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node flex-1 animate-step adur-8400 ad-2800">/etc/hosts<small>a short local list. A match here ends the search.</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-8400 ad-4200">local resolver<small>systemd-resolved at 127.0.0.53. Answers from its cache if it can.</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-sky flex-1 animate-step adur-8400 ad-5600">a DNS server<small>your network's, learned through DHCP. It asks around the world if needed.</small></div>
-      <span class="wire lg:w-4 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-4 @4xl:flex-none"></span>
       <div class="node c-mint flex-1 animate-step adur-8400 ad-7000">the answer<small>198.51.100.20, kept in the cache for a set time</small></div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p><strong>DNS</strong> is a worldwide, distributed directory. No server holds everything; each knows its own part and whom to ask for the rest. The very early internet used one shared hosts file that everyone copied. It did not scale.</p>
       <p><strong>Caching</strong> is why it is fast: each answer comes with a lifetime, and is reused until that expires. It is also why a changed address can take a while to be seen everywhere.</p>
       <p><strong>One library function</strong> does all of this for every program. That is why a line in <code>/etc/hosts</code> affects the browser, <code>ssh</code> and <code>ping</code> alike.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="card mt-4">
+    <span class="lbl model">Mental model · what "it asks around the world" means</span>
+    <div class="grid gap-4 @4xl:grid-cols-[1fr_1.7fr]">
+      <!-- A name is a path through a tree, read from the right -->
+      <div class="dg">
+        <p class="cap mb-2">A name is a path, read from the right</p>
+        <p class="font-mono text-base text-fg"><span class="text-mint">www</span>.<span class="text-sky">example</span>.<span class="text-violet">org</span><span class="text-tux">.</span></p>
+        <div class="mt-3">
+          <div class="node c-tux text-left"><span class="font-mono">.</span> &nbsp;the root<small>knows who runs org, com, net and the rest</small></div>
+          <span class="wy ml-6"></span>
+          <div class="node c-violet text-left"><span class="font-mono">org</span><small>knows who runs example.org</small></div>
+          <span class="wy ml-6"></span>
+          <div class="node c-sky text-left"><span class="font-mono">example.org</span><small>its own servers hold the real records. Their answer is the <em>authoritative</em> one.</small></div>
+        </div>
+      </div>
+      <!-- With an empty cache, the resolver follows referrals down that tree -->
+      <div class="dg">
+        <p class="cap mb-3">Nothing cached yet: the DNS server works its way down the tree</p>
+        <div class="grid grid-cols-[1fr_auto] items-stretch gap-x-2 gap-y-4 @xl:grid-cols-[auto_1fr_auto]">
+          <div class="node c-mint hidden flex-col justify-center px-2 @xl:row-span-3 @xl:flex">the DNS server<small>asks on your behalf</small></div>
+          <div class="self-center rounded px-2 py-1.5 animate-mark adur-9000"><p class="msg">1 · "where is www.example.org?"</p><span class="wx"></span><span class="wx back mt-3 [--w:var(--color-tux)]"></span><p class="msg mb-0 mt-1 text-right">"ask the org servers. Here they are."</p></div>
+          <div class="node c-tux flex w-28 flex-col justify-center px-1.5 text-[12px] @xl:px-2 @xl:text-[13px]">a root server</div>
+          <div class="self-center rounded px-2 py-1.5 animate-mark adur-9000 ad-3000 [--ring:var(--color-violet)]"><p class="msg">2 · "where is www.example.org?"</p><span class="wx"></span><span class="wx back mt-3 [--w:var(--color-violet)]"></span><p class="msg mb-0 mt-1 text-right">"ask example.org's servers. Here they are."</p></div>
+          <div class="node c-violet flex w-28 flex-col justify-center px-1.5 text-[12px] @xl:px-2 @xl:text-[13px]">an org server</div>
+          <div class="self-center rounded px-2 py-1.5 animate-mark adur-9000 ad-6000 [--ring:var(--color-sky)]"><p class="msg">3 · "where is www.example.org?"</p><span class="wx"></span><span class="wx back mt-3 [--w:var(--color-sky)]"></span><p class="msg mb-0 mt-1 text-right text-fg">"198.51.100.20, good for one hour."</p></div>
+          <div class="node c-sky flex w-28 flex-col justify-center px-1.5 text-[12px] @xl:px-2 @xl:text-[13px]">example.org's server</div>
+        </div>
+      </div>
+    </div>
+    <p class="mt-3">The first two answers are not addresses. They are <em>referrals</em>: "not me, but I know who to ask". Every answer is cached, so the next lookup for anything ending in <code>org</code> skips step 1, and a repeat of the same name skips all three.</p>
+  </div>
+  <div class="grid gap-4 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl how">The files involved</span>
       <table>
@@ -2752,7 +3102,7 @@ WantedBy=multi-user.target</pre>
     <h2>Ports and sockets: reaching the right program</h2>
     <p class="lead">An address gets a packet to the right machine. But a machine runs many programs. The transport layer adds one more number, the port, and gives each program a handle to hold on to.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl model">Mental model · building and letterbox</span>
       <p>If the IP address is the street address of an apartment building, the <strong>port</strong> is the number on a letterbox inside it.</p>
@@ -2775,11 +3125,11 @@ WantedBy=multi-user.target</pre>
       <p>A <strong>socket</strong> is how a process holds one end of a conversation: a file descriptor, like channels 0, 1 and 2, that the program reads from and writes to. It is the boundary between the program and the kernel's network code.</p>
       <!-- Listening socket, accept, a new socket per connection -->
       <div class="dg mt-2">
-        <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+        <div class="flex flex-col items-stretch gap-2 @xl:flex-row @xl:items-center">
           <div class="node c-tux flex-1 animate-step adur-4500">listening socket<small>waits on port 443</small></div>
-          <span class="wire sm:min-w-14"><span class="wl">accept()</span></span>
+          <span class="wire-sm @xl:min-w-14"><span class="wl">accept()</span></span>
           <div class="node flex-1 animate-step adur-4500 ad-1500">a new socket<small>for this one client</small></div>
-          <span class="wire sm:min-w-10"></span>
+          <span class="wire-sm @xl:min-w-10"></span>
           <div class="node c-mint flex-1 animate-step adur-4500 ad-3000">a worker<small>handles it; the listener keeps waiting</small></div>
         </div>
       </div>
@@ -2788,7 +3138,7 @@ WantedBy=multi-user.target</pre>
     <div class="space-y-4">
       <div class="card">
         <span class="lbl model">Two transports</span>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 @xl:grid-cols-2">
           <div>
             <h3><span class="text-violet">TCP</span>: a telephone call</h3>
             <p>Set up a connection first. Then the program sees a simple two-way stream, "nearly as simple as working with a file". Underneath, the kernel numbers the pieces, puts them back in order, and resends what was lost.</p>
@@ -2811,7 +3161,43 @@ WantedBy=multi-user.target</pre>
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="card mt-4">
+    <span class="lbl model">Mental model · three possible answers to a knock</span>
+    <p>TCP opens a connection with a short exchange of packets. What comes back, or fails to come back, tells you which kind of problem you have.</p>
+    <!-- Connection attempt: accepted, refused, or met with silence -->
+    <div class="mt-3 grid gap-3 @2xl:grid-cols-3">
+      <div class="dg flex flex-col">
+        <p class="cap mb-2 text-mint @2xl:min-h-9">A program is listening</p>
+        <div class="flex justify-between font-mono text-[11px] text-muted"><span>client</span><span>server :5432</span></div>
+        <div class="mt-1 mb-2 space-y-1">
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 [--ring:var(--color-mint)]"><p class="msg">SYN · "may I connect?"</p><span class="wx"></span></div>
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 ad-1500 [--ring:var(--color-mint)]"><p class="msg text-right">SYN-ACK · "yes"</p><span class="wx back"></span></div>
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 ad-3000 [--ring:var(--color-mint)]"><p class="msg">ACK · "then we are connected"</p><span class="wx"></span></div>
+        </div>
+        <div class="node c-mint mt-auto">Connected<small>data can now flow both ways</small></div>
+      </div>
+      <div class="dg flex flex-col">
+        <p class="cap mb-2 text-rose @2xl:min-h-9">The machine is there, nothing listens on that port</p>
+        <div class="flex justify-between font-mono text-[11px] text-muted"><span>client</span><span>server :5432</span></div>
+        <div class="mt-1 mb-2 space-y-1">
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 [--ring:var(--color-rose)]"><p class="msg">SYN · "may I connect?"</p><span class="wx"></span></div>
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 ad-1500 [--ring:var(--color-rose)]"><p class="msg text-right text-rose">RST · "nobody here", sent by the kernel</p><span class="wx back [--w:var(--color-rose)]"></span></div>
+        </div>
+        <div class="node c-rose mt-auto">Connection refused<small>at once. Is the service running, and on which address?</small></div>
+      </div>
+      <div class="dg flex flex-col">
+        <p class="cap mb-2 text-tux @2xl:min-h-9">The packet is dropped on the way</p>
+        <div class="flex justify-between font-mono text-[11px] text-muted"><span>client</span><span>server :5432</span></div>
+        <div class="mt-1 mb-2 space-y-1">
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000"><p class="msg">SYN · "may I connect?"</p><div class="flex items-center gap-1.5"><span class="wx"></span><span class="font-mono text-[11px] text-tux">✕ dropped</span><span class="flex-1"></span></div></div>
+          <div class="rounded px-1.5 py-1.5 animate-mark adur-6000 ad-2000"><p class="msg">SYN again, after 1 s, 2 s, 4 s…</p><div class="flex items-center gap-1.5"><span class="wx"></span><span class="font-mono text-[11px] text-tux">✕ dropped</span><span class="flex-1"></span></div></div>
+        </div>
+        <div class="node c-tux mt-auto">Connection timed out<small>after a long wait. A firewall, a route, or the machine is off.</small></div>
+      </div>
+    </div>
+    <p class="mt-3 text-muted">"Refused" is good news in a way: the packet arrived and the machine answered. "Timed out" means nothing answered at all, so look at the network before you look at the service.</p>
+  </div>
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common trap.</strong> "It works on the server but not from my laptop." Look at the address the program listens on. <code>127.0.0.1:5432</code> accepts connections only from the same machine. <code>0.0.0.0:5432</code> accepts them on every interface.</p>
     <p class="tip"><strong>Key idea.</strong> "Is the service up?" has two halves. Is a process <em>listening</em> on that port? And can packets <em>reach</em> that port? The first is a process question, the second a network question.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>ss -tlnp</code> lists every listening TCP socket with its address, port and the process that owns it. Then in one terminal run <code>nc -l 5000</code> and in another <code>nc localhost 5000</code>, and type: you have built a client and a server.</p>
@@ -2825,7 +3211,7 @@ WantedBy=multi-user.target</pre>
     <h2>Routers, NAT and firewalls: checkpoints on the path</h2>
     <p class="lead">A router is just a computer with more than one network interface, told to pass packets between them. Two things are commonly done to packets as they pass: rewriting them, and filtering them.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div class="grid gap-4 @4xl:grid-cols-2">
     <div class="card">
       <span class="lbl why">Why NAT exists</span>
       <h3>Many private machines, one public address</h3>
@@ -2848,21 +3234,21 @@ WantedBy=multi-user.target</pre>
       <span class="lbl model">Mental model · a firewall is a set of checkpoints</span>
       <!-- Where packets are inspected -->
       <div class="dg mt-1">
-        <div class="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
-          <div class="node px-2 md:shrink-0">packet arrives</div>
-          <span class="wire md:min-w-4"></span>
-          <div class="node c-tux px-2 md:flex-1">for this machine?</div>
+        <div class="flex flex-col items-stretch gap-2 @2xl:flex-row @2xl:items-center">
+          <div class="node px-2 @2xl:shrink-0">packet arrives</div>
+          <span class="wire @2xl:min-w-4"></span>
+          <div class="node c-tux px-2 @2xl:flex-1">for this machine?</div>
         </div>
         <div class="mt-2 grid grid-cols-2 gap-2">
           <div class="space-y-1.5 text-center"><span class="cap text-mint normal-case tracking-normal">yes</span><div class="node c-mint animate-step adur-6000">INPUT rules</div><span class="wy"></span><div class="node">a local program</div></div>
           <div class="space-y-1.5 text-center"><span class="cap text-violet normal-case tracking-normal">no, just passing through</span><div class="node c-violet animate-step adur-6000 ad-2000">FORWARD rules</div><span class="wy"></span><div class="node">sent onward</div></div>
         </div>
-        <div class="mt-3 flex flex-col items-stretch gap-2 border-t border-line pt-3 md:flex-row md:items-center">
-          <div class="node px-2 md:shrink-0">a local program sends</div>
-          <span class="wire md:min-w-4"></span>
-          <div class="node c-sky px-2 animate-step adur-6000 ad-4000 md:flex-1">OUTPUT rules</div>
-          <span class="wire md:min-w-4"></span>
-          <div class="node px-2 md:shrink-0">out</div>
+        <div class="mt-3 flex flex-col items-stretch gap-2 border-t border-line pt-3 @2xl:flex-row @2xl:items-center">
+          <div class="node px-2 @2xl:shrink-0">a local program sends</div>
+          <span class="wire @2xl:min-w-4"></span>
+          <div class="node c-sky px-2 animate-step adur-6000 ad-4000 @2xl:flex-1">OUTPUT rules</div>
+          <span class="wire @2xl:min-w-4"></span>
+          <div class="node px-2 @2xl:shrink-0">out</div>
         </div>
       </div>
       <ul class="mt-3">
@@ -2875,7 +3261,7 @@ WantedBy=multi-user.target</pre>
       <p class="text-muted">The kernel's filtering engine today is <strong>nftables</strong>. Most people drive it through a friendlier front end: <code>ufw</code> on Ubuntu, <code>firewalld</code> on Red Hat. The older <code>iptables</code> command still works, now as a translation layer on top.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="warn"><strong>Common trap.</strong> Setting the policy to "drop" over an SSH session before adding the rule that allows SSH. The command that would fix it can no longer reach the machine. Add the allow rules first.</p>
     <p class="tip"><strong>Key idea.</strong> A connection that hangs has usually been <em>dropped</em> by a firewall somewhere. One that fails at once with "connection refused" reached the machine and found no program listening. The two failures point at different layers.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>sudo ufw status verbose</code> or <code>sudo nft list ruleset</code> shows the rules in force. <code>sysctl net.ipv4.ip_forward</code> prints 1 if this machine is allowed to act as a router, 0 if not.</p>
@@ -2889,7 +3275,7 @@ WantedBy=multi-user.target</pre>
     <h2>SSH: a private channel to another machine's shell</h2>
     <p class="lead">Almost all work on Linux servers happens over SSH. It gives you a shell on a distant machine across a network you do not trust, with nothing readable by anyone in between.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.15fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · what happens when you type <code>ssh web01</code></span>
       <!-- The SSH handshake in five stages -->
@@ -2902,6 +3288,20 @@ WantedBy=multi-user.target</pre>
       </div>
       <h3 class="mt-4">Key pairs, in one picture</h3>
       <p>A key pair is a <strong>padlock and its key</strong>. The public half is the padlock: hand out as many copies as you like. The private half is the only key that opens it, and it never leaves your machine. To prove you are you, you do not send the key. You show that you can open something locked with your padlock.</p>
+      <!-- Public-key login: the private half signs, the public half checks -->
+      <div class="dg mt-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="node c-mint px-2 text-left [overflow-wrap:anywhere]">your machine<small>the private half, <span class="text-fg">~/.ssh/id_ed25519</span>. It never leaves this side.</small></div>
+          <div class="node c-sky px-2 text-left [overflow-wrap:anywhere]">web01<small>the public half, one line in <span class="text-fg">~/.ssh/authorized_keys</span></small></div>
+        </div>
+        <div class="mt-2 space-y-1.5">
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 [--ring:var(--color-mint)]"><p class="msg">1 · "I am sara, and this is my public key."</p><span class="wx [--w:var(--color-mint)]"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-2000 [--ring:var(--color-sky)]"><p class="msg text-right">2 · "That key is on my list. Prove you hold the other half."</p><span class="wx back [--w:var(--color-sky)]"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-4000 [--ring:var(--color-mint)]"><p class="msg">3 · a signature over this session's data, made with the private key</p><span class="wx [--w:var(--color-mint)]"></span></div>
+          <div class="rounded px-2 py-1.5 animate-mark adur-8000 ad-6000 [--ring:var(--color-sky)]"><p class="msg text-right">4 · "It matches the public key. Come in."</p><span class="wx back [--w:var(--color-sky)]"></span></div>
+        </div>
+        <p class="cap mt-2 normal-case tracking-normal">Only a signature crosses the network, and it is valid for this one session. Recording it gains an eavesdropper nothing.</p>
+      </div>
       <table class="mt-3">
         <thead><tr><th></th><th>Host key</th><th>User key</th></tr></thead>
         <tbody>
@@ -2944,26 +3344,26 @@ WantedBy=multi-user.target</pre>
   <div class="card">
     <span class="lbl model">Mental model · a supply chain</span>
     <!-- From the author's source code to files on your disk -->
-    <div class="mt-1 flex flex-col items-stretch gap-1.5 lg:flex-row">
+    <div class="mt-1 flex flex-col items-stretch gap-1.5 @4xl:flex-row">
       <div class="node flex-1 animate-step adur-7200"><span class="cap">upstream</span><br>The author<small>publishes source code</small></div>
-      <span class="wire lg:w-5 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-5 @4xl:flex-none"></span>
       <div class="node c-violet flex-1 animate-step adur-7200 ad-1200"><span class="cap text-violet">maintainer</span><br>The distribution<small>builds it, adds a description, a list of what it needs, and install scripts</small></div>
-      <span class="wire lg:w-5 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-5 @4xl:flex-none"></span>
       <div class="node c-sky flex-1 animate-step adur-7200 ad-2400"><span class="cap text-sky">repository</span><br>A signed catalogue<small>thousands of packages built to work together</small></div>
-      <span class="wire lg:w-5 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-5 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-7200 ad-3600"><span class="cap text-tux">high-level tool</span><br><span class="font-mono">apt</span> · <span class="font-mono">dnf</span><small>searches the catalogue, works out everything needed, downloads</small></div>
-      <span class="wire lg:w-5 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-5 @4xl:flex-none"></span>
       <div class="node c-tux flex-1 animate-step adur-7200 ad-4800"><span class="cap text-tux">low-level tool</span><br><span class="font-mono">dpkg</span> · <span class="font-mono">rpm</span><small>unpacks the files, runs the scripts, records what went where</small></div>
-      <span class="wire lg:w-5 lg:flex-none"></span>
+      <span class="wire-lg @4xl:w-5 @4xl:flex-none"></span>
       <div class="node c-mint flex-1 animate-step adur-7200 ad-6000"><span class="cap text-mint">your system</span><br>Files in <span class="font-mono">/usr</span><small>and an entry in the package database</small></div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p>A <strong>package</strong> is one archive holding a program's files, a description (name, version, what it depends on), and small scripts to run before and after installing.</p>
       <p>A <strong>repository</strong> is a server full of packages plus an index of them. Your machine keeps a copy of the index. <code>apt update</code> refreshes that copy; it installs nothing.</p>
       <p>The <strong>package database</strong> on your machine remembers every installed package and every file it owns. That memory is what makes clean removal and upgrades possible.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl why">Why it exists · dependencies</span>
       <p>Programs are seldom self-contained. They lean on shared libraries that other programs use too (next slide).</p>
@@ -3013,37 +3413,59 @@ WantedBy=multi-user.target</pre>
   <div class="card">
     <span class="lbl model">Mental model · built once, joined twice</span>
     <!-- Compile, link, then link again at run time -->
-    <div class="mt-1 grid gap-3 lg:grid-cols-[1.5fr_1fr]">
+    <div class="mt-1 grid gap-3 @4xl:grid-cols-[1.5fr_1fr]">
       <div class="rounded-xl border border-line p-3">
         <p class="cap mb-2">Build time · done once, by the packager</p>
-        <div class="flex flex-col items-stretch gap-1.5 md:flex-row">
+        <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
           <div class="node flex-1 animate-step adur-8400">source<small>main.c, aux.c: text a person wrote</small></div>
-          <span class="wire md:w-4 md:flex-none"></span>
+          <span class="wire @2xl:w-4 @2xl:flex-none"></span>
           <div class="node c-violet flex-1 animate-step adur-8400 ad-1400">compiler<small>translates each file to machine code</small></div>
-          <span class="wire md:w-4 md:flex-none"></span>
+          <span class="wire @2xl:w-4 @2xl:flex-none"></span>
           <div class="node flex-1 animate-step adur-8400 ad-2800">object files<small>main.o, aux.o: pieces with loose ends</small></div>
-          <span class="wire md:w-4 md:flex-none"></span>
+          <span class="wire @2xl:w-4 @2xl:flex-none"></span>
           <div class="node c-violet flex-1 animate-step adur-8400 ad-4200">linker<small>joins the pieces; notes the <em>names</em> of libraries needed</small></div>
         </div>
       </div>
       <div class="rounded-xl border border-line p-3">
         <p class="cap mb-2">Run time · every time it starts</p>
-        <div class="flex flex-col items-stretch gap-1.5 md:flex-row">
+        <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
           <div class="node c-tux flex-1 animate-step adur-8400 ad-5600">executable<small>a file in /usr/bin</small></div>
-          <span class="wire md:w-4 md:flex-none"></span>
+          <span class="wire @2xl:w-4 @2xl:flex-none"></span>
           <div class="node c-mint flex-1 animate-step adur-8400 ad-7000">dynamic linker<small>finds each named library, maps it into the new process</small></div>
         </div>
       </div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-3">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
       <p>A <strong>library</strong> is a collection of ready-made code that many programs need: reading files, encryption, drawing windows. Nobody writes these twice.</p>
       <p>Joining a program to its libraries is <strong>linking</strong>. For shared libraries it happens in two halves: at build time only the library's <em>name</em> is written into the program; the code is found and attached when the program starts.</p>
       <p>That second half is done by a small helper called <code>ld.so</code>. It looks in the standard library directories and connects everything before the program's first line runs.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-3 mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-3 mt-4">
     <div class="card">
       <span class="lbl why">Why shared libraries</span>
+      <!-- The same library code: a copy in every program, or one copy for all -->
+      <div class="dg mb-3 space-y-3 p-3 font-mono text-[11px] text-fg">
+        <div>
+          <p class="cap mb-1.5 normal-case tracking-normal">Static: a copy inside every program</p>
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="rounded border border-line bg-panel p-1">ssh<span class="mt-1 block h-2.5 rounded-sm bg-tux/70"></span></div>
+            <div class="rounded border border-line bg-panel p-1">curl<span class="mt-1 block h-2.5 rounded-sm bg-tux/70"></span></div>
+            <div class="rounded border border-line bg-panel p-1">nginx<span class="mt-1 block h-2.5 rounded-sm bg-tux/70"></span></div>
+          </div>
+        </div>
+        <div>
+          <p class="cap mb-1.5 normal-case tracking-normal">Shared: one copy, used by all three</p>
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="rounded border border-line bg-panel p-1">ssh</div>
+            <div class="rounded border border-line bg-panel p-1">curl</div>
+            <div class="rounded border border-line bg-panel p-1">nginx</div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5"><span class="wy h-4 [--w:var(--color-tux)]"></span><span class="wy h-4 [--w:var(--color-tux)]"></span><span class="wy h-4 [--w:var(--color-tux)]"></span></div>
+          <div class="rounded border border-tux/60 bg-tux/25 px-1 py-1 text-center animate-step adur-4000">libcrypto.so.3</div>
+        </div>
+        <p class="cap normal-case tracking-normal"><span class="mr-1 inline-block h-2 w-4 rounded-sm bg-tux/70 align-middle"></span>the code of the encryption library</p>
+      </div>
       <table>
         <thead><tr><th></th><th>Static</th><th>Shared</th></tr></thead>
         <tbody>
@@ -3074,15 +3496,26 @@ WantedBy=multi-user.target</pre>
       <p>When you run such a file, the kernel sees <code>#!</code>, starts the named interpreter instead, and hands it the file. Slower to run, but nothing to build, and it works on any CPU.</p>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-[1.3fr_1fr] mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-[1.3fr_1fr] mt-4">
     <div class="card">
       <span class="lbl how">Building from source yourself</span>
-      <div class="grid gap-2 sm:grid-cols-3">
+      <div class="grid gap-2 @xl:grid-cols-3">
         <div class="node text-left animate-step adur-4500"><code>./configure</code><small class="text-fg-2">Examines <em>this</em> machine (compiler, libraries, paths) and writes build instructions that fit it.</small></div>
         <div class="node text-left animate-step adur-4500 ad-1500"><code>make</code><small class="text-fg-2">Follows those instructions. It rebuilds only what is older than the things it depends on.</small></div>
         <div class="node text-left animate-step adur-4500 ad-3000"><code>sudo make install</code><small class="text-fg-2">Copies the results into <code>/usr/local</code>, away from files owned by packages.</small></div>
       </div>
       <p class="mt-2 text-muted"><code>make</code> is the same idea as systemd's graph: targets, what each depends on, and how to produce it. Change one source file and only the pieces downstream of it are rebuilt.</p>
+      <!-- make: edit one source file, and only what depends on it is rebuilt -->
+      <div class="dg mt-3">
+        <p class="cap mb-2 normal-case tracking-normal">You edit <span class="text-fg">aux.c</span> and run <span class="text-fg">make</span> again</p>
+        <div class="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-x-2 gap-y-2">
+          <span class="chip text-center opacity-50">main.c<span class="block font-sans text-muted">as before</span></span><span class="wx opacity-30"></span>
+          <span class="chip text-center opacity-50">main.o<span class="block font-sans text-muted">kept</span></span><span class="wx opacity-30"></span>
+          <span class="chip c-mint row-span-2 flex flex-col justify-center self-stretch text-center animate-step adur-4500 ad-3000 [--ring:var(--color-mint)]">app<span class="block font-sans text-muted">relinked</span></span>
+          <span class="chip c-tux text-center animate-step adur-4500">aux.c<span class="block font-sans text-muted">edited</span></span><span class="wx [--w:var(--color-tux)]"></span>
+          <span class="chip c-tux text-center animate-step adur-4500 ad-1500">aux.o<span class="block font-sans text-muted">recompiled</span></span><span class="wx [--w:var(--color-tux)]"></span>
+        </div>
+      </div>
     </div>
     <p class="lab"><strong>See it yourself.</strong> <code>file /usr/bin/ls</code> reports a compiled program, "dynamically linked", and names its dynamic linker. <code>ldd /usr/bin/ls</code> lists its libraries. <code>head -1 /usr/bin/ldd</code> reveals that <code>ldd</code> itself is a script: its first line begins with <code>#!</code>.</p>
   </div>
@@ -3095,12 +3528,12 @@ WantedBy=multi-user.target</pre>
     <h2>Text: the universal interface</h2>
     <p class="lead">Configuration, logs, command output, source code, web pages, mail: on Linux nearly all of it is plain text. So a small kit of text tools reaches almost everywhere.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.2fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · text is a table</span>
       <p>Treat each <strong>line</strong> as a row and each <strong>field</strong> as a column. Every tool then does one simple thing to that table.</p>
       <!-- What each tool keeps or changes -->
-      <div class="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
+      <div class="mt-3 grid gap-x-5 gap-y-3 @xl:grid-cols-2">
         <div class="flex items-center gap-3"><div class="mini"><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><p><code>grep</code> keeps the rows that match a pattern</p></div>
         <div class="flex items-center gap-3"><div class="mini"><i></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i></div><p><code>cut</code> keeps chosen columns</p></div>
         <div class="flex items-center gap-3"><div class="mini"><i class="on"></i><i class="!bg-transparent"></i><i class="!bg-transparent"></i><i class="on"></i><i class="on"></i><i class="!bg-transparent"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><p><code>sort</code> puts the rows in order</p></div>
@@ -3128,7 +3561,7 @@ WantedBy=multi-user.target</pre>
             <span class="rounded border border-tux/50 bg-tux/15 px-1.5 py-1 animate-step adur-9000 ad-6000">+</span>
             <span class="rounded border border-sky/50 bg-sky/15 px-1.5 py-1 animate-step adur-9000 ad-7500">$</span>
           </div>
-          <div class="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] sm:grid-cols-2">
+          <div class="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] @xl:grid-cols-2">
             <span><span class="font-mono text-sky">^</span> <span class="text-muted">at the start of the line</span></span>
             <span><span class="font-mono">10</span> <span class="text-muted">these exact characters</span></span>
             <span><span class="font-mono text-rose">\.</span> <span class="text-muted">a real dot (a bare dot means "any character")</span></span>
@@ -3154,7 +3587,7 @@ WantedBy=multi-user.target</pre>
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Two more ideas in one line each.</strong> <code>tar</code> <em>bundles</em> many files into one; <code>gzip</code> <em>shrinks</em> one file. A <code>.tar.gz</code> is both, applied in that order. And <code>diff</code> writes down the difference between two files, so that people can send each other a small change instead of a whole project.</p>
     <p class="warn"><strong>Common trap.</strong> <code>uniq</code> only notices duplicates that are adjacent. Without <code>sort</code> in front of it, it quietly misses most of them. And <code>sort</code> compares text unless told otherwise: "10" comes before "9". Use <code>sort -n</code> for numbers.</p>
     <p class="lab"><strong>See it yourself.</strong> Which login shells are in use on this machine, and how many accounts have each? <code>cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn</code>. Then find the ordinary users, those with a four-digit ID: <code>grep -E ':[0-9]{4}:' /etc/passwd</code>.</p>
@@ -3168,7 +3601,7 @@ WantedBy=multi-user.target</pre>
     <h2>Shell scripts: your typing, saved in a file</h2>
     <p class="lead">A script adds nothing new. It is the commands you already know, written in a file so that the shell can read them back without you. Everything from Part 2 still applies, line by line.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.15fr_1fr]">
     <div class="card">
       <span class="lbl how">A small script, read with what you know</span>
 <pre class="text-[12.5px]"><span class="c">#!/usr/bin/env bash</span>
@@ -3223,7 +3656,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> To run by name, a script needs three things: a first line naming its interpreter, the execute permission (<code>chmod +x</code>), and a location the shell will search, or else <code>./</code> in front.</p>
     <p class="warn"><strong>Know when to stop.</strong> The shell is excellent at starting programs and moving files and text between them. It is poor at arithmetic, data structures and careful text handling. When a script grows past a screen or two, or starts to need those, write it in Python.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>bash -x backup.sh /etc</code> prints every line just before it runs, <em>after</em> the shell has expanded it: the X-ray from Part 2, for scripts. <code>ls /nope || echo "failed with $?"</code> shows a decision made from an exit status.</p>
@@ -3241,7 +3674,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
   </header>
   <div class="card">
     <span class="lbl model">Mental model · where the dividing line is drawn</span>
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid gap-4 @4xl:grid-cols-2">
       <!-- A virtual machine: the line is below the kernel -->
       <div class="dg text-center">
         <p class="cap mb-2 text-sky">Virtual machines: each has its own kernel</p>
@@ -3264,12 +3697,12 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
         <div class="node mt-1">real (or virtual) hardware</div>
       </div>
     </div>
-    <div class="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-2">
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-2">
       <p>A <strong>virtual machine</strong> is the idea of virtual memory applied to the whole computer. A program called a <strong>hypervisor</strong> presents a made-up CPU, memory and disks, and a complete operating system, <em>including its own kernel</em>, boots inside without knowing the difference.</p>
       <p>A <strong>container</strong> has no kernel of its own. It is a group of ordinary processes on the host, which the host's kernel has been told to show a restricted picture of the system. Nothing is being pretended; things are being hidden.</p>
     </div>
   </div>
-  <div class="grid gap-4 lg:grid-cols-[1.3fr_1fr] mt-4">
+  <div class="grid gap-4 @4xl:grid-cols-[1.3fr_1fr] mt-4">
     <div class="card">
       <span class="lbl how">What follows from that one difference</span>
       <table>
@@ -3296,7 +3729,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>How a hypervisor stays fast.</strong> Most of what a guest does runs directly on the real CPU. Only the few privileged operations are caught and handled by the hypervisor. Guests also use special drivers that know they are virtual and talk to it directly; that is where disk names like <code>/dev/vda</code> come from.</p>
     <p class="warn"><strong>The word "virtual" is overloaded.</strong> A Python "virtual environment" is neither of these. It is only a private directory of libraries, selected by an environment variable. No barrier, just a different search path.</p>
     <p class="lab"><strong>See it yourself.</strong> <code>systemd-detect-virt</code> prints what you are running inside: <code>kvm</code>, <code>wsl</code>, <code>docker</code>, or <code>none</code> for real hardware. In a container, <code>uname -r</code> prints the <em>host's</em> kernel version: proof that there is no second kernel.</p>
@@ -3310,12 +3743,12 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
     <h2>A container is a process with a restricted view</h2>
     <p class="lead">The kernel has no object called "container". The word names a recipe: start an ordinary process, and combine four features you have already met so that it sees and uses only what you allow.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.15fr_1fr]">
     <div class="card">
       <span class="lbl model">Mental model · one process, four limits</span>
       <!-- The four ingredients around one process -->
       <div class="dg mt-1">
-        <div class="grid gap-2 sm:grid-cols-2">
+        <div class="grid gap-2 @xl:grid-cols-2">
           <div class="node c-sky text-left animate-step adur-8000"><span class="cap text-sky">what it can see · namespaces</span><br>Its own list of processes, its own network interfaces, its own hostname<small>inside, the application is PID 1 and appears to be alone</small></div>
           <div class="node c-violet text-left animate-step adur-8000 ad-2000"><span class="cap text-violet">what files it has · a layered root</span><br>Its own <span class="font-mono">/</span>, assembled from an image<small>a different distribution's files, if you like</small></div>
           <div class="node c-tux text-left animate-step adur-8000 ad-4000"><span class="cap text-tux">how much it may use · cgroups</span><br>Limits on memory, CPU and number of processes<small>the directories of files from Part 4</small></div>
@@ -3362,7 +3795,36 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-3 mt-4">
+  <div class="card mt-4">
+    <span class="lbl model">Mental model · the container's private network</span>
+    <!-- Outbound through a veth pair, a bridge and NAT; inbound through a published port -->
+    <div class="dg">
+      <p class="cap mb-2">Going out: the container calls the internet</p>
+      <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
+        <div class="node c-sky flex-1 animate-step adur-6000 [--ring:var(--color-sky)]">container<small>its own network namespace<br>eth0 = 172.17.0.2</small></div>
+        <span class="wire @2xl:w-10 @2xl:flex-none"><span class="wl">veth</span></span>
+        <div class="node flex-1 animate-step adur-6000 ad-1500">bridge <span class="font-mono">docker0</span><small>a virtual switch on the host<br>172.17.0.1, the container's gateway</small></div>
+        <span class="wire @2xl:w-10 @2xl:flex-none"></span>
+        <div class="node c-tux flex-1 animate-step adur-6000 ad-3000">host kernel<small>routes the packet, and NAT rewrites its sender to 203.0.113.5</small></div>
+        <span class="wire @2xl:w-10 @2xl:flex-none"></span>
+        <div class="node c-mint flex-1 animate-step adur-6000 ad-4500 [--ring:var(--color-mint)]">the internet<small>sees only the host's address</small></div>
+      </div>
+      <p class="cap mb-2 mt-5">Coming in: <span class="normal-case tracking-normal text-fg">-p 8080:80</span> publishes a port</p>
+      <div class="flex flex-col items-stretch gap-1.5 @2xl:flex-row">
+        <div class="node c-mint flex-1 animate-step adur-6000 [--ring:var(--color-mint)]">a client outside<small>connects to 203.0.113.5, port 8080</small></div>
+        <span class="wire @2xl:w-10 @2xl:flex-none"></span>
+        <div class="node c-tux flex-1 animate-step adur-6000 ad-2000">host kernel<small>a forwarding rule: "port 8080 on me means 172.17.0.2, port 80"</small></div>
+        <span class="wire @2xl:w-10 @2xl:flex-none"><span class="wl">veth</span></span>
+        <div class="node c-sky flex-1 animate-step adur-6000 ad-4000 [--ring:var(--color-sky)]">container<small>the application, listening on port 80</small></div>
+      </div>
+    </div>
+    <div class="mt-4 grid gap-x-8 gap-y-2 @2xl:grid-cols-3">
+      <p>A <strong>veth pair</strong> is a virtual cable with two ends: one inside the container's network namespace, the other plugged into a bridge on the host.</p>
+      <p>Going out is ordinary routing plus NAT, exactly what your home router does for your laptop (Part 7). Nothing new was invented for containers.</p>
+      <p>Coming in needs a published port. Without <code>-p</code>, the application can be reached only from the host and from other containers on the same bridge.</p>
+    </div>
+  </div>
+  <div class="grid gap-4 @2xl:grid-cols-3 mt-4">
     <p class="tip"><strong>Key idea.</strong> A container is this whole course applied at once: fork and exec, PIDs, the file tree, mounts, cgroups, routing and NAT. Tools such as Docker and Podman do the assembling and the cleaning up; the kernel does the isolating.</p>
     <p class="warn"><strong>Common trap.</strong> Treating a container like a small virtual machine: logging in to fix things by hand, keeping data inside it, expecting it to survive. Rebuild the image and start a new container instead.</p>
     <p class="lab"><strong>See it yourself, without Docker.</strong> <code>sudo unshare --pid --fork --mount-proc bash</code> starts a shell in a new PID namespace. Run <code>ps aux</code>: two processes, and your shell is PID 1. <code>exit</code> to leave. <code>lsns</code> lists the namespaces on the machine.</p>
@@ -3379,7 +3841,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
     <h2>The whole machine, on one page</h2>
     <p class="lead">Follow one web request through a Linux server. Every step is something you have already met. If each line calls up a picture, you have the model.</p>
   </header>
-  <div class="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+  <div class="grid gap-4 @4xl:grid-cols-[1.3fr_1fr]">
     <div class="card">
       <span class="lbl model">One request, the whole course</span>
       <!-- A request crossing the layers: up through the kernel, into user space, and back -->
@@ -3426,7 +3888,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
       </div>
     </div>
   </div>
-  <div class="grid gap-4 md:grid-cols-2 mt-4">
+  <div class="grid gap-4 @2xl:grid-cols-2 mt-4">
     <div class="card">
       <span class="lbl see">Where to go next</span>
       <ul>
