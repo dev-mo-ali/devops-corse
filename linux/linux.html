@@ -273,6 +273,9 @@
   <a href="linux-processes-lesson.html" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-sky/40 bg-sky/10 px-3 py-2 text-[13px] font-semibold text-sky hover:bg-sky/20">
     <span aria-hidden="true">◎</span> Deep dive: Processes &amp; Isolation
   </a>
+  <a href="nano.html" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-sky/40 bg-sky/10 px-3 py-2 text-[13px] font-semibold text-sky hover:bg-sky/20">
+    <span aria-hidden="true">✎</span> Deep dive: The nano editor
+  </a>
   <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4"></nav>
   <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line px-4 py-3 text-[11px] text-muted">
     <span id="toc-count" class="font-mono">0/0</span>
@@ -3592,6 +3595,7 @@ WantedBy=multi-user.target</pre>
     <p class="warn"><strong>Common trap.</strong> <code>uniq</code> only notices duplicates that are adjacent. Without <code>sort</code> in front of it, it quietly misses most of them. And <code>sort</code> compares text unless told otherwise: "10" comes before "9". Use <code>sort -n</code> for numbers.</p>
     <p class="lab"><strong>See it yourself.</strong> Which login shells are in use on this machine, and how many accounts have each? <code>cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn</code>. Then find the ordinary users, those with a four-digit ID: <code>grep -E ':[0-9]{4}:' /etc/passwd</code>.</p>
   </div>
+  <p class="mt-4 text-sm text-muted">Go further: to <em>change</em> text files by hand, the <a class="font-semibold text-sky underline underline-offset-2" href="nano.html">nano editor deep dive</a> covers the editor already installed on almost every server.</p>
 </section>
 
 <!-- Shell scripts -->
@@ -3893,6 +3897,7 @@ tar -czf "$dest" "$src" <span class="k">&amp;&amp;</span> echo "saved $dest"</pr
       <span class="lbl see">Where to go next</span>
       <ul>
         <li><a class="font-semibold text-sky underline underline-offset-2" href="linux-processes-lesson.html">Processes &amp; Isolation</a>: the deep dive behind Parts 4 and 9.</li>
+        <li><a class="font-semibold text-sky underline underline-offset-2" href="nano.html">The nano editor</a>: editing config files on any server, the companion to Part 8.</li>
         <li><a class="font-semibold text-sky underline underline-offset-2" href="../environment-variables.html">Environment Variables</a>: Part 2's inheritance rule, practised.</li>
         <li><a class="font-semibold text-sky underline underline-offset-2" href="../docker/docker.html">Docker</a>, then <a class="font-semibold text-sky underline underline-offset-2" href="../k8s/k8s.html">Kubernetes</a>: containers, and many machines of them.</li>
         <li>On any Linux machine, <code>man</code> followed by anything in this course. You now know enough to read it.</li>

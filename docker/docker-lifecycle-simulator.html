@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Interactive Docker lifecycle simulator: follow an nginx image from docker pull to a running container, then watch OverlayFS handle a new file and a copy-up.">
+  <title>Docker Lifecycle Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      /* Page colors: each token carries its light and dark value. */
+      --color-page: light-dark(#f8fafc, #0b1220);
+      --color-surface: light-dark(#ffffff, #151f32);
+      --color-ink: light-dark(#0f172a, #e6edf7);
+      --color-body: light-dark(#475569, #a9b8cc);
+      --color-faint: light-dark(#64748b, #8496ad);
+      --color-line: light-dark(#e2e8f0, #2c3a52);
+      --color-accent: light-dark(#0369a1, #38bdf8);
+
+      /* Diagram colors: compressed blobs, read-only layers, writable layer, manifest. */
+      --color-blob-bg: light-dark(#fffbeb, #33260d);
+      --color-blob-line: light-dark(#fcd34d, #a16207);
+      --color-blob-ink: light-dark(#92400e, #fcd34d);
+      --color-ro-bg: light-dark(#eff6ff, #12284a);
+      --color-ro-line: light-dark(#93c5fd, #2f5fa8);
+      --color-ro-ink: light-dark(#1e40af, #a5c8ff);
+      --color-rw-bg: light-dark(#ecfdf5, #0f2f24);
+      --color-rw-line: light-dark(#4ade80, #1f8a55);
+      --color-rw-ink: light-dark(#166534, #86efac);
+      --color-meta-bg: light-dark(#f5f3ff, #261d47);
+      --color-meta-line: light-dark(#c4b5fd, #6d55c7);
+      --color-meta-ink: light-dark(#6d28d9, #c9b8ff);
+
+      --animate-appear: appear 0.5s ease-out both;
+      --animate-flash: flash 0.9s ease-out 2 both;
+      --animate-signal: signal 1.2s ease-out infinite;
+      --animate-copy-up: copy-up 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      --animate-travel-y: travel-y 1.1s ease-in-out infinite;
+      --animate-travel-x: travel-x 1.1s ease-in-out infinite;
+      --animate-blink: blink 1.1s step-end infinite;
+
+      @keyframes appear {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+        50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 18%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes signal {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 60%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 7px transparent; }
+      }
+      @keyframes copy-up {
+        0% { opacity: 0; transform: translateY(var(--copy-from, 2.75rem)) scale(0.92); }
+        25% { opacity: 1; transform: translateY(var(--copy-from, 2.75rem)) scale(1); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes travel-y {
+        0% { top: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { left: 100%; opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    @layer base {
+      :root { color-scheme: light dark; }
+    }
+
+    /*
+      State comes from the script at the bottom of the page:
+        data-from="n" / data-until="n"  ->  gets data-on while n <= step < until
+        data-at="a b"                   ->  gets data-active on exactly those steps
+    */
+    @layer components {
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-default disabled:opacity-40; }
+      .btn-primary { @apply border-sky-600 bg-sky-600 text-white hover:border-sky-700 hover:bg-sky-700; }
+      .step-btn { @apply flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 py-1.5 text-xs font-semibold text-faint transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-[current=step]:border-sky-600 aria-[current=step]:bg-sky-600 aria-[current=step]:text-white; }
+
+      .panel { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 opacity-45 transition-opacity duration-500 data-on:opacity-100; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .panel-head { @apply mb-3 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-[15px] font-bold text-ink; }
+      .panel-tag { @apply font-sans text-[11px] font-medium text-faint; }
+      .hint { @apply text-[13px] leading-5 text-faint; }
+      .fs-path { @apply mt-3 font-mono text-[11px] leading-4 break-all text-faint; }
+
+      .tile { @apply flex flex-col items-center rounded-lg border px-1 py-2 text-center font-mono text-xs leading-5; }
+      .layer { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border px-3 py-2 font-mono text-xs leading-5; }
+      /* In the narrow xl columns the label sits above its path, so every row wraps the same way. */
+      .layer-stack { @apply xl:flex-col xl:items-start; }
+      .blob { @apply border-blob-line bg-blob-bg text-blob-ink; }
+      .ro { @apply border-ro-line bg-ro-bg text-ro-ink; }
+      .rw { @apply border-rw-line bg-rw-bg text-rw-ink; }
+      .meta { @apply border-meta-line bg-meta-bg text-meta-ink; }
+      .file-chip { @apply rounded border border-rw-line bg-surface px-1.5 font-mono text-[11px] leading-5; }
+      .host-chip { @apply rounded-md border border-line bg-surface px-2 py-1 font-mono text-[11px] leading-4 text-ink data-active:animate-signal; }
+
+      /* A connector between two panels: vertical on small screens, horizontal from xl. */
+      .flow { @apply flex h-14 items-center justify-center gap-3 text-[11px] leading-4 font-semibold text-faint xl:h-auto xl:w-20 xl:flex-col xl:gap-2 xl:self-center xl:px-1.5 xl:text-center; }
+      .flow[data-active] { @apply text-accent; }
+      .flow-label { @apply xl:order-first; }
+      .flow-track { @apply relative h-10 w-0.5 shrink-0 rounded-full bg-faint/40 xl:h-0.5 xl:w-full; }
+      .flow-head { @apply absolute bottom-0 left-1/2 size-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-faint/60 xl:top-1/2 xl:right-0 xl:bottom-auto xl:left-auto xl:translate-x-0 xl:-translate-y-1/2 xl:-rotate-45; }
+      .flow-head-back { @apply absolute top-0 left-1/2 hidden size-2 -translate-x-1/2 rotate-45 border-t-2 border-l-2 border-sky-500 data-active:block xl:top-1/2 xl:left-0 xl:translate-x-0 xl:-translate-y-1/2 xl:-rotate-45; }
+      .flow-dot { @apply absolute top-0 left-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-travel-y rounded-full bg-sky-500 data-active:block xl:top-1/2 xl:left-0 xl:animate-travel-x; }
+      .flow[data-active] .flow-track { @apply bg-sky-500/60; }
+      .flow[data-active] .flow-head { @apply border-sky-500; }
+
+      .t-line { @apply animate-appear; }
+      .t-prompt { @apply text-emerald-400 select-none; }
+      .t-cmd { @apply text-white; }
+      .t-cursor { @apply ml-1 inline-block h-4 w-2 translate-y-0.5 animate-blink bg-slate-400; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-page font-sans text-body antialiased">
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-8 xl:max-w-7xl">
+      <a href="docker.html" class="text-sm font-semibold text-body transition hover:text-accent">← Docker course</a>
+      <a href="docker-architecture.html" class="rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-accent transition hover:border-sky-500">Docker architecture <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <div class="mx-auto max-w-3xl px-4 pt-10 pb-6 sm:px-8 xl:max-w-7xl">
+      <p class="text-xs font-bold tracking-[0.16em] text-accent uppercase">Docker · Interactive simulator</p>
+      <h1 class="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Docker Lifecycle Simulator</h1>
+      <p class="mt-3 max-w-3xl text-lg leading-8">Follow an <code class="font-mono text-[0.9em] text-ink">nginx</code> image from <code class="font-mono text-[0.9em] text-ink">docker pull</code> to a running container, then watch what happens to its files when you change them.</p>
+    </div>
+
+    <!-- Controls and the current step stay in view while the diagram scrolls. -->
+    <div id="bar" class="sticky top-0 z-20 border-y border-line bg-page/90 backdrop-blur">
+      <div class="mx-auto max-w-3xl px-4 py-3 sm:px-8 xl:max-w-7xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="play" class="btn btn-primary min-w-28" aria-pressed="false">▶ Autoplay</button>
+          <button type="button" id="prev" class="btn"><span aria-hidden="true">←</span> <span class="max-sm:sr-only">Previous</span></button>
+          <button type="button" id="next" class="btn"><span class="max-sm:sr-only">Next</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset" class="btn"><span aria-hidden="true">↻</span> <span class="max-sm:sr-only">Reset</span></button>
+          <label for="speed" class="ml-auto flex items-center gap-2 text-xs font-semibold text-faint">Speed
+            <select id="speed" class="btn py-1.5">
+              <option value="4000">Slow</option>
+              <option value="2600" selected>Normal</option>
+              <option value="1300">Fast</option>
+            </select>
+          </label>
+        </div>
+
+        <nav id="steps" class="mt-3 flex gap-1.5" aria-label="Simulation steps">
+          <button type="button" class="step-btn" data-go="1">1<span class="hidden md:inline"> · Request</span></button>
+          <button type="button" class="step-btn" data-go="2">2<span class="hidden md:inline"> · Manifest</span></button>
+          <button type="button" class="step-btn" data-go="3">3<span class="hidden md:inline"> · Download</span></button>
+          <button type="button" class="step-btn" data-go="4">4<span class="hidden md:inline"> · Unpack</span></button>
+          <button type="button" class="step-btn" data-go="5">5<span class="hidden md:inline"> · Run</span></button>
+          <button type="button" class="step-btn" data-go="6">6<span class="hidden md:inline"> · Create</span></button>
+          <button type="button" class="step-btn" data-go="7">7<span class="hidden md:inline"> · Modify</span></button>
+          <button type="button" class="step-btn" data-go="8">8<span class="hidden md:inline"> · Diff</span></button>
+        </nav>
+
+        <div id="progress" class="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Simulation progress" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1">
+          <div id="fill" class="h-full rounded-full bg-sky-500 transition-[width] duration-500" style="width:12.5%"></div>
+        </div>
+
+        <div class="mt-3" aria-live="polite">
+          <p class="font-display text-lg font-bold text-ink"><span id="count" class="text-accent">Step 1 of 8</span> · <span id="stage"></span></p>
+          <p id="desc" class="mt-1 min-h-24 max-w-4xl text-sm leading-6 sm:min-h-12"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-8 xl:max-w-7xl">
+
+      <!-- Diagram: registry on one side, the three stores of the Docker host on the other. -->
+      <section aria-label="Where the image and the container live" class="grid xl:grid-cols-[15rem_auto_minmax(0,1fr)] xl:items-center">
+
+        <div id="p-hub" class="panel" data-from="1">
+          <h2 class="panel-head">Docker Hub <span class="panel-tag">Registry</span></h2>
+          <div class="grid grid-cols-4 gap-2 xl:grid-cols-2">
+            <div class="tile meta data-active:animate-flash" data-at="2"><span class="font-medium">Manifest</span><span>JSON</span></div>
+            <div class="tile blob"><span class="font-medium">Layer 1</span><span>aaa111</span></div>
+            <div class="tile blob data-active:animate-flash" data-at="3"><span class="font-medium">Layer 2</span><span>bbb222</span></div>
+            <div class="tile blob data-active:animate-flash" data-at="3"><span class="font-medium">Layer 3</span><span>ccc333</span></div>
+          </div>
+          <dl class="meta mt-3 hidden animate-appear grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border px-3 py-2 font-mono text-[11px] leading-5 data-on:grid" data-from="2">
+            <dt class="opacity-70">platform</dt><dd>linux/amd64</dd>
+            <dt class="opacity-70">config</dt><dd>cfg000</dd>
+            <dt class="opacity-70">layers</dt><dd>aaa111, bbb222, ccc333</dd>
+          </dl>
+        </div>
+
+        <div class="flow" data-at="1 2 3">
+          <span class="flow-track">
+            <i class="flow-head-back" data-at="1"></i>
+            <i class="flow-head hidden data-on:block" data-from="2"></i>
+            <i class="flow-dot [animation-direction:reverse]" data-at="1"></i>
+            <i class="flow-dot" data-at="2 3"></i>
+          </span>
+          <span class="flow-label">
+            <span class="hidden data-active:inline" data-at="1">Pull request</span>
+            <span class="hidden data-active:inline" data-at="2">Manifest + config</span>
+            <span class="hidden data-on:inline" data-from="3">Download · SHA256 check</span>
+          </span>
+        </div>
+
+        <div class="rounded-3xl border-2 border-dashed border-line p-3 sm:p-4">
+          <div class="mb-3 flex flex-wrap items-center gap-2 px-1">
+            <span class="mr-1 font-display text-sm font-bold text-ink">Docker host</span>
+            <span class="host-chip" data-at="1">docker CLI</span>
+            <span class="text-faint" aria-hidden="true">→</span>
+            <span class="host-chip [animation-delay:300ms]" data-at="1">dockerd</span>
+            <span class="ml-auto text-[11px] font-medium text-faint">containerd · overlayfs snapshotter</span>
+          </div>
+
+          <div class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)_auto_minmax(0,1.45fr)]">
+
+            <div id="p-content" class="panel" data-from="2">
+              <h2 class="panel-head">Content store <span class="panel-tag">Compressed blobs</span></h2>
+              <div class="space-y-1.5">
+                <div class="layer blob data-active:animate-flash" data-at="3"><span>aaa111</span><span>cached</span></div>
+                <div class="layer blob hidden animate-appear data-on:flex" data-from="3"><span>bbb222</span><span>tar.gz</span></div>
+                <div class="layer blob hidden animate-appear [animation-delay:200ms] data-on:flex" data-from="3"><span>ccc333</span><span>tar.gz</span></div>
+              </div>
+              <p class="hint mt-2 hidden data-on:block" data-until="3">bbb222 and ccc333 are not downloaded yet.</p>
+              <p class="fs-path">blobs/sha256/…</p>
+            </div>
+
+            <div class="flow" data-at="4">
+              <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="4"></i></span>
+              <span class="flow-label">Unpack / extract</span>
+            </div>
+
+            <div id="p-snap" class="panel" data-from="4">
+              <h2 class="panel-head">Snapshot store <span class="panel-tag">Read-only image layers</span></h2>
+              <div class="hidden space-y-1.5 data-on:block" data-from="4">
+                <div class="layer layer-stack ro animate-appear [animation-delay:400ms]"><span>3/fs/</span><span>/etc/nginx/nginx.conf</span></div>
+                <div class="layer layer-stack ro animate-appear [animation-delay:200ms]"><span>2/fs/</span><span>/usr/sbin/nginx</span></div>
+                <div class="layer layer-stack ro animate-appear"><span>1/fs/</span><span>/bin · /usr · /lib</span></div>
+              </div>
+              <p class="hint hidden data-on:block" data-until="4">The layers are not unpacked yet.</p>
+              <p class="fs-path">io.containerd.snapshotter.v1.overlayfs/snapshots/</p>
+            </div>
+
+            <div class="flow" data-at="5">
+              <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="5"></i></span>
+              <span class="flow-label">OverlayFS mount</span>
+            </div>
+
+            <div id="p-run" class="panel" data-from="5">
+              <h2 class="panel-head">Container: demo <span class="panel-tag">Merged filesystem</span></h2>
+              <div class="hidden space-y-1.5 data-on:block" data-from="5">
+                <div class="layer layer-stack rw relative animate-appear [animation-delay:600ms]">
+                  <span class="pointer-events-none absolute inset-0 hidden rounded-lg data-active:block data-active:animate-flash" data-at="6 7"></span>
+                  <span>UpperDir · RW</span>
+                  <span class="flex flex-wrap items-center justify-end gap-1.5 xl:justify-start">
+                    <span class="hidden opacity-70 data-on:inline" data-until="6">empty</span>
+                    <span class="file-chip hidden animate-appear data-on:inline-block" data-from="6">/test.txt</span>
+                    <span class="file-chip hidden animate-copy-up data-on:inline-block xl:[--copy-from:4rem]" data-from="7">nginx.conf</span>
+                  </span>
+                </div>
+                <div class="layer layer-stack ro animate-appear [animation-delay:400ms]"><span>Layer 3 · RO</span><span>/etc/nginx/nginx.conf</span></div>
+                <div class="layer layer-stack ro animate-appear [animation-delay:200ms]"><span>Layer 2 · RO</span><span>/usr/sbin/nginx</span></div>
+                <div class="layer layer-stack ro animate-appear"><span>Layer 1 · RO</span><span>/bin · /usr · /lib</span></div>
+                <p class="hint hidden pt-1 data-on:block" data-until="7">The container sees all four layers as one filesystem.</p>
+                <p class="hint hidden animate-appear pt-1 data-on:block" data-from="7">Copy-up: Layer 3 keeps the original nginx.conf. The container reads the copy in UpperDir.</p>
+              </div>
+              <p class="hint hidden data-on:block" data-until="5">The container does not exist yet.</p>
+              <p class="fs-path">lowerdir=3/fs:2/fs:1/fs · upperdir=4/fs</p>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
+        <div class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900">
+          <div class="flex items-center gap-1.5 border-b border-slate-700 px-4 py-2.5">
+            <span class="size-2.5 rounded-full bg-rose-400"></span>
+            <span class="size-2.5 rounded-full bg-amber-400"></span>
+            <span class="size-2.5 rounded-full bg-emerald-400"></span>
+            <span class="ml-2 font-mono text-xs text-slate-400">Simulated Docker terminal</span>
+          </div>
+          <div id="term" class="min-h-40 p-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap text-slate-300"></div>
+        </div>
+
+        <div id="p-diff" class="panel" data-from="8">
+          <h2 class="panel-head">docker diff demo <span class="panel-tag">Filesystem changes</span></h2>
+          <div class="hidden space-y-1.5 data-on:block" data-from="8">
+            <div class="layer rw animate-appear"><span>A · added</span><span>/test.txt</span></div>
+            <div class="layer rw animate-appear [animation-delay:200ms]"><span>C · changed</span><span>/etc/nginx/nginx.conf</span></div>
+            <p class="hint pt-1">The parent folders /etc and /etc/nginx are also listed as changed.</p>
+          </div>
+          <p class="hint hidden data-on:block" data-until="8">Step 8 compares the container with its image.</p>
+        </div>
+      </div>
+
+      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+        <li class="flex items-center gap-2"><span class="meta size-3 rounded-sm border"></span>Manifest</li>
+        <li class="flex items-center gap-2"><span class="blob size-3 rounded-sm border"></span>Compressed blobs</li>
+        <li class="flex items-center gap-2"><span class="ro size-3 rounded-sm border"></span>Read-only layers</li>
+        <li class="flex items-center gap-2"><span class="rw size-3 rounded-sm border"></span>Writable layer</li>
+      </ul>
+
+      <p class="mt-4 max-w-4xl text-[13px] leading-6 text-faint">This is a teaching simulation. It assumes containerd with the OverlayFS snapshotter. The digests, snapshot numbers, layer count and terminal output are simplified examples, not the output of a real run. Storage paths can differ with your Docker configuration.</p>
+      <noscript><p class="mt-4 font-semibold text-ink">Turn on JavaScript to run the simulation.</p></noscript>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const STEPS = [
+      {
+        title: 'Send the request',
+        desc: 'The Docker CLI sends a pull request for the nginx image to the Docker daemon. The daemon then contacts Docker Hub.',
+        term: ['$ docker pull nginx:latest'],
+        focus: 'p-hub',
+      },
+      {
+        title: 'Read the manifest',
+        desc: 'Docker picks the matching platform from the image index when there is one, then fetches the manifest and the config reference. The manifest holds an ordered list of layer digests and their sizes.',
+        term: ['$ docker pull nginx:latest', 'Resolving manifest...', 'Platform: linux/amd64'],
+        focus: 'p-hub',
+      },
+      {
+        title: 'Download the blobs',
+        desc: 'Docker compares the layer digests with the content it already has. In this example aaa111 is already stored, so Docker reuses it, downloads only bbb222 and ccc333, and verifies their digests.',
+        term: ['$ docker pull nginx:latest', 'aaa111: Already exists', 'bbb222: Download complete', 'ccc333: Download complete'],
+        focus: 'p-content',
+      },
+      {
+        title: 'Unpack the layers',
+        desc: 'Docker extracts the layers it needs into the snapshot store and links each snapshot to the one below it. Layers that are already unpacked are reused. The image is now ready to run.',
+        term: ['$ docker pull nginx:latest', 'aaa111: Already exists', 'bbb222: Pull complete', 'ccc333: Pull complete', 'Status: Downloaded newer image for nginx:latest'],
+        focus: 'p-snap',
+      },
+      {
+        title: 'Run the container',
+        desc: 'Docker creates a writable layer (UpperDir) for the container. OverlayFS shows the read-only image layers and this new layer as one filesystem.',
+        term: ['$ docker run -d --name demo nginx', '8fd31a...'],
+        focus: 'p-run',
+      },
+      {
+        title: 'Create a new file',
+        desc: 'The new file test.txt is saved in UpperDir only. The image layers do not change.',
+        term: ['$ docker exec demo touch /test.txt', '$ docker exec demo ls /test.txt', '/test.txt'],
+        focus: 'p-run',
+      },
+      {
+        title: 'Modify an existing file',
+        desc: 'OverlayFS copies nginx.conf from its image layer into UpperDir, then changes the copy. This is called copy-up, and it is part of copy-on-write.',
+        term: ['$ docker exec demo sh -c \'echo "# demo" >> /etc/nginx/nginx.conf\''],
+        focus: 'p-run',
+      },
+      {
+        title: 'View the changes',
+        desc: 'docker diff lists how the container filesystem differs from the image: A for added, C for changed, D for deleted. A real run can show more changes made by Nginx itself.',
+        term: ['$ docker diff demo', 'A /test.txt', 'C /etc', 'C /etc/nginx', 'C /etc/nginx/nginx.conf'],
+        focus: 'p-diff',
+      },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const LAST = STEPS.length;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const stepButtons = [...document.querySelectorAll('[data-go]')];
+    const ranged = [...document.querySelectorAll('[data-from], [data-until]')];
+    const timed = [...document.querySelectorAll('[data-at]')];
+    let step = 1;
+    let timer = null;
+
+    function renderTerminal(lines) {
+      const rows = lines.map((line, i) => {
+        const row = document.createElement('div');
+        row.className = 't-line';
+        row.style.animationDelay = `${i * 140}ms`;
+        if (line.startsWith('$ ')) {
+          const prompt = document.createElement('span');
+          prompt.className = 't-prompt';
+          prompt.textContent = '$ ';
+          const cmd = document.createElement('span');
+          cmd.className = 't-cmd';
+          cmd.textContent = line.slice(2);
+          row.append(prompt, cmd);
+        } else {
+          row.textContent = line;
+        }
+        return row;
+      });
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      rows[rows.length - 1].append(cursor);
+      $('term').replaceChildren(...rows);
+    }
+
+    function render(scrollToFocus) {
+      const current = STEPS[step - 1];
+      $('count').textContent = `Step ${step} of ${LAST}`;
+      $('stage').textContent = current.title;
+      $('desc').textContent = current.desc;
+      $('fill').style.width = `${(step / LAST) * 100}%`;
+      $('progress').setAttribute('aria-valuenow', String(step));
+      $('prev').disabled = step === 1;
+      $('next').disabled = step === LAST;
+
+      stepButtons.forEach((button) => {
+        const n = Number(button.dataset.go);
+        button.setAttribute('aria-label', `Step ${n}: ${STEPS[n - 1].title}`);
+        button.title = STEPS[n - 1].title;
+        if (n === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      ranged.forEach((el) => {
+        const from = Number(el.dataset.from || 1);
+        const until = Number(el.dataset.until || LAST + 1);
+        el.toggleAttribute('data-on', step >= from && step < until);
+      });
+
+      // Drop the attribute and force a reflow first, so the animation replays on every visit.
+      timed.forEach((el) => {
+        el.removeAttribute('data-active');
+        if (el.dataset.at.split(' ').includes(String(step))) {
+          void el.offsetWidth;
+          el.setAttribute('data-active', '');
+        }
+      });
+
+      renderTerminal(current.term);
+
+      if (scrollToFocus) {
+        $(current.focus).scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    function go(n) {
+      step = Math.min(LAST, Math.max(1, n));
+      render(true);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = '▶ Autoplay';
+      $('play').setAttribute('aria-pressed', 'false');
+    }
+
+    function play() {
+      if (step === LAST) go(1);
+      $('play').textContent = '❚❚ Pause';
+      $('play').setAttribute('aria-pressed', 'true');
+      timer = setInterval(() => {
+        go(step + 1);
+        if (step === LAST) stop();
+      }, Number($('speed').value));
+    }
+
+    $('play').addEventListener('click', () => (timer === null ? play() : stop()));
+    $('next').addEventListener('click', () => { stop(); go(step + 1); });
+    $('prev').addEventListener('click', () => { stop(); go(step - 1); });
+    $('reset').addEventListener('click', () => { stop(); go(1); });
+    $('speed').addEventListener('change', () => { if (timer !== null) { stop(); play(); } });
+    stepButtons.forEach((button) => {
+      button.addEventListener('click', () => { stop(); go(Number(button.dataset.go)); });
+    });
+
+    // Panels scroll into view below the sticky bar, so they need its current height.
+    const bar = $('bar');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    }).observe(bar);
+
+    render(false);
+  })();
+  </script>
+</body>
+</html>
