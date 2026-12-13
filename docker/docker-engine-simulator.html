@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Interactive Docker Engine simulator: follow one docker run command through the CLI, dockerd, containerd, the shim, runc and the Linux kernel until the container answers a request.">
+  <title>Docker Engine – Interactive Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      /* Page colors: each token carries its light and dark value. */
+      --color-page: light-dark(#f8fafc, #0b1220);
+      --color-surface: light-dark(#ffffff, #151f32);
+      --color-ink: light-dark(#0f172a, #e6edf7);
+      --color-body: light-dark(#475569, #a9b8cc);
+      --color-faint: light-dark(#64748b, #8496ad);
+      --color-line: light-dark(#e2e8f0, #2c3a52);
+      --color-accent: light-dark(#0369a1, #38bdf8);
+
+      /* Diagram colors: network, read-only layers, writable layer, kernel isolation. */
+      --color-net-bg: light-dark(#fffbeb, #33260d);
+      --color-net-line: light-dark(#fcd34d, #a16207);
+      --color-net-ink: light-dark(#92400e, #fcd34d);
+      --color-ro-bg: light-dark(#eff6ff, #12284a);
+      --color-ro-line: light-dark(#93c5fd, #2f5fa8);
+      --color-ro-ink: light-dark(#1e40af, #a5c8ff);
+      --color-rw-bg: light-dark(#ecfdf5, #0f2f24);
+      --color-rw-line: light-dark(#4ade80, #1f8a55);
+      --color-rw-ink: light-dark(#166534, #86efac);
+      --color-iso-bg: light-dark(#f5f3ff, #261d47);
+      --color-iso-line: light-dark(#c4b5fd, #6d55c7);
+      --color-iso-ink: light-dark(#6d28d9, #c9b8ff);
+
+      --animate-appear: appear 0.5s ease-out both;
+      --animate-flash: flash 0.9s ease-out 2 both;
+      --animate-signal: signal 1.4s ease-out infinite;
+      --animate-travel-y: travel-y 1.1s ease-in-out infinite;
+      --animate-travel-x: travel-x 1.1s ease-in-out infinite;
+      --animate-packet: travel-x 2.2s ease-in-out infinite;
+      --animate-blink: blink 1.1s step-end infinite;
+
+      @keyframes appear {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+        50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 18%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes signal {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 8px transparent; }
+      }
+      @keyframes travel-y {
+        0% { top: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { left: 100%; opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    @layer base {
+      :root { color-scheme: light dark; }
+    }
+
+    /*
+      State comes from the script at the bottom of the page:
+        data-from="n" / data-until="n"  ->  gets data-on while n <= step < until
+        data-at="a b"                   ->  gets data-active on exactly those steps
+    */
+    @layer components {
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-default disabled:opacity-40; }
+      .btn-primary { @apply border-sky-600 bg-sky-600 text-white hover:border-sky-700 hover:bg-sky-700; }
+      .step-btn { @apply flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 py-1.5 text-xs font-semibold text-faint transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-[current=step]:border-sky-600 aria-[current=step]:bg-sky-600 aria-[current=step]:text-white; }
+
+      /* A panel is dim until its part of the engine has been reached, and glows while it is the one acting. */
+      .panel { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 opacity-45 transition-[opacity,border-color] duration-500 data-on:opacity-100 data-active:animate-signal data-active:border-sky-500; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .panel-head { @apply mb-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-[15px] font-bold text-ink; }
+      .panel-tag { @apply font-sans text-[11px] font-medium text-faint; }
+      .hint { @apply text-[13px] leading-5 text-faint; }
+
+      /* One line of "what is this part doing right now"; only the matching sentence is shown. */
+      .status { @apply min-h-10 text-[13px] leading-5 text-body; }
+      .st { @apply hidden animate-appear data-active:block data-on:block; }
+
+      .sub { @apply rounded-xl border border-line p-3; }
+      .sub-label { @apply mb-2 text-[10px] font-bold tracking-[0.14em] text-faint uppercase; }
+      .layer { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border px-3 py-1.5 font-mono text-xs leading-5; }
+      .ro { @apply border-ro-line bg-ro-bg text-ro-ink; }
+      .rw { @apply border-rw-line bg-rw-bg text-rw-ink; }
+      .chip { @apply rounded-md border border-line bg-page px-2 py-1 font-mono text-[11px] leading-4 text-ink data-active:animate-signal; }
+
+      /* Kernel features: outlined until the engine uses them, colored afterwards. */
+      .k-chip { @apply rounded-md border border-line px-2 py-1 font-mono text-[11px] leading-4 text-faint transition-colors duration-500 data-active:animate-flash; }
+      .k-iso[data-on] { @apply border-iso-line bg-iso-bg text-iso-ink; }
+      .k-net[data-on] { @apply border-net-line bg-net-bg text-net-ink; }
+      .k-fs[data-on] { @apply border-ro-line bg-ro-bg text-ro-ink; }
+
+      /* A connector between two panels. Vertical by default; .flow-x turns it horizontal from xl. */
+      .flow { @apply flex h-12 items-center justify-center gap-3 text-[11px] leading-4 font-semibold text-faint; }
+      .flow[data-active] { @apply text-accent; }
+      .flow-track { @apply relative h-8 w-0.5 shrink-0 rounded-full bg-faint/40; }
+      .flow-head { @apply absolute bottom-0 left-1/2 size-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-faint/60; }
+      .flow-dot { @apply absolute top-0 left-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-travel-y rounded-full bg-sky-500 data-active:block; }
+      .flow[data-active] .flow-track { @apply bg-sky-500/60; }
+      .flow[data-active] .flow-head { @apply border-sky-500; }
+
+      .flow-x { @apply xl:h-auto xl:w-24 xl:flex-col xl:gap-2 xl:self-center xl:px-1.5 xl:text-center; }
+      .flow-x .flow-label { @apply xl:order-first; }
+      .flow-x .flow-track { @apply xl:h-0.5 xl:w-full; }
+      .flow-x .flow-head { @apply xl:top-1/2 xl:right-0 xl:bottom-auto xl:left-auto xl:translate-x-0 xl:-translate-y-1/2 xl:-rotate-45; }
+      .flow-x .flow-dot { @apply xl:top-1/2 xl:left-0 xl:animate-travel-x; }
+
+      .t-line { @apply animate-appear; }
+      .t-prompt { @apply text-emerald-400 select-none; }
+      .t-cmd { @apply text-white; }
+      .t-note { @apply text-slate-500; }
+      .t-cursor { @apply ml-1 inline-block h-4 w-2 translate-y-0.5 animate-blink bg-slate-400; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-page font-sans text-body antialiased">
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-8 xl:max-w-7xl">
+      <a href="docker.html" class="text-sm font-semibold text-body transition hover:text-accent">← Docker course</a>
+      <a href="docker-lifecycle-simulator.html" class="rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-accent transition hover:border-sky-500">Image lifecycle simulator <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <div class="mx-auto max-w-3xl px-4 pt-10 pb-6 sm:px-8 xl:max-w-7xl">
+      <p class="text-xs font-bold tracking-[0.16em] text-accent uppercase">Docker · Interactive simulator</p>
+      <h1 class="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Docker Engine – Interactive Simulator</h1>
+      <p class="mt-3 max-w-3xl text-lg leading-8">Follow one <code class="font-mono text-[0.9em] text-ink">docker run</code> command through the whole engine: the CLI, dockerd, containerd, the shim, runc and the Linux kernel, until nginx answers a request.</p>
+    </div>
+
+    <!-- Controls and the current step stay in view while the diagram scrolls. -->
+    <div id="bar" class="sticky top-0 z-20 border-y border-line bg-page/90 backdrop-blur">
+      <div class="mx-auto max-w-3xl px-4 py-3 sm:px-8 xl:max-w-7xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="play" class="btn btn-primary min-w-28" aria-pressed="false">▶ Autoplay</button>
+          <button type="button" id="prev" class="btn"><span aria-hidden="true">←</span> <span class="max-sm:sr-only">Previous</span></button>
+          <button type="button" id="next" class="btn"><span class="max-sm:sr-only">Next</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset" class="btn"><span aria-hidden="true">↻</span> <span class="max-sm:sr-only">Reset</span></button>
+          <label for="speed" class="ml-auto flex items-center gap-2 text-xs font-semibold text-faint">Speed
+            <select id="speed" class="btn py-1.5">
+              <option value="5000">Slow</option>
+              <option value="3200" selected>Normal</option>
+              <option value="1600">Fast</option>
+            </select>
+          </label>
+        </div>
+
+        <nav id="steps" class="mt-3 flex gap-1.5" aria-label="Simulation steps">
+          <button type="button" class="step-btn" data-go="1">1<span class="hidden lg:inline"> · Command</span></button>
+          <button type="button" class="step-btn" data-go="2">2<span class="hidden lg:inline"> · API</span></button>
+          <button type="button" class="step-btn" data-go="3">3<span class="hidden lg:inline"> · Create</span></button>
+          <button type="button" class="step-btn" data-go="4">4<span class="hidden lg:inline"> · Network</span></button>
+          <button type="button" class="step-btn" data-go="5">5<span class="hidden lg:inline"> · containerd</span></button>
+          <button type="button" class="step-btn" data-go="6">6<span class="hidden lg:inline"> · Shim</span></button>
+          <button type="button" class="step-btn" data-go="7">7<span class="hidden lg:inline"> · runc</span></button>
+          <button type="button" class="step-btn" data-go="8">8<span class="hidden lg:inline"> · Running</span></button>
+          <button type="button" class="step-btn" data-go="9">9<span class="hidden lg:inline"> · Request</span></button>
+        </nav>
+
+        <div id="progress" class="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Simulation progress" aria-valuemin="1" aria-valuemax="9" aria-valuenow="1">
+          <div id="fill" class="h-full rounded-full bg-sky-500 transition-[width] duration-500" style="width:11.1%"></div>
+        </div>
+
+        <div class="mt-3" aria-live="polite">
+          <p class="font-display text-lg font-bold text-ink"><span id="count" class="text-accent">Step 1 of 9</span> · <span id="stage"></span></p>
+          <p id="desc" class="mt-1 min-h-30 max-w-5xl text-sm leading-6 sm:min-h-18 xl:min-h-12"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-8 xl:max-w-7xl">
+
+      <!-- Full picture: the client outside, the engine ladder and the container inside the host, the kernel underneath. -->
+      <section aria-label="Docker Engine: from the command to the running container" class="grid xl:grid-cols-[13rem_auto_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
+
+        <div id="p-client" class="panel xl:col-start-1 xl:row-start-1 xl:mt-12" data-from="1" data-at="1">
+          <h2 class="panel-head">Client <span class="panel-tag">Your terminal</span></h2>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="chip" data-at="2 3">docker CLI</span>
+            <span class="chip hidden animate-appear data-on:inline-block" data-from="9" data-at="9">curl</span>
+          </div>
+          <p class="hint mt-2">The CLI only sends API calls. It never runs a container itself.</p>
+        </div>
+
+        <div class="flow flow-x xl:col-start-2 xl:row-start-1 xl:mt-12" data-at="2 3">
+          <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="2 3"></i></span>
+          <span class="flow-label">
+            <span class="hidden data-on:inline" data-until="2">REST API · Unix socket</span>
+            <span class="hidden data-active:inline" data-at="2">POST …/create</span>
+            <span class="hidden data-active:inline" data-at="3">POST …/start</span>
+            <span class="hidden data-on:inline" data-from="4">REST API · Unix socket</span>
+          </span>
+        </div>
+
+        <div class="rounded-3xl border-2 border-dashed border-line p-3 sm:p-4 xl:col-start-3 xl:row-span-2 xl:row-start-1">
+          <div class="mb-3 flex flex-wrap items-baseline gap-x-3 px-1">
+            <span class="font-display text-sm font-bold text-ink">Docker host</span>
+            <span class="text-[11px] font-medium text-faint">Linux · engine processes on top, one shared kernel below</span>
+          </div>
+
+          <div class="grid xl:grid-cols-[21rem_auto_minmax(0,1fr)]">
+
+            <!-- Engine ladder: each part hands the job to the one below it. -->
+            <div>
+              <div id="p-dockerd" class="panel" data-from="2" data-at="2 3 4">
+                <h2 class="panel-head">dockerd <span class="panel-tag">Docker daemon · API, images, networks</span></h2>
+                <p class="status">
+                  <span class="st" data-until="2">Listens on /var/run/docker.sock.</span>
+                  <span class="st" data-at="2">Checks the image: nginx:latest is already on the host.</span>
+                  <span class="st" data-at="3">Saves the container config and adds a writable layer.</span>
+                  <span class="st" data-at="4">Builds the network: IP 172.17.0.2, port 8080 → 80.</span>
+                  <span class="st" data-at="5">Sends the OCI runtime spec to containerd.</span>
+                  <span class="st" data-from="6">Serves the API and follows the container's events.</span>
+                </p>
+              </div>
+
+              <div class="flow" data-at="5">
+                <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="5"></i></span>
+                <span class="flow-label">gRPC</span>
+              </div>
+
+              <div id="p-containerd" class="panel" data-from="5" data-at="5">
+                <h2 class="panel-head">containerd <span class="panel-tag">High-level runtime · lifecycle</span></h2>
+                <p class="status">
+                  <span class="st" data-until="5">Waits for requests from dockerd.</span>
+                  <span class="st" data-at="5">Prepares the bundle: config.json + root filesystem.</span>
+                  <span class="st" data-at="6">Starts one shim for this container.</span>
+                  <span class="st" data-from="7">Follows the container through its shim.</span>
+                </p>
+              </div>
+
+              <div class="flow" data-at="6">
+                <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="6"></i></span>
+                <span class="flow-label">starts</span>
+              </div>
+
+              <div id="p-shim" class="panel" data-from="6" data-at="6 8">
+                <h2 class="panel-head">shim <span class="panel-tag font-mono">containerd-shim-runc-v2</span></h2>
+                <p class="status">
+                  <span class="st" data-until="6">Not started yet. There is one shim per container.</span>
+                  <span class="st" data-at="6">Started for container 4f2a9c81d0b7.</span>
+                  <span class="st" data-at="7">Runs runc create, then runc start.</span>
+                  <span class="st" data-from="8">Parent of nginx. Keeps its output streams and exit code.</span>
+                </p>
+              </div>
+
+              <div class="flow" data-at="7">
+                <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="7"></i></span>
+                <span class="flow-label">runs</span>
+              </div>
+
+              <div id="p-runc" class="panel" data-from="7" data-until="8" data-at="7">
+                <h2 class="panel-head">runc <span class="panel-tag">Low-level OCI runtime</span></h2>
+                <p class="status">
+                  <span class="st" data-until="7">Not running. runc is a short-lived command, not a daemon.</span>
+                  <span class="st" data-at="7">Asks the kernel for namespaces and a cgroup, then starts nginx.</span>
+                  <span class="st" data-from="8">Exited. Its job ended when nginx started.</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="flow flow-x" data-at="7 8">
+              <span class="flow-track"><i class="flow-head"></i><i class="flow-dot" data-at="7 8"></i></span>
+              <span class="flow-label">
+                <span class="hidden data-on:inline" data-until="7">creates</span>
+                <span class="hidden data-active:inline" data-at="7">runc create + start</span>
+                <span class="hidden data-on:inline" data-from="8">shim is the parent</span>
+              </span>
+            </div>
+
+            <div id="p-container" class="panel" data-from="3" data-at="8">
+              <h2 class="panel-head">Container: web
+                <span class="panel-tag hidden data-on:inline" data-until="3">not created</span>
+                <span class="panel-tag hidden data-on:inline" data-from="3" data-until="7">created</span>
+                <span class="panel-tag hidden data-active:inline" data-at="7">starting</span>
+                <span class="hidden items-center gap-1.5 font-sans text-[11px] font-bold text-rw-ink data-on:inline-flex" data-from="8">
+                  <span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span></span>
+                  running
+                </span>
+              </h2>
+
+              <div class="space-y-2">
+                <div class="sub">
+                  <p class="sub-label">Process</p>
+                  <p class="hint st" data-until="7">No process yet.</p>
+                  <p class="st" data-at="7"><span class="chip">runc init → exec nginx</span></p>
+                  <div class="hidden animate-appear flex-wrap gap-1.5 data-on:flex" data-from="8">
+                    <span class="chip">nginx: master process</span>
+                    <span class="chip">PID 1 inside</span>
+                    <span class="chip">PID 4321 on the host</span>
+                  </div>
+                </div>
+
+                <div class="sub">
+                  <p class="sub-label">Isolation · namespaces and cgroup</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span class="k-chip k-iso" data-from="4" data-at="4">net</span>
+                    <span class="k-chip k-iso" data-from="7" data-at="7">pid</span>
+                    <span class="k-chip k-iso" data-from="7" data-at="7">mnt</span>
+                    <span class="k-chip k-iso" data-from="7" data-at="7">uts</span>
+                    <span class="k-chip k-iso" data-from="7" data-at="7">ipc</span>
+                    <span class="k-chip k-iso" data-from="7" data-at="7">cgroup: cpu · memory · pids</span>
+                  </div>
+                </div>
+
+                <div class="sub">
+                  <p class="sub-label">Root filesystem · OverlayFS</p>
+                  <p class="hint st" data-until="3">No filesystem yet.</p>
+                  <div class="hidden space-y-1.5 data-on:block" data-from="3">
+                    <div class="layer rw animate-appear [animation-delay:200ms]"><span>Writable layer</span><span>RW</span></div>
+                    <div class="layer ro animate-appear"><span>nginx image layers</span><span>RO</span></div>
+                  </div>
+                </div>
+
+                <div class="sub">
+                  <p class="sub-label">Network</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span class="k-chip k-net" data-from="4" data-at="4">eth0 · 172.17.0.2</span>
+                    <span class="k-chip k-net" data-from="8" data-at="8">nginx listens on :80</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div id="p-kernel" class="panel mt-4" data-from="1">
+            <h2 class="panel-head">Linux kernel <span class="panel-tag">Shared by the host and every container</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-fs" data-from="3" data-at="3">OverlayFS</span>
+              <span class="k-chip k-net" data-from="4" data-at="4">network namespace</span>
+              <span class="k-chip k-net" data-from="4" data-at="4">veth pair</span>
+              <span class="k-chip k-net" data-from="4" data-at="4">bridge docker0</span>
+              <span class="k-chip k-net" data-from="4" data-at="4 9">port forward 8080 → 80</span>
+              <span class="k-chip k-iso" data-from="7" data-at="7">pid · mnt · uts · ipc namespaces</span>
+              <span class="k-chip k-iso" data-from="7" data-at="7">cgroups</span>
+              <span class="k-chip k-iso" data-from="7" data-at="7">capabilities · seccomp</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel mt-6 border-dashed xl:col-start-1 xl:row-start-2 xl:self-start" data-from="1">
+          <h2 class="panel-head">Docker Hub <span class="panel-tag">Registry</span></h2>
+          <p class="hint">Not used in this run: nginx:latest is already on the host. dockerd pulls from a registry only when the image is missing.</p>
+        </div>
+      </section>
+
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
+        <div class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900">
+          <div class="flex items-center gap-1.5 border-b border-slate-700 px-4 py-2.5">
+            <span class="size-2.5 rounded-full bg-rose-400"></span>
+            <span class="size-2.5 rounded-full bg-amber-400"></span>
+            <span class="size-2.5 rounded-full bg-emerald-400"></span>
+            <span class="ml-2 font-mono text-xs text-slate-400">Simulated Docker terminal</span>
+          </div>
+          <div id="term" class="min-h-40 overflow-x-auto p-4 font-mono text-[13px] leading-6 whitespace-pre text-slate-300"></div>
+        </div>
+
+        <div id="p-net" class="panel" data-from="4" data-at="9">
+          <h2 class="panel-head">Request path <span class="panel-tag">Host port 8080 → container port 80</span></h2>
+          <div class="flex flex-wrap items-center gap-1.5 text-faint">
+            <span class="k-chip k-net" data-from="9">curl</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="4">host :8080</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="4">port forward</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="4">docker0</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="4">veth</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="4">eth0 172.17.0.2</span><span aria-hidden="true">→</span>
+            <span class="k-chip k-net" data-from="8">nginx :80</span>
+          </div>
+          <div class="relative mt-4 h-0.5 rounded-full bg-faint/40">
+            <i class="absolute top-1/2 left-0 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-packet rounded-full bg-sky-500 data-active:block" data-at="9"></i>
+          </div>
+          <p class="hint mt-3">
+            <span class="hidden data-on:inline" data-until="4">The network does not exist yet.</span>
+            <span class="hidden data-on:inline" data-from="4" data-until="9">The path is ready. Step 9 sends a request along it.</span>
+            <span class="hidden data-on:inline" data-from="9">The request follows this path, and the reply returns the same way.</span>
+          </p>
+        </div>
+      </div>
+
+      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-iso-line bg-iso-bg"></span>Isolation (kernel)</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-net-line bg-net-bg"></span>Network</li>
+        <li class="flex items-center gap-2"><span class="ro size-3 rounded-sm border"></span>Read-only image layers</li>
+        <li class="flex items-center gap-2"><span class="rw size-3 rounded-sm border"></span>Writable layer</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-sky-500"></span>Active call</li>
+      </ul>
+
+      <p class="mt-4 max-w-4xl text-[13px] leading-6 text-faint">This is a teaching simulation of Docker Engine on Linux with the default bridge network and the runc runtime. The IDs, PIDs, addresses and terminal output are simplified examples, not the output of a real run. On a real host, published ports use NAT rules together with docker-proxy, and details vary with the Docker version and its configuration.</p>
+      <noscript><p class="mt-4 font-semibold text-ink">Turn on JavaScript to run the simulation.</p></noscript>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const RUN = '$ docker run -d --name web -p 8080:80 nginx';
+
+    // Terminal lines: "$ " is a command, "# " explains what happens behind it, anything else is output.
+    const STEPS = [
+      {
+        title: 'Type the command',
+        desc: 'You run docker run. The Docker CLI is only a client: it turns the command into REST API calls and does not start anything itself.',
+        term: [RUN],
+        focus: 'p-client',
+      },
+      {
+        title: 'Call the API',
+        desc: 'The CLI sends a create request to dockerd over the Unix socket /var/run/docker.sock. dockerd checks the image first: nginx:latest is already on the host, so nothing is pulled.',
+        term: [RUN, '# CLI → dockerd: POST /containers/create?name=web', '# dockerd: image nginx:latest found locally'],
+        focus: 'p-dockerd',
+      },
+      {
+        title: 'Create the container',
+        desc: 'dockerd saves the container configuration and adds a writable layer on top of the read-only image layers. It returns the container ID, and the CLI sends a second request to start the container.',
+        term: [RUN, '# dockerd: 201 Created {"Id":"4f2a9c81d0b7…"}', '# CLI → dockerd: POST /containers/4f2a9c81d0b7…/start'],
+        focus: 'p-dockerd',
+      },
+      {
+        title: 'Build the network',
+        desc: 'dockerd creates a network namespace and a veth pair, plugs one end into the docker0 bridge, gives the container the address 172.17.0.2, and publishes host port 8080 to container port 80.',
+        term: [RUN, '# dockerd: network namespace + veth pair on docker0', '# dockerd: IP 172.17.0.2, publish 0.0.0.0:8080 → 80'],
+        focus: 'p-container',
+      },
+      {
+        title: 'Hand over to containerd',
+        desc: 'dockerd does not start processes itself. It writes an OCI runtime spec and asks containerd over gRPC to create the container. containerd prepares a bundle: config.json plus the root filesystem.',
+        term: [RUN, '# dockerd → containerd (gRPC): create container + task', '# containerd: bundle = config.json + rootfs'],
+        focus: 'p-containerd',
+      },
+      {
+        title: 'Start the shim',
+        desc: 'containerd starts one containerd-shim-runc-v2 process for this container. The shim sits between containerd and the container, so the container does not depend on containerd staying up.',
+        term: [RUN, '# containerd: start containerd-shim-runc-v2 for 4f2a9c81d0b7'],
+        focus: 'p-shim',
+      },
+      {
+        title: 'runc builds the container',
+        desc: 'The shim runs runc. runc asks the kernel for the namespaces and the cgroup, switches to the container root filesystem, applies the security limits, and then starts nginx.',
+        term: [RUN, '# shim: runc create → namespaces, cgroup, rootfs', '# shim: runc start → exec nginx'],
+        focus: 'p-runc',
+      },
+      {
+        title: 'The container is running',
+        desc: 'runc exits as soon as nginx starts. The shim stays as the parent of nginx: it keeps the output streams open and reports the exit code later. nginx is an ordinary host process that is PID 1 inside its own namespace.',
+        term: [RUN, '4f2a9c81d0b7…', '$ docker ps', 'CONTAINER ID   IMAGE   STATUS         PORTS                  NAMES', '4f2a9c81d0b7   nginx   Up 2 seconds   0.0.0.0:8080->80/tcp   web'],
+        focus: 'p-container',
+      },
+      {
+        title: 'Serve a request',
+        desc: 'A request to port 8080 on the host is forwarded through the docker0 bridge and the veth pair to 172.17.0.2:80, and nginx answers. This is the full picture: every part that is still involved is lit, and runc is dim because it has exited.',
+        term: ['$ curl -I http://localhost:8080', 'HTTP/1.1 200 OK', 'Server: nginx'],
+        focus: 'p-net',
+      },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const LAST = STEPS.length;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const stepButtons = [...document.querySelectorAll('[data-go]')];
+    const ranged = [...document.querySelectorAll('[data-from], [data-until]')];
+    const timed = [...document.querySelectorAll('[data-at]')];
+    let step = 1;
+    let timer = null;
+
+    function renderTerminal(lines) {
+      const rows = lines.map((line, i) => {
+        const row = document.createElement('div');
+        row.className = 't-line';
+        row.style.animationDelay = `${i * 140}ms`;
+        if (line.startsWith('$ ')) {
+          const prompt = document.createElement('span');
+          prompt.className = 't-prompt';
+          prompt.textContent = '$ ';
+          const cmd = document.createElement('span');
+          cmd.className = 't-cmd';
+          cmd.textContent = line.slice(2);
+          row.append(prompt, cmd);
+        } else {
+          if (line.startsWith('# ')) row.classList.add('t-note');
+          row.textContent = line;
+        }
+        return row;
+      });
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      rows[rows.length - 1].append(cursor);
+      $('term').replaceChildren(...rows);
+    }
+
+    function render(scrollToFocus) {
+      const current = STEPS[step - 1];
+      $('count').textContent = `Step ${step} of ${LAST}`;
+      $('stage').textContent = current.title;
+      $('desc').textContent = current.desc;
+      $('fill').style.width = `${(step / LAST) * 100}%`;
+      $('progress').setAttribute('aria-valuenow', String(step));
+      $('prev').disabled = step === 1;
+      $('next').disabled = step === LAST;
+
+      stepButtons.forEach((button) => {
+        const n = Number(button.dataset.go);
+        button.setAttribute('aria-label', `Step ${n}: ${STEPS[n - 1].title}`);
+        button.title = STEPS[n - 1].title;
+        if (n === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      ranged.forEach((el) => {
+        const from = Number(el.dataset.from || 1);
+        const until = Number(el.dataset.until || LAST + 1);
+        el.toggleAttribute('data-on', step >= from && step < until);
+      });
+
+      // Drop the attribute and force a reflow first, so the animation replays on every visit.
+      timed.forEach((el) => {
+        el.removeAttribute('data-active');
+        if (el.dataset.at.split(' ').includes(String(step))) {
+          void el.offsetWidth;
+          el.setAttribute('data-active', '');
+        }
+      });
+
+      renderTerminal(current.term);
+
+      if (scrollToFocus) {
+        $(current.focus).scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    function go(n) {
+      step = Math.min(LAST, Math.max(1, n));
+      render(true);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = '▶ Autoplay';
+      $('play').setAttribute('aria-pressed', 'false');
+    }
+
+    function play() {
+      if (step === LAST) go(1);
+      $('play').textContent = '❚❚ Pause';
+      $('play').setAttribute('aria-pressed', 'true');
+      timer = setInterval(() => {
+        go(step + 1);
+        if (step === LAST) stop();
+      }, Number($('speed').value));
+    }
+
+    $('play').addEventListener('click', () => (timer === null ? play() : stop()));
+    $('next').addEventListener('click', () => { stop(); go(step + 1); });
+    $('prev').addEventListener('click', () => { stop(); go(step - 1); });
+    $('reset').addEventListener('click', () => { stop(); go(1); });
+    $('speed').addEventListener('change', () => { if (timer !== null) { stop(); play(); } });
+    stepButtons.forEach((button) => {
+      button.addEventListener('click', () => { stop(); go(Number(button.dataset.go)); });
+    });
+
+    // Panels scroll into view below the sticky bar, so they need its current height.
+    const bar = $('bar');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    }).observe(bar);
+
+    render(false);
+  })();
+  </script>
+</body>
+</html>
