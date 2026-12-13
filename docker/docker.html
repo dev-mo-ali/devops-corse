@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">17 topics · 150 slides</p>
+      <p class="sb-sub">19 topics · 152 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -108,6 +108,12 @@
   <a class="sb-link accent-link" href="docker-commands-cheat-sheet.html"><span aria-hidden="true">▤</span> Commands cheat sheet</a>
   <nav class="sb-nav" id="toc">
     <div id="slide-toc"></div>
+    <p class="toc-part">Simulators</p>
+    <a class="toc-link" href="docker-simulator.html"><span class="n">◎</span><span class="t">Docker · full picture</span></a>
+    <a class="toc-link" href="docker-engine-simulator.html"><span class="n">⚙</span><span class="t">Engine simulator</span></a>
+    <a class="toc-link" href="docker-lifecycle-simulator.html"><span class="n">⇣</span><span class="t">Image pull and layers simulator</span></a>
+    <a class="toc-link" href="docker-networking-simulator.html"><span class="n">⇄</span><span class="t">Networking simulator</span></a>
+    <a class="toc-link" href="docker-storage-simulator.html"><span class="n">▣</span><span class="t">Storage simulator</span></a>
     <p class="toc-part">Related</p>
     <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
     <a class="toc-link" href="docker-install-ubuntu.html"><span class="n">⇩</span><span class="t">Install Docker Engine on Ubuntu</span></a>
@@ -126,7 +132,7 @@
 <section class="slide course-cover" id="course-topics" data-part="Start here" data-title="Course overview">
   <p class="eyebrow">Docker · Course overview</p>
   <h1>Docker, from the first server to a cluster</h1>
-  <p class="lead">Seventeen topics in order. The first three explain why containers exist and which Linux features make them possible. The next eleven teach Docker itself: images, containers, networking, storage, Dockerfiles, registries, Compose, and Swarm. The last three go further: security, local AI models, and WebAssembly.</p>
+  <p class="lead">Nineteen topics in order. The first three explain why containers exist and which Linux features make them possible. The next eleven teach Docker itself: images, containers, networking, storage, Dockerfiles, registries, Compose, and Swarm. The next three go further: security, local AI models, and WebAssembly. The last two cover Docker offline and DinD/DooD.</p>
   <nav class="course-topics" aria-label="Choose a Docker topic">
     <h2>Foundations</h2>
     <a class="topic-link" href="#why-containers" style="--card-l:#9d315e"><small>TOPIC 01</small><strong>Why containers?</strong><span>The setup problem, the shipping-container idea, and the words image, container, and registry.</span><em>Open topic →</em></a>
@@ -149,6 +155,14 @@
     <a class="topic-link" href="#docker-security" style="--card-l:#8a2f3e"><small>TOPIC 15</small><strong>Docker security</strong><span>Capabilities, seccomp, non-root, image scanning, signing, and what a swarm secures for you.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#docker-ai" style="--card-l:#1d4ed8"><small>TOPIC 16</small><strong>Docker and AI</strong><span>Run language models locally with Docker Model Runner and call them from Compose apps.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#docker-wasm" style="--card-l:#5b3fa8"><small>TOPIC 17</small><strong>Docker and Wasm</strong><span>WebAssembly as the third wave: build a Wasm app and run it as a container.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-offline" style="--card-l:#475569"><small>TOPIC 18</small><strong>Docker offline</strong><span>Content coming soon.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-dind-dood" style="--card-l:#0f766e"><small>TOPIC 19</small><strong>DinD and DooD</strong><span>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</span><em>Open topic →</em></a>
+    <h2>Interactive simulators</h2>
+    <a class="topic-link" href="docker-simulator.html" style="--card-l:#0369a1"><small>SIMULATOR</small><strong>Docker: the full picture</strong><span>One running container with all its parts: build, lifecycle, config, isolation, limits, security, logs, and health.</span><em>Open simulator →</em></a>
+    <a class="topic-link" href="docker-engine-simulator.html" style="--card-l:#7041b5"><small>SIMULATOR</small><strong>Docker Engine</strong><span>Follow one docker run through dockerd, containerd, the shim, and runc to a running process.</span><em>Open simulator →</em></a>
+    <a class="topic-link" href="docker-lifecycle-simulator.html" style="--card-l:#96610d"><small>SIMULATOR</small><strong>Image pull and layers</strong><span>From docker pull to a running container: blobs, snapshots, the writable layer, and copy-on-write.</span><em>Open simulator →</em></a>
+    <a class="topic-link" href="docker-networking-simulator.html" style="--card-l:#24733f"><small>SIMULATOR</small><strong>Networking</strong><span>Bridge, host, none, overlay, macvlan, ipvlan, and container mode, with packets you can follow.</span><em>Open simulator →</em></a>
+    <a class="topic-link" href="docker-storage-simulator.html" style="--card-l:#b45309"><small>SIMULATOR</small><strong>Storage</strong><span>The container layer, volumes, bind mounts, tmpfs, and remote volumes: where a container's files really live.</span><em>Open simulator →</em></a>
     <h2>Practice and reference</h2>
     <a class="topic-link" href="docker-hands-on-training.html" style="--card-l:#087b70"><small>HANDS-ON TRAINING</small><strong>Docker: step by step</strong><span>22 practical steps with copyable commands and a student assignment.</span><em>Open practical lesson →</em></a>
     <a class="topic-link" href="docker-api-postman.html" style="--card-l:#c2410c"><small>API LESSON</small><strong>Docker Engine API with Postman</strong><span>Import the API as a Postman collection and run a container with HTTP requests.</span><em>Open API lesson →</em></a>
@@ -546,6 +560,7 @@
     </div>
     <figcaption class="dg-cap">Docker did not invent these features. It made them easy to use.</figcaption>
   </figure>
+  <p class="slide-detail-link">Try it in the simulator: <a href="docker-simulator.html#isolation" target="_blank" rel="noopener">namespaces ↗</a> · <a href="docker-simulator.html#limits" target="_blank" rel="noopener">cgroups ↗</a></p>
 </section>
 
 <section class="slide topic" id="linux-process" style="--accent-l:#0e7490" data-title="A Linux process">
@@ -1123,7 +1138,7 @@ docker rm class-web       # delete the container; the image stays</code></pre></
   <h2>Docker architecture</h2>
   <p>You typed <code>docker run</code> and a web server appeared. This topic opens the box. Follow one command from the client, through the daemon and two runtimes, down to a Linux process.</p>
   <div class="path" aria-label="Topic path"><span>Client, host, registry</span><b aria-hidden="true">→</b><span>Inside the Engine</span><b aria-hidden="true">→</b><span>One docker run</span><b aria-hidden="true">→</b><span>The parts on Linux</span><b aria-hidden="true">→</b><span>Docker objects</span></div>
-  <p class="slide-detail-link"><a href="docker-architecture.html" target="_blank" rel="noopener">Open the detailed architecture lesson ↗</a></p>
+  <p class="slide-detail-link"><a href="docker-architecture.html" target="_blank" rel="noopener">Open the detailed architecture lesson ↗</a> · <a href="docker-engine-simulator.html" target="_blank" rel="noopener">Engine simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="arch-components" style="--accent-l:#7041b5" data-title="Client, host, registry">
@@ -1476,6 +1491,7 @@ docker context show</code></pre></div>
   <h2>Image deep dive</h2>
   <p>An image is the package a container starts from. This topic shows what is inside an image, how layers work, how images are named, and how Docker makes sure you get exactly the image you asked for. You will build your own images in Topic 11.</p>
   <div class="path" aria-label="Topic path"><span>What is an image</span><b aria-hidden="true">→</b><span>Names and tags</span><b aria-hidden="true">→</b><span>Layers</span><b aria-hidden="true">→</b><span>Digests</span><b aria-hidden="true">→</b><span>Multi-architecture</span></div>
+  <p class="slide-detail-link"><a href="docker-lifecycle-simulator.html" target="_blank" rel="noopener">Image pull and layers simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="what-is-image" style="--accent-l:#96610d" data-title="What is an image?">
@@ -1736,6 +1752,7 @@ docker scout cves nginx:alpine</code></pre></div>
   <h2>Container deep dive</h2>
   <p>A container is the run-time form of an image. This topic covers its whole life: how it starts, what runs inside it, how you look into it, how it stops, and how you limit and restart it.</p>
   <div class="path" aria-label="Topic path"><span>Create</span><b aria-hidden="true">→</b><span>Run</span><b aria-hidden="true">→</b><span>Inspect</span><b aria-hidden="true">→</b><span>Stop</span><b aria-hidden="true">→</b><span>Remove</span></div>
+  <p class="slide-detail-link"><a href="docker-simulator.html" target="_blank" rel="noopener">Docker simulator: the full picture ↗</a> · <a href="docker-simulator.html#lifecycle" target="_blank" rel="noopener">lifecycle ↗</a></p>
 </section>
 
 <section class="slide topic" id="container-layers" style="--accent-l:#a34432" data-title="Image and container">
@@ -2080,6 +2097,7 @@ docker container prune             # remove every stopped container (asks first)
   <h2>Docker networking</h2>
   <p>Real applications are made of several containers that must talk to each other, and some of them must be reachable from outside. This topic explains how Docker connects containers, how they find each other by name, and how a port on the host leads to a port in a container.</p>
   <div class="path" aria-label="Topic path"><span>The model</span><b aria-hidden="true">→</b><span>Bridge networks</span><b aria-hidden="true">→</b><span>DNS by name</span><b aria-hidden="true">→</b><span>Publishing ports</span><b aria-hidden="true">→</b><span>Other drivers</span></div>
+  <p class="slide-detail-link"><a href="docker-networking-simulator.html" target="_blank" rel="noopener">Networking simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="network-model" style="--accent-l:#24733f" data-title="The network model">
@@ -2290,6 +2308,7 @@ docker run --rm alpine ip addr                    # lo + eth0 with a 172.17.x.x 
     <div class="mini"><span class="mini-label">NON-PERSISTENT DATA</span><h3>Fine to lose</h3><p>Caches, temporary files, anything the app can create again. The writable layer is enough.</p></div>
     <div class="mini"><span class="mini-label">PERSISTENT DATA</span><h3>Must be kept</h3><p>Database files, uploads, customer records, audit logs. These need a volume.</p></div>
   </div>
+  <p class="slide-detail-link"><a href="docker-storage-simulator.html" target="_blank" rel="noopener">Storage simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="storage-layers" style="--accent-l:#b45309" data-title="The writable layer">
@@ -2559,6 +2578,7 @@ docker system df                                # what still uses disk space</co
     </div>
     <figcaption class="dg-cap">This topic covers steps 1 to 3 and 5. Topic 12 covers the registry.</figcaption>
   </figure>
+  <p class="slide-detail-link"><a href="docker-simulator.html#build" target="_blank" rel="noopener">Build simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="dockerfile-first" style="--accent-l:#4655a7" data-title="Your first Dockerfile">
@@ -3741,6 +3761,7 @@ docker swarm leave --force            # on the last manager</code></pre></div>
     </div>
     <figcaption class="dg-cap">Defence in depth: more layers, fewer ways through.</figcaption>
   </figure>
+  <p class="slide-detail-link"><a href="docker-simulator.html#security" target="_blank" rel="noopener">Security simulator ↗</a></p>
 </section>
 
 <section class="slide topic" id="security-capabilities" style="--accent-l:#8a2f3e" data-title="Capabilities">
@@ -4217,6 +4238,20 @@ docker rmi yourname/ddd-book:wasm</code></pre></div>
     <div class="mini"><span class="mini-label">WHAT TO WATCH</span><p>Vulnerability scanners cannot read Wasm images yet, Compose and Swarm support is partial, and your app can use only the system APIs the runtime exposes.</p></div>
   </div>
   <p class="source">References: <a href="https://docs.docker.com/desktop/features/wasm/" target="_blank" rel="noopener noreferrer">Docker Desktop · Wasm workloads</a> · <a href="https://spinframework.dev/" target="_blank" rel="noopener noreferrer">Spin</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 11</p>
+</section>
+
+<!-- ================= TOPIC 18 · DOCKER OFFLINE ================= -->
+<section class="slide module-intro" id="docker-offline" style="--accent-l:#475569" data-part="Topic 18 · Docker offline" data-title="Docker offline">
+  <p class="eyebrow">Docker course · Topic 18</p>
+  <h2>Docker offline</h2>
+  <p>Content coming soon.</p>
+</section>
+
+<!-- ================= TOPIC 19 · DinD AND DooD ================= -->
+<section class="slide module-intro" id="docker-dind-dood" style="--accent-l:#0f766e" data-part="Topic 19 · DinD and DooD" data-title="DinD and DooD">
+  <p class="eyebrow">Docker course · Topic 19</p>
+  <h2>DinD and DooD</h2>
+  <p>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</p>
 </section>
 
 <section class="slide topic" id="course-end" style="--accent-l:#0877c9" data-part="Finish" data-title="What next?">

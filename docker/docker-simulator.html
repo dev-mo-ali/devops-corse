@@ -1,0 +1,1883 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Interactive Docker simulator: the full picture of a running container, from the Dockerfile to its process, configuration, isolation, limits, security, files, network, logs and health.">
+  <title>Docker – Interactive Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      /* Page colors: each token carries its light and dark value. */
+      --color-page: light-dark(#f8fafc, #0b1220);
+      --color-surface: light-dark(#ffffff, #151f32);
+      --color-ink: light-dark(#0f172a, #e6edf7);
+      --color-body: light-dark(#475569, #a9b8cc);
+      --color-faint: light-dark(#64748b, #8496ad);
+      --color-line: light-dark(#e2e8f0, #2c3a52);
+      --color-accent: light-dark(#0369a1, #38bdf8);
+      --color-stop: light-dark(#be123c, #fb7185);
+
+      /* Feature colors: image, running process, isolation, limits, security, connections to the outside. */
+      --color-img-bg: light-dark(#eff6ff, #12284a);
+      --color-img-line: light-dark(#93c5fd, #2f5fa8);
+      --color-img-ink: light-dark(#1e40af, #a5c8ff);
+      --color-ok-bg: light-dark(#ecfdf5, #0f2f24);
+      --color-ok-line: light-dark(#4ade80, #1f8a55);
+      --color-ok-ink: light-dark(#166534, #86efac);
+      --color-iso-bg: light-dark(#f5f3ff, #261d47);
+      --color-iso-line: light-dark(#c4b5fd, #6d55c7);
+      --color-iso-ink: light-dark(#6d28d9, #c9b8ff);
+      --color-lim-bg: light-dark(#fffbeb, #33260d);
+      --color-lim-line: light-dark(#fcd34d, #a16207);
+      --color-lim-ink: light-dark(#92400e, #fcd34d);
+      --color-sec-bg: light-dark(#fff1f2, #3a1320);
+      --color-sec-line: light-dark(#fda4af, #9f1239);
+      --color-sec-ink: light-dark(#9f1239, #fda4af);
+      --color-io-bg: light-dark(#f0fdfa, #0c2b2a);
+      --color-io-line: light-dark(#5eead4, #0f766e);
+      --color-io-ink: light-dark(#0f766e, #5eead4);
+
+      --animate-appear: appear 0.5s ease-out both;
+      --animate-flash: flash 0.9s ease-out 2 both;
+      --animate-signal: signal 1.4s ease-out infinite;
+      --animate-grow: grow 0.8s ease-out both;
+      --animate-travel-y: travel-y 1.1s ease-in-out infinite;
+      --animate-travel-x: travel-x 1.1s ease-in-out infinite;
+      --animate-blink: blink 1.1s step-end infinite;
+
+      @keyframes appear {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+        50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 18%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes signal {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 8px transparent; }
+      }
+      @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes travel-y {
+        0% { top: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { left: 100%; opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    @layer base {
+      :root { color-scheme: light dark; }
+    }
+
+    /*
+      One scene per topic: every [data-scene] block except the chosen one is hidden.
+      Inside the chosen scene, state comes from the script at the bottom of the page:
+        data-from="n" / data-until="n"  ->  gets data-on while n <= step < until
+        data-show="a b"                 ->  gets data-on on exactly those steps
+        data-at="a b"                   ->  gets data-active on exactly those steps
+    */
+    @layer components {
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-default disabled:opacity-40; }
+      .btn-primary { @apply border-sky-600 bg-sky-600 text-white hover:border-sky-700 hover:bg-sky-700; }
+      .step-btn { @apply flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 py-1.5 text-xs font-semibold whitespace-nowrap text-faint transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-[current=step]:border-sky-600 aria-[current=step]:bg-sky-600 aria-[current=step]:text-white xl:max-w-48; }
+      .step-label { @apply hidden xl:inline; }
+
+      /* Topic switcher. */
+      .tab { @apply cursor-pointer rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-pressed:border-ink aria-pressed:bg-ink; }
+      .tab-name { @apply block font-mono text-sm font-medium text-ink; }
+      .tab-note { @apply block text-[11px] leading-4 text-faint max-sm:hidden; }
+      .tab[aria-pressed="true"] .tab-name { @apply text-page; }
+      .tab[aria-pressed="true"] .tab-note { @apply text-page/70; }
+      .tab-link { @apply border-dashed bg-transparent; }
+
+      .hostbox { @apply rounded-3xl border-2 border-dashed border-line p-3 sm:p-4; }
+      .hostbox-head { @apply mb-3 flex flex-wrap items-baseline gap-x-3 px-1; }
+      .hostbox-name { @apply font-display text-sm font-bold text-ink; }
+      .hostbox-note { @apply text-[11px] font-medium text-faint; }
+
+      /* A panel is dim until its part of the story is reached, and glows while the step is about it. */
+      .panel { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 opacity-45 transition-[opacity,border-color] duration-500 data-on:opacity-100 data-active:animate-signal data-active:border-sky-500; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .card { @apply p-3; }
+      .panel-head { @apply mb-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-[15px] font-bold text-ink; }
+      .panel-tag { @apply font-sans text-[11px] font-medium break-words text-faint; }
+      .flag { @apply font-mono text-[10px] font-normal break-words text-faint; }
+      .hint { @apply text-[13px] leading-5 text-faint; }
+      .sub-label { @apply mb-2 text-[10px] font-bold tracking-[0.14em] text-faint uppercase; }
+      .facts { @apply space-y-2 text-[13px] leading-5; }
+      .facts b { @apply font-semibold text-ink; }
+      .more { @apply mt-2 inline-block cursor-pointer text-[11px] font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500; }
+
+      /* One sentence or block per step; only the matching one is shown. */
+      .status { @apply min-h-5 text-[13px] leading-5 text-body; }
+      .st { @apply hidden animate-appear data-active:block data-on:block; }
+
+      /* Chips, rows and table cells: outlined until they apply, then colored by feature. */
+      .k-chip { @apply rounded-md border border-line px-2 py-1 font-mono text-[11px] leading-4 text-faint transition-colors duration-500 data-active:animate-flash; }
+      .mnt { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-line px-3 py-1.5 font-mono text-xs leading-5 break-words text-faint transition-colors duration-500 data-active:animate-flash; }
+      .layer { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-img-line bg-img-bg px-3 py-1.5 font-mono text-xs leading-5 text-img-ink; }
+      .cell { @apply rounded-lg border border-line px-2.5 py-1.5 text-[12px] leading-5 break-words text-faint transition-colors duration-500 data-active:animate-flash; }
+      .cell-l { @apply mr-1 text-[10px] font-bold tracking-wide uppercase sm:hidden; }
+      .k-img[data-on], [data-on] > .c-img { @apply border-img-line bg-img-bg text-img-ink; }
+      .k-ok[data-on], [data-on] > .c-ok { @apply border-ok-line bg-ok-bg text-ok-ink; }
+      .k-iso[data-on], [data-on] > .c-iso { @apply border-iso-line bg-iso-bg text-iso-ink; }
+      .k-lim[data-on], [data-on] > .c-lim { @apply border-lim-line bg-lim-bg text-lim-ink; }
+      .k-sec[data-on], [data-on] > .c-sec { @apply border-sec-line bg-sec-bg text-sec-ink; }
+      .k-io[data-on], [data-on] > .c-io { @apply border-io-line bg-io-bg text-io-ink; }
+      .k-plain[data-on], [data-on] > .c-plain { @apply border-faint/50 bg-page text-ink; }
+
+      /* Table rows: stacked on a phone, columns from sm. */
+      .row { @apply grid gap-1.5 rounded-xl border border-line bg-surface p-2 opacity-45 transition-[opacity,border-color] duration-500 data-on:opacity-100 data-active:animate-signal data-active:border-sky-500; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .row-head { @apply hidden gap-1.5 px-2 pb-1.5 text-[10px] font-bold tracking-[0.14em] text-faint uppercase sm:grid; }
+      .cols-3 { @apply sm:grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)]; }
+      .cols-4 { @apply sm:grid-cols-[7.5rem_repeat(3,minmax(0,1fr))]; }
+      .row-name { @apply self-center px-1 font-mono text-xs font-medium text-ink; }
+
+      /* A link between two parts. Faint until it exists; a dot travels along it when it is used.
+         Vertical by default; .flow-x turns it horizontal from xl. */
+      .flow { @apply flex h-12 items-center justify-center gap-3 text-[11px] leading-4 font-semibold text-faint opacity-40 transition-opacity duration-500 data-on:opacity-100; }
+      .flow[data-active] { @apply text-accent; }
+      .flow-track { @apply relative h-8 w-0.5 shrink-0 rounded-full bg-faint/50; }
+      .flow-dot { @apply absolute top-0 left-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-travel-y rounded-full bg-sky-500 data-active:block; }
+      .flow[data-active] .flow-track { @apply bg-sky-500/60; }
+
+      .flow-x { @apply xl:h-auto xl:w-24 xl:flex-col xl:gap-2 xl:self-center xl:px-1.5 xl:text-center; }
+      .flow-x .flow-label { @apply xl:order-first; }
+      .flow-x .flow-track { @apply xl:h-0.5 xl:w-full; }
+      .flow-x .flow-dot { @apply xl:top-1/2 xl:left-0 xl:animate-travel-x; }
+
+      /* Usage meters for the limits scene. */
+      .meter { @apply relative mt-1 h-2.5 overflow-hidden rounded-full bg-line; }
+      .meter-fill { @apply absolute inset-y-0 left-0 hidden origin-left animate-grow rounded-full data-on:block; }
+
+      .cmp { @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[12px] leading-5 text-ink; }
+
+      .t-line { @apply animate-appear; }
+      .t-prompt { @apply text-emerald-400 select-none; }
+      .t-cmd { @apply text-white; }
+      .t-note { @apply text-slate-500; }
+      .t-cursor { @apply ml-1 inline-block h-4 w-2 translate-y-0.5 animate-blink bg-slate-400; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-page font-sans text-body antialiased">
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-8 xl:max-w-7xl">
+      <a href="docker.html" class="text-sm font-semibold text-body transition hover:text-accent">← Docker course</a>
+      <a href="docker-engine-simulator.html" class="rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-accent transition hover:border-sky-500">Engine simulator <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <div class="mx-auto max-w-3xl px-4 pt-10 pb-6 sm:px-8 xl:max-w-7xl">
+      <p class="text-xs font-bold tracking-[0.16em] text-accent uppercase">Docker · Interactive simulator</p>
+      <h1 class="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Docker – Interactive Simulator</h1>
+      <p class="mt-3 max-w-3xl text-lg leading-8">Everything that makes a running container, in one picture: where it comes from, what it is, and what Docker and the kernel put around it. Take the tour first, then open any part.</p>
+
+      <p class="mt-6 text-xs font-bold tracking-[0.14em] text-faint uppercase" id="tabs-label">Topic</p>
+      <nav id="tabs" class="mt-2 flex flex-wrap gap-2" aria-labelledby="tabs-label">
+        <button type="button" class="tab" data-tab="picture" aria-pressed="true"><span class="tab-name">full picture</span><span class="tab-note">everything in one view</span></button>
+        <button type="button" class="tab" data-tab="build" aria-pressed="false"><span class="tab-name">build</span><span class="tab-note">Dockerfile → image</span></button>
+        <button type="button" class="tab" data-tab="lifecycle" aria-pressed="false"><span class="tab-name">lifecycle</span><span class="tab-note">states, signals, restart</span></button>
+        <button type="button" class="tab" data-tab="config" aria-pressed="false"><span class="tab-name">config</span><span class="tab-note">env, command, identity</span></button>
+        <button type="button" class="tab" data-tab="isolation" aria-pressed="false"><span class="tab-name">isolation</span><span class="tab-note">namespaces</span></button>
+        <button type="button" class="tab" data-tab="limits" aria-pressed="false"><span class="tab-name">limits</span><span class="tab-note">cgroups</span></button>
+        <button type="button" class="tab" data-tab="security" aria-pressed="false"><span class="tab-name">security</span><span class="tab-note">user, capabilities, seccomp</span></button>
+        <button type="button" class="tab" data-tab="logs" aria-pressed="false"><span class="tab-name">logs + exec</span><span class="tab-note">output, docker exec, -it</span></button>
+        <button type="button" class="tab" data-tab="health" aria-pressed="false"><span class="tab-name">health</span><span class="tab-note">health checks</span></button>
+      </nav>
+
+      <p class="mt-4 text-xs font-bold tracking-[0.14em] text-faint uppercase">Parts with their own simulator</p>
+      <nav class="mt-2 flex flex-wrap gap-2" aria-label="Other Docker simulators">
+        <a class="tab tab-link" href="docker-lifecycle-simulator.html"><span class="tab-name">image pull + layers ↗</span></a>
+        <a class="tab tab-link" href="docker-engine-simulator.html"><span class="tab-name">engine ↗</span></a>
+        <a class="tab tab-link" href="docker-storage-simulator.html"><span class="tab-name">storage ↗</span></a>
+        <a class="tab tab-link" href="docker-networking-simulator.html"><span class="tab-name">networking ↗</span></a>
+      </nav>
+    </div>
+
+    <!-- Controls and the current step stay in view while the diagram scrolls. -->
+    <div id="bar" class="sticky top-0 z-20 border-y border-line bg-page/90 backdrop-blur">
+      <div class="mx-auto max-w-3xl px-4 py-3 sm:px-8 xl:max-w-7xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="play" class="btn btn-primary min-w-28" aria-pressed="false">▶ Autoplay</button>
+          <button type="button" id="prev" class="btn"><span aria-hidden="true">←</span> <span class="max-sm:sr-only">Previous</span></button>
+          <button type="button" id="next" class="btn"><span class="max-sm:sr-only">Next</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset" class="btn"><span aria-hidden="true">↻</span> <span class="max-sm:sr-only">Reset</span></button>
+          <label for="speed" class="ml-auto flex items-center gap-2 text-xs font-semibold text-faint">Speed
+            <select id="speed" class="btn py-1.5">
+              <option value="5500">Slow</option>
+              <option value="3600" selected>Normal</option>
+              <option value="1800">Fast</option>
+            </select>
+          </label>
+        </div>
+
+        <nav id="steps" class="mt-3 flex gap-1.5" aria-label="Simulation steps"></nav>
+
+        <div id="progress" class="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Simulation progress" aria-valuemin="1" aria-valuemax="13" aria-valuenow="1">
+          <div id="fill" class="h-full rounded-full bg-sky-500 transition-[width] duration-500" style="width:8%"></div>
+        </div>
+
+        <div class="mt-3" aria-live="polite">
+          <p class="font-display text-lg font-bold text-ink"><span id="scene-name" class="rounded-md bg-ink px-1.5 py-0.5 font-mono text-sm font-medium text-page">full picture</span> <span id="count" class="text-accent">Step 1 of 13</span> · <span id="stage"></span></p>
+          <p id="desc" class="mt-1 min-h-25 max-w-5xl text-[13px] leading-5 sm:min-h-18 sm:text-sm sm:leading-6 xl:min-h-12"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="scene-top" class="mx-auto max-w-3xl px-4 py-8 sm:px-8 xl:max-w-7xl" style="scroll-margin-top: var(--bar, 0px)">
+
+      <!-- ============================== full picture ============================== -->
+      <div data-scene="picture">
+        <section aria-label="The full picture of a running container" class="grid xl:grid-cols-[13rem_auto_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
+
+          <div id="pc-you" class="panel xl:col-start-1 xl:row-start-1 xl:mt-12" data-from="1" data-at="1 3">
+            <h2 class="panel-head">You <span class="panel-tag">Developer machine</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-img" data-from="1" data-at="1">Dockerfile</span>
+              <span class="k-chip k-ok" data-from="3" data-at="3">docker CLI</span>
+            </div>
+            <p class="hint mt-2">You write the recipe and send the commands. Docker does the rest.</p>
+          </div>
+
+          <div class="flow flow-x xl:col-start-2 xl:row-start-1 xl:mt-12" data-from="1" data-at="1 3">
+            <span class="flow-track"><i class="flow-dot" data-at="1 3"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-active:inline" data-at="1">docker build</span>
+              <span class="hidden data-on:inline" data-show="2">REST API</span>
+              <span class="hidden data-active:inline" data-at="3">docker run</span>
+              <span class="hidden data-on:inline" data-from="4">REST API</span>
+            </span>
+          </div>
+
+          <div class="hostbox xl:col-start-3 xl:row-span-2 xl:row-start-1">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · the engine, the image, the container and one shared kernel</span>
+            </div>
+
+            <div id="pc-engine" class="panel card" data-from="3" data-at="3">
+              <h2 class="panel-head">Docker Engine <span class="panel-tag">Takes the command and starts the process</span></h2>
+              <div class="flex flex-wrap items-center gap-1.5 text-faint">
+                <span class="k-chip k-ok" data-from="3">dockerd</span><span aria-hidden="true">→</span>
+                <span class="k-chip k-ok" data-from="3">containerd</span><span aria-hidden="true">→</span>
+                <span class="k-chip k-ok" data-from="3">shim</span><span aria-hidden="true">→</span>
+                <span class="k-chip k-ok" data-from="3">runc</span>
+                <a class="more mt-0 ml-auto" href="docker-engine-simulator.html">Engine simulator →</a>
+              </div>
+            </div>
+
+            <div class="mt-3 grid gap-3 xl:grid-cols-[14rem_minmax(0,1fr)]">
+              <div id="pc-image" class="panel card xl:self-start" data-from="1" data-at="1 2">
+                <h2 class="panel-head">Image <span class="flag">shop/api:1.0</span></h2>
+                <p class="sub-label">Layers · read-only</p>
+                <div class="space-y-1">
+                  <div class="layer py-1"><span>app code</span></div>
+                  <div class="layer py-1"><span>node_modules</span></div>
+                  <div class="layer py-1"><span>node:22-alpine</span></div>
+                </div>
+                <p class="sub-label mt-3">Config · defaults</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-plain" data-from="1">CMD node server.js</span>
+                  <span class="k-chip k-plain" data-from="1">USER node</span>
+                  <span class="k-chip k-plain" data-from="1">HEALTHCHECK</span>
+                </div>
+                <button type="button" class="more" data-goto="build">Build, step by step →</button>
+              </div>
+
+              <!-- The container: one process and everything that is put around it. -->
+              <div id="pc-box" class="rounded-2xl border-2 border-dashed border-ok-line p-3" style="scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem">
+                <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+                  <span class="font-display text-sm font-bold text-ink">Container: api</span>
+                  <span class="text-[11px] font-medium text-faint">
+                    <span class="hidden data-on:inline" data-until="3">not started yet</span>
+                    <span class="hidden items-center gap-1.5 font-bold text-ok-ink data-on:inline-flex" data-from="3">
+                      <span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span></span>
+                      running
+                    </span>
+                  </span>
+                </div>
+
+                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <div id="pc-process" class="panel card" data-from="4" data-at="4">
+                    <h3 class="panel-head">Process <span class="flag">CMD</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-ok" data-from="4">node server.js</span>
+                      <span class="k-chip k-ok" data-from="4">PID 1</span>
+                    </div>
+                    <button type="button" class="more" data-goto="lifecycle">Lifecycle →</button>
+                  </div>
+
+                  <div id="pc-config" class="panel card" data-from="5" data-at="5">
+                    <h3 class="panel-head">Config <span class="flag">-e --hostname</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-plain" data-from="5">NODE_ENV=production</span>
+                      <span class="k-chip k-plain" data-from="5">hostname api-1</span>
+                      <span class="k-chip k-plain" data-from="5">user node</span>
+                      <span class="k-chip k-plain" data-from="5">/app</span>
+                    </div>
+                    <button type="button" class="more" data-goto="config">Config →</button>
+                  </div>
+
+                  <div id="pc-iso" class="panel card" data-from="6" data-at="6">
+                    <h3 class="panel-head">Isolation <span class="flag">namespaces</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-iso" data-from="6">pid</span>
+                      <span class="k-chip k-iso" data-from="6">mnt</span>
+                      <span class="k-chip k-iso" data-from="6">net</span>
+                      <span class="k-chip k-iso" data-from="6">uts</span>
+                      <span class="k-chip k-iso" data-from="6">ipc</span>
+                    </div>
+                    <button type="button" class="more" data-goto="isolation">Isolation →</button>
+                  </div>
+
+                  <div id="pc-limits" class="panel card" data-from="7" data-at="7">
+                    <h3 class="panel-head">Limits <span class="flag">--memory --cpus</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-lim" data-from="7">memory ≤ 256 MB</span>
+                      <span class="k-chip k-lim" data-from="7">0.5 CPU</span>
+                      <span class="k-chip k-lim" data-from="7">≤ 100 processes</span>
+                    </div>
+                    <button type="button" class="more" data-goto="limits">Limits →</button>
+                  </div>
+
+                  <div id="pc-sec" class="panel card" data-from="8" data-at="8">
+                    <h3 class="panel-head">Security <span class="flag">--cap-drop --read-only</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-sec" data-from="8">not root</span>
+                      <span class="k-chip k-sec" data-from="8">no capabilities</span>
+                      <span class="k-chip k-sec" data-from="8">seccomp filter</span>
+                      <span class="k-chip k-sec" data-from="8">read-only /</span>
+                    </div>
+                    <button type="button" class="more" data-goto="security">Security →</button>
+                  </div>
+
+                  <div id="pc-fs" class="panel card" data-from="9" data-at="9">
+                    <h3 class="panel-head">Files <span class="flag">-v --tmpfs</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-img" data-from="9">/ image layers</span>
+                      <span class="k-chip k-io" data-from="9">/app/data volume</span>
+                      <span class="k-chip k-io" data-from="9">/tmp tmpfs</span>
+                    </div>
+                    <a class="more" href="docker-storage-simulator.html">Storage simulator →</a>
+                  </div>
+
+                  <div id="pc-net" class="panel card" data-from="10" data-at="10">
+                    <h3 class="panel-head">Network <span class="flag">-p 8080:3000</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-io" data-from="10">eth0 172.17.0.2</span>
+                      <span class="k-chip k-io" data-from="10">host :8080 → :3000</span>
+                    </div>
+                    <a class="more" href="docker-networking-simulator.html">Networking simulator →</a>
+                  </div>
+
+                  <div id="pc-logs" class="panel card" data-from="11" data-at="11">
+                    <h3 class="panel-head">Output <span class="flag">stdout stderr</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-io" data-from="11">log driver json-file</span>
+                      <span class="k-chip k-io" data-from="11">docker logs</span>
+                    </div>
+                    <button type="button" class="more" data-goto="logs">Logs + exec →</button>
+                  </div>
+
+                  <div id="pc-health" class="panel card" data-from="12" data-at="12">
+                    <h3 class="panel-head">Health <span class="flag">--restart</span></h3>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-ok" data-from="12">healthy</span>
+                      <span class="k-chip k-ok" data-from="12">restart: unless-stopped</span>
+                    </div>
+                    <button type="button" class="more" data-goto="health">Health →</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel card mt-3" data-from="6">
+              <h2 class="panel-head">Linux kernel <span class="panel-tag">Does the real work behind every card above</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-iso" data-from="6" data-at="6">namespaces</span>
+                <span class="k-chip k-lim" data-from="7" data-at="7">cgroups</span>
+                <span class="k-chip k-sec" data-from="8" data-at="8">capabilities · seccomp</span>
+                <span class="k-chip k-img" data-from="9" data-at="9">OverlayFS</span>
+                <span class="k-chip k-io" data-from="10" data-at="10">bridge · veth · NAT</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow flow-x xl:col-start-2 xl:row-start-2 xl:mt-10 xl:self-start" data-from="2" data-at="2">
+            <span class="flow-track"><i class="flow-dot xl:[animation-direction:reverse]" data-at="2"></i></span>
+            <span class="flow-label">push / pull</span>
+          </div>
+
+          <div id="pc-reg" class="panel xl:col-start-1 xl:row-start-2 xl:mt-6 xl:self-start" data-from="2" data-at="2">
+            <h2 class="panel-head">Registry <span class="panel-tag">Docker Hub</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-img" data-from="2">shop/api:1.0</span>
+            </div>
+            <p class="hint mt-2">Pushed once, pulled by any host.</p>
+            <a class="more" href="docker-lifecycle-simulator.html">Image pull simulator →</a>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== build ============================== -->
+      <div data-scene="build" hidden>
+        <section aria-label="Building an image from a Dockerfile" class="grid xl:grid-cols-[13rem_auto_minmax(0,1fr)_auto_13rem]">
+
+          <div id="bd-ctx" class="panel xl:self-start" data-from="1" data-at="1 5">
+            <h2 class="panel-head">Build context <span class="panel-tag">Your project folder</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-plain" data-from="1">Dockerfile</span>
+              <span class="k-chip k-plain" data-from="1">package.json</span>
+              <span class="k-chip k-plain" data-from="1" data-at="5">server.js</span>
+              <span class="k-chip k-plain" data-from="1">.dockerignore</span>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-until="5">Sent to the builder, without the files that .dockerignore lists.</span>
+              <span class="st" data-show="5">Only server.js was edited.</span>
+              <span class="st" data-from="6">Sent to the builder, without the files that .dockerignore lists.</span>
+            </p>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-at="1 5">
+            <span class="flow-track"><i class="flow-dot" data-at="1 5"></i></span>
+            <span class="flow-label">docker build</span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">The builder (BuildKit) runs the Dockerfile from top to bottom</span>
+            </div>
+            <div class="grid gap-3 lg:grid-cols-2">
+              <div id="bd-file" class="panel" data-from="1" data-at="2 3 4 5">
+                <h2 class="panel-head">Dockerfile <span class="panel-tag">The recipe</span></h2>
+                <div class="space-y-1.5">
+                  <div class="mnt k-img" data-from="2" data-at="2"><span>FROM node:22-alpine</span><span>base</span></div>
+                  <div class="mnt k-img" data-from="3" data-at="3"><span>WORKDIR /app</span><span><span class="hidden data-on:inline" data-show="1 2 3 4 6">layer</span><span class="hidden data-on:inline" data-show="5">cached</span></span></div>
+                  <div class="mnt k-img" data-from="3" data-at="3"><span>COPY package*.json ./</span><span><span class="hidden data-on:inline" data-show="1 2 3 4 6">layer</span><span class="hidden data-on:inline" data-show="5">cached</span></span></div>
+                  <div class="mnt k-img" data-from="3" data-at="3"><span>RUN npm ci --omit=dev</span><span><span class="hidden data-on:inline" data-show="1 2 3 4 6">layer</span><span class="hidden data-on:inline" data-show="5">cached</span></span></div>
+                  <div class="mnt k-img" data-from="3" data-at="3 5"><span>COPY . .</span><span><span class="hidden data-on:inline" data-show="1 2 3 4 6">layer</span><span class="hidden font-medium data-on:inline" data-show="5">runs again</span></span></div>
+                  <div class="mnt k-plain" data-from="4" data-at="4"><span>USER node</span><span>config</span></div>
+                  <div class="mnt k-plain" data-from="4" data-at="4"><span>EXPOSE 3000</span><span>config</span></div>
+                  <div class="mnt k-plain" data-from="4" data-at="4"><span>HEALTHCHECK …</span><span>config</span></div>
+                  <div class="mnt k-plain" data-from="4" data-at="4"><span>CMD ["node","server.js"]</span><span>config</span></div>
+                </div>
+              </div>
+
+              <div id="bd-img" class="panel" data-from="2" data-at="4 6">
+                <h2 class="panel-head">Image
+                  <span class="flag"><span class="hidden data-on:inline" data-until="4">being built</span><span class="hidden data-on:inline" data-from="4">shop/api:1.0</span></span>
+                </h2>
+                <p class="sub-label">Layers · read-only · newest on top</p>
+                <div class="space-y-1.5">
+                  <div class="layer hidden animate-appear [animation-delay:450ms] data-on:flex" data-from="3"><span>app code</span><span class="rounded px-1 data-active:animate-flash" data-at="5">COPY . .</span></div>
+                  <div class="layer hidden animate-appear [animation-delay:300ms] data-on:flex" data-from="3"><span>node_modules</span><span>RUN npm ci</span></div>
+                  <div class="layer hidden animate-appear [animation-delay:150ms] data-on:flex" data-from="3"><span>package.json</span><span>COPY</span></div>
+                  <div class="layer hidden animate-appear data-on:flex" data-from="3"><span>/app</span><span>WORKDIR</span></div>
+                  <div class="layer hidden animate-appear data-on:flex" data-from="2"><span>node:22-alpine</span><span>FROM</span></div>
+                </div>
+                <p class="sub-label mt-3">Config · defaults for docker run</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-plain" data-from="4" data-at="4">USER node</span>
+                  <span class="k-chip k-plain" data-from="4" data-at="4">EXPOSE 3000</span>
+                  <span class="k-chip k-plain" data-from="4" data-at="4">HEALTHCHECK</span>
+                  <span class="k-chip k-plain" data-from="4" data-at="4">CMD node server.js</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="6" data-at="6">
+            <span class="flow-track"><i class="flow-dot" data-at="6"></i></span>
+            <span class="flow-label">docker push</span>
+          </div>
+
+          <div id="bd-reg" class="panel xl:self-start" data-from="6" data-at="6">
+            <h2 class="panel-head">Registry <span class="panel-tag">Docker Hub</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-img" data-from="6">shop/api:1.0</span>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-until="6">Nothing pushed yet.</span>
+              <span class="st" data-from="6">Received only the layers it did not have.</span>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== lifecycle ============================== -->
+      <div data-scene="lifecycle" hidden>
+        <section aria-label="Container states">
+          <div class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-start">
+            <div id="lc-created" class="panel" data-show="1" data-at="1">
+              <h2 class="panel-head">created <span class="flag">docker create</span></h2>
+              <p class="hint">The configuration and the writable layer exist. There is no process.</p>
+            </div>
+
+            <div class="flow flow-x" data-from="2" data-at="2">
+              <span class="flow-track"><i class="flow-dot" data-at="2"></i></span>
+              <span class="flow-label">docker start</span>
+            </div>
+
+            <div id="lc-running" class="panel" data-show="2 3 4 6 7" data-at="2 4 6 7">
+              <h2 class="panel-head">running <span class="flag">the process is alive</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ok" data-show="2 4 6 7">node server.js · PID 1</span>
+                <span class="k-chip k-lim" data-show="3" data-at="3">paused: frozen, memory kept</span>
+                <span class="k-chip k-ok hidden data-on:inline-block" data-show="7" data-at="7">restart count 1</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-show="2">docker run does create and start in one command.</span>
+                <span class="st" data-show="3">docker pause: the kernel freezes every process in the container.</span>
+                <span class="st" data-show="4">docker unpause: it continues exactly where it was.</span>
+                <span class="st" data-show="6">The same container and writable layer, with a new process.</span>
+                <span class="st" data-show="7">Started again by the restart policy after the crash.</span>
+              </p>
+            </div>
+
+            <div class="flow flow-x" data-from="5" data-at="5 6 7">
+              <span class="flow-track">
+                <i class="flow-dot" data-at="5 7"></i>
+                <i class="flow-dot [animation-direction:reverse]" data-at="6 7"></i>
+              </span>
+              <span class="flow-label">
+                <span class="hidden data-active:inline" data-at="5">docker stop</span>
+                <span class="hidden data-active:inline" data-at="6">docker start</span>
+                <span class="hidden data-active:inline" data-at="7">exit, then restart</span>
+                <span class="hidden data-on:inline" data-from="8">stop / start</span>
+              </span>
+            </div>
+
+            <div id="lc-exited" class="panel" data-show="5" data-at="5">
+              <h2 class="panel-head">exited <span class="flag">stopped, not gone</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-plain" data-show="5">exit code 0</span>
+              </div>
+              <p class="hint mt-2">The writable layer, the logs and the configuration are kept.</p>
+            </div>
+
+            <div class="flow flow-x" data-from="8" data-at="8">
+              <span class="flow-track"><i class="flow-dot" data-at="8"></i></span>
+              <span class="flow-label">docker rm</span>
+            </div>
+
+            <div id="lc-removed" class="panel" data-show="8" data-at="8">
+              <h2 class="panel-head">removed <span class="flag">gone</span></h2>
+              <p class="hint">The writable layer, the logs and the configuration are deleted. Volumes stay.</p>
+            </div>
+          </div>
+
+          <div class="mt-4 grid gap-3 lg:grid-cols-2">
+            <div id="lc-sig" class="panel" data-from="5" data-at="5">
+              <h2 class="panel-head">How docker stop ends the process <span class="flag">signals</span></h2>
+              <div class="flex flex-wrap items-center gap-1.5 text-faint">
+                <span class="k-chip k-lim" data-from="5">SIGTERM to PID 1</span><span aria-hidden="true">→</span>
+                <span class="k-chip k-plain" data-from="5">wait up to 10 s</span><span aria-hidden="true">→</span>
+                <span class="k-chip k-sec" data-from="5">SIGKILL</span>
+              </div>
+              <p class="hint mt-2">An app that handles SIGTERM finishes its work and exits with code 0. An app that ignores it is killed, and the exit code is 137.</p>
+            </div>
+
+            <div id="lc-restart" class="panel" data-from="7" data-at="7">
+              <h2 class="panel-head">Restart policy <span class="flag">--restart</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip">no (default)</span>
+                <span class="k-chip">on-failure</span>
+                <span class="k-chip">always</span>
+                <span class="k-chip k-ok" data-from="7" data-at="7">unless-stopped</span>
+              </div>
+              <p class="hint mt-2">The process exited on its own with code 1, so Docker started it again. A container that you stop yourself stays stopped.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== config ============================== -->
+      <div data-scene="config" hidden>
+        <section aria-label="Where a container's settings come from" class="hostbox">
+          <div class="hostbox-head">
+            <span class="hostbox-name">Container settings</span>
+            <span class="hostbox-note">Image defaults + docker run flags = what the process gets</span>
+          </div>
+
+          <div class="row-head cols-4"><span>Setting</span><span>From the image</span><span>From docker run</span><span>The container gets</span></div>
+          <div id="cf-rows" class="space-y-1.5">
+            <div class="row cols-4" data-from="1" data-at="2">
+              <span class="row-name">LOG_LEVEL</span>
+              <span class="cell k-img font-mono text-[11px]" data-from="1"><b class="cell-l">Image:</b>ENV LOG_LEVEL=info</span>
+              <span class="cell k-lim font-mono text-[11px]" data-from="2"><b class="cell-l">Run:</b>-e LOG_LEVEL=debug</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="2" data-at="6"><b class="cell-l">Gets:</b>debug</span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="2">
+              <span class="row-name">DB_HOST</span>
+              <span class="cell font-mono text-[11px]"><b class="cell-l">Image:</b>not set</span>
+              <span class="cell k-lim font-mono text-[11px]" data-from="2"><b class="cell-l">Run:</b>-e DB_HOST=db</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="2" data-at="6"><b class="cell-l">Gets:</b>db</span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="3">
+              <span class="row-name">command</span>
+              <span class="cell k-img font-mono text-[11px]" data-from="1"><b class="cell-l">Image:</b>CMD ["node","server.js"]</span>
+              <span class="cell k-lim font-mono text-[11px]" data-show="3"><b class="cell-l">Run:</b><span class="hidden data-on:inline" data-show="3">node migrate.js</span><span class="hidden data-on:inline" data-show="1 2 4 5 6">nothing after the image name</span></span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="3" data-at="6"><b class="cell-l">Gets:</b><span class="hidden data-on:inline" data-show="3">node migrate.js, this run only</span><span class="hidden data-on:inline" data-show="1 2 4 5 6">node server.js</span></span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="4">
+              <span class="row-name">hostname</span>
+              <span class="cell font-mono text-[11px]"><b class="cell-l">Image:</b>not set</span>
+              <span class="cell k-lim font-mono text-[11px]" data-from="4"><b class="cell-l">Run:</b>--hostname api-1</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="4" data-at="6"><b class="cell-l">Gets:</b>api-1</span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="4">
+              <span class="row-name">user</span>
+              <span class="cell k-img font-mono text-[11px]" data-from="1"><b class="cell-l">Image:</b>USER node</span>
+              <span class="cell font-mono text-[11px]"><b class="cell-l">Run:</b>no --user flag</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="4" data-at="6"><b class="cell-l">Gets:</b>node · uid 1000</span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="4">
+              <span class="row-name">folder</span>
+              <span class="cell k-img font-mono text-[11px]" data-from="1"><b class="cell-l">Image:</b>WORKDIR /app</span>
+              <span class="cell font-mono text-[11px]"><b class="cell-l">Run:</b>no --workdir flag</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="4" data-at="6"><b class="cell-l">Gets:</b>/app</span>
+            </div>
+            <div class="row cols-4" data-from="1" data-at="5">
+              <span class="row-name">labels</span>
+              <span class="cell font-mono text-[11px]"><b class="cell-l">Image:</b>none</span>
+              <span class="cell k-lim font-mono text-[11px]" data-from="5"><b class="cell-l">Run:</b>--label team=shop</span>
+              <span class="cell k-ok font-mono text-[11px]" data-from="5" data-at="6"><b class="cell-l">Gets:</b>team=shop</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== isolation ============================== -->
+      <div data-scene="isolation" hidden>
+        <section aria-label="Namespaces: what the process sees and what the host sees" class="hostbox">
+          <div class="hostbox-head">
+            <span class="hostbox-name">Docker host</span>
+            <span class="hostbox-note">One Linux kernel. Each namespace gives the process a private view of one thing.</span>
+          </div>
+
+          <div id="is-proc" class="panel" data-from="1" data-at="1">
+            <h2 class="panel-head">One process, two views <span class="flag">node server.js</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-ok" data-from="1">inside the container: PID 1</span>
+              <span class="k-chip k-plain" data-from="1">on the host: PID 4321</span>
+              <span class="k-chip k-plain" data-from="1">same kernel for both</span>
+            </div>
+          </div>
+
+          <div class="row-head cols-3 mt-4"><span>Namespace</span><span>Inside the container</span><span>On the host</span></div>
+          <div class="space-y-1.5 max-sm:mt-3">
+            <div id="is-pid" class="row cols-3" data-from="2" data-at="2">
+              <span class="row-name">pid</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>node is process 1. No other processes are visible.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>node is process 4321, one of hundreds.</span>
+            </div>
+            <div id="is-mnt" class="row cols-3" data-from="3" data-at="3">
+              <span class="row-name">mnt</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>/ is the image filesystem: /app, /bin, /etc.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>A folder under /var/lib/docker, among the host's own files.</span>
+            </div>
+            <div id="is-net" class="row cols-3" data-from="4" data-at="4">
+              <span class="row-name">net</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>Its own eth0 with 172.17.0.2, and its own set of ports.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>One more virtual cable, veth1a2b, plugged into docker0.</span>
+            </div>
+            <div id="is-uts" class="row cols-3" data-from="5" data-at="5">
+              <span class="row-name">uts</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>The hostname is api-1.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>The hostname is docker-host.</span>
+            </div>
+            <div id="is-ipc" class="row cols-3" data-from="6" data-at="6">
+              <span class="row-name">ipc</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>Its own shared memory and message queues.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>Kept apart from every other container's.</span>
+            </div>
+            <div id="is-cg" class="row cols-3" data-from="7" data-at="7">
+              <span class="row-name">cgroup</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>Its cgroup looks like the top of the tree, /.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>One branch of the tree: …/docker-4f2a….scope</span>
+            </div>
+            <div class="row cols-3" data-from="7" data-at="7">
+              <span class="row-name">user</span>
+              <span class="cell c-iso"><b class="cell-l">Inside:</b>Can make root inside a different user outside. Off by default.</span>
+              <span class="cell c-plain"><b class="cell-l">Host:</b>With userns-remap on, root in the container is uid 100000 here.</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== limits ============================== -->
+      <div data-scene="limits" hidden>
+        <section aria-label="Resource limits with cgroups" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)]">
+
+          <div id="lm-api" class="panel xl:self-start" data-from="1" data-at="4">
+            <h2 class="panel-head">Container: api <span class="flag">node server.js</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-ok hidden data-on:inline-block" data-show="1 2 3 5 6">running</span>
+              <span class="k-chip k-sec hidden data-on:inline-block" data-show="4" data-at="4">killed by the kernel · exit code 137</span>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-show="1">Takes whatever it asks for.</span>
+              <span class="st" data-show="2">Started with three limits.</span>
+              <span class="st" data-show="3">Uses 90 MB, well inside its limit.</span>
+              <span class="st" data-show="4">Asked for more than 256 MB of memory.</span>
+              <span class="st" data-show="5">Wants two full CPUs and gets half of one.</span>
+              <span class="st" data-show="6">Tries to start 200 processes.</span>
+            </p>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-at="4 5 6">
+            <span class="flow-track"><i class="flow-dot" data-at="4 5 6"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="4">uses resources</span>
+              <span class="hidden data-active:inline" data-at="4">more memory</span>
+              <span class="hidden data-active:inline" data-at="5">more CPU</span>
+              <span class="hidden data-active:inline" data-at="6">more processes</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">16 GB of memory · 8 CPUs</span>
+            </div>
+
+            <div id="lm-cg" class="panel" data-from="1" data-at="2 4 5 6">
+              <h2 class="panel-head">cgroup of api <span class="flag">/sys/fs/cgroup/…/docker-4f2a….scope</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-lim" data-from="2" data-at="2">memory.max</span>
+                <span class="k-chip k-lim" data-from="2" data-at="2">cpu.max</span>
+                <span class="k-chip k-lim" data-from="2" data-at="2">pids.max</span>
+              </div>
+
+              <div class="mt-3 space-y-3">
+                <div>
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><span class="font-semibold text-ink">Memory</span>
+                    <span class="font-mono text-[11px]">
+                      <span class="hidden data-on:inline" data-show="1">88 MB of 15.6 GB · no limit</span>
+                      <span class="hidden data-on:inline" data-show="2 3 5 6">90 MB of 256 MB</span>
+                      <span class="hidden text-stop data-on:inline" data-show="4">256 MB of 256 MB · process killed</span>
+                    </span>
+                  </div>
+                  <div class="meter"><i class="meter-fill w-[2%] bg-emerald-500" data-show="1"></i><i class="meter-fill w-[35%] bg-emerald-500" data-show="2 3 5 6"></i><i class="meter-fill w-full bg-rose-500" data-show="4"></i></div>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><span class="font-semibold text-ink">CPU</span>
+                    <span class="font-mono text-[11px]">
+                      <span class="hidden data-on:inline" data-show="1">0.01 CPU · no limit</span>
+                      <span class="hidden data-on:inline" data-show="2 3 4 6">0.01 of 0.5 CPU</span>
+                      <span class="hidden text-lim-ink data-on:inline" data-show="5">0.5 of 0.5 CPU · slowed down</span>
+                    </span>
+                  </div>
+                  <div class="meter"><i class="meter-fill w-[2%] bg-emerald-500" data-show="1 2 3 4 6"></i><i class="meter-fill w-full bg-amber-500" data-show="5"></i></div>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><span class="font-semibold text-ink">Processes</span>
+                    <span class="font-mono text-[11px]">
+                      <span class="hidden data-on:inline" data-show="1">11 · no limit</span>
+                      <span class="hidden data-on:inline" data-show="2 3 4 5">11 of 100</span>
+                      <span class="hidden text-stop data-on:inline" data-show="6">100 of 100 · new ones refused</span>
+                    </span>
+                  </div>
+                  <div class="meter"><i class="meter-fill w-[2%] bg-emerald-500" data-show="1"></i><i class="meter-fill w-[11%] bg-emerald-500" data-show="2 3 4 5"></i><i class="meter-fill w-full bg-rose-500" data-show="6"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel mt-3" data-from="1">
+              <h2 class="panel-head">The rest of the host <span class="panel-tag">Other containers and the system itself</span></h2>
+              <p class="hint">
+                <span class="hidden text-stop data-on:inline" data-show="1">Not protected: this container could take all the memory and every CPU.</span>
+                <span class="hidden data-on:inline" data-from="2">Protected: the container can never take more than its share.</span>
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== security ============================== -->
+      <div data-scene="security" hidden>
+        <section aria-label="The protections between a container and the kernel" class="hostbox">
+          <div class="hostbox-head">
+            <span class="hostbox-name">Docker host</span>
+            <span class="hostbox-note">Several protections stand between the process and the kernel</span>
+          </div>
+
+          <div id="sc-proc" class="panel" data-from="1" data-at="1 7">
+            <h2 class="panel-head">Process in the container <span class="flag">what it runs as</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-sec hidden data-on:inline-block" data-show="1" data-at="1">uid 0 · root</span>
+              <span class="k-chip k-ok hidden data-on:inline-block" data-from="2" data-until="7" data-at="2">uid 1000 · node</span>
+              <span class="k-chip k-sec hidden data-on:inline-block" data-show="7" data-at="7">uid 0 · root, with --privileged</span>
+            </div>
+          </div>
+
+          <div class="flow" data-from="1" data-at="3 4 5 7">
+            <span class="flow-track"><i class="flow-dot" data-at="3 4 5 7"></i></span>
+            <span class="flow-label">every request to the kernel passes these checks</span>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div id="sc-user" class="panel card" data-from="2" data-at="2">
+              <h2 class="panel-head">User <span class="flag">USER · --user</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ok hidden data-on:inline-block" data-from="2" data-until="7">an ordinary user</span>
+                <span class="k-chip hidden data-on:inline-block" data-until="2">root by default</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="7">root</span>
+              </div>
+              <p class="hint mt-2"><span class="hidden data-on:inline" data-until="7">Cannot change files owned by root, even inside the container.</span><span class="hidden text-stop data-on:inline" data-show="7">Switched off.</span></p>
+            </div>
+
+            <div id="sc-cap" class="panel card" data-from="3" data-at="3">
+              <h2 class="panel-head">Capabilities <span class="flag">--cap-drop</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip hidden data-on:inline-block" data-until="3">14 of about 40 by default</span>
+                <span class="k-chip k-ok hidden data-on:inline-block" data-from="3" data-until="7">none left</span>
+                <span class="k-chip k-plain hidden data-on:inline-block" data-from="3" data-until="7">ping: denied</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="7">all of them</span>
+              </div>
+              <p class="hint mt-2"><span class="hidden data-on:inline" data-until="7">The power of root, cut into pieces that can be taken away one by one.</span><span class="hidden text-stop data-on:inline" data-show="7">Switched off.</span></p>
+            </div>
+
+            <div id="sc-sec" class="panel card" data-from="4" data-at="4">
+              <h2 class="panel-head">Seccomp <span class="flag">system call filter</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ok hidden data-on:inline-block" data-until="7" data-from="4">default profile</span>
+                <span class="k-chip hidden data-on:inline-block" data-until="4">default profile</span>
+                <span class="k-chip k-plain hidden data-on:inline-block" data-from="4" data-until="7">about 44 calls blocked</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="7">off</span>
+              </div>
+              <p class="hint mt-2"><span class="hidden data-on:inline" data-until="7">Blocks the calls an ordinary app never needs, such as loading kernel modules.</span><span class="hidden text-stop data-on:inline" data-show="7">Switched off.</span></p>
+            </div>
+
+            <div id="sc-fs" class="panel card" data-from="5" data-at="5">
+              <h2 class="panel-head">Filesystem <span class="flag">--read-only</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip hidden data-on:inline-block" data-until="5">/ writable by default</span>
+                <span class="k-chip k-ok hidden data-on:inline-block" data-from="5" data-until="7">/ read-only</span>
+                <span class="k-chip k-plain hidden data-on:inline-block" data-from="5" data-until="7">/tmp and /app/data writable</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="7">host devices visible</span>
+              </div>
+              <p class="hint mt-2"><span class="hidden data-on:inline" data-until="7">The app's own files cannot be changed or replaced.</span><span class="hidden text-stop data-on:inline" data-show="7">Switched off.</span></p>
+            </div>
+          </div>
+
+          <div class="flow" data-from="1">
+            <span class="flow-track"></span>
+            <span class="flow-label">what is still allowed reaches the kernel</span>
+          </div>
+
+          <div id="sc-kernel" class="panel" data-from="1" data-at="6 7">
+            <h2 class="panel-head">Linux kernel <span class="panel-tag">Shared by the host and every container</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip hidden data-on:inline-block" data-until="6">AppArmor profile docker-default</span>
+              <span class="k-chip k-ok hidden data-on:inline-block" data-from="6" data-until="7" data-at="6">AppArmor profile docker-default</span>
+              <span class="k-chip k-ok hidden data-on:inline-block" data-from="6" data-until="7" data-at="6">no-new-privileges</span>
+              <span class="k-chip k-sec hidden data-on:inline-block" data-show="7" data-at="7">no profile, no filter</span>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-until="6">One kernel serves everything, so a container that is wide open puts the whole host at risk.</span>
+              <span class="st" data-show="6">Two more locks: a profile that limits which files can be touched, and a flag that stops a process from gaining rights.</span>
+              <span class="st text-stop" data-show="7">With --privileged, root in the container is close to root on the host.</span>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== logs + exec ============================== -->
+      <div data-scene="logs" hidden>
+        <section aria-label="Container output, docker logs and docker exec" class="grid xl:grid-cols-[13rem_auto_minmax(0,1fr)]">
+
+          <div id="lg-you" class="panel xl:self-start" data-from="1" data-at="3 5 6">
+            <h2 class="panel-head">You <span class="panel-tag">Terminal</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-io" data-from="3" data-at="3">docker logs</span>
+              <span class="k-chip k-ok" data-from="5" data-at="5">docker exec</span>
+              <span class="k-chip k-ok" data-from="6" data-at="6">docker run -it</span>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-at="3 5 6">
+            <span class="flow-track">
+              <i class="flow-dot" data-at="5 6"></i>
+              <i class="flow-dot [animation-direction:reverse]" data-at="3"></i>
+            </span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">REST API</span>
+              <span class="hidden data-active:inline" data-at="3">log lines</span>
+              <span class="hidden data-on:inline" data-show="4">REST API</span>
+              <span class="hidden data-active:inline" data-at="5">start a process</span>
+              <span class="hidden data-active:inline" data-at="6">keyboard and screen</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">The output leaves the container through pipes, not through the network</span>
+            </div>
+            <div class="grid xl:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,0.9fr)_auto_minmax(0,1.2fr)]">
+              <div id="lg-box" class="panel" data-from="1" data-at="1 5 6">
+                <h2 class="panel-head">Container: api <span class="flag">processes</span></h2>
+                <div class="space-y-1.5">
+                  <div class="mnt k-ok" data-from="1"><span>node server.js</span><span>PID 1</span></div>
+                  <div class="mnt k-ok hidden animate-appear data-on:flex" data-from="5"><span>sh</span><span>PID 18 · docker exec</span></div>
+                </div>
+                <p class="sub-label mt-3">Streams of PID 1</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-io" data-from="1" data-at="1 2">stdout</span>
+                  <span class="k-chip k-io" data-from="1" data-at="1 2">stderr</span>
+                  <span class="k-chip k-ok" data-from="6" data-at="6">stdin</span>
+                </div>
+              </div>
+
+              <div class="flow flow-x" data-from="2" data-at="2">
+                <span class="flow-track"><i class="flow-dot" data-at="2"></i></span>
+                <span class="flow-label">pipes</span>
+              </div>
+
+              <div id="lg-shim" class="panel" data-from="2" data-at="2">
+                <h2 class="panel-head">shim <span class="flag">holds the pipes</span></h2>
+                <p class="hint">Receives everything the main process prints.</p>
+              </div>
+
+              <div class="flow flow-x" data-from="2" data-at="2">
+                <span class="flow-track"><i class="flow-dot" data-at="2"></i></span>
+                <span class="flow-label">each line</span>
+              </div>
+
+              <div id="lg-drv" class="panel" data-from="2" data-at="2 3 4">
+                <h2 class="panel-head">dockerd log driver <span class="flag">json-file</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-io" data-from="2">…/containers/4f2a…/4f2a…-json.log</span>
+                  <span class="k-chip k-ok hidden data-on:inline-block" data-from="4" data-at="4">10 MB × 3 files</span>
+                  <span class="k-chip k-plain" data-from="4">local</span>
+                  <span class="k-chip k-plain" data-from="4">journald</span>
+                  <span class="k-chip k-plain" data-from="4">fluentd</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-show="2">Adds a time and the stream name, and writes the line to a file.</span>
+                  <span class="st" data-show="3">docker logs reads this file. It still works after the container stops.</span>
+                  <span class="st" data-from="4">Without a size limit, this file grows until the disk is full.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== health ============================== -->
+      <div data-scene="health" hidden>
+        <section aria-label="Health checks" class="hostbox">
+          <div class="hostbox-head">
+            <span class="hostbox-name">Docker host</span>
+            <span class="hostbox-note">dockerd asks the app at intervals whether it still works</span>
+          </div>
+
+          <div class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+            <div id="hl-mon" class="panel" data-from="2" data-at="3 4 6">
+              <h2 class="panel-head">dockerd health check <span class="flag">HEALTHCHECK</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-plain" data-from="2">every 30 s</span>
+                <span class="k-chip k-plain" data-from="2">timeout 3 s</span>
+                <span class="k-chip k-plain" data-from="2">3 retries</span>
+                <span class="k-chip k-ok hidden data-on:inline-block" data-show="3 6" data-at="3 6">failures in a row: 0</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="4 5" data-at="4">failures in a row: 3</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-show="1">Without a health check, Docker only knows that the process exists.</span>
+                <span class="st" data-show="2">Waits for the first interval. Failures during the start period do not count.</span>
+                <span class="st" data-show="3">Runs the command inside the container. Exit code 0 means healthy.</span>
+                <span class="st" data-show="4">Three checks in a row failed or timed out.</span>
+                <span class="st" data-show="5">Keeps checking, and keeps reporting.</span>
+                <span class="st" data-show="6">The checks pass again.</span>
+              </p>
+            </div>
+
+            <div class="flow flow-x" data-from="2" data-at="3 4 6">
+              <span class="flow-track"><i class="flow-dot" data-at="3 4 6"></i></span>
+              <span class="flow-label">
+                <span class="hidden data-on:inline" data-show="1 2 5">runs the check</span>
+                <span class="hidden data-active:inline" data-at="3 6">wget /health → exit 0</span>
+                <span class="hidden data-active:inline" data-at="4">no answer in 3 s</span>
+              </span>
+            </div>
+
+            <div id="hl-api" class="panel" data-from="1" data-at="1 2 4">
+              <h2 class="panel-head">Container: api
+                <span class="font-sans text-[11px] font-bold">
+                  <span class="hidden text-faint data-on:inline" data-show="1">no health information</span>
+                  <span class="hidden text-lim-ink data-on:inline" data-show="2">health: starting</span>
+                  <span class="hidden text-ok-ink data-on:inline" data-show="3 6">healthy</span>
+                  <span class="hidden text-stop data-on:inline" data-show="4 5">unhealthy</span>
+                </span>
+              </h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ok" data-from="1">node server.js · running</span>
+                <span class="k-chip k-ok hidden data-on:inline-block" data-show="3 6" data-at="3 6">/health → 200</span>
+                <span class="k-chip k-sec hidden data-on:inline-block" data-show="4 5" data-at="4">/health → no answer</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-show="1">The process is up. Nobody knows whether it answers.</span>
+                <span class="st" data-show="2">Still starting up.</span>
+                <span class="st" data-show="3">Answers the check.</span>
+                <span class="st" data-show="4 5">The process is still running, but it is stuck.</span>
+                <span class="st" data-show="6">A new process after the restart.</span>
+              </p>
+            </div>
+          </div>
+
+          <div id="hl-react" class="panel mt-3" data-from="5" data-at="5">
+            <h2 class="panel-head">Who acts on the status <span class="panel-tag">Docker Engine reports it. Others decide what to do.</span></h2>
+            <div class="space-y-1.5">
+              <div class="mnt k-plain" data-from="5"><span>docker ps · docker events</span><span>show the status</span></div>
+              <div class="mnt k-sec" data-from="5" data-at="5"><span>restart policy</span><span>does nothing: the process has not exited</span></div>
+              <div class="mnt k-ok" data-from="5"><span>Docker Swarm</span><span>replaces the unhealthy container</span></div>
+              <div class="mnt k-ok" data-from="5"><span>Compose depends_on</span><span>starts the next service only when this one is healthy</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Terminal (shared) and the side panel of the chosen topic. -->
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
+        <div class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900">
+          <div class="flex items-center gap-1.5 border-b border-slate-700 px-4 py-2.5">
+            <span class="size-2.5 rounded-full bg-rose-400"></span>
+            <span class="size-2.5 rounded-full bg-amber-400"></span>
+            <span class="size-2.5 rounded-full bg-emerald-400"></span>
+            <span class="ml-2 font-mono text-xs text-slate-400">Simulated Docker terminal</span>
+          </div>
+          <div id="term" class="[font-variant-ligatures:none] min-h-44 overflow-x-auto p-4 font-mono text-[13px] leading-6 whitespace-pre text-slate-300"></div>
+        </div>
+
+        <div data-scene="picture">
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">A container in four lines</h2>
+            <ul class="facts">
+              <li><b>It is a process.</b> The host kernel runs it directly. There is no second operating system inside.</li>
+              <li><b>The image</b> gives it its files and its default settings.</li>
+              <li><b>The kernel</b> gives it a private view (namespaces), limits (cgroups) and restrictions (capabilities, seccomp).</li>
+              <li><b>Docker Engine</b> sets all of this up and connects files, network and logs.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="build" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">build in short</h2>
+            <ul class="facts">
+              <li><b>Order matters:</b> put what changes rarely at the top of the Dockerfile, so the cache covers as many steps as possible.</li>
+              <li><b>Keep it small:</b> a small base image and a .dockerignore file make builds, pushes and pulls faster.</li>
+              <li><b>Images do not change:</b> a new build makes a new image. Give it a new tag instead of reusing an old one.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="lifecycle" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">lifecycle in short</h2>
+            <ul class="facts">
+              <li><b>Stopped is not removed:</b> docker ps -a lists exited containers. They keep their writable layer until docker rm, or use --rm to remove them at exit.</li>
+              <li><b>The container lives as long as PID 1:</b> when the main process ends, the container stops.</li>
+            </ul>
+            <p class="sub-label mt-3">Exit codes</p>
+            <div class="cmp">
+              <span class="font-mono">0</span><span>the process ended normally</span>
+              <span class="font-mono">1 to 125</span><span>the app reported an error</span>
+              <span class="font-mono">137</span><span>killed with SIGKILL, also when out of memory</span>
+              <span class="font-mono">143</span><span>ended by SIGTERM without handling it</span>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="config" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">config in short</h2>
+            <ul class="facts">
+              <li><b>One image, many settings:</b> the same image runs in development, test and production. Only the flags differ.</li>
+              <li><b>Flags win:</b> a value given to docker run replaces the image default with the same name.</li>
+              <li><b>Not for secrets:</b> environment variables show up in docker inspect. Hand passwords over as mounted files or as secrets.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="isolation" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">isolation in short</h2>
+            <ul class="facts">
+              <li><b>See and use:</b> namespaces decide what a process can see. Cgroups decide how much it can use.</li>
+              <li><b>Sharing on purpose:</b> --network host, --pid host, --ipc host and --uts host each switch one namespace off.</li>
+              <li><b>Not a virtual machine:</b> every container uses the kernel of the host. A container is as new or as old as that kernel.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="limits" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">limits in short</h2>
+            <ul class="facts">
+              <li><b>Memory is hard, CPU is soft:</b> over the memory limit the process is killed. At the CPU limit it only gets slower.</li>
+              <li><b>Change them live:</b> docker update --memory 512m api changes the limits of a running container.</li>
+              <li><b>Watch them:</b> docker stats shows the current use next to each limit.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="security" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">security in short</h2>
+            <ul class="facts">
+              <li><b>Give the least:</b> an ordinary user, no capabilities and a read-only root suit most apps.</li>
+              <li><b>The defaults already help:</b> the capability set, the seccomp profile and the AppArmor profile apply to every container with no flags at all.</li>
+              <li><b>Two things to avoid:</b> --privileged, and mounting /var/run/docker.sock into a container. Both hand over control of the host.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="logs" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">logs + exec in short</h2>
+            <ul class="facts">
+              <li><b>Print, do not write files:</b> logs in a file inside the container are lost with it, and Docker cannot see them.</li>
+              <li><b>Limit the size:</b> set max-size and max-file, or use the local driver, which rotates its files without any options.</li>
+              <li><b>exec is for looking:</b> a change made with docker exec is gone when the container is replaced. Lasting changes belong in the image.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="health" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">health in short</h2>
+            <ul class="facts">
+              <li><b>Where to set it:</b> HEALTHCHECK in the Dockerfile, or the --health-cmd flags of docker run.</li>
+              <li><b>Keep the check cheap:</b> it runs inside the container every interval. Ask the app itself, and do not call other services.</li>
+              <li><b>Reporting is not healing:</b> Docker Engine shows the status. An orchestrator such as Swarm or Kubernetes replaces what is broken.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-img-line bg-img-bg"></span>Image</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-ok-line bg-ok-bg"></span>Running, allowed</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-iso-line bg-iso-bg"></span>Isolation</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-lim-line bg-lim-bg"></span>Limits, run flags</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-sec-line bg-sec-bg"></span>Security, denied</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-io-line bg-io-bg"></span>Files, network, logs</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-sky-500"></span>Action in this step</li>
+      </ul>
+
+      <p class="mt-4 max-w-4xl text-[13px] leading-6 text-faint">This is a teaching simulation of Docker Engine on a Linux host with cgroup v2. The image, IDs, PIDs, sizes and terminal output are simplified examples, not the output of a real run. Defaults such as the capability list and the seccomp profile change between Docker versions, and Docker Desktop runs all of this inside a Linux virtual machine.</p>
+      <noscript><p class="mt-4 font-semibold text-ink">Turn on JavaScript to run the simulation.</p></noscript>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const RUN_API = [
+      '$ docker run -d --name api --hostname api-1 \\',
+      '    -e NODE_ENV=production \\',
+      '    --memory 256m --cpus 0.5 --pids-limit 100 \\',
+      '    --cap-drop ALL --read-only --tmpfs /tmp \\',
+      '    -v apidata:/app/data \\',
+      '    -p 8080:3000 \\',
+      '    --restart unless-stopped \\',
+      '    shop/api:1.0',
+    ];
+    const PS = "$ docker ps --format 'table {{.Names}}\\t{{.Status}}'";
+    const PS_ALL = "$ docker ps -a --format 'table {{.Names}}\\t{{.Status}}'";
+    const STATS_HEAD = 'NAME   CPU %   MEM USAGE / LIMIT   PIDS';
+
+    // One list of steps per topic.
+    // Terminal lines: "$ " is a command, four spaces continue it, "# " explains, anything else is output.
+    const SCENES = {
+      picture: [
+        {
+          short: 'Build',
+          title: 'Build an image',
+          desc: 'It starts with a Dockerfile, a recipe for the app. docker build runs it and produces an image: a stack of read-only layers with the app files, plus default settings such as the command to run.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => [1/5] FROM docker.io/library/node:22-alpine', ' => [5/5] COPY . .', ' => naming to docker.io/shop/api:1.0'],
+          focus: 'pc-image',
+        },
+        {
+          short: 'Registry',
+          title: 'Keep it in a registry',
+          desc: 'docker push uploads the image to a registry such as Docker Hub. Any host can then pull exactly the same image. Images travel between machines this way. Containers do not travel.',
+          term: ['$ docker push shop/api:1.0', '1.0: digest: sha256:9f2c… size: 1574', '# later, on any other host', '$ docker pull shop/api:1.0'],
+          focus: 'pc-reg',
+        },
+        {
+          short: 'Engine',
+          title: 'Run a container',
+          desc: 'docker run sends a request to Docker Engine. dockerd prepares the container, containerd and a shim look after it, and runc asks the kernel to start the process.',
+          term: ['$ docker run -d --name api … shop/api:1.0', '4f2a9c81d0b7…', '# the last step of this tour shows every flag'],
+          focus: 'pc-engine',
+        },
+        {
+          short: 'Process',
+          title: 'One process',
+          desc: 'The container is a normal Linux process on the host. It is started with the command stored in the image, and inside the container it is process number 1. When it ends, the container stops.',
+          term: ['$ docker top api', 'UID    PID    PPID   CMD', '1000   4321   4298   node server.js'],
+          focus: 'pc-process',
+        },
+        {
+          short: 'Config',
+          title: 'Its configuration',
+          desc: 'The process gets its settings from the image defaults and from the flags of docker run: environment variables, a hostname, a user and a working directory.',
+          term: ['$ docker exec api env', 'NODE_ENV=production', 'HOSTNAME=api-1', '$ docker exec api whoami', 'node'],
+          focus: 'pc-config',
+        },
+        {
+          short: 'Isolation',
+          title: 'Its own view',
+          desc: 'Namespaces give the process a private view of the system: its own process list, network, folder tree and hostname. It cannot see the host or the other containers.',
+          term: ['$ docker exec api ps', 'PID   USER     COMMAND', '1     node     node server.js', '# inside, the process is alone and it is number 1'],
+          focus: 'pc-iso',
+        },
+        {
+          short: 'Limits',
+          title: 'Its limits',
+          desc: 'Control groups cap what the process may use. Here it gets at most 256 MB of memory, half a CPU and 100 processes, so one container cannot starve the others.',
+          term: ['$ docker stats --no-stream api', STATS_HEAD, 'api    1.2%    90MiB / 256MiB      11'],
+          focus: 'pc-limits',
+        },
+        {
+          short: 'Security',
+          title: 'Its restrictions',
+          desc: 'The process runs as an ordinary user, holds no special capabilities, passes through a system call filter, and cannot write to its own root filesystem.',
+          term: ['$ docker exec api id', 'uid=1000(node) gid=1000(node)', '$ docker exec api touch /app/x', 'touch: /app/x: Read-only file system'],
+          focus: 'pc-sec',
+        },
+        {
+          short: 'Files',
+          title: 'Its files',
+          desc: 'The filesystem is made of the image layers. A volume holds the data that must last, and a tmpfs mount gives the app a writable /tmp in memory.',
+          term: ['$ docker exec api df -h /app/data /tmp', 'Filesystem   Size    Used   Mounted on', '/dev/sda1    50.0G   8.1G   /app/data', 'tmpfs        64.0M   0      /tmp'],
+          focus: 'pc-fs',
+        },
+        {
+          short: 'Network',
+          title: 'Its network',
+          desc: 'The container has its own network interface and address on the Docker bridge. The published port sends traffic from port 8080 of the host to port 3000 in the container.',
+          term: ['$ docker port api', '3000/tcp -> 0.0.0.0:8080', '$ curl http://localhost:8080/health', '{"status":"ok"}'],
+          focus: 'pc-net',
+        },
+        {
+          short: 'Output',
+          title: 'Its output',
+          desc: 'Everything the process prints to standard output and standard error is captured by Docker and stored by a log driver. docker logs shows it.',
+          term: ['$ docker logs --tail 2 api', 'listening on 3000', 'GET /health 200 1ms'],
+          focus: 'pc-logs',
+        },
+        {
+          short: 'Health',
+          title: 'Its health',
+          desc: 'A health check asks the app at intervals whether it still answers. A restart policy starts the process again if it exits.',
+          term: [PS, 'NAMES   STATUS', 'api     Up 2 minutes (healthy)'],
+          focus: 'pc-health',
+        },
+        {
+          short: 'All',
+          title: 'The full picture',
+          desc: 'A container is one process, built from an image, fenced in by the kernel, and connected to files, network and logs by Docker Engine. Each flag of this command fills in one card. Use the cards or the tabs to open any part.',
+          term: [...RUN_API, '4f2a9c81d0b7…'],
+          focus: 'pc-box',
+        },
+      ],
+
+      build: [
+        {
+          short: 'Context',
+          title: 'Send the build context',
+          desc: 'docker build sends the project folder, called the build context, to the builder. Files listed in .dockerignore stay behind. The builder then reads the Dockerfile from top to bottom.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => [internal] load build definition from Dockerfile', ' => [internal] load .dockerignore', ' => [internal] load build context'],
+          focus: 'bd-ctx',
+        },
+        {
+          short: 'Base',
+          title: 'Start from a base image',
+          desc: 'FROM names the image to build on. Its layers are pulled once and become the bottom of the new image. Here the base brings a small Linux system and Node.js.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => [1/5] FROM docker.io/library/node:22-alpine'],
+          focus: 'bd-img',
+        },
+        {
+          short: 'Layers',
+          title: 'Add a layer per instruction',
+          desc: 'WORKDIR, COPY and RUN each change the filesystem, and each change is saved as a new read-only layer on top of the last one. A layer holds only what that instruction added or changed.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => [2/5] WORKDIR /app', ' => [3/5] COPY package*.json ./', ' => [4/5] RUN npm ci --omit=dev', ' => [5/5] COPY . .'],
+          focus: 'bd-img',
+        },
+        {
+          short: 'Config',
+          title: 'Store the defaults',
+          desc: 'USER, EXPOSE, HEALTHCHECK and CMD add no files. They are written into the image config as the defaults that docker run will use. The finished image gets its name and tag.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => exporting to image', ' => => naming to docker.io/shop/api:1.0'],
+          focus: 'bd-img',
+        },
+        {
+          short: 'Cache',
+          title: 'Rebuild with the cache',
+          desc: 'You edit server.js and build again. Every instruction before the changed files is taken from the cache, and only the last COPY runs again. This is why package.json is copied before the rest of the code.',
+          term: ['$ docker build -t shop/api:1.0 .', ' => CACHED [2/5] WORKDIR /app', ' => CACHED [3/5] COPY package*.json ./', ' => CACHED [4/5] RUN npm ci --omit=dev', ' => [5/5] COPY . .'],
+          focus: 'bd-file',
+        },
+        {
+          short: 'Push',
+          title: 'Push to a registry',
+          desc: 'docker push uploads the image under its name. Layers that the registry already has are skipped. Any host can now pull the image and run it.',
+          term: ['$ docker push shop/api:1.0', 'a1b2c3d4e5f6: Pushed', '7f8e9d0c1b2a: Layer already exists', '1.0: digest: sha256:9f2c… size: 1574'],
+          focus: 'bd-reg',
+        },
+      ],
+
+      lifecycle: [
+        {
+          short: 'Create',
+          title: 'Create',
+          desc: 'docker create prepares a container without starting it. Its configuration and its writable layer exist, but there is no process yet.',
+          term: ['$ docker create --name api --restart unless-stopped shop/api:1.0', '4f2a9c81d0b7…', PS_ALL, 'NAMES   STATUS', 'api     Created'],
+          focus: 'lc-created',
+        },
+        {
+          short: 'Start',
+          title: 'Start',
+          desc: 'docker start runs the process. The container is running for as long as that process lives. docker run does create and start in one command.',
+          term: ['$ docker start api', 'api', PS_ALL, 'NAMES   STATUS', 'api     Up 3 seconds'],
+          focus: 'lc-running',
+        },
+        {
+          short: 'Pause',
+          title: 'Pause',
+          desc: 'docker pause freezes every process in the container. The processes keep their memory but get no CPU time.',
+          term: ['$ docker pause api', 'api', PS_ALL, 'NAMES   STATUS', 'api     Up 20 seconds (Paused)'],
+          focus: 'lc-running',
+        },
+        {
+          short: 'Unpause',
+          title: 'Unpause',
+          desc: 'docker unpause lets the processes continue from exactly where they were. Nothing was lost while the container was paused.',
+          term: ['$ docker unpause api', 'api', PS_ALL, 'NAMES   STATUS', 'api     Up 40 seconds'],
+          focus: 'lc-running',
+        },
+        {
+          short: 'Stop',
+          title: 'Stop',
+          desc: 'docker stop sends SIGTERM to the main process and waits up to 10 seconds. If the process is still there, it sends SIGKILL. The container is now exited, but its writable layer and its logs are kept.',
+          term: ['$ docker stop api', 'api', PS_ALL, 'NAMES   STATUS', 'api     Exited (0) 2 seconds ago'],
+          focus: 'lc-exited',
+        },
+        {
+          short: 'Start again',
+          title: 'Start again',
+          desc: 'docker start runs a new process in the same container. Files that were written to the writable layer before the stop are still there.',
+          term: ['$ docker start api', 'api', PS_ALL, 'NAMES   STATUS', 'api     Up 2 seconds'],
+          focus: 'lc-running',
+        },
+        {
+          short: 'Crash',
+          title: 'Crash and restart',
+          desc: 'The process exits on its own with code 1. Because the container was created with --restart unless-stopped, Docker starts it again after a short delay. A container that you stop yourself is not restarted.',
+          term: ['# the app crashes with exit code 1', PS_ALL, 'NAMES   STATUS', 'api     Restarting (1) 1 second ago', '# a moment later', 'api     Up 1 second'],
+          focus: 'lc-restart',
+        },
+        {
+          short: 'Remove',
+          title: 'Remove',
+          desc: 'docker rm deletes the container: its writable layer, its logs and its configuration. Volumes are kept. A running container must be stopped first, or removed with -f.',
+          term: ['$ docker rm -f api', 'api', PS_ALL, 'NAMES   STATUS'],
+          focus: 'lc-removed',
+        },
+      ],
+
+      config: [
+        {
+          short: 'Image defaults',
+          title: 'The image carries defaults',
+          desc: 'The image config holds the defaults that were set in the Dockerfile: environment variables, the user, the working directory and the command. A container started with no flags uses exactly these.',
+          term: ["$ docker image inspect shop/api:1.0 --format '{{json .Config.Env}}'", '["PATH=/usr/local/bin:/usr/bin:/bin","LOG_LEVEL=info"]'],
+          focus: 'cf-rows',
+        },
+        {
+          short: 'Environment',
+          title: 'Environment variables',
+          desc: 'The flag -e sets an environment variable in the container, and --env-file reads many from a file. A flag wins over an image default with the same name. This is the usual way to configure an app without rebuilding the image.',
+          term: ['$ docker run -d --name api -e LOG_LEVEL=debug -e DB_HOST=db shop/api:1.0', '$ docker exec api env', 'LOG_LEVEL=debug', 'DB_HOST=db'],
+          focus: 'cf-rows',
+        },
+        {
+          short: 'Command',
+          title: 'The command',
+          desc: 'Whatever you write after the image name replaces CMD for that one container. The same image can run the server, or a one-off task such as a database migration.',
+          term: ['$ docker run --rm shop/api:1.0 node migrate.js', '# the same image, with CMD replaced for this one run'],
+          focus: 'cf-rows',
+        },
+        {
+          short: 'Identity',
+          title: 'Name, hostname, user and folder',
+          desc: '--name is how you and Docker refer to the container. --hostname is the name the process sees inside. --user and --workdir replace the USER and WORKDIR of the image when you need something else.',
+          term: ['$ docker run -d --name api --hostname api-1 shop/api:1.0', '$ docker exec api hostname', 'api-1', '$ docker exec api pwd', '/app'],
+          focus: 'cf-rows',
+        },
+        {
+          short: 'Labels',
+          title: 'Labels',
+          desc: 'Labels are free pairs of a key and a value attached to the container. They change nothing inside it. Tools use them to find and group containers.',
+          term: ["$ docker ps --filter label=team=shop --format '{{.Names}}'", 'api'],
+          focus: 'cf-rows',
+        },
+        {
+          short: 'Fixed',
+          title: 'Fixed at creation',
+          desc: 'These settings are fixed when the container is created. To change one, you remove the container and create a new one from the same image. docker inspect shows what a container was created with.',
+          term: ["$ docker inspect api --format '{{.Config.Cmd}} {{.Config.User}} {{.Config.WorkingDir}}'", '[node server.js] node /app'],
+          focus: 'cf-rows',
+        },
+      ],
+
+      isolation: [
+        {
+          short: 'A process',
+          title: 'A container is a process',
+          desc: 'The app in the container is an ordinary process on the host. What makes it a container is that the kernel shows it a private view of the system. Each namespace covers one part of that view.',
+          term: ['# on the host', '$ ps -o pid,user,cmd -C node', 'PID    USER   CMD', '4321   1000   node server.js'],
+          focus: 'is-proc',
+        },
+        {
+          short: 'pid',
+          title: 'pid: its own process list',
+          desc: 'Inside the PID namespace the process is number 1, and it sees only the processes of its own container. On the host it has an ordinary process number among all the others.',
+          term: ['$ docker exec api ps', 'PID   USER     COMMAND', '1     node     node server.js', '12    node     ps'],
+          focus: 'is-pid',
+        },
+        {
+          short: 'mnt',
+          title: 'mnt: its own folder tree',
+          desc: 'The mount namespace gives the process its own root folder, built from the image. It cannot see the files of the host or of other containers, except what is mounted in on purpose.',
+          term: ['$ docker exec api ls /', 'app   bin   dev   etc   home   lib   proc   tmp   usr   var'],
+          focus: 'is-mnt',
+        },
+        {
+          short: 'net',
+          title: 'net: its own network',
+          desc: 'The network namespace holds private interfaces, routes and ports. Two containers can both listen on port 3000, because each one has its own.',
+          term: ['$ docker exec api hostname -i', '172.17.0.2'],
+          focus: 'is-net',
+        },
+        {
+          short: 'uts',
+          title: 'uts: its own hostname',
+          desc: 'The UTS namespace lets the container have a hostname that differs from the name of the host.',
+          term: ['$ docker exec api hostname', 'api-1', '$ hostname', 'docker-host'],
+          focus: 'is-uts',
+        },
+        {
+          short: 'ipc',
+          title: 'ipc: its own shared memory',
+          desc: 'The IPC namespace separates shared memory and message queues, so processes in different containers cannot reach each other through them.',
+          term: ["$ docker inspect api --format '{{.HostConfig.IpcMode}}'", 'private'],
+          focus: 'is-ipc',
+        },
+        {
+          short: 'cgroup, user',
+          title: 'cgroup and user namespaces',
+          desc: 'Two more namespaces exist. The cgroup namespace hides the cgroup tree of the host. The user namespace can map root inside the container to an ordinary user on the host. Docker leaves it off unless you turn on userns-remap.',
+          term: ['$ docker exec api cat /proc/self/cgroup', '0::/', '# the container sees its own cgroup as the top of the tree'],
+          focus: 'is-cg',
+        },
+      ],
+
+      limits: [
+        {
+          short: 'No limits',
+          title: 'No limits by default',
+          desc: 'Without limit flags, a container may use all the memory and every CPU of the host. One runaway container can then slow down or crash everything else.',
+          term: ['$ docker run -d --name api shop/api:1.0', '$ docker stats --no-stream api', STATS_HEAD, 'api    0.1%    88MiB / 15.6GiB     11'],
+          focus: 'lm-cg',
+        },
+        {
+          short: 'Set limits',
+          title: 'Set limits',
+          desc: 'The flags --memory, --cpus and --pids-limit are written into the control group of the container. A control group is a kernel feature that counts and caps what a group of processes uses.',
+          term: ['$ docker run -d --name api --memory 256m --cpus 0.5 --pids-limit 100 shop/api:1.0', '$ docker exec api cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/cpu.max /sys/fs/cgroup/pids.max', '268435456', '50000 100000', '100'],
+          focus: 'lm-cg',
+        },
+        {
+          short: 'Inside',
+          title: 'Inside the limit',
+          desc: 'The app uses 90 MB of its 256 MB. Nothing happens. A limit costs nothing while the container stays below it.',
+          term: ['$ docker stats --no-stream api', STATS_HEAD, 'api    1.2%    90MiB / 256MiB      11'],
+          focus: 'lm-cg',
+        },
+        {
+          short: 'Memory',
+          title: 'Too much memory',
+          desc: 'The app leaks memory and reaches 256 MB. Memory use cannot be slowed down, so the kernel kills the process. The container exits with code 137 and is marked as OOMKilled.',
+          term: ["$ docker inspect api --format '{{.State.OOMKilled}} {{.State.ExitCode}}'", 'true 137'],
+          focus: 'lm-api',
+        },
+        {
+          short: 'CPU',
+          title: 'Too much CPU',
+          desc: 'CPU is different. The app wants two full CPUs, but the kernel lets it run for only half of each time slice. It gets slower, and it is never killed for it.',
+          term: ['$ docker stats --no-stream api', STATS_HEAD, 'api    50.0%   92MiB / 256MiB      11'],
+          focus: 'lm-cg',
+        },
+        {
+          short: 'Processes',
+          title: 'Too many processes',
+          desc: 'A bug starts processes in a loop. At 100 the kernel refuses to create more, so the loop cannot take the host down with it.',
+          term: ["$ docker exec api sh -c 'for i in $(seq 200); do sleep 60 & done'", "sh: can't fork: Resource temporarily unavailable"],
+          focus: 'lm-cg',
+        },
+      ],
+
+      security: [
+        {
+          short: 'Root',
+          title: 'Root by default',
+          desc: 'Unless the image or a flag says otherwise, the process in a container runs as root. It is the same root user as on the host, held back only by the other protections in this picture.',
+          term: ['$ docker run --rm alpine id', 'uid=0(root) gid=0(root) groups=0(root)'],
+          focus: 'sc-proc',
+        },
+        {
+          short: 'User',
+          title: 'Run as an ordinary user',
+          desc: 'USER in the Dockerfile, or --user on the command line, runs the process as an ordinary user. It can no longer change files owned by root, even inside its own container.',
+          term: ['$ docker exec api id', 'uid=1000(node) gid=1000(node)'],
+          focus: 'sc-user',
+        },
+        {
+          short: 'Capabilities',
+          title: 'Drop capabilities',
+          desc: 'Linux splits the power of root into about 40 capabilities. Docker gives a container only 14 of them, and --cap-drop ALL removes those too. An app that needs one gets it back with --cap-add.',
+          term: ['$ docker run --rm --cap-drop ALL alpine ping -c1 1.1.1.1', 'ping: permission denied (are you root?)', '# ping needs the capability NET_RAW, which was dropped'],
+          focus: 'sc-cap',
+        },
+        {
+          short: 'Seccomp',
+          title: 'Filter system calls',
+          desc: 'Seccomp is a filter between the process and the kernel. The default profile of Docker blocks about 44 of the more than 300 system calls: the ones an ordinary app never needs.',
+          term: ["$ docker info --format '{{.SecurityOptions}}'", '[name=apparmor name=seccomp,profile=builtin name=cgroupns]'],
+          focus: 'sc-sec',
+        },
+        {
+          short: 'Read-only',
+          title: 'Make the filesystem read-only',
+          desc: 'With --read-only the container cannot write to its root filesystem. Only the volume and the tmpfs mount stay writable. An attacker cannot change the app or leave files behind.',
+          term: ['$ docker exec api touch /app/x', 'touch: /app/x: Read-only file system', '$ docker exec api touch /tmp/x', '# works: /tmp is a tmpfs mount'],
+          focus: 'sc-fs',
+        },
+        {
+          short: 'More locks',
+          title: 'Two more locks',
+          desc: 'An AppArmor or SELinux profile limits which files and kernel interfaces the container may touch. The option no-new-privileges stops a process from gaining more rights than it started with.',
+          term: ["$ docker inspect api --format '{{.AppArmorProfile}}'", 'docker-default', '# add the second lock with: --security-opt no-new-privileges'],
+          focus: 'sc-kernel',
+        },
+        {
+          short: '--privileged',
+          title: 'What --privileged does',
+          desc: 'The flag --privileged switches these protections off: every capability, no seccomp filter, no AppArmor profile, and access to the devices of the host. Use it only for tools that manage the host itself.',
+          term: ['$ docker run --rm --privileged alpine mount -t tmpfs none /mnt', '# works: every protection is off'],
+          focus: 'sc-kernel',
+        },
+      ],
+
+      logs: [
+        {
+          short: 'stdout',
+          title: 'Apps print to standard output',
+          desc: 'An app in a container should write its log lines to standard output and standard error, not to files. The process does not need to know where the lines end up.',
+          term: ['$ docker run -d --name api shop/api:1.0', '# in the app: console.log("listening on 3000")'],
+          focus: 'lg-box',
+        },
+        {
+          short: 'Capture',
+          title: 'Docker captures the streams',
+          desc: 'The shim holds the output pipes of the main process and passes every line on to dockerd. The log driver adds a time and the stream name, and writes the line to a file on the host.',
+          term: ['# on the host', '$ sudo tail -1 /var/lib/docker/containers/4f2a…/4f2a…-json.log', '{"log":"listening on 3000\\n","stream":"stdout","time":"2026-12-13T10:00:01Z"}'],
+          focus: 'lg-drv',
+        },
+        {
+          short: 'docker logs',
+          title: 'Read them with docker logs',
+          desc: 'docker logs reads that file and prints the lines. With -f it keeps following new lines. The logs stay after the container stops, and they are deleted by docker rm.',
+          term: ['$ docker logs --tail 2 api', 'listening on 3000', 'GET /health 200 1ms'],
+          focus: 'lg-drv',
+        },
+        {
+          short: 'Rotate',
+          title: 'Rotate or ship the logs',
+          desc: 'The default driver, json-file, has no size limit, so a busy container can fill the disk. Set max-size and max-file, or choose another driver that sends the logs to a log system.',
+          term: ['$ docker run -d --name api \\', '    --log-opt max-size=10m --log-opt max-file=3 \\', '    shop/api:1.0'],
+          focus: 'lg-drv',
+        },
+        {
+          short: 'docker exec',
+          title: 'docker exec: a second process',
+          desc: 'docker exec starts one more process inside the running container. It joins the same namespaces and the same cgroup, so it sees what the app sees. It is the way to look inside when something is wrong.',
+          term: ['$ docker exec -it api sh', '/app $ ps', 'PID   USER     COMMAND', '1     node     node server.js', '18    node     sh'],
+          focus: 'lg-box',
+        },
+        {
+          short: 'Interactive',
+          title: 'Interactive mode',
+          desc: 'The flags -i and -t connect your keyboard and screen to the process: -i keeps its input open, and -t gives it a terminal. docker attach does the same for the main process of a container that is already running.',
+          term: ['$ docker run -it --rm alpine sh', '/ # echo hello', 'hello', '/ # exit'],
+          focus: 'lg-box',
+        },
+      ],
+
+      health: [
+        {
+          short: 'Why',
+          title: 'Running is not the same as working',
+          desc: 'Docker knows whether the process exists. It does not know whether the app still answers. A server that is stuck is running, but useless. A health check closes this gap.',
+          term: ['# in the Dockerfile', 'HEALTHCHECK --interval=30s --timeout=3s --retries=3 \\', '    CMD wget -qO- http://localhost:3000/health || exit 1'],
+          focus: 'hl-api',
+        },
+        {
+          short: 'Starting',
+          title: 'Starting',
+          desc: 'Right after the start, the status is starting. Docker waits for the first check. Checks that fail during the start period are not counted, so a slow app has time to come up.',
+          term: [PS, 'NAMES   STATUS', 'api     Up 5 seconds (health: starting)'],
+          focus: 'hl-api',
+        },
+        {
+          short: 'Healthy',
+          title: 'Healthy',
+          desc: 'Every 30 seconds dockerd runs the check command inside the container, the same way docker exec would. If the command exits with code 0, the container is healthy.',
+          term: [PS, 'NAMES   STATUS', 'api     Up 2 minutes (healthy)'],
+          focus: 'hl-mon',
+        },
+        {
+          short: 'Unhealthy',
+          title: 'Unhealthy',
+          desc: 'The app gets stuck. The check gets no answer within 3 seconds and fails. After three failures in a row the status changes to unhealthy. The process itself is still running.',
+          term: ["$ docker inspect api --format '{{.State.Health.Status}} {{.State.Health.FailingStreak}}'", 'unhealthy 3'],
+          focus: 'hl-api',
+        },
+        {
+          short: 'Who reacts',
+          title: 'Who reacts',
+          desc: 'Docker Engine only reports the status. It does not restart an unhealthy container, and the restart policy does nothing because the process has not exited. Swarm replaces unhealthy containers, and Compose can wait for a healthy one before it starts the next service.',
+          term: [PS, 'NAMES   STATUS', 'api     Up 6 minutes (unhealthy)', '# still running: Docker reports it and does nothing else'],
+          focus: 'hl-react',
+        },
+        {
+          short: 'Recover',
+          title: 'Recover',
+          desc: 'You restart the container, or an orchestrator replaces it. The new process starts clean, the checks pass again, and the status returns to healthy.',
+          term: ['$ docker restart api', 'api', PS, 'NAMES   STATUS', 'api     Up 40 seconds (healthy)'],
+          focus: 'hl-api',
+        },
+      ],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const sceneNames = Object.keys(SCENES);
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+
+    // The parts of the page that belong to each scene, collected once.
+    const parts = {};
+    sceneNames.forEach((name) => {
+      const root = `[data-scene="${name}"]`;
+      parts[name] = {
+        roots: [...document.querySelectorAll(root)],
+        ranged: [...document.querySelectorAll(`${root} [data-from], ${root} [data-until], ${root} [data-show]`)],
+        timed: [...document.querySelectorAll(`${root} [data-at]`)],
+      };
+    });
+
+    let scene = sceneNames[0];
+    let step = 1;
+    let timer = null;
+    let stepButtons = [];
+
+    const listed = (value, n) => value.split(' ').includes(String(n));
+
+    function renderTerminal(lines) {
+      const rows = lines.map((line, i) => {
+        const row = document.createElement('div');
+        row.className = 't-line';
+        row.style.animationDelay = `${i * 140}ms`;
+        if (line.startsWith('$ ')) {
+          const prompt = document.createElement('span');
+          prompt.className = 't-prompt';
+          prompt.textContent = '$ ';
+          const cmd = document.createElement('span');
+          cmd.className = 't-cmd';
+          cmd.textContent = line.slice(2);
+          row.append(prompt, cmd);
+        } else {
+          if (line.startsWith('# ')) row.classList.add('t-note');
+          else if (line.startsWith('    ')) row.classList.add('t-cmd');
+          row.textContent = line;
+        }
+        return row;
+      });
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      rows[rows.length - 1].append(cursor);
+      $('term').replaceChildren(...rows);
+    }
+
+    function buildStepButtons() {
+      stepButtons = SCENES[scene].map((item, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'step-btn';
+        button.dataset.go = String(i + 1);
+        button.title = item.title;
+        button.setAttribute('aria-label', `Step ${i + 1}: ${item.title}`);
+        const label = document.createElement('span');
+        label.className = 'step-label';
+        label.textContent = ` · ${item.short}`;
+        button.append(String(i + 1), label);
+        return button;
+      });
+      $('steps').replaceChildren(...stepButtons);
+    }
+
+    function render(scrollToFocus) {
+      const steps = SCENES[scene];
+      const last = steps.length;
+      const current = steps[step - 1];
+      $('scene-name').textContent = tabs.find((tab) => tab.dataset.tab === scene).querySelector('.tab-name').textContent;
+      $('count').textContent = `Step ${step} of ${last}`;
+      $('stage').textContent = current.title;
+      $('desc').textContent = current.desc;
+      $('fill').style.width = `${(step / last) * 100}%`;
+      $('progress').setAttribute('aria-valuemax', String(last));
+      $('progress').setAttribute('aria-valuenow', String(step));
+      $('prev').disabled = step === 1;
+      $('next').disabled = step === last;
+
+      stepButtons.forEach((button, i) => {
+        if (i + 1 === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      parts[scene].ranged.forEach((el) => {
+        let on;
+        if (el.dataset.show) {
+          on = listed(el.dataset.show, step);
+        } else {
+          const from = Number(el.dataset.from || 1);
+          const until = Number(el.dataset.until || last + 1);
+          on = step >= from && step < until;
+        }
+        el.toggleAttribute('data-on', on);
+      });
+
+      // Drop the attribute and force a reflow first, so the animation replays on every visit.
+      parts[scene].timed.forEach((el) => {
+        el.removeAttribute('data-active');
+        if (listed(el.dataset.at, step)) {
+          void el.offsetWidth;
+          el.setAttribute('data-active', '');
+        }
+      });
+
+      renderTerminal(current.term);
+
+      if (scrollToFocus) {
+        $(current.focus).scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    function go(n) {
+      step = Math.min(SCENES[scene].length, Math.max(1, n));
+      render(true);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = '▶ Autoplay';
+      $('play').setAttribute('aria-pressed', 'false');
+    }
+
+    function play() {
+      if (step === SCENES[scene].length) go(1);
+      $('play').textContent = '❚❚ Pause';
+      $('play').setAttribute('aria-pressed', 'true');
+      timer = setInterval(() => {
+        go(step + 1);
+        if (step === SCENES[scene].length) stop();
+      }, Number($('speed').value));
+    }
+
+    function setScene(name) {
+      stop();
+      scene = name;
+      step = 1;
+      sceneNames.forEach((other) => {
+        parts[other].roots.forEach((root) => { root.hidden = other !== name; });
+      });
+      tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.tab === name)));
+      buildStepButtons();
+      render(false);
+    }
+
+    // Open a topic from a tab or from a card, and keep it in the address so a link can open the page on it.
+    function openScene(name) {
+      setScene(name);
+      try { history.replaceState(null, '', `#${name}`); } catch (error) { /* file pages may refuse */ }
+    }
+
+    $('play').addEventListener('click', () => (timer === null ? play() : stop()));
+    $('next').addEventListener('click', () => { stop(); go(step + 1); });
+    $('prev').addEventListener('click', () => { stop(); go(step - 1); });
+    $('reset').addEventListener('click', () => { stop(); go(1); });
+    $('speed').addEventListener('change', () => { if (timer !== null) { stop(); play(); } });
+    $('steps').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-go]');
+      if (button) { stop(); go(Number(button.dataset.go)); }
+    });
+    tabs.forEach((tab) => tab.addEventListener('click', () => openScene(tab.dataset.tab)));
+    document.querySelectorAll('[data-goto]').forEach((link) => {
+      link.addEventListener('click', () => {
+        openScene(link.dataset.goto);
+        $('scene-top').scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      });
+    });
+
+    // Panels scroll into view below the sticky bar, so they need its current height.
+    const bar = $('bar');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    }).observe(bar);
+
+    const wanted = location.hash.slice(1);
+    setScene(sceneNames.includes(wanted) ? wanted : sceneNames[0]);
+  })();
+  </script>
+</body>
+</html>
