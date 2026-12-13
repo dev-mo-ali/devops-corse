@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Interactive Docker storage simulator: see where a container's files really live, and step through the container layer, volumes, bind mounts, tmpfs mounts and remote volumes.">
+  <title>Docker Storage – Interactive Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      /* Page colors: each token carries its light and dark value. */
+      --color-page: light-dark(#f8fafc, #0b1220);
+      --color-surface: light-dark(#ffffff, #151f32);
+      --color-ink: light-dark(#0f172a, #e6edf7);
+      --color-body: light-dark(#475569, #a9b8cc);
+      --color-faint: light-dark(#64748b, #8496ad);
+      --color-line: light-dark(#e2e8f0, #2c3a52);
+      --color-accent: light-dark(#0369a1, #38bdf8);
+      --color-stop: light-dark(#be123c, #fb7185);
+
+      /* Storage colors: image layers, container layer, volume, bind mount, tmpfs. */
+      --color-ro-bg: light-dark(#eff6ff, #12284a);
+      --color-ro-line: light-dark(#93c5fd, #2f5fa8);
+      --color-ro-ink: light-dark(#1e40af, #a5c8ff);
+      --color-rw-bg: light-dark(#ecfdf5, #0f2f24);
+      --color-rw-line: light-dark(#4ade80, #1f8a55);
+      --color-rw-ink: light-dark(#166534, #86efac);
+      --color-vol-bg: light-dark(#f5f3ff, #261d47);
+      --color-vol-line: light-dark(#c4b5fd, #6d55c7);
+      --color-vol-ink: light-dark(#6d28d9, #c9b8ff);
+      --color-bind-bg: light-dark(#fffbeb, #33260d);
+      --color-bind-line: light-dark(#fcd34d, #a16207);
+      --color-bind-ink: light-dark(#92400e, #fcd34d);
+      --color-mem-bg: light-dark(#fff1f2, #3a1320);
+      --color-mem-line: light-dark(#fda4af, #9f1239);
+      --color-mem-ink: light-dark(#9f1239, #fda4af);
+
+      --animate-appear: appear 0.5s ease-out both;
+      --animate-flash: flash 0.9s ease-out 2 both;
+      --animate-signal: signal 1.4s ease-out infinite;
+      --animate-travel-y: travel-y 1.1s ease-in-out infinite;
+      --animate-travel-x: travel-x 1.1s ease-in-out infinite;
+      --animate-blink: blink 1.1s step-end infinite;
+
+      @keyframes appear {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+        50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 18%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes signal {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 8px transparent; }
+      }
+      @keyframes travel-y {
+        0% { top: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { left: 100%; opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    @layer base {
+      :root { color-scheme: light dark; }
+    }
+
+    /*
+      One scene per storage type: every [data-scene] block except the chosen one is hidden.
+      Inside the chosen scene, state comes from the script at the bottom of the page:
+        data-from="n" / data-until="n"  ->  gets data-on while n <= step < until
+        data-at="a b"                   ->  gets data-active on exactly those steps
+    */
+    @layer components {
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-default disabled:opacity-40; }
+      .btn-primary { @apply border-sky-600 bg-sky-600 text-white hover:border-sky-700 hover:bg-sky-700; }
+      .step-btn { @apply flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 py-1.5 text-xs font-semibold text-faint transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-[current=step]:border-sky-600 aria-[current=step]:bg-sky-600 aria-[current=step]:text-white xl:max-w-48; }
+      .step-label { @apply hidden xl:inline; }
+
+      /* Storage type switcher. */
+      .tab { @apply cursor-pointer rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-pressed:border-ink aria-pressed:bg-ink; }
+      .tab-name { @apply block font-mono text-sm font-medium text-ink; }
+      .tab-note { @apply block text-[11px] leading-4 text-faint max-sm:hidden; }
+      .tab[aria-pressed="true"] .tab-name { @apply text-page; }
+      .tab[aria-pressed="true"] .tab-note { @apply text-page/70; }
+
+      .hostbox { @apply rounded-3xl border-2 border-dashed border-line p-3 sm:p-4; }
+      .hostbox-head { @apply mb-3 flex flex-wrap items-baseline gap-x-3 px-1; }
+      .hostbox-name { @apply font-display text-sm font-bold text-ink; }
+      .hostbox-note { @apply text-[11px] font-medium text-faint; }
+
+      /* A panel is dim until it exists (and again after it is removed), and glows while the step works on it. */
+      .panel { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 opacity-45 transition-[opacity,border-color] duration-500 data-on:opacity-100 data-active:animate-signal data-active:border-sky-500; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .panel-head { @apply mb-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-[15px] font-bold text-ink; }
+      .panel-tag { @apply font-sans text-[11px] font-medium break-all text-faint; }
+      .hint { @apply text-[13px] leading-5 text-faint; }
+      .sub-label { @apply mb-2 text-[10px] font-bold tracking-[0.14em] text-faint uppercase; }
+      .facts { @apply space-y-2 text-[13px] leading-5; }
+      .facts b { @apply font-semibold text-ink; }
+
+      /* One sentence or block per step; only the matching one is shown. */
+      .status { @apply min-h-5 text-[13px] leading-5 text-body; }
+      .st { @apply hidden animate-appear data-active:block data-on:block; }
+
+      /* Files and storage parts: outlined until they exist, colored by where the bytes live. */
+      .k-chip { @apply rounded-md border border-line px-2 py-1 font-mono text-[11px] leading-4 text-faint transition-colors duration-500 data-active:animate-flash; }
+      /* One mount point: the path the container sees, and what is behind it. */
+      .mnt { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-line px-3 py-1.5 font-mono text-xs leading-5 break-all text-faint transition-colors duration-500 data-active:animate-flash; }
+      .layer { @apply flex flex-wrap items-center justify-between gap-x-3 rounded-lg border px-3 py-1.5 font-mono text-xs leading-5; }
+      .ro { @apply border-ro-line bg-ro-bg text-ro-ink; }
+      .k-ro[data-on] { @apply border-ro-line bg-ro-bg text-ro-ink; }
+      .k-rw[data-on] { @apply border-rw-line bg-rw-bg text-rw-ink; }
+      .k-vol[data-on] { @apply border-vol-line bg-vol-bg text-vol-ink; }
+      .k-bind[data-on] { @apply border-bind-line bg-bind-bg text-bind-ink; }
+      .k-mem[data-on] { @apply border-mem-line bg-mem-bg text-mem-ink; }
+
+      /* A link between two parts. Faint until it exists; a dot travels along it on reads and writes.
+         Vertical by default; .flow-x turns it horizontal from xl. */
+      .flow { @apply flex h-12 items-center justify-center gap-3 text-[11px] leading-4 font-semibold text-faint opacity-40 transition-opacity duration-500 data-on:opacity-100; }
+      .flow[data-active] { @apply text-accent; }
+      .flow-track { @apply relative h-8 w-0.5 shrink-0 rounded-full bg-faint/50; }
+      .flow-dot { @apply absolute top-0 left-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-travel-y rounded-full bg-sky-500 data-active:block; }
+      .flow[data-active] .flow-track { @apply bg-sky-500/60; }
+
+      .flow-x { @apply xl:h-auto xl:w-24 xl:flex-col xl:gap-2 xl:self-center xl:px-1.5 xl:text-center; }
+      .flow-x .flow-label { @apply xl:order-first; }
+      .flow-x .flow-track { @apply xl:h-0.5 xl:w-full; }
+      .flow-x .flow-dot { @apply xl:top-1/2 xl:left-0 xl:animate-travel-x; }
+
+      /* Small tables in the side panels. */
+      .loc { @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 gap-y-1 font-mono text-[11px] leading-5 break-all text-ink; }
+      .cmp { @apply grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[12px] leading-5 text-ink; }
+      .tbl-h { @apply font-sans text-[10px] font-bold tracking-[0.14em] break-normal text-faint uppercase; }
+
+      .t-line { @apply animate-appear; }
+      .t-prompt { @apply text-emerald-400 select-none; }
+      .t-cmd { @apply text-white; }
+      .t-note { @apply text-slate-500; }
+      .t-cursor { @apply ml-1 inline-block h-4 w-2 translate-y-0.5 animate-blink bg-slate-400; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-page font-sans text-body antialiased">
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-8 xl:max-w-7xl">
+      <a href="docker.html" class="text-sm font-semibold text-body transition hover:text-accent">← Docker course</a>
+      <a href="docker-networking-simulator.html" class="rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-accent transition hover:border-sky-500">Networking simulator <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <div class="mx-auto max-w-3xl px-4 pt-10 pb-6 sm:px-8 xl:max-w-7xl">
+      <p class="text-xs font-bold tracking-[0.16em] text-accent uppercase">Docker · Interactive simulator</p>
+      <h1 class="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Docker Storage – Interactive Simulator</h1>
+      <p class="mt-3 max-w-3xl text-lg leading-8">A container sees one tree of folders, but the files behind it can live in very different places. Start with the overview, then pick a storage type to follow its reads and writes step by step.</p>
+
+      <p class="mt-6 text-xs font-bold tracking-[0.14em] text-faint uppercase" id="tabs-label">Storage type</p>
+      <nav id="tabs" class="mt-2 flex flex-wrap gap-2" aria-labelledby="tabs-label">
+        <button type="button" class="tab" data-tab="overview" aria-pressed="true"><span class="tab-name">overview</span><span class="tab-note">all types in one picture</span></button>
+        <button type="button" class="tab" data-tab="layer" aria-pressed="false"><span class="tab-name">container layer</span><span class="tab-note">image layers + copy-on-write</span></button>
+        <button type="button" class="tab" data-tab="volume" aria-pressed="false"><span class="tab-name">volume</span><span class="tab-note">managed by Docker, lasts</span></button>
+        <button type="button" class="tab" data-tab="bind" aria-pressed="false"><span class="tab-name">bind mount</span><span class="tab-note">a folder from the host</span></button>
+        <button type="button" class="tab" data-tab="tmpfs" aria-pressed="false"><span class="tab-name">tmpfs</span><span class="tab-note">memory only</span></button>
+        <button type="button" class="tab" data-tab="remote" aria-pressed="false"><span class="tab-name">remote volume</span><span class="tab-note">NFS, shared by hosts</span></button>
+      </nav>
+    </div>
+
+    <!-- Controls and the current step stay in view while the diagram scrolls. -->
+    <div id="bar" class="sticky top-0 z-20 border-y border-line bg-page/90 backdrop-blur">
+      <div class="mx-auto max-w-3xl px-4 py-3 sm:px-8 xl:max-w-7xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="play" class="btn btn-primary min-w-28" aria-pressed="false">▶ Autoplay</button>
+          <button type="button" id="prev" class="btn"><span aria-hidden="true">←</span> <span class="max-sm:sr-only">Previous</span></button>
+          <button type="button" id="next" class="btn"><span class="max-sm:sr-only">Next</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset" class="btn"><span aria-hidden="true">↻</span> <span class="max-sm:sr-only">Reset</span></button>
+          <label for="speed" class="ml-auto flex items-center gap-2 text-xs font-semibold text-faint">Speed
+            <select id="speed" class="btn py-1.5">
+              <option value="5500">Slow</option>
+              <option value="3600" selected>Normal</option>
+              <option value="1800">Fast</option>
+            </select>
+          </label>
+        </div>
+
+        <nav id="steps" class="mt-3 flex gap-1.5" aria-label="Simulation steps"></nav>
+
+        <div id="progress" class="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Simulation progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+          <div id="fill" class="h-full rounded-full bg-sky-500 transition-[width] duration-500" style="width:20%"></div>
+        </div>
+
+        <div class="mt-3" aria-live="polite">
+          <p class="font-display text-lg font-bold text-ink"><span id="scene-name" class="rounded-md bg-ink px-1.5 py-0.5 font-mono text-sm font-medium text-page">overview</span> <span id="count" class="text-accent">Step 1 of 5</span> · <span id="stage"></span></p>
+          <p id="desc" class="mt-1 min-h-25 max-w-5xl text-[13px] leading-5 sm:min-h-18 sm:text-sm sm:leading-6 xl:min-h-12"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-8 xl:max-w-7xl">
+
+      <!-- ============================== overview ============================== -->
+      <div data-scene="overview">
+        <section aria-label="All storage types of one container" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)]">
+
+          <div id="ov-app" class="panel xl:self-start" data-from="1" data-until="5">
+            <h2 class="panel-head">Container: app <span class="panel-tag">One folder tree, four kinds of storage behind it</span></h2>
+            <p class="sub-label">Path in the container → what is behind it</p>
+            <div class="space-y-1.5">
+              <div class="mnt k-rw" data-from="1" data-at="1"><span>/ (everything else)</span><span>container layer</span></div>
+              <div class="mnt k-vol" data-from="2" data-at="2"><span>/var/lib/data</span><span>volume appdata</span></div>
+              <div class="mnt k-bind" data-from="3" data-at="3"><span>/app/config</span><span>bind mount</span></div>
+              <div class="mnt k-mem" data-from="4" data-at="4"><span>/cache</span><span>tmpfs</span></div>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-until="5">The process sees ordinary folders and cannot tell them apart.</span>
+              <span class="st" data-from="5">Removed with docker rm.</span>
+            </p>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-until="5" data-at="1 2 3 4">
+            <span class="flow-track"><i class="flow-dot" data-at="1 2 3 4"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-active:inline" data-at="1">OverlayFS</span>
+              <span class="hidden data-active:inline" data-at="2">volume mount</span>
+              <span class="hidden data-active:inline" data-at="3">bind mount</span>
+              <span class="hidden data-active:inline" data-at="4">tmpfs mount</span>
+              <span class="hidden data-on:inline" data-from="5">container removed</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">The disk and the memory of the machine</span>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div id="ov-layer" class="panel" data-from="1" data-until="5" data-at="1">
+                <h2 class="panel-head">Container layer <span class="panel-tag">/var/lib/docker · Docker's own area</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-rw" data-from="1">writable layer of app</span>
+                  <span class="k-chip k-ro" data-from="1">image layers · read-only</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-until="5">The default place for every write. Slow, and tied to this one container.</span>
+                  <span class="st" data-from="5">The writable layer was deleted with the container.</span>
+                </p>
+              </div>
+
+              <div id="ov-vol" class="panel" data-from="2" data-at="2 5">
+                <h2 class="panel-head">Volume: appdata <span class="panel-tag">/var/lib/docker/volumes/appdata/_data</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-vol" data-from="2">data files</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-until="5">A folder that Docker manages, made for data that must last.</span>
+                  <span class="st" data-from="5">Still here. A new container can mount it again.</span>
+                </p>
+              </div>
+
+              <div id="ov-bind" class="panel" data-from="3" data-at="3 5">
+                <h2 class="panel-head">Host folder <span class="panel-tag">/home/dev/config</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-bind" data-from="3">app.yml</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-until="5">A folder you chose, anywhere on the host. Mounted read-only here.</span>
+                  <span class="st" data-from="5">Still here. It never belonged to Docker.</span>
+                </p>
+              </div>
+
+              <div id="ov-mem" class="panel" data-from="4" data-until="5" data-at="4">
+                <h2 class="panel-head">Host memory <span class="panel-tag">tmpfs · RAM only</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-mem" data-from="4" data-until="5">cache files</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-until="5">Never written to disk. Fast, and private to this container.</span>
+                  <span class="st" data-from="5">Released when the container stopped.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== container layer ============================== -->
+      <div data-scene="layer" hidden>
+        <section aria-label="Image layers and the container layer" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)]">
+
+          <div class="space-y-3 xl:self-start">
+            <div id="ly-web" class="panel" data-from="2" data-until="8" data-at="2 3">
+              <h2 class="panel-head">Container: web <span class="panel-tag">What the process sees at /</span></h2>
+              <p class="hint st" data-until="2">Not started yet.</p>
+              <div class="hidden space-y-1.5 data-on:block" data-from="2">
+                <div class="mnt k-ro hidden data-on:flex" data-from="2" data-until="5" data-at="3"><span>/etc/nginx/nginx.conf</span><span>from the image</span></div>
+                <div class="mnt k-rw hidden data-on:flex" data-from="5" data-at="5"><span>/etc/nginx/nginx.conf</span><span>changed copy</span></div>
+                <div class="mnt k-ro" data-from="2"><span>…/html/index.html</span><span>from the image</span></div>
+                <div class="mnt k-ro hidden data-on:flex" data-from="2" data-until="6"><span>…/html/50x.html</span><span>from the image</span></div>
+                <div class="mnt hidden line-through data-on:flex" data-from="6" data-at="6"><span>…/html/50x.html</span><span>deleted</span></div>
+                <div class="mnt k-rw hidden data-on:flex" data-from="4" data-at="4"><span>/tmp/note.txt</span><span>new file</span></div>
+              </div>
+              <p class="status mt-2"><span class="st" data-from="8">Removed with docker rm.</span></p>
+            </div>
+
+            <div id="ly-web2" class="panel" data-from="7" data-at="7">
+              <h2 class="panel-head">Container: web2 <span class="panel-tag">A second container from the same image</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ro" data-from="7">nginx.conf: original</span>
+                <span class="k-chip k-ro" data-from="7">50x.html: still there</span>
+                <span class="k-chip">no note.txt</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="2" data-until="8" data-at="3 4 5 6">
+            <span class="flow-track">
+              <i class="flow-dot" data-at="4 5 6"></i>
+              <i class="flow-dot [animation-direction:reverse]" data-at="3"></i>
+            </span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">OverlayFS</span>
+              <span class="hidden data-active:inline" data-at="3">read</span>
+              <span class="hidden data-active:inline" data-at="4">write</span>
+              <span class="hidden data-active:inline" data-at="5">copy up, then write</span>
+              <span class="hidden data-active:inline" data-at="6">add a whiteout</span>
+              <span class="hidden data-on:inline" data-from="7">OverlayFS</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">/var/lib/docker · storage driver overlay2</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div id="ly-up" class="panel" data-from="2" data-until="8" data-at="4 5 6">
+                <h2 class="panel-head">Container layer: web <span class="panel-tag">Writable</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip hidden data-on:inline-block" data-until="4">empty</span>
+                  <span class="k-chip k-rw hidden animate-appear data-on:inline-block" data-from="4" data-at="4">note.txt</span>
+                  <span class="k-chip k-rw hidden animate-appear data-on:inline-block" data-from="5" data-at="5">nginx.conf (copy)</span>
+                  <span class="k-chip k-rw hidden animate-appear data-on:inline-block" data-from="6" data-at="6">50x.html: whiteout</span>
+                </div>
+                <p class="status mt-2"><span class="st" data-from="8">Deleted with the container.</span></p>
+              </div>
+
+              <div class="panel" data-from="7" data-at="7">
+                <h2 class="panel-head">Container layer: web2 <span class="panel-tag">Writable</span></h2>
+                <p class="hint">Its own layer, still empty.</p>
+              </div>
+            </div>
+
+            <div class="flow" data-from="2" data-at="5">
+              <span class="flow-track"><i class="flow-dot [animation-direction:reverse]" data-at="5"></i></span>
+              <span class="flow-label">
+                <span class="hidden data-on:inline" data-until="5">stacked on top of the image</span>
+                <span class="hidden data-active:inline" data-at="5">copy-up</span>
+                <span class="hidden data-on:inline" data-from="6">stacked on top of the image</span>
+              </span>
+            </div>
+
+            <div id="ly-img" class="panel" data-from="1" data-at="1 3 7">
+              <h2 class="panel-head">Image layers: nginx <span class="panel-tag">Read-only · stored once · shared</span></h2>
+              <div class="space-y-1.5">
+                <div class="layer ro"><span>layer 3</span><span>/etc/nginx/nginx.conf</span></div>
+                <div class="layer ro"><span>layer 2</span><span>/usr/share/nginx/html/</span></div>
+                <div class="layer ro"><span>layer 1</span><span>/bin · /lib · /usr</span></div>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">No container can change these layers.</span>
+                <span class="st" data-at="3">The file is read from here. Nothing is copied.</span>
+                <span class="st" data-at="5">The original nginx.conf stays unchanged here.</span>
+                <span class="st" data-at="6">50x.html is still stored here. It is only hidden.</span>
+                <span class="st" data-at="7">Both containers read these layers. They are stored once.</span>
+                <span class="st" data-at="8">The image is untouched.</span>
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== volume ============================== -->
+      <div data-scene="volume" hidden>
+        <section aria-label="A named volume" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)]">
+
+          <div class="space-y-3 xl:self-start">
+            <div id="vo-db" class="panel" data-from="2" data-until="4" data-at="2">
+              <h2 class="panel-head">Container: db <span class="panel-tag">mysql</span></h2>
+              <div class="space-y-1.5">
+                <div class="mnt k-vol" data-from="2" data-at="2 3"><span>/var/lib/mysql</span><span>volume dbdata</span></div>
+                <div class="mnt k-rw" data-from="2"><span>/ (everything else)</span><span>container layer</span></div>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-until="2">Not started yet.</span>
+                <span class="st" data-from="4">Removed with docker rm.</span>
+              </p>
+            </div>
+
+            <div id="vo-db2" class="panel" data-from="5" data-at="5">
+              <h2 class="panel-head">Container: db2 <span class="panel-tag">mysql · a new container</span></h2>
+              <div class="space-y-1.5">
+                <div class="mnt k-vol" data-from="5" data-at="5"><span>/var/lib/mysql</span><span>volume dbdata</span></div>
+                <div class="mnt k-rw" data-from="5"><span>/ (everything else)</span><span>container layer</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="2" data-at="3 5">
+            <span class="flow-track">
+              <i class="flow-dot" data-at="3"></i>
+              <i class="flow-dot [animation-direction:reverse]" data-at="5"></i>
+            </span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">volume mount</span>
+              <span class="hidden data-active:inline" data-at="3">write</span>
+              <span class="hidden data-active:inline" data-at="4">no container uses it</span>
+              <span class="hidden data-active:inline" data-at="5">read the old data</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">/var/lib/docker · Docker's own area on the disk</span>
+            </div>
+
+            <div id="vo-vol" class="panel" data-from="1" data-at="1 3 4">
+              <h2 class="panel-head">Volume: dbdata <span class="panel-tag">/var/lib/docker/volumes/dbdata/_data</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip hidden data-on:inline-block" data-until="2">empty</span>
+                <span class="k-chip k-vol hidden animate-appear data-on:inline-block" data-from="2">ibdata1</span>
+                <span class="k-chip k-vol hidden animate-appear data-on:inline-block" data-from="2">mysql/</span>
+                <span class="k-chip k-vol hidden animate-appear data-on:inline-block" data-from="3" data-at="3 5">shop/</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">Created. No container uses it yet.</span>
+                <span class="st" data-at="2">Mounted into db. MySQL creates its files here.</span>
+                <span class="st" data-at="3">The new database is written here, not to the container layer.</span>
+                <span class="st" data-at="4">Still here. A volume is not removed with its container.</span>
+                <span class="st" data-at="5">Mounted into db2 with all of its data.</span>
+              </p>
+            </div>
+
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <div class="panel" data-from="2" data-until="4">
+                <h2 class="panel-head">Container layer: db <span class="panel-tag">Writable</span></h2>
+                <p class="hint">
+                  <span class="hidden data-on:inline" data-until="4">Small: only logs and temporary files.</span>
+                  <span class="hidden data-on:inline" data-from="4">Deleted with the container.</span>
+                </p>
+              </div>
+              <div class="panel" data-from="5">
+                <h2 class="panel-head">Container layer: db2 <span class="panel-tag">Writable</span></h2>
+                <p class="hint">New and empty.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== bind mount ============================== -->
+      <div data-scene="bind" hidden>
+        <section aria-label="A bind mount" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)]">
+
+          <div id="bi-web" class="panel xl:self-start" data-from="2" data-at="2">
+            <h2 class="panel-head">Container: web <span class="panel-tag">nginx</span></h2>
+            <div class="space-y-1.5">
+              <div class="mnt k-bind" data-from="2" data-at="2"><span>/usr/share/nginx/html</span><span>bind mount</span></div>
+              <div class="mnt k-rw" data-from="2"><span>/ (everything else)</span><span>container layer</span></div>
+            </div>
+            <p class="sub-label mt-3">Files at /usr/share/nginx/html</p>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-bind hidden data-on:inline-block" data-from="2" data-until="3">index.html · v1</span>
+              <span class="k-chip k-bind hidden data-on:inline-block" data-from="3" data-at="3">index.html · v2</span>
+              <span class="k-chip k-bind hidden animate-appear data-on:inline-block" data-from="4" data-at="4">from-container.txt</span>
+              <span class="k-chip hidden data-on:inline-block" data-until="2">not started yet</span>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="2" data-at="3 4">
+            <span class="flow-track">
+              <i class="flow-dot" data-at="4"></i>
+              <i class="flow-dot [animation-direction:reverse]" data-at="3"></i>
+            </span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">bind mount</span>
+              <span class="hidden data-active:inline" data-at="3">same file, no copy</span>
+              <span class="hidden data-active:inline" data-at="4">write</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">The host's own filesystem</span>
+            </div>
+
+            <div id="bi-dir" class="panel" data-from="1" data-at="1 3 4">
+              <h2 class="panel-head">/home/dev/site <span class="panel-tag">Your folder, outside Docker's area</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-bind hidden data-on:inline-block" data-from="1" data-until="3">index.html · v1</span>
+                <span class="k-chip k-bind hidden data-on:inline-block" data-from="3" data-at="3">index.html · v2</span>
+                <span class="k-chip k-bind hidden animate-appear data-on:inline-block" data-from="4" data-at="4">from-container.txt · owner root</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">An ordinary folder that you edit with your own tools.</span>
+                <span class="st" data-at="2">Now also visible inside the container.</span>
+                <span class="st" data-at="3">Edited here, on the host.</span>
+                <span class="st" data-at="4">The container created a file here, as root.</span>
+              </p>
+            </div>
+
+            <div class="panel mt-3" data-from="2">
+              <h2 class="panel-head">Image layers: nginx <span class="panel-tag">/var/lib/docker · read-only</span></h2>
+              <div class="layer ro"><span class="line-through">/usr/share/nginx/html/index.html</span><span>covered by the mount</span></div>
+              <p class="hint mt-2">The image's own files at this path are hidden while the mount is in place.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== tmpfs ============================== -->
+      <div data-scene="tmpfs" hidden>
+        <section aria-label="A tmpfs mount" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)]">
+
+          <div id="tm-api" class="panel xl:self-start" data-from="1" data-at="1">
+            <h2 class="panel-head">Container: api <span class="panel-tag">alpine</span></h2>
+            <div class="space-y-1.5">
+              <div class="mnt k-mem" data-from="1" data-at="1 2"><span>/cache</span><span>tmpfs</span></div>
+              <div class="mnt k-rw" data-from="1"><span>/ (everything else)</span><span>container layer</span></div>
+            </div>
+            <p class="sub-label mt-3">Files at /cache</p>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip hidden data-on:inline-block" data-until="2">empty</span>
+              <span class="k-chip k-mem hidden animate-appear data-on:inline-block" data-from="2" data-until="3" data-at="2">session</span>
+              <span class="k-chip hidden data-on:inline-block" data-from="3">empty again after the restart</span>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-at="2">
+            <span class="flow-track"><i class="flow-dot" data-at="2"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="2">tmpfs mount</span>
+              <span class="hidden data-active:inline" data-at="2">write</span>
+              <span class="hidden data-on:inline" data-from="3">tmpfs mount</span>
+            </span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Memory on top, disk below</span>
+            </div>
+
+            <div id="tm-mem" class="panel" data-from="1" data-at="1 2 3">
+              <h2 class="panel-head">Host memory (RAM) <span class="panel-tag">tmpfs · size limit 64 MB</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip hidden data-on:inline-block" data-until="2">empty</span>
+                <span class="k-chip k-mem hidden animate-appear data-on:inline-block" data-from="2" data-until="3" data-at="2">session · 4 KB</span>
+                <span class="k-chip hidden data-on:inline-block" data-from="3">empty</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">A filesystem that exists only in memory.</span>
+                <span class="st" data-at="2">The file is held in RAM.</span>
+                <span class="st" data-at="3">The memory was released when the container stopped.</span>
+              </p>
+            </div>
+
+            <div class="panel mt-3" data-from="1">
+              <h2 class="panel-head">Host disk <span class="panel-tag">/var/lib/docker</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-rw" data-from="1">container layer of api</span>
+                <span class="k-chip">nothing from /cache</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== remote volume ============================== -->
+      <div data-scene="remote" hidden>
+        <section aria-label="A volume on an NFS server, shared by two hosts" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,0.9fr)_auto_minmax(0,1fr)]">
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Host A</span>
+              <span class="hostbox-note">192.168.1.10</span>
+            </div>
+            <div id="re-app" class="panel" data-from="2" data-at="2">
+              <h2 class="panel-head">Container: app <span class="panel-tag">alpine</span></h2>
+              <div class="mnt k-vol" data-from="2" data-at="2 3"><span>/data</span><span>volume media</span></div>
+            </div>
+            <div class="flow" data-from="2" data-at="3">
+              <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+              <span class="flow-label">volume mount</span>
+            </div>
+            <div id="re-va" class="panel" data-from="1" data-at="1">
+              <h2 class="panel-head">Volume: media <span class="panel-tag">driver local · type nfs</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-vol" data-from="1">→ 192.168.1.20:/exports/media</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">Only a pointer to the server. No data is kept on this host.</span>
+                <span class="st" data-at="2">Docker mounts the share when the container starts.</span>
+                <span class="st" data-from="3">Passes every read and write to the server.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flow flow-x xl:mb-14 xl:self-end" data-from="1" data-at="3">
+            <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+            <span class="flow-label">NFS</span>
+          </div>
+
+          <div id="re-srv" class="panel xl:mb-4 xl:self-end" data-from="1" data-at="3 4">
+            <h2 class="panel-head">NFS server <span class="panel-tag">192.168.1.20:/exports/media</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip hidden data-on:inline-block" data-until="3">empty</span>
+              <span class="k-chip k-vol hidden animate-appear data-on:inline-block" data-from="3" data-at="3 4">note.txt</span>
+            </div>
+            <p class="status mt-2">
+              <span class="st" data-until="3">A separate machine with its own disk.</span>
+              <span class="st" data-at="3">The file is stored here, on the server's disk.</span>
+              <span class="st" data-at="4">Serves the same file to host B.</span>
+            </p>
+          </div>
+
+          <div class="flow flow-x xl:mb-14 xl:self-end" data-from="4" data-at="4">
+            <span class="flow-track"><i class="flow-dot" data-at="4"></i></span>
+            <span class="flow-label">NFS</span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Host B</span>
+              <span class="hostbox-note">192.168.1.11</span>
+            </div>
+            <!-- The volume comes first in the page so the phone layout reads top to bottom; from xl the container is on top, as on host A. -->
+            <div class="flex flex-col xl:flex-col-reverse">
+              <div class="panel" data-from="4" data-at="4">
+                <h2 class="panel-head">Volume: media <span class="panel-tag">driver local · type nfs</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-vol" data-from="4">→ 192.168.1.20:/exports/media</span>
+                </div>
+                <p class="status mt-2"><span class="st" data-from="4">The same pointer, created on this host too.</span></p>
+              </div>
+              <div class="flow" data-from="4" data-at="4">
+                <span class="flow-track"><i class="flow-dot xl:[animation-direction:reverse]" data-at="4"></i></span>
+                <span class="flow-label">volume mount</span>
+              </div>
+              <div id="re-app2" class="panel" data-from="4" data-at="4">
+                <h2 class="panel-head">Container: app2 <span class="panel-tag">alpine</span></h2>
+                <div class="mnt k-vol" data-from="4" data-at="4"><span>/data</span><span>volume media</span></div>
+                <p class="status mt-2"><span class="st" data-from="4">Sees note.txt, written by app on host A.</span></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Terminal (shared) and the side panel of the chosen storage type. -->
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
+        <div class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900">
+          <div class="flex items-center gap-1.5 border-b border-slate-700 px-4 py-2.5">
+            <span class="size-2.5 rounded-full bg-rose-400"></span>
+            <span class="size-2.5 rounded-full bg-amber-400"></span>
+            <span class="size-2.5 rounded-full bg-emerald-400"></span>
+            <span class="ml-2 font-mono text-xs text-slate-400">Simulated Docker terminal</span>
+          </div>
+          <div id="term" class="min-h-44 overflow-x-auto p-4 font-mono text-[13px] leading-6 whitespace-pre text-slate-300"></div>
+        </div>
+
+        <div data-scene="overview">
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">At a glance</h2>
+            <div class="cmp">
+              <span class="tbl-h">Type</span><span class="tbl-h">Stored in</span><span class="tbl-h">After docker rm</span>
+              <span class="font-medium text-rw-ink">container layer</span><span>Docker's area on the disk</span><span>deleted</span>
+              <span class="font-medium text-vol-ink">volume</span><span>Docker's area on the disk</span><span>kept</span>
+              <span class="font-medium text-bind-ink">bind mount</span><span>any folder on the host</span><span>kept</span>
+              <span class="font-medium text-mem-ink">tmpfs</span><span>the host's memory</span><span>gone at stop</span>
+            </div>
+            <p class="hint mt-3">A volume can also point to a server instead of the local disk. The remote volume tab shows that.</p>
+          </div>
+        </div>
+
+        <div data-scene="layer" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">container layer in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> files the app can lose: caches and temporary files.</li>
+              <li><b>The cost:</b> writes are slower than on a volume, and the data is tied to this one container.</li>
+              <li><b>Check it:</b> docker diff lists what a container changed, and docker ps -s shows the size of its layer.</li>
+            </ul>
+            <div class="st mt-3" data-from="4" data-until="8">
+              <div class="loc">
+                <span class="tbl-h">In the container</span><span class="tbl-h">Really stored in</span>
+                <span>/tmp/note.txt</span><span class="text-rw-ink">container layer</span>
+                <span>/etc/nginx/nginx.conf</span><span><span class="hidden text-ro-ink data-on:inline" data-until="5">image layer 3</span><span class="hidden text-rw-ink data-on:inline" data-from="5">container layer (copy)</span></span>
+                <span>…/html/index.html</span><span class="text-ro-ink">image layer 2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="volume" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">volume in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> databases and any data that must outlive the container. It is Docker's standard choice.</li>
+              <li><b>Managed by Docker:</b> create, list and remove it with docker volume. It is deleted only when you ask.</li>
+              <li><b>Anonymous volumes:</b> a mount with no name gets a random one, and docker rm -v removes it with the container.</li>
+            </ul>
+            <div class="st mt-3" data-from="2">
+              <div class="loc">
+                <span class="tbl-h">In the container</span><span class="tbl-h">Really stored in</span>
+                <span>/var/lib/mysql</span><span class="text-vol-ink">/var/lib/docker/volumes/dbdata/_data</span>
+                <span>everything else</span><span class="text-rw-ink">container layer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="bind" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">bind mount in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> development, where the container must see your source files as you edit them, and for config files from the host.</li>
+              <li><b>The cost:</b> it depends on a path that exists only on this host, and the container can change or delete your files.</li>
+              <li><b>Protect it:</b> add :ro to the mount to make it read-only inside the container.</li>
+            </ul>
+            <div class="st mt-3" data-from="2">
+              <div class="loc">
+                <span class="tbl-h">In the container</span><span class="tbl-h">Really stored in</span>
+                <span>/usr/share/nginx/html</span><span class="text-bind-ink">/home/dev/site on the host</span>
+                <span>everything else</span><span class="text-rw-ink">container layer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="tmpfs" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">tmpfs in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> secrets, session data and scratch files that must never reach the disk.</li>
+              <li><b>The cost:</b> it uses memory, it is lost when the container stops, and it cannot be shared between containers.</li>
+              <li><b>Where:</b> Linux containers only. Set a size limit so it cannot fill the memory.</li>
+            </ul>
+            <div class="st mt-3" data-from="1">
+              <div class="loc">
+                <span class="tbl-h">In the container</span><span class="tbl-h">Really stored in</span>
+                <span>/cache</span><span class="text-mem-ink">the host's memory</span>
+                <span>everything else</span><span class="text-rw-ink">container layer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="remote" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">remote volume in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> data that containers on several hosts must share, or data kept on a storage server or a cloud disk.</li>
+              <li><b>The cost:</b> speed and availability now depend on the network and on the server.</li>
+              <li><b>Take care:</b> share files, not database folders. Two database servers must not write the same data files.</li>
+            </ul>
+            <div class="st mt-3" data-from="2">
+              <div class="loc">
+                <span class="tbl-h">In the container</span><span class="tbl-h">Really stored in</span>
+                <span>/data</span><span class="text-vol-ink">192.168.1.20:/exports/media</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-ro-line bg-ro-bg"></span>Image layers (read-only)</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-rw-line bg-rw-bg"></span>Container layer</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-vol-line bg-vol-bg"></span>Volume</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-bind-line bg-bind-bg"></span>Bind mount</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-mem-line bg-mem-bg"></span>tmpfs (memory)</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-sky-500"></span>Read or write</li>
+      </ul>
+
+      <p class="mt-4 max-w-4xl text-[13px] leading-6 text-faint">This is a teaching simulation of Docker storage on a Linux host with the overlay2 storage driver. The layer count, sizes, file names and terminal output are simplified examples, not the output of a real run. Storage paths differ with the Docker configuration, and Docker Desktop keeps all of this inside a Linux virtual machine.</p>
+      <noscript><p class="mt-4 font-semibold text-ink">Turn on JavaScript to run the simulation.</p></noscript>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const RUN_APP = ['$ docker run -d --name app \\', '    -v appdata:/var/lib/data \\', '    -v /home/dev/config:/app/config:ro \\', '    --tmpfs /cache myapp'];
+    const RUN_DB = '$ docker run -d --name db -e MYSQL_ROOT_PASSWORD=secret -v dbdata:/var/lib/mysql mysql';
+    const RUN_BIND = '$ docker run -d --name web -p 8080:80 -v /home/dev/site:/usr/share/nginx/html nginx';
+
+    // One list of steps per storage type.
+    // Terminal lines: "$ " is a command, four spaces continue it, "# " explains, anything else is output.
+    const SCENES = {
+      overview: [
+        {
+          short: 'Container layer',
+          title: 'The container layer',
+          desc: 'Every container gets a thin writable layer on top of the read-only image layers. Anything the app writes outside a mount lands here. It is the slowest place to write, and it is deleted with the container.',
+          term: [...RUN_APP, '# every path that is not a mount: the container layer'],
+          focus: 'ov-layer',
+        },
+        {
+          short: 'Volume',
+          title: 'A volume',
+          desc: 'A volume is a folder that Docker creates and manages on the host. It is mounted over one path in the container, and it stays when the container is removed. It is the standard choice for data that must last.',
+          term: [...RUN_APP, '# -v appdata:/var/lib/data → a volume that Docker manages'],
+          focus: 'ov-vol',
+        },
+        {
+          short: 'Bind mount',
+          title: 'A bind mount',
+          desc: 'A bind mount maps a folder or a file that already exists on the host into the container. Both sides see the same files at the same time. Here it is mounted read-only, to hand a config file to the app.',
+          term: [...RUN_APP, '# -v /home/dev/config:/app/config:ro → a host folder, read-only'],
+          focus: 'ov-bind',
+        },
+        {
+          short: 'tmpfs',
+          title: 'A tmpfs mount',
+          desc: 'A tmpfs mount is a piece of the host\'s memory shown as a folder. Nothing in it reaches the disk, and it disappears when the container stops. It suits secrets and scratch files.',
+          term: [...RUN_APP, '# --tmpfs /cache → memory only, never on disk'],
+          focus: 'ov-mem',
+        },
+        {
+          short: 'After docker rm',
+          title: 'What survives docker rm',
+          desc: 'Removing the container deletes its writable layer and releases the tmpfs memory. The volume and the host folder are untouched. Open the other tabs to follow each type step by step.',
+          term: ['$ docker rm -f app', '$ docker volume ls', 'DRIVER    VOLUME NAME', 'local     appdata', '$ ls /home/dev/config', 'app.yml'],
+          focus: 'ov-vol',
+        },
+      ],
+
+      layer: [
+        {
+          short: 'Image layers',
+          title: 'Image layers are read-only',
+          desc: 'The nginx image is a stack of read-only layers. The storage driver, overlay2, keeps them once on the host under /var/lib/docker. Every container made from the image uses these same layers.',
+          term: ['$ docker image ls nginx', 'REPOSITORY   TAG       IMAGE ID       SIZE', 'nginx        latest    5ef79149e0ec   188MB', '# kept on disk once, as read-only layers'],
+          focus: 'ly-img',
+        },
+        {
+          short: 'Add a layer',
+          title: 'A container adds one writable layer',
+          desc: 'docker run puts a thin, empty writable layer on top of the image layers. OverlayFS merges the whole stack into the single filesystem that the container sees at /.',
+          term: ['$ docker run -d --name web nginx', '# new writable layer for web, stacked on the image'],
+          focus: 'ly-web',
+        },
+        {
+          short: 'Read',
+          title: 'Reads go down the stack',
+          desc: 'When the container reads a file, OverlayFS looks in the writable layer first and then in the image layers below. nginx.conf is found in the image, so it is read from there and nothing is copied.',
+          term: ['$ docker exec web head -1 /etc/nginx/nginx.conf', 'user  nginx;'],
+          focus: 'ly-img',
+        },
+        {
+          short: 'New file',
+          title: 'New files land in the writable layer',
+          desc: 'A file that did not exist before is written straight into the container\'s writable layer. The image layers are not involved.',
+          term: ['$ docker exec web sh -c \'echo hello > /tmp/note.txt\''],
+          focus: 'ly-up',
+        },
+        {
+          short: 'Copy-up',
+          title: 'Changing a file copies it up first',
+          desc: 'The image layers cannot be changed. To modify nginx.conf, OverlayFS first copies the whole file into the writable layer and then changes the copy. This is copy-on-write. From now on the container sees its own copy.',
+          term: ['$ docker exec web sh -c \'echo "# demo" >> /etc/nginx/nginx.conf\''],
+          focus: 'ly-up',
+        },
+        {
+          short: 'Delete',
+          title: 'Deleting hides the file',
+          desc: 'A file in an image layer cannot be removed. OverlayFS puts a marker called a whiteout into the writable layer, and the marker hides the file. The file still takes up space in the image.',
+          term: ['$ docker exec web rm /usr/share/nginx/html/50x.html', '$ docker diff web', 'C /etc/nginx/nginx.conf', 'A /tmp/note.txt', 'D /usr/share/nginx/html/50x.html', '# A added, C changed, D deleted. Parent folders are listed as C too.'],
+          focus: 'ly-up',
+        },
+        {
+          short: 'Share',
+          title: 'A second container shares the image',
+          desc: 'web2 gets its own empty writable layer, but it uses the same read-only image layers. It sees the original files, without the changes that web made. The image is stored only once.',
+          term: ['$ docker run -d --name web2 nginx', '$ docker ps -s --format \'table {{.Names}}\\t{{.Size}}\'', 'NAMES   SIZE', 'web2    1.09kB (virtual 188MB)', 'web     1.2kB (virtual 188MB)'],
+          focus: 'ly-web2',
+        },
+        {
+          short: 'Remove',
+          title: 'Remove the container, lose the layer',
+          desc: 'docker rm deletes the writable layer of web. The note, the changed config and the whiteout are gone, and the image is unchanged. This is why data that matters belongs in a volume.',
+          term: ['$ docker rm -f web', '# writable layer deleted: /tmp/note.txt is gone'],
+          focus: 'ly-img',
+        },
+      ],
+
+      volume: [
+        {
+          short: 'Create',
+          title: 'Create a volume',
+          desc: 'docker volume create makes a folder that Docker manages, under /var/lib/docker/volumes. The volume exists on its own and does not belong to any container.',
+          term: ['$ docker volume create dbdata', 'dbdata'],
+          focus: 'vo-vol',
+        },
+        {
+          short: 'Mount',
+          title: 'Mount it into a container',
+          desc: 'The option -v dbdata:/var/lib/mysql mounts the volume over that path. Inside the container, /var/lib/mysql now leads to the volume and not to the writable layer.',
+          term: [RUN_DB],
+          focus: 'vo-db',
+        },
+        {
+          short: 'Write',
+          title: 'Writes go straight to the volume',
+          desc: 'MySQL writes its data files to the volume. These writes skip OverlayFS and the writable layer, so there is no copy-on-write and they are faster.',
+          term: ['$ docker exec db mysql -psecret -e \'CREATE DATABASE shop\''],
+          focus: 'vo-vol',
+        },
+        {
+          short: 'Remove',
+          title: 'Remove the container',
+          desc: 'docker rm deletes the container and its writable layer. The volume is not touched, and the database files are still on the host.',
+          term: ['$ docker rm -f db', '$ docker volume ls', 'DRIVER    VOLUME NAME', 'local     dbdata'],
+          focus: 'vo-vol',
+        },
+        {
+          short: 'Reuse',
+          title: 'Start a new container with the same volume',
+          desc: 'A new container mounts the same volume and finds the data exactly as the old one left it. The container can be replaced or upgraded at any time, and the data stays.',
+          term: ['$ docker run -d --name db2 -e MYSQL_ROOT_PASSWORD=secret -v dbdata:/var/lib/mysql mysql', '$ docker exec db2 mysql -psecret -e "SHOW DATABASES LIKE \'shop\'"', 'Database (shop)', 'shop'],
+          focus: 'vo-db2',
+        },
+      ],
+
+      bind: [
+        {
+          short: 'Host folder',
+          title: 'Pick a folder on the host',
+          desc: 'A bind mount starts with a folder that already exists on the host. Here it is /home/dev/site, a folder with one web page that you own and edit yourself.',
+          term: ['$ ls /home/dev/site', 'index.html'],
+          focus: 'bi-dir',
+        },
+        {
+          short: 'Mount',
+          title: 'Mount it into the container',
+          desc: 'The option -v /home/dev/site:/usr/share/nginx/html makes the host folder appear at that path in the container. It covers the files that the image had there.',
+          term: [RUN_BIND],
+          focus: 'bi-web',
+        },
+        {
+          short: 'Edit on the host',
+          title: 'Edit on the host, see it in the container',
+          desc: 'The container does not get a copy. It sees the very same files, so a change made on the host is visible inside the container at once. nginx serves the new page without a restart.',
+          term: ['$ echo \'<h1>v2</h1>\' > /home/dev/site/index.html', '$ curl http://localhost:8080', '<h1>v2</h1>'],
+          focus: 'bi-dir',
+        },
+        {
+          short: 'Write back',
+          title: 'The container can change host files',
+          desc: 'It works in both directions. A file created in the container appears in the host folder, owned by the user the container runs as, which is often root. Add :ro to the mount to prevent this.',
+          term: ['$ docker exec web touch /usr/share/nginx/html/from-container.txt', '$ ls -l /home/dev/site', '-rw-r--r-- 1 root root  0 from-container.txt', '-rw-r--r-- 1 dev  dev  12 index.html'],
+          focus: 'bi-dir',
+        },
+      ],
+
+      tmpfs: [
+        {
+          short: 'Mount memory',
+          title: 'Mount memory as a folder',
+          desc: 'The option --tmpfs creates a small filesystem in the host\'s memory and mounts it at /cache. Nothing behind this path is on the disk.',
+          term: ['$ docker run -d --name api --tmpfs /cache:size=64m alpine sleep 1d'],
+          focus: 'tm-mem',
+        },
+        {
+          short: 'Write',
+          title: 'Write to memory',
+          desc: 'A file written to /cache is held in RAM. It never reaches the writable layer or the disk, which makes it fast and keeps it out of backups and disk images.',
+          term: ['$ docker exec api sh -c \'echo token-123 > /cache/session\'', '$ docker exec api df -h /cache', 'Filesystem   Size    Used   Available   Use%   Mounted on', 'tmpfs        64.0M   4.0K   64.0M       0%     /cache'],
+          focus: 'tm-mem',
+        },
+        {
+          short: 'Stop',
+          title: 'Stop the container, lose the data',
+          desc: 'When the container stops, the memory is released and the files are gone. After a restart, /cache is empty again.',
+          term: ['$ docker restart api', '$ docker exec api ls /cache', '# no output: the folder is empty'],
+          focus: 'tm-mem',
+        },
+      ],
+
+      remote: [
+        {
+          short: 'Create',
+          title: 'Create a volume that points to a server',
+          desc: 'The built-in local driver can back a volume with a network share instead of a local folder. Here the volume media points to an NFS export. Volume plugins do the same for cloud disks and other storage systems.',
+          term: ['$ docker volume create --driver local \\', '    --opt type=nfs --opt o=addr=192.168.1.20,rw \\', '    --opt device=:/exports/media media'],
+          focus: 're-va',
+        },
+        {
+          short: 'Mount',
+          title: 'Mount it like any volume',
+          desc: 'The container uses the volume in the usual way. Docker mounts the NFS share on the host when the container starts. The app only sees a folder called /data.',
+          term: ['$ docker run -d --name app -v media:/data alpine sleep 1d'],
+          focus: 're-app',
+        },
+        {
+          short: 'Write',
+          title: 'Writes go over the network',
+          desc: 'A file written to /data travels to the NFS server and is stored on its disk. Nothing is kept on host A, so losing this host does not lose the data. The speed now depends on the network.',
+          term: ['$ docker exec app sh -c \'echo hi > /data/note.txt\''],
+          focus: 're-srv',
+        },
+        {
+          short: 'Share',
+          title: 'Another host sees the same data',
+          desc: 'Host B creates the same volume and starts its own container. Both containers now read and write the same files. This is how services that run on several hosts share their data.',
+          term: ['# on host B, after the same docker volume create', '$ docker run -d --name app2 -v media:/data alpine sleep 1d', '$ docker exec app2 cat /data/note.txt', 'hi'],
+          focus: 're-app2',
+        },
+      ],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const sceneNames = Object.keys(SCENES);
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+
+    // The parts of the page that belong to each scene, collected once.
+    const parts = {};
+    sceneNames.forEach((name) => {
+      const root = `[data-scene="${name}"]`;
+      parts[name] = {
+        roots: [...document.querySelectorAll(root)],
+        ranged: [...document.querySelectorAll(`${root} [data-from], ${root} [data-until]`)],
+        timed: [...document.querySelectorAll(`${root} [data-at]`)],
+      };
+    });
+
+    let scene = sceneNames[0];
+    let step = 1;
+    let timer = null;
+    let stepButtons = [];
+
+    function renderTerminal(lines) {
+      const rows = lines.map((line, i) => {
+        const row = document.createElement('div');
+        row.className = 't-line';
+        row.style.animationDelay = `${i * 140}ms`;
+        if (line.startsWith('$ ')) {
+          const prompt = document.createElement('span');
+          prompt.className = 't-prompt';
+          prompt.textContent = '$ ';
+          const cmd = document.createElement('span');
+          cmd.className = 't-cmd';
+          cmd.textContent = line.slice(2);
+          row.append(prompt, cmd);
+        } else {
+          if (line.startsWith('# ')) row.classList.add('t-note');
+          else if (line.startsWith('    ')) row.classList.add('t-cmd');
+          row.textContent = line;
+        }
+        return row;
+      });
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      rows[rows.length - 1].append(cursor);
+      $('term').replaceChildren(...rows);
+    }
+
+    function buildStepButtons() {
+      stepButtons = SCENES[scene].map((item, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'step-btn';
+        button.dataset.go = String(i + 1);
+        button.title = item.title;
+        button.setAttribute('aria-label', `Step ${i + 1}: ${item.title}`);
+        const label = document.createElement('span');
+        label.className = 'step-label';
+        label.textContent = ` · ${item.short}`;
+        button.append(String(i + 1), label);
+        return button;
+      });
+      $('steps').replaceChildren(...stepButtons);
+    }
+
+    function render(scrollToFocus) {
+      const steps = SCENES[scene];
+      const last = steps.length;
+      const current = steps[step - 1];
+      $('scene-name').textContent = tabs.find((tab) => tab.dataset.tab === scene).querySelector('.tab-name').textContent;
+      $('count').textContent = `Step ${step} of ${last}`;
+      $('stage').textContent = current.title;
+      $('desc').textContent = current.desc;
+      $('fill').style.width = `${(step / last) * 100}%`;
+      $('progress').setAttribute('aria-valuemax', String(last));
+      $('progress').setAttribute('aria-valuenow', String(step));
+      $('prev').disabled = step === 1;
+      $('next').disabled = step === last;
+
+      stepButtons.forEach((button, i) => {
+        if (i + 1 === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      parts[scene].ranged.forEach((el) => {
+        const from = Number(el.dataset.from || 1);
+        const until = Number(el.dataset.until || last + 1);
+        el.toggleAttribute('data-on', step >= from && step < until);
+      });
+
+      // Drop the attribute and force a reflow first, so the animation replays on every visit.
+      parts[scene].timed.forEach((el) => {
+        el.removeAttribute('data-active');
+        if (el.dataset.at.split(' ').includes(String(step))) {
+          void el.offsetWidth;
+          el.setAttribute('data-active', '');
+        }
+      });
+
+      renderTerminal(current.term);
+
+      if (scrollToFocus) {
+        $(current.focus).scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    function go(n) {
+      step = Math.min(SCENES[scene].length, Math.max(1, n));
+      render(true);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = '▶ Autoplay';
+      $('play').setAttribute('aria-pressed', 'false');
+    }
+
+    function play() {
+      if (step === SCENES[scene].length) go(1);
+      $('play').textContent = '❚❚ Pause';
+      $('play').setAttribute('aria-pressed', 'true');
+      timer = setInterval(() => {
+        go(step + 1);
+        if (step === SCENES[scene].length) stop();
+      }, Number($('speed').value));
+    }
+
+    function setScene(name) {
+      stop();
+      scene = name;
+      step = 1;
+      sceneNames.forEach((other) => {
+        parts[other].roots.forEach((root) => { root.hidden = other !== name; });
+      });
+      tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.tab === name)));
+      buildStepButtons();
+      render(false);
+    }
+
+    $('play').addEventListener('click', () => (timer === null ? play() : stop()));
+    $('next').addEventListener('click', () => { stop(); go(step + 1); });
+    $('prev').addEventListener('click', () => { stop(); go(step - 1); });
+    $('reset').addEventListener('click', () => { stop(); go(1); });
+    $('speed').addEventListener('change', () => { if (timer !== null) { stop(); play(); } });
+    $('steps').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-go]');
+      if (button) { stop(); go(Number(button.dataset.go)); }
+    });
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        setScene(tab.dataset.tab);
+        // Keep the chosen type in the address, so a link can open the page on it.
+        try { history.replaceState(null, '', `#${tab.dataset.tab}`); } catch (error) { /* file pages may refuse */ }
+      });
+    });
+
+    // Panels scroll into view below the sticky bar, so they need its current height.
+    const bar = $('bar');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    }).observe(bar);
+
+    const wanted = location.hash.slice(1);
+    setScene(sceneNames.includes(wanted) ? wanted : sceneNames[0]);
+  })();
+  </script>
+</body>
+</html>

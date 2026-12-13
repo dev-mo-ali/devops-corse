@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Interactive Docker networking simulator: step through bridge, host, none, overlay, macvlan, ipvlan and container networking, and follow the packets through each one.">
+  <title>Docker Networking – Interactive Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      /* Page colors: each token carries its light and dark value. */
+      --color-page: light-dark(#f8fafc, #0b1220);
+      --color-surface: light-dark(#ffffff, #151f32);
+      --color-ink: light-dark(#0f172a, #e6edf7);
+      --color-body: light-dark(#475569, #a9b8cc);
+      --color-faint: light-dark(#64748b, #8496ad);
+      --color-line: light-dark(#e2e8f0, #2c3a52);
+      --color-accent: light-dark(#0369a1, #38bdf8);
+      --color-stop: light-dark(#be123c, #fb7185);
+
+      /* Diagram colors: interfaces and addresses, bridges, NAT rules, namespaces and DNS. */
+      --color-if-bg: light-dark(#fffbeb, #33260d);
+      --color-if-line: light-dark(#fcd34d, #a16207);
+      --color-if-ink: light-dark(#92400e, #fcd34d);
+      --color-br-bg: light-dark(#eff6ff, #12284a);
+      --color-br-line: light-dark(#93c5fd, #2f5fa8);
+      --color-br-ink: light-dark(#1e40af, #a5c8ff);
+      --color-nat-bg: light-dark(#ecfdf5, #0f2f24);
+      --color-nat-line: light-dark(#4ade80, #1f8a55);
+      --color-nat-ink: light-dark(#166534, #86efac);
+      --color-ns-bg: light-dark(#f5f3ff, #261d47);
+      --color-ns-line: light-dark(#c4b5fd, #6d55c7);
+      --color-ns-ink: light-dark(#6d28d9, #c9b8ff);
+
+      --animate-appear: appear 0.5s ease-out both;
+      --animate-flash: flash 0.9s ease-out 2 both;
+      --animate-signal: signal 1.4s ease-out infinite;
+      --animate-travel-y: travel-y 1.1s ease-in-out infinite;
+      --animate-travel-x: travel-x 1.1s ease-in-out infinite;
+      --animate-packet: travel-x 1.8s ease-in-out infinite;
+      --animate-blink: blink 1.1s step-end infinite;
+
+      @keyframes appear {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+        50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 18%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes signal {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 8px transparent; }
+      }
+      @keyframes travel-y {
+        0% { top: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      @keyframes travel-x {
+        0% { left: 0; opacity: 0; }
+        15%, 85% { opacity: 1; }
+        100% { left: 100%; opacity: 0; }
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    @layer base {
+      :root { color-scheme: light dark; }
+    }
+
+    /*
+      One scene per network type: every [data-scene] block except the chosen one is hidden.
+      Inside the chosen scene, state comes from the script at the bottom of the page:
+        data-from="n" / data-until="n"  ->  gets data-on while n <= step < until
+        data-at="a b"                   ->  gets data-active on exactly those steps
+    */
+    @layer components {
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-default disabled:opacity-40; }
+      .btn-primary { @apply border-sky-600 bg-sky-600 text-white hover:border-sky-700 hover:bg-sky-700; }
+      .step-btn { @apply flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 py-1.5 text-xs font-semibold text-faint transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-[current=step]:border-sky-600 aria-[current=step]:bg-sky-600 aria-[current=step]:text-white xl:max-w-48; }
+      .step-label { @apply hidden xl:inline; }
+
+      /* Network type switcher. */
+      .tab { @apply cursor-pointer rounded-xl border border-line bg-surface px-3 py-2 text-left transition hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 aria-pressed:border-ink aria-pressed:bg-ink; }
+      .tab-name { @apply block font-mono text-sm font-medium text-ink; }
+      .tab-note { @apply block text-[11px] leading-4 text-faint max-sm:hidden; }
+      .tab[aria-pressed="true"] .tab-name { @apply text-page; }
+      .tab[aria-pressed="true"] .tab-note { @apply text-page/70; }
+
+      /* Scene layout: the outside world, a link, and the host box. */
+      .scene-grid { @apply grid xl:grid-cols-[13rem_auto_minmax(0,1fr)] xl:grid-rows-[auto_1fr]; }
+      .scene-out { @apply xl:col-start-1 xl:row-start-1 xl:mt-12; }
+      .scene-link { @apply xl:col-start-2 xl:row-start-1 xl:mt-12; }
+      .scene-host { @apply xl:col-start-3 xl:row-span-2 xl:row-start-1; }
+      .hostbox { @apply rounded-3xl border-2 border-dashed border-line p-3 sm:p-4; }
+      .hostbox-head { @apply mb-3 flex flex-wrap items-baseline gap-x-3 px-1; }
+      .hostbox-name { @apply font-display text-sm font-bold text-ink; }
+      .hostbox-note { @apply text-[11px] font-medium text-faint; }
+
+      /* A panel is dim until it exists, and glows while the current step is working on it. */
+      .panel { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 opacity-45 transition-[opacity,border-color] duration-500 data-on:opacity-100 data-active:animate-signal data-active:border-sky-500; scroll-margin: calc(var(--bar, 0px) + 1rem) 0 1rem; }
+      .panel-head { @apply mb-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-[15px] font-bold text-ink; }
+      .panel-tag { @apply font-sans text-[11px] font-medium text-faint; }
+      .hint { @apply text-[13px] leading-5 text-faint; }
+      .sub { @apply min-w-0 rounded-xl border border-line p-3 transition-opacity duration-500; }
+      .sub-label { @apply mb-2 text-[10px] font-bold tracking-[0.14em] text-faint uppercase; }
+      .facts { @apply space-y-2 text-[13px] leading-5; }
+      .facts b { @apply font-semibold text-ink; }
+
+      /* One sentence or block per step; only the matching one is shown. */
+      .status { @apply min-h-5 text-[13px] leading-5 text-body; }
+      .st { @apply hidden animate-appear data-active:block data-on:block; }
+
+      .chip { @apply rounded-md border border-line bg-page px-2 py-1 font-mono text-[11px] leading-4 text-ink data-active:animate-signal; }
+
+      /* Network parts: outlined until Docker creates them, colored afterwards. */
+      .k-chip { @apply rounded-md border border-line px-2 py-1 font-mono text-[11px] leading-4 text-faint transition-colors duration-500 data-active:animate-flash; }
+      .k-if[data-on] { @apply border-if-line bg-if-bg text-if-ink; }
+      .k-br[data-on] { @apply border-br-line bg-br-bg text-br-ink; }
+      .k-nat[data-on] { @apply border-nat-line bg-nat-bg text-nat-ink; }
+      .k-ns[data-on] { @apply border-ns-line bg-ns-bg text-ns-ink; }
+
+      /* A link between two parts. Faint until it exists; a dot travels along it when a packet uses it.
+         Vertical by default; .flow-x turns it horizontal from xl. */
+      .flow { @apply flex h-12 items-center justify-center gap-3 text-[11px] leading-4 font-semibold text-faint opacity-40 transition-opacity duration-500 data-on:opacity-100; }
+      .flow[data-active] { @apply text-accent; }
+      .flow-track { @apply relative h-8 w-0.5 shrink-0 rounded-full bg-faint/50; }
+      .flow-dot { @apply absolute top-0 left-1/2 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-travel-y rounded-full bg-sky-500 data-active:block; }
+      .flow[data-active] .flow-track { @apply bg-sky-500/60; }
+
+      .flow-x { @apply xl:h-auto xl:w-24 xl:flex-col xl:gap-2 xl:self-center xl:px-1.5 xl:text-center; }
+      .flow-x .flow-label { @apply xl:order-first; }
+      .flow-x .flow-track { @apply xl:h-0.5 xl:w-full; }
+      .flow-x .flow-dot { @apply xl:top-1/2 xl:left-0 xl:animate-travel-x; }
+
+      /* A short horizontal wire inside a panel, with its own traveling dot. */
+      .wire { @apply relative h-0.5 rounded-full bg-faint/40; }
+      .wire-dot { @apply absolute top-1/2 left-0 hidden size-2.5 -translate-x-1/2 -translate-y-1/2 animate-packet rounded-full bg-sky-500 data-active:block; }
+
+      /* Packet header table: who the packet says it is from and to. */
+      .pkt { @apply grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1 font-mono text-[11px] leading-5 break-all text-ink; }
+      .pkt-h { @apply font-sans text-[10px] font-bold tracking-[0.14em] text-faint uppercase; }
+      .pkt-l { @apply text-faint; }
+      .pkt-new { @apply rounded bg-nat-bg px-1 font-medium text-nat-ink ring-1 ring-nat-line; }
+
+      .t-line { @apply animate-appear; }
+      .t-prompt { @apply text-emerald-400 select-none; }
+      .t-cmd { @apply text-white; }
+      .t-note { @apply text-slate-500; }
+      .t-cursor { @apply ml-1 inline-block h-4 w-2 translate-y-0.5 animate-blink bg-slate-400; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-page font-sans text-body antialiased">
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-8 xl:max-w-7xl">
+      <a href="docker.html" class="text-sm font-semibold text-body transition hover:text-accent">← Docker course</a>
+      <a href="docker-engine-simulator.html" class="rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-accent transition hover:border-sky-500">Engine simulator <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main>
+    <div class="mx-auto max-w-3xl px-4 pt-10 pb-6 sm:px-8 xl:max-w-7xl">
+      <p class="text-xs font-bold tracking-[0.16em] text-accent uppercase">Docker · Interactive simulator</p>
+      <h1 class="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Docker Networking – Interactive Simulator</h1>
+      <p class="mt-3 max-w-3xl text-lg leading-8">Pick a network type, then step through how Docker wires the container and follow the packets. Bridge is the default and has the full walkthrough.</p>
+
+      <p class="mt-6 text-xs font-bold tracking-[0.14em] text-faint uppercase" id="tabs-label">Network type</p>
+      <nav id="tabs" class="mt-2 flex flex-wrap gap-2" aria-labelledby="tabs-label">
+        <button type="button" class="tab" data-tab="bridge" aria-pressed="true"><span class="tab-name">bridge</span><span class="tab-note">private network + NAT</span></button>
+        <button type="button" class="tab" data-tab="host" aria-pressed="false"><span class="tab-name">host</span><span class="tab-note">use the host's network</span></button>
+        <button type="button" class="tab" data-tab="none" aria-pressed="false"><span class="tab-name">none</span><span class="tab-note">no network at all</span></button>
+        <button type="button" class="tab" data-tab="overlay" aria-pressed="false"><span class="tab-name">overlay</span><span class="tab-note">one network, many hosts</span></button>
+        <button type="button" class="tab" data-tab="macvlan" aria-pressed="false"><span class="tab-name">macvlan</span><span class="tab-note">own MAC on the LAN</span></button>
+        <button type="button" class="tab" data-tab="ipvlan" aria-pressed="false"><span class="tab-name">ipvlan</span><span class="tab-note">own IP, shared MAC</span></button>
+        <button type="button" class="tab" data-tab="container" aria-pressed="false"><span class="tab-name">container</span><span class="tab-note">join another container</span></button>
+      </nav>
+    </div>
+
+    <!-- Controls and the current step stay in view while the diagram scrolls. -->
+    <div id="bar" class="sticky top-0 z-20 border-y border-line bg-page/90 backdrop-blur">
+      <div class="mx-auto max-w-3xl px-4 py-3 sm:px-8 xl:max-w-7xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="play" class="btn btn-primary min-w-28" aria-pressed="false">▶ Autoplay</button>
+          <button type="button" id="prev" class="btn"><span aria-hidden="true">←</span> <span class="max-sm:sr-only">Previous</span></button>
+          <button type="button" id="next" class="btn"><span class="max-sm:sr-only">Next</span> <span aria-hidden="true">→</span></button>
+          <button type="button" id="reset" class="btn"><span aria-hidden="true">↻</span> <span class="max-sm:sr-only">Reset</span></button>
+          <label for="speed" class="ml-auto flex items-center gap-2 text-xs font-semibold text-faint">Speed
+            <select id="speed" class="btn py-1.5">
+              <option value="5500">Slow</option>
+              <option value="3600" selected>Normal</option>
+              <option value="1800">Fast</option>
+            </select>
+          </label>
+        </div>
+
+        <nav id="steps" class="mt-3 flex gap-1.5" aria-label="Simulation steps"></nav>
+
+        <div id="progress" class="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Simulation progress" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1">
+          <div id="fill" class="h-full rounded-full bg-sky-500 transition-[width] duration-500" style="width:10%"></div>
+        </div>
+
+        <div class="mt-3" aria-live="polite">
+          <p class="font-display text-lg font-bold text-ink"><span id="scene-name" class="rounded-md bg-ink px-1.5 py-0.5 font-mono text-sm font-medium text-page">bridge</span> <span id="count" class="text-accent">Step 1 of 10</span> · <span id="stage"></span></p>
+          <p id="desc" class="mt-1 min-h-25 max-w-5xl text-[13px] leading-5 sm:min-h-18 sm:text-sm sm:leading-6 xl:min-h-12"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-8 xl:max-w-7xl">
+
+      <!-- ============================== bridge ============================== -->
+      <div data-scene="bridge">
+        <section aria-label="Bridge networking on one host" class="scene-grid">
+
+          <div id="p-out" class="panel scene-out" data-from="1">
+            <h2 class="panel-head">Outside the host <span class="panel-tag">LAN + internet</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip" data-at="9">LAN client 192.168.1.50</span>
+              <span class="chip" data-at="8">Internet 1.1.1.1</span>
+            </div>
+            <p class="hint mt-2">Sees only the host address 192.168.1.10, never a 172.17.x.x address.</p>
+          </div>
+
+          <div class="flow flow-x scene-link" data-from="1" data-at="8 9">
+            <span class="flow-track">
+              <i class="flow-dot" data-at="9"></i>
+              <i class="flow-dot [animation-direction:reverse]" data-at="8"></i>
+            </span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="8">LAN 192.168.1.0/24</span>
+              <span class="hidden data-active:inline" data-at="8">from 192.168.1.10</span>
+              <span class="hidden data-active:inline" data-at="9">to 192.168.1.10 :8080</span>
+              <span class="hidden data-on:inline" data-from="10">LAN 192.168.1.0/24</span>
+            </span>
+          </div>
+
+          <div class="hostbox scene-host">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · every bridge, veth pair and NAT rule lives in this kernel</span>
+            </div>
+
+            <div class="grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:gap-x-4">
+
+              <div id="p-stack" class="panel xl:col-span-2" data-from="1" data-at="5 8 9">
+                <h2 class="panel-head">Host network stack <span class="panel-tag">Routing and NAT between eth0 and the bridges</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-if" data-from="1">eth0 192.168.1.10</span>
+                  <span class="k-chip k-nat" data-from="1">IP forwarding on</span>
+                  <span class="k-chip k-nat" data-from="1" data-at="8">MASQUERADE 172.17.0.0/16 → eth0</span>
+                  <span class="k-chip k-nat" data-from="5" data-at="5 9">DNAT :8080 → 172.17.0.2:80</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-until="5">Forwards packets between eth0 and the Docker bridges.</span>
+                  <span class="st" data-at="5">New rule: host port 8080 leads to web on port 80.</span>
+                  <span class="st" data-from="6" data-until="8">Forwards packets between eth0 and the Docker bridges.</span>
+                  <span class="st" data-at="8">Outbound: the source 172.17.0.3 becomes 192.168.1.10.</span>
+                  <span class="st" data-at="9">Inbound: the destination becomes 172.17.0.2:80.</span>
+                  <span class="st" data-from="10">Forwards packets between eth0 and the Docker bridges.</span>
+                </p>
+              </div>
+
+              <div class="flow" data-from="1" data-at="8 9">
+                <span class="flow-track">
+                  <i class="flow-dot" data-at="9"></i>
+                  <i class="flow-dot [animation-direction:reverse]" data-at="8"></i>
+                </span>
+                <span class="flow-label">gateway 172.17.0.1</span>
+              </div>
+
+              <div class="flow hidden xl:flex" data-from="10">
+                <span class="flow-track"></span>
+                <span class="flow-label">gateway 172.18.0.1</span>
+              </div>
+
+              <!-- Default bridge network: docker0 with its containers below. -->
+              <div>
+                <div id="p-bridge" class="panel" data-from="1" data-at="1 7">
+                  <h2 class="panel-head">docker0 <span class="panel-tag">Default bridge network · 172.17.0.0/16</span></h2>
+                  <div class="rounded-lg border border-br-line bg-br-bg p-2">
+                    <div class="flex justify-center"><span class="k-chip k-br" data-from="1">gateway 172.17.0.1</span></div>
+                    <div class="wire mx-[25%] my-3 bg-br-line">
+                      <i class="wire-dot animate-travel-x [animation-direction:reverse]" data-at="7"></i>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-center">
+                      <div><span class="k-chip k-if inline-block" data-from="3" data-at="3">veth1a2b</span></div>
+                      <div><span class="k-chip k-if inline-block" data-from="6" data-at="6">veth9c8d</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flow" data-from="3" data-at="7 9">
+                    <span class="flow-track"><i class="flow-dot" data-at="7 9"></i></span>
+                    <span class="flow-label">veth pair</span>
+                  </div>
+                  <div class="flow" data-from="6" data-at="7 8">
+                    <span class="flow-track"><i class="flow-dot [animation-direction:reverse]" data-at="7 8"></i></span>
+                    <span class="flow-label">veth pair</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div id="p-web" class="panel" data-from="2" data-at="2 3 4">
+                    <h2 class="panel-head">web <span class="panel-tag">nginx · listens on :80</span></h2>
+                    <p class="sub-label">Network namespace</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-ns" data-from="2" data-at="2">lo</span>
+                      <span class="k-chip k-if" data-from="3" data-at="3">eth0</span>
+                      <span class="k-chip k-if" data-from="4" data-at="4">172.17.0.2/16</span>
+                      <span class="k-chip k-if" data-from="4" data-at="4">gw 172.17.0.1</span>
+                      <span class="k-chip k-nat" data-from="5" data-at="5 9">host :8080 → :80</span>
+                    </div>
+                  </div>
+
+                  <div id="p-app" class="panel" data-from="6" data-at="6">
+                    <h2 class="panel-head">app <span class="panel-tag">alpine</span></h2>
+                    <p class="sub-label">Network namespace</p>
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="k-chip k-ns" data-from="6" data-at="6">lo</span>
+                      <span class="k-chip k-if" data-from="6" data-at="6">eth0</span>
+                      <span class="k-chip k-if" data-from="6" data-at="6">172.17.0.3/16</span>
+                      <span class="k-chip k-if" data-from="6" data-at="6">gw 172.17.0.1</span>
+                      <span class="k-chip">no published port</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- A second, user-defined bridge network. -->
+              <div id="p-shop" class="panel mt-4 xl:mt-0" data-from="10" data-at="10">
+                <h2 class="panel-head">shop <span class="panel-tag">User-defined bridge · 172.18.0.0/16</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-br" data-from="10">br-5d1e… 172.18.0.1</span>
+                  <span class="k-chip k-ns" data-from="10" data-at="10">DNS 127.0.0.11</span>
+                </div>
+                <div class="mt-4 flex items-center gap-2">
+                  <span class="k-chip k-if shrink-0" data-from="10">api<br>172.18.0.3</span>
+                  <span class="wire flex-1"><i class="wire-dot" data-at="10"></i></span>
+                  <span class="k-chip k-if shrink-0" data-from="10">db<br>172.18.0.2</span>
+                </div>
+                <p class="hint mt-4">Containers here find each other by name through Docker's built-in DNS. They are isolated from the containers on docker0.</p>
+              </div>
+
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== host ============================== -->
+      <div data-scene="host" hidden>
+        <section aria-label="Host networking" class="scene-grid">
+
+          <div class="panel scene-out" data-from="1">
+            <h2 class="panel-head">Outside the host <span class="panel-tag">LAN</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip" data-at="3">LAN client 192.168.1.50</span>
+            </div>
+            <p class="hint mt-2">Calls the host address and the port that nginx opened.</p>
+          </div>
+
+          <div class="flow flow-x scene-link" data-from="1" data-at="3">
+            <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">LAN 192.168.1.0/24</span>
+              <span class="hidden data-active:inline" data-at="3">to 192.168.1.10 :80</span>
+            </span>
+          </div>
+
+          <div class="hostbox scene-host">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · the host and the container use one network namespace</span>
+            </div>
+
+            <div id="hs-stack" class="panel" data-from="1" data-at="1 2 3">
+              <h2 class="panel-head">Host network namespace <span class="panel-tag">The host's own interfaces, routes and ports</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ns" data-from="1">lo</span>
+                <span class="k-chip k-if" data-from="1">eth0 192.168.1.10</span>
+                <span class="k-chip k-nat" data-from="2" data-at="2 3">port 80 → nginx</span>
+                <span class="k-chip">no veth pair</span>
+                <span class="k-chip">no bridge port</span>
+                <span class="k-chip">no NAT rule</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">The container is placed in this namespace instead of getting its own.</span>
+                <span class="st" data-at="2">nginx opens port 80 directly on the host.</span>
+                <span class="st" data-at="3">The request reaches nginx with no bridge and no NAT in between.</span>
+              </p>
+
+              <!-- The container sits inside the host namespace. -->
+              <div class="sub mt-3 border-dashed border-ns-line">
+                <h3 class="panel-head">web <span class="panel-tag">nginx · --network host</span></h3>
+                <p class="sub-label">Network namespace: the host's</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-ns" data-from="1" data-at="1">shared with the host</span>
+                  <span class="k-chip k-if" data-from="1" data-at="1">eth0 192.168.1.10</span>
+                  <span class="k-chip k-nat" data-from="2" data-at="2">listens on :80</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== none ============================== -->
+      <div data-scene="none" hidden>
+        <section aria-label="No networking" class="scene-grid">
+
+          <div class="panel scene-out" data-from="1">
+            <h2 class="panel-head">Outside the host <span class="panel-tag">LAN + internet</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip">LAN client 192.168.1.50</span>
+              <span class="chip">Internet 1.1.1.1</span>
+            </div>
+            <p class="hint mt-2">Can reach the host, but never this container.</p>
+          </div>
+
+          <div class="flow flow-x scene-link" data-from="1">
+            <span class="flow-track"></span>
+            <span class="flow-label">LAN 192.168.1.0/24</span>
+          </div>
+
+          <div class="hostbox scene-host">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · the container has a namespace, but nothing connects it</span>
+            </div>
+
+            <div class="panel" data-from="1">
+              <h2 class="panel-head">Host network stack <span class="panel-tag">Not connected to the container</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-if" data-from="1">eth0 192.168.1.10</span>
+                <span class="k-chip k-br" data-from="1">docker0 172.17.0.1</span>
+              </div>
+            </div>
+
+            <div class="flow" data-from="2">
+              <span class="flow-track w-0 border-l-2 border-dashed border-faint/60 bg-transparent"></span>
+              <span class="flow-label">
+                <span class="hidden data-on:inline" data-until="2">no veth pair</span>
+                <span class="hidden text-stop data-on:inline" data-from="2">no veth pair: nothing can cross</span>
+              </span>
+            </div>
+
+            <div id="no-job" class="panel" data-from="1" data-at="1 2">
+              <h2 class="panel-head">job <span class="panel-tag">alpine · --network none</span></h2>
+              <p class="sub-label">Network namespace</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-ns" data-from="1" data-at="1">lo 127.0.0.1</span>
+                <span class="k-chip">no eth0</span>
+                <span class="k-chip">no address</span>
+                <span class="k-chip">no gateway</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">Only the loopback interface exists, so the container can talk to itself.</span>
+                <span class="st text-stop" data-at="2">ping 1.1.1.1 fails: Network unreachable.</span>
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== overlay ============================== -->
+      <div data-scene="overlay" hidden>
+        <section aria-label="Overlay networking across two hosts" class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Host A</span>
+              <span class="hostbox-note">192.168.1.10 · swarm manager</span>
+            </div>
+            <div class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <div id="ov-api" class="panel" data-from="2" data-at="2">
+                <h2 class="panel-head">api <span class="panel-tag">alpine</span></h2>
+                <p class="sub-label">Network namespace</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-if" data-from="2" data-at="2">eth0</span>
+                  <span class="k-chip k-if" data-from="2" data-at="2">10.0.1.2/24</span>
+                  <span class="k-chip k-ns" data-from="2" data-at="4">DNS 127.0.0.11</span>
+                </div>
+              </div>
+              <div class="flow flow-x" data-from="2" data-at="3 4">
+                <span class="flow-track"><i class="flow-dot" data-at="3 4"></i></span>
+                <span class="flow-label">veth pair</span>
+              </div>
+              <div id="ov-a" class="panel" data-from="1" data-at="1 3">
+                <h2 class="panel-head">Overlay endpoint <span class="panel-tag">shopnet on host A</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-br" data-from="1" data-at="1">shopnet 10.0.1.0/24</span>
+                  <span class="k-chip k-nat" data-from="2" data-at="2 3">VXLAN endpoint</span>
+                  <span class="k-chip k-if" data-from="1">eth0 192.168.1.10</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-at="1">The network exists here, with no containers yet.</span>
+                  <span class="st" data-at="2">Adds a tunnel endpoint for shopnet.</span>
+                  <span class="st" data-from="3">Wraps the packet and sends it to 192.168.1.11.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow flow-x" data-from="1" data-at="3 4">
+            <span class="flow-track"><i class="flow-dot" data-at="3 4"></i></span>
+            <span class="flow-label">VXLAN tunnel · UDP 4789</span>
+          </div>
+
+          <div class="hostbox">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Host B</span>
+              <span class="hostbox-note">192.168.1.11 · swarm worker</span>
+            </div>
+            <div class="grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <div id="ov-b" class="panel" data-from="1" data-at="1 3">
+                <h2 class="panel-head">Overlay endpoint <span class="panel-tag">shopnet on host B</span></h2>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-br" data-from="1" data-at="1">shopnet 10.0.1.0/24</span>
+                  <span class="k-chip k-nat" data-from="2" data-at="2 3">VXLAN endpoint</span>
+                  <span class="k-chip k-if" data-from="1">eth0 192.168.1.11</span>
+                </div>
+                <p class="status mt-2">
+                  <span class="st" data-at="1">The same network exists here too.</span>
+                  <span class="st" data-at="2">Adds a tunnel endpoint for shopnet.</span>
+                  <span class="st" data-from="3">Unwraps the packet and hands it to db.</span>
+                </p>
+              </div>
+              <div class="flow flow-x" data-from="2" data-at="3 4">
+                <span class="flow-track"><i class="flow-dot" data-at="3 4"></i></span>
+                <span class="flow-label">veth pair</span>
+              </div>
+              <div id="ov-db" class="panel" data-from="2" data-at="2">
+                <h2 class="panel-head">db <span class="panel-tag">redis</span></h2>
+                <p class="sub-label">Network namespace</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="k-chip k-if" data-from="2" data-at="2">eth0</span>
+                  <span class="k-chip k-if" data-from="2" data-at="2">10.0.1.3/24</span>
+                  <span class="k-chip k-ns" data-from="2">DNS 127.0.0.11</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== macvlan ============================== -->
+      <div data-scene="macvlan" hidden>
+        <section aria-label="Macvlan networking" class="scene-grid">
+
+          <div class="panel scene-out" data-from="1">
+            <h2 class="panel-head">Physical LAN <span class="panel-tag">192.168.1.0/24</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip">Router 192.168.1.1</span>
+              <span class="chip" data-at="3">LAN client 192.168.1.50</span>
+            </div>
+            <p class="hint mt-2">Sees the container as one more device with its own MAC address.</p>
+          </div>
+
+          <div class="flow flow-x scene-link" data-from="1" data-at="3">
+            <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">Ethernet</span>
+              <span class="hidden data-active:inline" data-at="3">to 192.168.1.60 :80</span>
+            </span>
+          </div>
+
+          <div class="hostbox scene-host">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · no bridge and no NAT, the container sits on the LAN itself</span>
+            </div>
+
+            <div id="mv-parent" class="panel" data-from="1" data-at="1">
+              <h2 class="panel-head">eth0 <span class="panel-tag">Parent interface of the macvlan network</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-if" data-from="1">192.168.1.10</span>
+                <span class="k-chip k-if" data-from="1">MAC 52:54:00:aa:10:01</span>
+                <span class="k-chip k-br" data-from="1" data-at="1">network lan · macvlan · parent=eth0</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">The new network uses the subnet and gateway of the real LAN.</span>
+                <span class="st" data-at="2">Carries a second MAC address next to its own.</span>
+                <span class="st" data-at="3">Passes the frame straight to the container's MAC address.</span>
+              </p>
+            </div>
+
+            <div class="flow" data-from="2" data-at="3">
+              <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+              <span class="flow-label">macvlan sub-interface</span>
+            </div>
+
+            <div id="mv-web" class="panel" data-from="2" data-at="2">
+              <h2 class="panel-head">web <span class="panel-tag">nginx · listens on :80</span></h2>
+              <p class="sub-label">Network namespace</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-if" data-from="2">eth0 192.168.1.60</span>
+                <span class="k-chip k-if" data-from="2" data-at="2">MAC 02:42:c0:a8:01:3c (its own)</span>
+                <span class="k-chip k-if" data-from="2">gw 192.168.1.1</span>
+                <span class="k-chip">no published port needed</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== ipvlan ============================== -->
+      <div data-scene="ipvlan" hidden>
+        <section aria-label="Ipvlan networking" class="scene-grid">
+
+          <div class="panel scene-out" data-from="1">
+            <h2 class="panel-head">Physical LAN <span class="panel-tag">192.168.1.0/24</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip">Router 192.168.1.1</span>
+              <span class="chip" data-at="3">LAN client 192.168.1.50</span>
+            </div>
+            <p class="hint mt-2">Sees one network card that answers for several IP addresses.</p>
+          </div>
+
+          <div class="flow flow-x scene-link" data-from="1" data-at="3">
+            <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+            <span class="flow-label">
+              <span class="hidden data-on:inline" data-until="3">Ethernet</span>
+              <span class="hidden data-active:inline" data-at="3">to 192.168.1.61 :80</span>
+            </span>
+          </div>
+
+          <div class="hostbox scene-host">
+            <div class="hostbox-head">
+              <span class="hostbox-name">Docker host</span>
+              <span class="hostbox-note">Linux · no bridge and no NAT, the container shares the host's network card</span>
+            </div>
+
+            <div id="iv-parent" class="panel" data-from="1" data-at="1">
+              <h2 class="panel-head">eth0 <span class="panel-tag">Parent interface of the ipvlan network</span></h2>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-if" data-from="1">192.168.1.10</span>
+                <span class="k-chip k-if" data-from="1" data-at="2">MAC 52:54:00:aa:10:01</span>
+                <span class="k-chip k-br" data-from="1" data-at="1">network lan2 · ipvlan L2 · parent=eth0</span>
+              </div>
+              <p class="status mt-2">
+                <span class="st" data-at="1">The new network uses the subnet and gateway of the real LAN.</span>
+                <span class="st" data-at="2">Answers for a second IP address with the same MAC address.</span>
+                <span class="st" data-at="3">Hands the packet to the container that owns 192.168.1.61.</span>
+              </p>
+            </div>
+
+            <div class="flow" data-from="2" data-at="3">
+              <span class="flow-track"><i class="flow-dot" data-at="3"></i></span>
+              <span class="flow-label">ipvlan sub-interface</span>
+            </div>
+
+            <div id="iv-web" class="panel" data-from="2" data-at="2">
+              <h2 class="panel-head">web <span class="panel-tag">nginx · listens on :80</span></h2>
+              <p class="sub-label">Network namespace</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="k-chip k-if" data-from="2">eth0 192.168.1.61</span>
+                <span class="k-chip k-if" data-from="2" data-at="2">MAC 52:54:00:aa:10:01 (the host's)</span>
+                <span class="k-chip k-if" data-from="2">gw 192.168.1.1</span>
+                <span class="k-chip">no published port needed</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================== container ============================== -->
+      <div data-scene="container" hidden>
+        <section aria-label="Sharing another container's network" class="hostbox mx-auto xl:max-w-4xl">
+          <div class="hostbox-head">
+            <span class="hostbox-name">Docker host</span>
+            <span class="hostbox-note">Linux · two containers, one network namespace</span>
+          </div>
+
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">docker0 <span class="panel-tag">Default bridge network · 172.17.0.0/16</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-br" data-from="1">gateway 172.17.0.1</span>
+              <span class="k-chip k-if" data-from="1" data-at="1">veth1a2b</span>
+              <span class="k-chip">no second veth pair</span>
+            </div>
+          </div>
+
+          <div class="flow" data-from="1">
+            <span class="flow-track"></span>
+            <span class="flow-label">one veth pair for both containers</span>
+          </div>
+
+          <div id="ct-ns" class="panel border-dashed" data-from="1" data-at="1 2">
+            <h2 class="panel-head">Network namespace of web <span class="panel-tag">Created for web, joined by sidecar</span></h2>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="k-chip k-ns" data-from="1">lo</span>
+              <span class="k-chip k-if" data-from="1">eth0</span>
+              <span class="k-chip k-if" data-from="1">172.17.0.2/16</span>
+              <span class="k-chip k-nat" data-from="1" data-at="3">port 80: nginx</span>
+            </div>
+
+            <div class="mt-3 grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)]">
+              <div class="sub">
+                <h3 class="panel-head">web <span class="panel-tag">nginx</span></h3>
+                <p class="hint">Listens on port 80.</p>
+              </div>
+              <span class="wire"><i class="wire-dot [animation-direction:reverse]" data-at="3"></i></span>
+              <div class="sub opacity-40 data-on:opacity-100" data-from="2">
+                <h3 class="panel-head">sidecar <span class="panel-tag">alpine</span></h3>
+                <p class="hint">
+                  <span class="hidden data-on:inline" data-until="2">Not started yet.</span>
+                  <span class="hidden data-active:inline" data-at="2">Joined with --network container:web.</span>
+                  <span class="hidden data-on:inline" data-from="3">Calls localhost:80.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Terminal (shared) and the side panel of the chosen network type. -->
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
+        <div class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900">
+          <div class="flex items-center gap-1.5 border-b border-slate-700 px-4 py-2.5">
+            <span class="size-2.5 rounded-full bg-rose-400"></span>
+            <span class="size-2.5 rounded-full bg-amber-400"></span>
+            <span class="size-2.5 rounded-full bg-emerald-400"></span>
+            <span class="ml-2 font-mono text-xs text-slate-400">Simulated Docker terminal</span>
+          </div>
+          <div id="term" class="min-h-44 overflow-x-auto p-4 font-mono text-[13px] leading-6 whitespace-pre text-slate-300"></div>
+        </div>
+
+        <div data-scene="bridge">
+          <div class="panel" data-from="7">
+            <h2 class="panel-head">Packet addresses <span class="panel-tag">What NAT rewrites on the way</span></h2>
+            <p class="hint st" data-until="7">Steps 7 to 10 send packets. Their source and destination addresses appear here.</p>
+            <div class="st" data-at="7">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">app → web</span><span>172.17.0.3</span><span>172.17.0.2</span>
+              </div>
+              <p class="hint mt-2">Both containers are on docker0, so nothing is rewritten.</p>
+            </div>
+            <div class="st" data-at="8">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">leaving app</span><span>172.17.0.3</span><span>1.1.1.1</span>
+                <span class="pkt-l">leaving eth0</span><span><b class="pkt-new">192.168.1.10</b></span><span>1.1.1.1</span>
+              </div>
+              <p class="hint mt-2">MASQUERADE replaces the source, so the reply can find its way back to the host.</p>
+            </div>
+            <div class="st" data-at="9">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">arriving at eth0</span><span>192.168.1.50</span><span>192.168.1.10:8080</span>
+                <span class="pkt-l">entering docker0</span><span>192.168.1.50</span><span><b class="pkt-new">172.17.0.2:80</b></span>
+              </div>
+              <p class="hint mt-2">DNAT replaces the destination with the container's address and port.</p>
+            </div>
+            <div class="st" data-at="10">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">api → db</span><span>172.18.0.3</span><span>172.18.0.2</span>
+              </div>
+              <p class="hint mt-2">The name db was resolved to 172.18.0.2 by the DNS server at 127.0.0.11.</p>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="host" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">host in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> services that need the best network speed or must open many ports.</li>
+              <li><b>The cost:</b> no network isolation, and port conflicts with the host and with other containers.</li>
+              <li><b>Where:</b> it is a Linux feature. Docker Desktop offers it only as a setting you turn on.</li>
+            </ul>
+            <div class="st mt-3" data-at="3">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">client → nginx</span><span>192.168.1.50</span><span>192.168.1.10:80</span>
+              </div>
+              <p class="hint mt-2">Nothing is rewritten: the host address is the container's address.</p>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="none" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">none in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> jobs that only work on files, and for untrusted code that must stay off the network.</li>
+              <li><b>The cost:</b> no connections in or out, and no published ports.</li>
+              <li><b>Compare with host:</b> here the container has its own namespace with nothing in it. With host it has no namespace of its own.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div data-scene="overlay" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">overlay in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> containers on different hosts that must talk as if they were on one network, such as Swarm services.</li>
+              <li><b>The cost:</b> the hosts must form a swarm, and every packet carries extra headers.</li>
+              <li><b>Published ports</b> go through a separate ingress network, so any host in the swarm can accept the request.</li>
+            </ul>
+            <div class="st mt-3" data-from="3">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">inner packet</span><span>10.0.1.2</span><span>10.0.1.3</span>
+                <span class="pkt-l">outer packet</span><span><b class="pkt-new">192.168.1.10</b></span><span><b class="pkt-new">192.168.1.11:4789</b></span>
+              </div>
+              <p class="hint mt-2">The inner packet is not changed. It travels inside a UDP packet between the two hosts.</p>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="macvlan" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">macvlan in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> containers that must appear as real devices on the LAN, for example older tools that expect a fixed LAN address.</li>
+              <li><b>The cost:</b> the network must accept several MAC addresses on one port. Many cloud networks and Wi-Fi links do not.</li>
+              <li><b>One limit:</b> the host cannot reach its own macvlan containers through the parent interface.</li>
+            </ul>
+            <div class="st mt-3" data-at="3">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">client → web</span><span>192.168.1.50</span><span>192.168.1.60:80</span>
+              </div>
+              <p class="hint mt-2">Nothing is rewritten: the container has a real LAN address.</p>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="ipvlan" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">ipvlan in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> the same job as macvlan on networks that allow only one MAC address per port.</li>
+              <li><b>The cost:</b> the same host-to-container limit as macvlan, and tools that identify devices by MAC address see only one.</li>
+              <li><b>Modes:</b> L2 puts the containers on the LAN, as shown here. L3 makes the host a router for a separate container subnet.</li>
+            </ul>
+            <div class="st mt-3" data-at="3">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">client → web</span><span>192.168.1.50</span><span>192.168.1.61:80</span>
+              </div>
+              <p class="hint mt-2">Nothing is rewritten. The frame is addressed to the host's MAC address.</p>
+            </div>
+          </div>
+        </div>
+
+        <div data-scene="container" hidden>
+          <div class="panel" data-from="1">
+            <h2 class="panel-head">container mode in short</h2>
+            <ul class="facts">
+              <li><b>Use it for</b> helper containers next to a main one: debugging tools, proxies, log collectors.</li>
+              <li><b>The cost:</b> the two containers are not isolated from each other on the network, and they share one set of ports.</li>
+              <li><b>One limit:</b> sidecar depends on web. If web stops, sidecar loses its network.</li>
+            </ul>
+            <div class="st mt-3" data-at="3">
+              <div class="pkt">
+                <span></span><span class="pkt-h">Source</span><span class="pkt-h">Destination</span>
+                <span class="pkt-l">sidecar → web</span><span>127.0.0.1</span><span>127.0.0.1:80</span>
+              </div>
+              <p class="hint mt-2">The packet never leaves the namespace. Kubernetes pods are built on this idea.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium">
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-br-line bg-br-bg"></span>Bridges and networks</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-if-line bg-if-bg"></span>Interfaces and addresses</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-nat-line bg-nat-bg"></span>Routing, NAT and ports</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-sm border border-ns-line bg-ns-bg"></span>Namespaces and DNS</li>
+        <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-sky-500"></span>Packet</li>
+      </ul>
+
+      <p class="mt-4 max-w-4xl text-[13px] leading-6 text-faint">This is a teaching simulation of Docker networking on Linux hosts. The interface names, addresses, IDs and terminal output are simplified examples, not the output of a real run. Real hosts carry more rules than shown here, such as the isolation chains and docker-proxy, and Docker Desktop runs all of this inside a Linux virtual machine.</p>
+      <noscript><p class="mt-4 font-semibold text-ink">Turn on JavaScript to run the simulation.</p></noscript>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const RUN_WEB = '$ docker run -d --name web -p 8080:80 nginx';
+
+    // One list of steps per network type.
+    // Terminal lines: "$ " is a command, four spaces continue it, "# " explains, anything else is output.
+    const SCENES = {
+      bridge: [
+        {
+          short: 'Networks',
+          title: 'Start with the default networks',
+          desc: 'Docker creates three networks when it is installed: bridge, host and none. The bridge network is a virtual switch on the host called docker0, with the address 172.17.0.1. Containers join it unless you choose another network.',
+          term: ['$ docker network ls', 'NETWORK ID     NAME      DRIVER    SCOPE', '3c1f0a9b7e21   bridge    bridge    local', '9d42e6b0c5aa   host      host      local', 'f07b18d3e4c6   none      null      local'],
+          focus: 'p-bridge',
+        },
+        {
+          short: 'Namespace',
+          title: 'Create a network namespace',
+          desc: 'You start a container called web. Docker gives it its own network namespace: a private copy of the network stack with its own interfaces, routes and ports. At first it holds only the loopback interface.',
+          term: [RUN_WEB, '# new network namespace for web: only lo inside'],
+          focus: 'p-web',
+        },
+        {
+          short: 'veth pair',
+          title: 'Connect a veth pair',
+          desc: 'Docker creates a veth pair, which works like a virtual cable. One end moves into the container and becomes eth0. The other end stays on the host and plugs into docker0.',
+          term: [RUN_WEB, '# veth pair: eth0 (in web) ↔ veth1a2b (on docker0)'],
+          focus: 'p-web',
+        },
+        {
+          short: 'Address',
+          title: 'Assign an address',
+          desc: 'Docker picks the next free address in the bridge subnet, 172.17.0.2, and sets docker0 (172.17.0.1) as the default gateway. The container can now send packets.',
+          term: [RUN_WEB, '# address 172.17.0.2/16, default gateway 172.17.0.1'],
+          focus: 'p-web',
+        },
+        {
+          short: 'Publish',
+          title: 'Publish a port',
+          desc: 'The option -p 8080:80 adds a NAT rule on the host: traffic that arrives on host port 8080 is sent to 172.17.0.2 port 80. Without a published port, nothing outside the host can reach the container.',
+          term: [RUN_WEB, '# NAT rule: DNAT tcp :8080 → 172.17.0.2:80', '$ docker port web', '80/tcp -> 0.0.0.0:8080'],
+          focus: 'p-stack',
+        },
+        {
+          short: 'Second',
+          title: 'Add a second container',
+          desc: 'A second container, app, goes through the same three steps: a namespace, a veth pair on docker0, and the next free address, 172.17.0.3. It publishes no port.',
+          term: ['$ docker run -d --name app alpine sleep 1d', '# namespace, veth9c8d on docker0, address 172.17.0.3/16'],
+          focus: 'p-app',
+        },
+        {
+          short: 'Bridge',
+          title: 'Container to container',
+          desc: 'app reaches web by its IP address. The packet goes up one veth pair, across docker0 and down the other, with no NAT. On the default bridge, container names are not resolved, so ping web fails.',
+          term: ['$ docker exec app ping -c1 172.17.0.2', '64 bytes from 172.17.0.2: seq=0 ttl=64 time=0.09 ms', '$ docker exec app ping -c1 web', "ping: bad address 'web'"],
+          focus: 'p-bridge',
+        },
+        {
+          short: 'Outbound',
+          title: 'Reach the internet',
+          desc: 'app sends a packet to 1.1.1.1. It leaves through the gateway docker0, the host routes it to eth0, and a MASQUERADE rule replaces the private source address with the host address. The reply comes back the same way.',
+          term: ['$ docker exec app ping -c1 1.1.1.1', '64 bytes from 1.1.1.1: seq=0 ttl=57 time=11.8 ms', '# leaving eth0: source 172.17.0.3 → 192.168.1.10'],
+          focus: 'p-stack',
+        },
+        {
+          short: 'Inbound',
+          title: 'Receive a request from outside',
+          desc: 'A machine on the LAN calls the host on port 8080. The NAT rule from step 5 rewrites the destination to 172.17.0.2:80, and the packet crosses docker0 into web.',
+          term: ['# on the LAN client 192.168.1.50', '$ curl -I http://192.168.1.10:8080', 'HTTP/1.1 200 OK', 'Server: nginx'],
+          focus: 'p-stack',
+        },
+        {
+          short: 'Custom',
+          title: 'Create your own network',
+          desc: 'docker network create adds a second bridge with its own subnet. Containers on a user-defined network find each other by name through Docker\'s built-in DNS at 127.0.0.11, and they are isolated from the containers on docker0.',
+          term: ['$ docker network create shop', '$ docker run -d --name db --network shop redis', '$ docker run -d --name api --network shop alpine sleep 1d', '$ docker exec api ping -c1 db', '64 bytes from 172.18.0.2: seq=0 ttl=64 time=0.08 ms'],
+          focus: 'p-shop',
+        },
+      ],
+
+      host: [
+        {
+          short: 'Share the namespace',
+          title: 'Share the host namespace',
+          desc: 'With --network host the container gets no network namespace of its own. It runs inside the namespace of the host, so it sees the same interfaces and the same address. Docker creates no veth pair, no bridge port and no NAT rule.',
+          term: ['$ docker run -d --name web --network host nginx', '# no new namespace, no veth pair, no address assigned'],
+          focus: 'hs-stack',
+        },
+        {
+          short: 'Open a port',
+          title: 'Open a port on the host',
+          desc: 'nginx listens on port 80, and that is port 80 of the host itself. The -p option has no effect here. If another program already uses the port, nginx cannot start.',
+          term: ['$ docker run -d --name web --network host nginx', '# on the host', '$ ss -ltn | grep :80', 'LISTEN 0   511   0.0.0.0:80   0.0.0.0:*'],
+          focus: 'hs-stack',
+        },
+        {
+          short: 'Serve a request',
+          title: 'Serve a request',
+          desc: 'A LAN client calls the host on port 80 and reaches nginx directly. Nothing is rewritten on the way, which makes host networking the fastest option. The price is that the container is not isolated from the host network.',
+          term: ['# on the LAN client 192.168.1.50', '$ curl -I http://192.168.1.10', 'HTTP/1.1 200 OK', 'Server: nginx'],
+          focus: 'hs-stack',
+        },
+      ],
+
+      none: [
+        {
+          short: 'Loopback only',
+          title: 'Only a loopback interface',
+          desc: 'With --network none the container gets its own network namespace, but Docker puts nothing in it except the loopback interface. There is no eth0, no veth pair and no address.',
+          term: ['$ docker run -d --name job --network none alpine sleep 1d', '$ docker exec job ip addr', '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536', '    inet 127.0.0.1/8 scope host lo'],
+          focus: 'no-job',
+        },
+        {
+          short: 'No way in or out',
+          title: 'No way in or out',
+          desc: 'The container cannot reach the host, other containers or the internet, and nothing can reach it. Publishing a port is not possible. It can still read and write its files and volumes.',
+          term: ['$ docker exec job ping -c1 1.1.1.1', 'ping: sendto: Network unreachable'],
+          focus: 'no-job',
+        },
+      ],
+
+      overlay: [
+        {
+          short: 'Create the network',
+          title: 'Create an overlay network',
+          desc: 'Two Docker hosts are joined in a swarm. An overlay network is created once and then exists on both hosts with one shared subnet, 10.0.1.0/24.',
+          term: ['# host A runs docker swarm init, host B joins the swarm', '$ docker network create -d overlay --attachable shopnet'],
+          focus: 'ov-a',
+        },
+        {
+          short: 'Attach containers',
+          title: 'Attach containers on both hosts',
+          desc: 'api starts on host A and db starts on host B. Each one gets an address from the same subnet, and each host adds a VXLAN tunnel endpoint for this network.',
+          term: ['# on host A', '$ docker run -d --name api --network shopnet alpine sleep 1d', '# on host B', '$ docker run -d --name db --network shopnet redis'],
+          focus: 'ov-api',
+        },
+        {
+          short: 'Cross the tunnel',
+          title: 'Send a packet across hosts',
+          desc: 'api sends a packet to db. Host A wraps it in a VXLAN packet addressed to host B on UDP port 4789. Host B unwraps it and delivers the original packet to db. The containers never see the host addresses.',
+          term: ['$ docker exec api ping -c1 10.0.1.3', '64 bytes from 10.0.1.3: seq=0 ttl=64 time=0.61 ms', '# on the wire: 192.168.1.10 → 192.168.1.11, UDP 4789'],
+          focus: 'ov-a',
+        },
+        {
+          short: 'Use names',
+          title: 'Find containers by name',
+          desc: 'Docker\'s built-in DNS works across the hosts, so api can use the name db instead of an address. To the containers, the overlay looks like one local network.',
+          term: ['$ docker exec api ping -c1 db', '64 bytes from 10.0.1.3: seq=0 ttl=64 time=0.58 ms'],
+          focus: 'ov-api',
+        },
+      ],
+
+      macvlan: [
+        {
+          short: 'Create the network',
+          title: 'Create a macvlan network',
+          desc: 'A macvlan network is tied to a physical interface of the host, here eth0. It uses the subnet and the gateway of the real LAN instead of a private Docker subnet.',
+          term: ['$ docker network create -d macvlan \\', '    --subnet 192.168.1.0/24 --gateway 192.168.1.1 \\', '    -o parent=eth0 lan'],
+          focus: 'mv-parent',
+        },
+        {
+          short: 'Join the LAN',
+          title: 'Give the container a place on the LAN',
+          desc: 'The container gets its own MAC address and an IP address from the LAN, 192.168.1.60. To the router and the other machines it looks like one more physical device. There is no bridge and no NAT.',
+          term: ['$ docker run -d --name web --network lan --ip 192.168.1.60 nginx'],
+          focus: 'mv-web',
+        },
+        {
+          short: 'Serve a request',
+          title: 'Serve a request',
+          desc: 'A LAN client calls 192.168.1.60 on port 80 directly. No port is published and no address is rewritten. One limit: the host itself cannot reach its own macvlan containers through eth0.',
+          term: ['# on the LAN client 192.168.1.50', '$ curl -I http://192.168.1.60', 'HTTP/1.1 200 OK', 'Server: nginx'],
+          focus: 'mv-web',
+        },
+      ],
+
+      ipvlan: [
+        {
+          short: 'Create the network',
+          title: 'Create an ipvlan network',
+          desc: 'An ipvlan network is also tied to a physical interface of the host and uses the subnet of the real LAN. Its default mode is L2.',
+          term: ['$ docker network create -d ipvlan \\', '    --subnet 192.168.1.0/24 --gateway 192.168.1.1 \\', '    -o parent=eth0 lan2'],
+          focus: 'iv-parent',
+        },
+        {
+          short: 'Share the MAC',
+          title: 'Share the MAC address, not the IP',
+          desc: 'The container gets its own IP address, 192.168.1.61, but it uses the MAC address of the host interface. The LAN sees one network card that answers for several IP addresses.',
+          term: ['$ docker run -d --name web --network lan2 --ip 192.168.1.61 nginx'],
+          focus: 'iv-web',
+        },
+        {
+          short: 'Serve a request',
+          title: 'Serve a request',
+          desc: 'A LAN client calls 192.168.1.61 directly, with no NAT. Because no extra MAC address appears on the network, ipvlan works in places that reject macvlan.',
+          term: ['# on the LAN client 192.168.1.50', '$ curl -I http://192.168.1.61', 'HTTP/1.1 200 OK', 'Server: nginx'],
+          focus: 'iv-web',
+        },
+      ],
+
+      container: [
+        {
+          short: 'First container',
+          title: 'Start the first container',
+          desc: 'web starts on the default bridge. It gets its own network namespace, one veth pair on docker0 and the address 172.17.0.2.',
+          term: ['$ docker run -d --name web nginx'],
+          focus: 'ct-ns',
+        },
+        {
+          short: 'Join the namespace',
+          title: 'Join its namespace',
+          desc: 'The option --network container:web puts a second container into the network namespace of web. Docker creates no new veth pair and no new address. Both containers share eth0, the IP address and the ports.',
+          term: ['$ docker run -d --name sidecar --network container:web alpine sleep 1d'],
+          focus: 'ct-ns',
+        },
+        {
+          short: 'Use localhost',
+          title: 'Talk over localhost',
+          desc: 'sidecar reaches nginx at localhost:80, because both processes are in the same namespace. For the same reason, the two containers cannot both listen on the same port.',
+          term: ['$ docker exec sidecar wget -q --spider http://localhost && echo ok', 'ok'],
+          focus: 'ct-ns',
+        },
+      ],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const sceneNames = Object.keys(SCENES);
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+
+    // The parts of the page that belong to each scene, collected once.
+    const parts = {};
+    sceneNames.forEach((name) => {
+      const root = `[data-scene="${name}"]`;
+      parts[name] = {
+        roots: [...document.querySelectorAll(root)],
+        ranged: [...document.querySelectorAll(`${root} [data-from], ${root} [data-until]`)],
+        timed: [...document.querySelectorAll(`${root} [data-at]`)],
+      };
+    });
+
+    let scene = 'bridge';
+    let step = 1;
+    let timer = null;
+    let stepButtons = [];
+
+    function renderTerminal(lines) {
+      const rows = lines.map((line, i) => {
+        const row = document.createElement('div');
+        row.className = 't-line';
+        row.style.animationDelay = `${i * 140}ms`;
+        if (line.startsWith('$ ')) {
+          const prompt = document.createElement('span');
+          prompt.className = 't-prompt';
+          prompt.textContent = '$ ';
+          const cmd = document.createElement('span');
+          cmd.className = 't-cmd';
+          cmd.textContent = line.slice(2);
+          row.append(prompt, cmd);
+        } else {
+          if (line.startsWith('# ')) row.classList.add('t-note');
+          else if (line.startsWith('    --') || line.startsWith('    -o')) row.classList.add('t-cmd');
+          row.textContent = line;
+        }
+        return row;
+      });
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      rows[rows.length - 1].append(cursor);
+      $('term').replaceChildren(...rows);
+    }
+
+    function buildStepButtons() {
+      stepButtons = SCENES[scene].map((item, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'step-btn';
+        button.dataset.go = String(i + 1);
+        button.title = item.title;
+        button.setAttribute('aria-label', `Step ${i + 1}: ${item.title}`);
+        const label = document.createElement('span');
+        label.className = 'step-label';
+        label.textContent = ` · ${item.short}`;
+        button.append(String(i + 1), label);
+        return button;
+      });
+      $('steps').replaceChildren(...stepButtons);
+    }
+
+    function render(scrollToFocus) {
+      const steps = SCENES[scene];
+      const last = steps.length;
+      const current = steps[step - 1];
+      $('scene-name').textContent = scene;
+      $('count').textContent = `Step ${step} of ${last}`;
+      $('stage').textContent = current.title;
+      $('desc').textContent = current.desc;
+      $('fill').style.width = `${(step / last) * 100}%`;
+      $('progress').setAttribute('aria-valuemax', String(last));
+      $('progress').setAttribute('aria-valuenow', String(step));
+      $('prev').disabled = step === 1;
+      $('next').disabled = step === last;
+
+      stepButtons.forEach((button, i) => {
+        if (i + 1 === step) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      parts[scene].ranged.forEach((el) => {
+        const from = Number(el.dataset.from || 1);
+        const until = Number(el.dataset.until || last + 1);
+        el.toggleAttribute('data-on', step >= from && step < until);
+      });
+
+      // Drop the attribute and force a reflow first, so the animation replays on every visit.
+      parts[scene].timed.forEach((el) => {
+        el.removeAttribute('data-active');
+        if (el.dataset.at.split(' ').includes(String(step))) {
+          void el.offsetWidth;
+          el.setAttribute('data-active', '');
+        }
+      });
+
+      renderTerminal(current.term);
+
+      if (scrollToFocus) {
+        $(current.focus).scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    function go(n) {
+      step = Math.min(SCENES[scene].length, Math.max(1, n));
+      render(true);
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = '▶ Autoplay';
+      $('play').setAttribute('aria-pressed', 'false');
+    }
+
+    function play() {
+      if (step === SCENES[scene].length) go(1);
+      $('play').textContent = '❚❚ Pause';
+      $('play').setAttribute('aria-pressed', 'true');
+      timer = setInterval(() => {
+        go(step + 1);
+        if (step === SCENES[scene].length) stop();
+      }, Number($('speed').value));
+    }
+
+    function setScene(name) {
+      stop();
+      scene = name;
+      step = 1;
+      sceneNames.forEach((other) => {
+        parts[other].roots.forEach((root) => { root.hidden = other !== name; });
+      });
+      tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.tab === name)));
+      buildStepButtons();
+      render(false);
+    }
+
+    $('play').addEventListener('click', () => (timer === null ? play() : stop()));
+    $('next').addEventListener('click', () => { stop(); go(step + 1); });
+    $('prev').addEventListener('click', () => { stop(); go(step - 1); });
+    $('reset').addEventListener('click', () => { stop(); go(1); });
+    $('speed').addEventListener('change', () => { if (timer !== null) { stop(); play(); } });
+    $('steps').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-go]');
+      if (button) { stop(); go(Number(button.dataset.go)); }
+    });
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        setScene(tab.dataset.tab);
+        // Keep the chosen type in the address, so a link can open the page on it.
+        try { history.replaceState(null, '', `#${tab.dataset.tab}`); } catch (error) { /* file pages may refuse */ }
+      });
+    });
+
+    // Panels scroll into view below the sticky bar, so they need its current height.
+    const bar = $('bar');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+    }).observe(bar);
+
+    const wanted = location.hash.slice(1);
+    setScene(sceneNames.includes(wanted) ? wanted : 'bridge');
+  })();
+  </script>
+</body>
+</html>
