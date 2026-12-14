@@ -1,0 +1,2104 @@
+<!doctype html>
+<html lang="en" data-course="k8s">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="kubectl commands cheat sheet written with full resource names: contexts and namespaces, Pods, Deployments and rollouts, Services and Ingress, ConfigMaps, Secrets and storage, manifests and output formats, troubleshooting and cleanup, with copyable examples, animated diagrams and three practice labs.">
+  <title>Kubernetes Commands — Cheat Sheet</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} const r = document.documentElement; r.dataset.theme = t; r.classList.add('js'); })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #326ce5; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every command family carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child, .sheet table.nw2 td:nth-child(2) { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .toc-link.dim { opacity: .35; }
+    [hidden] { display: none !important; }
+    /* diagrams: parts stay hidden until the figure scrolls into view, and loops rest while it is off screen */
+    .js :is(.dg, .cards):not([data-seen]) :is(.nd, .arl, .chip, .zone) { opacity: 0; }
+    .js .dg:not([data-seen]) .bar > i { transform: scaleX(0); }
+    .dg:not([data-run]) *, .dg:not([data-run]) *::after { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .searchbar, .cp, .lab-reset, .lab input { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+      :is(.dg, .cards) :is(.nd, .arl, .chip, .zone) { opacity: 1 !important; }
+      .dg *, .dg *::after, .cards * { animation: none !important; }
+      .bar > i { transform: none !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    /* Tailwind v4 animations used by the diagrams (animate-rise, animate-flow, …) */
+    @theme {
+      --animate-rise: rise .6s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-grow: grow 1s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-flow: flow 1.8s ease-in-out infinite;
+      --animate-turn3: turn3 3.6s ease-in-out infinite;
+      --animate-turn5: turn5 6s ease-in-out infinite;
+      --animate-pod-out: pod-out 11s ease-in-out infinite;
+      --animate-pod-in: pod-in 11s ease-in-out infinite backwards;
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes grow { from { transform: scaleX(0); } }
+      @keyframes flow { 0%, 100% { opacity: .35; transform: translateX(-3px); } 50% { opacity: 1; transform: translateX(3px); } }
+      @keyframes turn3 { 0%, 34%, 100% { opacity: 0; } 6%, 26% { opacity: 1; } }
+      @keyframes turn5 { 0%, 20%, 100% { opacity: 0; } 4%, 16% { opacity: 1; } }
+      @keyframes pod-out { 0%, 12% { opacity: 1; transform: none; } 20%, 56% { opacity: .15; transform: scale(.8); } 64%, 100% { opacity: 1; transform: none; } }
+      @keyframes pod-in { 0%, 6% { opacity: .15; transform: scale(.8); } 14%, 64% { opacity: 1; transform: none; } 72%, 100% { opacity: .15; transform: scale(.8); } }
+    }
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet h4 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code, .sheet .chip code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-24 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply scroll-mt-24 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-6 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      .alias { @apply my-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-(--line) bg-(--panel-2) py-1 pr-3 pl-3 text-xs font-semibold text-(--muted); }
+      .sheet ul.list { @apply my-3 list-disc space-y-1 pl-6 text-(--text-2); }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cmd.hit { @apply bg-amber-300/15; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+
+      /* practice labs */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--line) px-4 py-2.5 text-sm text-(--text-2); }
+      .lab li.done .lab-text { @apply text-(--muted) line-through; }
+      .lab-text { @apply min-w-0 flex-1 basis-56; }
+      .lab li > code { @apply rounded-md border border-[#1e293b] bg-[#0f172a] px-2 py-1 font-mono text-xs break-all text-slate-100; }
+      .lab li .cp { @apply border-(--line) text-(--muted) hover:bg-(--panel-2); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams */
+      .dg { @apply my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .nd { @apply relative flex min-w-0 flex-1 flex-col justify-center rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center break-words; }
+      .nd.text-left { @apply justify-start; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint); }
+      .nd-good { @apply border-(--green) bg-(--green-tint); }
+      .zone { @apply flex min-w-0 flex-col gap-2 rounded-xl border border-dashed border-(--accent) p-3; }
+      .arl { @apply flex shrink-0 flex-col items-center self-center text-center font-mono text-[10px] font-bold text-(--accent); }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+      .op { @apply text-lg leading-none font-extrabold text-(--accent) animate-pulse; }
+
+      /* diagram animation. Entrance: each part rises in turn (--i is its position, set by the script) once the figure is in view. */
+      :is(.dg, .cards)[data-seen] :is(.nd, .arl, .chip, .zone) { @apply animate-rise; animation-delay: calc(var(--i, 0) * 80ms); }
+      .dg[data-seen] .bar > i { @apply animate-grow; animation-delay: calc(var(--i, 0) * 80ms + 250ms); }
+      /* arrows drift in the direction of travel, one after the other */
+      .ar { @apply inline-block rotate-90 text-lg leading-none font-extrabold text-(--accent) sm:rotate-0 animate-flow; animation-delay: calc(var(--i, 0) * 120ms); }
+      /* status dot with a ping ring */
+      .dot { @apply relative mr-1 inline-block size-2 rounded-full bg-(--green) align-middle; }
+      .dot::after { content: ""; @apply absolute inset-0 animate-ping rounded-full bg-(--green); }
+      .dot-bad, .dot-bad::after { @apply bg-(--red); }
+      .dot-wait { @apply animate-pulse bg-(--muted); }
+      .dot-wait::after { @apply hidden; }
+      /* rings that light up in turn (--k is the slot): .scan for five parts, .hit for three Pods */
+      .scan { @apply pointer-events-none absolute -inset-px rounded-xl border-2 border-(--accent) opacity-0 animate-turn5; animation-delay: calc(var(--k, 0) * 1.2s); }
+      .hit { @apply pointer-events-none absolute -inset-px rounded-xl border-2 border-(--green) opacity-0 animate-turn3; animation-delay: calc(var(--k, 0) * 1.2s); }
+      /* rolling update: new Pods fade in before the old ones fade out, then the loop rolls back */
+      .pod { @apply grid h-8 min-w-10 place-items-center rounded-lg border border-(--line) bg-(--panel-2) px-2 font-mono text-[11px] font-bold text-(--text-2); }
+      .pod-old { @apply animate-pod-out; animation-delay: calc(var(--k, 0) * 1.1s); }
+      .pod-new { @apply border-(--accent) bg-(--accent-tint) text-(--accent) animate-pod-in; animation-delay: calc(var(--k, 0) * 1.1s); }
+      /* usage bars and the reconcile spinner */
+      .bar { @apply mt-1 block h-1.5 rounded-full bg-(--panel-2); }
+      .bar > i { @apply block h-full origin-left rounded-full bg-(--accent); }
+      .loop { @apply mr-1 inline-block size-3 rounded-full border-2 border-(--accent) border-t-transparent align-middle animate-spin; animation-duration: 2.4s; }
+    }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Cheat sheet navigation">
+  <div class="sb-head">
+    <div class="sb-mark">$_</div>
+    <div style="min-width:0">
+      <p class="sb-title">Kubernetes Commands</p>
+      <p class="sb-sub">Cheat sheet · kubectl</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="k8s.html"><span aria-hidden="true">▤</span> Kubernetes course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="k8s-atlas.html"><span class="n">⬡</span><span class="t">Mind map &amp; atlas</span></a>
+    <a class="toc-link" href="k8s-setup.html"><span class="n">⚙</span><span class="t">Setup options</span></a>
+    <a class="toc-link" href="k8s-api-postman.html"><span class="n">⇄</span><span class="t">Kubernetes API with Postman</span></a>
+    <a class="toc-link" href="../docker/docker-commands-cheat-sheet.html"><span class="n">&gt;_</span><span class="t">Docker commands cheat sheet</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>/</kbd> search · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Kubernetes · Reference</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">kubectl commands, written in full.</h1>
+    <p class="lead mt-5!">Every command is shown with the full resource name first, such as <code>kubectl get pods</code> and <code>kubectl get deployments</code>, because it reads as a sentence: a verb, then the thing it acts on. The short name, such as <code>po</code> or <code>deploy</code>, is listed next to it.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" id="family-chips" aria-label="Command families"></nav>
+  </header>
+
+  <!-- search -->
+  <div class="searchbar sticky top-0 z-20 -mx-5 mt-8 border-y border-(--line) bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+    <div class="flex items-center gap-3 pr-24 sm:pr-28">
+      <input id="search" type="search" placeholder="Search a command, flag, or task…  (press /)" aria-label="Search the cheat sheet" class="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-4 text-sm text-(--text) outline-none placeholder:text-(--muted) focus:border-(--accent)">
+      <span id="count" class="hidden text-xs whitespace-nowrap text-(--muted) sm:block" aria-live="polite"></span>
+    </div>
+  </div>
+  <p id="empty" class="mt-10 rounded-2xl border border-dashed border-(--line) p-10 text-center text-(--muted)!" hidden>No section matches. Try a shorter word, such as <code>rollout</code> or <code>logs</code>.</p>
+
+  <!-- ============================== 00 START ============================== -->
+  <section class="family" id="start" style="--accent-l:#326ce5" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">kubectl</p><h2>Start here</h2><p class="fam-desc">How a kubectl command is built, how to check that you can reach a cluster, and one complete run.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="start-anatomy" data-t="Command structure">
+        <h3><span class="sn">1</span> Command structure</h3>
+        <p>A kubectl command is a verb, then a resource type, then an optional name, then flags.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t font-mono">kubectl</span><span class="nd-s">the CLI</span></div>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t font-mono">get</span><span class="nd-s">verb: get · describe · create · apply · delete</span></div>
+            <div class="nd nd-accent"><i class="scan" style="--k:2"></i><span class="nd-t font-mono">pods</span><span class="nd-s">resource type: pods · deployments · services</span></div>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t font-mono">web</span><span class="nd-s">name, optional</span></div>
+            <div class="nd"><i class="scan" style="--k:4"></i><span class="nd-t font-mono">-n dev -o wide</span><span class="nd-s">flags</span></div>
+          </div>
+          <figcaption class="dg-cap">Read it left to right: <code>kubectl get pods web -n dev -o wide</code>. Leave the name out to list every Pod. <code>kubectl get pod/web</code> is the same request in <code>TYPE/NAME</code> form.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Full name</th><th>Short name</th><th>What it is</th></tr></thead><tbody>
+          <tr><td><code>pods</code></td><td><code>po</code></td><td>One or more containers that run together</td></tr>
+          <tr><td><code>deployments</code></td><td><code>deploy</code></td><td>Keeps a set of identical Pods running and rolls out updates</td></tr>
+          <tr><td><code>replicasets</code></td><td><code>rs</code></td><td>Keeps a fixed number of Pod copies; created by a Deployment</td></tr>
+          <tr><td><code>statefulsets</code></td><td><code>sts</code></td><td>Pods with stable names and their own storage</td></tr>
+          <tr><td><code>daemonsets</code></td><td><code>ds</code></td><td>One Pod on every node</td></tr>
+          <tr><td><code>jobs</code></td><td>—</td><td>Runs Pods until a task completes</td></tr>
+          <tr><td><code>cronjobs</code></td><td><code>cj</code></td><td>Starts Jobs on a schedule</td></tr>
+          <tr><td><code>services</code></td><td><code>svc</code></td><td>A stable address in front of a set of Pods</td></tr>
+          <tr><td><code>ingresses</code></td><td><code>ing</code></td><td>HTTP routing from outside the cluster to Services</td></tr>
+          <tr><td><code>configmaps</code></td><td><code>cm</code></td><td>Configuration that is not secret</td></tr>
+          <tr><td><code>secrets</code></td><td>—</td><td>Passwords, tokens and keys</td></tr>
+          <tr><td><code>persistentvolumeclaims</code></td><td><code>pvc</code></td><td>A request for storage</td></tr>
+          <tr><td><code>persistentvolumes</code></td><td><code>pv</code></td><td>A piece of storage in the cluster</td></tr>
+          <tr><td><code>namespaces</code></td><td><code>ns</code></td><td>A named group of resources</td></tr>
+          <tr><td><code>nodes</code></td><td><code>no</code></td><td>A machine that runs Pods</td></tr>
+          <tr><td><code>serviceaccounts</code></td><td><code>sa</code></td><td>An identity for Pods and automation</td></tr>
+          <tr><td><code>events</code></td><td><code>ev</code></td><td>What recently happened to a resource</td></tr>
+        </tbody></table></div>
+        <p>Singular, plural and short names are interchangeable: <code>kubectl get pod</code>, <code>kubectl get pods</code> and <code>kubectl get po</code> are the same command. <code>kubectl api-resources</code> lists every type and short name your cluster knows.</p>
+        <p><strong>Syntax key:</strong> <code>&lt;value&gt;</code> means replace it with your own value. <code>web</code>, <code>dev</code> and <code>node-1</code> are placeholder names. Examples are single-line and work in Bash and PowerShell unless a block says otherwise.</p>
+      </section>
+
+      <section class="sec" id="start-flags" data-t="Everyday flags">
+        <h3><span class="sn">2</span> Flags you type every day</h3>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Short</th><th>Long</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>-n dev</code></td><td><code>--namespace dev</code></td><td>Work in the namespace <code>dev</code> instead of your default one</td></tr>
+          <tr><td><code>-A</code></td><td><code>--all-namespaces</code></td><td>Look in every namespace</td></tr>
+          <tr><td><code>-o yaml</code></td><td><code>--output yaml</code></td><td>Choose the output format: <code>wide</code>, <code>yaml</code>, <code>json</code>, <code>name</code>, <code>jsonpath</code></td></tr>
+          <tr><td><code>-f web.yaml</code></td><td><code>--filename web.yaml</code></td><td>Read a manifest from a file, a folder or a URL</td></tr>
+          <tr><td><code>-l app=web</code></td><td><code>--selector app=web</code></td><td>Only resources that carry this label</td></tr>
+          <tr><td><code>-w</code></td><td><code>--watch</code></td><td>Keep printing changes until you press <kbd>Ctrl</kbd> + <kbd>C</kbd></td></tr>
+          <tr><td><code>-c sidecar</code></td><td><code>--container sidecar</code></td><td>Pick one container of a Pod that has several</td></tr>
+          <tr><td><code>-k ./dir</code></td><td><code>--kustomize ./dir</code></td><td>Use a kustomization directory</td></tr>
+          <tr><td><code>-h</code></td><td><code>--help</code></td><td>Help and examples for the command</td></tr>
+          <tr><td>—</td><td><code>--dry-run=client</code></td><td>Show what would be sent, change nothing</td></tr>
+          <tr><td>—</td><td><code>--context staging</code></td><td>Use another context for this one command</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# The same command with the short and the long flag
+kubectl get pods -n dev
+kubectl get pods --namespace dev
+# Flags combine
+kubectl get pods -A -l app=web -o wide
+</pre>
+        <p>Flags may come before or after the names: <code>kubectl -n dev get pods</code> and <code>kubectl get pods -n dev</code> are equivalent.</p>
+      </section>
+
+      <section class="sec" id="start-check" data-t="Check the cluster">
+        <h3><span class="sn">3</span> Check the installation and the cluster</h3>
+<pre class="cmds">
+# kubectl version only
+kubectl version --client
+# Client and API server versions
+kubectl version
+# Address of the control plane
+kubectl cluster-info
+# Are the nodes Ready?
+kubectl get nodes
+# Health checks of the API server
+kubectl get --raw='/readyz?verbose'
+</pre>
+        <figure class="dg">
+          <span class="dg-label">What happens when you press Enter</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">kubectl</span><span class="nd-s">reads the kubeconfig: which cluster, which user</span></div>
+            <span class="arl"><i>HTTPS</i><b class="ar">→</b></span>
+            <div class="zone flex-[3]">
+              <span class="dg-label">control plane</span>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <div class="nd nd-accent"><span class="nd-t">API server</span><span class="nd-s">checks who you are and what you may do</span></div>
+                <div class="nd"><span class="nd-t">etcd</span><span class="nd-s">stores the desired state</span></div>
+                <div class="nd"><span class="nd-t">Controllers</span><span class="nd-s">create Pods to match it</span></div>
+                <div class="nd"><span class="nd-t">Scheduler</span><span class="nd-s">picks a node for each Pod</span></div>
+              </div>
+            </div>
+            <span class="arl"><i>watch</i><b class="ar">→</b></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">worker node</span>
+              <div class="nd"><span class="nd-t">kubelet</span><span class="nd-s">starts the containers</span></div>
+              <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Pod</span><span class="nd-s">running</span></div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">kubectl only talks to the API server. Everything else in the cluster reacts to what the API server stores.</figcaption>
+        </figure>
+        <p>If <code>kubectl version</code> prints the client version and then a connection error, kubectl cannot reach a cluster. Start the cluster (Docker Desktop, minikube, kind) or select the right context with <code>kubectl config use-context</code>.</p>
+      </section>
+
+      <section class="sec" id="start-workflow" data-t="One-minute workflow">
+        <h3><span class="sn">4</span> One-minute workflow</h3>
+        <p>Create, wait, list, expose, reach, read logs, remove. Each line is a separate command.</p>
+<pre class="cmds">
+# 1 · Create a Deployment that runs two Pods
+kubectl create deployment web --image=nginx:alpine --replicas=2
+# 2 · Wait until both Pods are ready
+kubectl rollout status deployment/web
+# 3 · See what was created
+kubectl get deployments,pods
+# 4 · Give the Pods one stable address inside the cluster
+kubectl expose deployment web --port=80
+# 5 · Forward localhost:8080 to that Service
+kubectl port-forward service/web 8080:80
+# 6 · Read the logs
+kubectl logs deployment/web
+# 7 · Remove the Service and the Deployment
+kubectl delete service,deployment web
+</pre>
+        <p>Step 5 keeps running until you press <kbd>Ctrl</kbd> + <kbd>C</kbd>. Open <code>http://localhost:8080</code> while it runs, then continue.</p>
+      </section>
+
+      <section class="sec" id="start-help" data-t="Help and completion">
+        <h3><span class="sn">5</span> Built-in help and completion</h3>
+<pre class="cmds">
+# Every command
+kubectl --help
+# One command, with examples
+kubectl rollout --help
+# Flags that work on every command
+kubectl options
+# Documentation of a resource type and its fields
+kubectl explain pods
+kubectl explain pods.spec.containers
+kubectl explain deployments.spec --recursive
+</pre>
+<pre class="cmds" data-label="Linux · Bash">
+source &lt;(kubectl completion bash)
+alias k=kubectl
+complete -o default -F __start_kubectl k
+</pre>
+<pre class="cmds" data-label="PowerShell">
+kubectl completion powershell | Out-String | Invoke-Expression
+Set-Alias -Name k -Value kubectl
+</pre>
+        <p>Completion and the <code>k</code> alias last for the current session. Add the lines to <code>~/.bashrc</code> or your PowerShell <code>$PROFILE</code> to keep them.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 CLUSTER ============================== -->
+  <section class="family" id="cluster" style="--accent-l:#0e7490" data-name="Cluster and contexts">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">kubectl config</p><h2>Cluster and context commands</h2><p class="fam-desc">Choose which cluster and namespace your commands go to, look at the nodes, and check what you are allowed to do.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="cfg-all" data-t="All config commands">
+        <h3><span class="sn">1</span> All config commands <code>kubectl config --help</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>kubectl config view</code></td><td>Display the merged kubeconfig</td></tr>
+          <tr><td><code>kubectl config current-context</code></td><td>Print the active context</td></tr>
+          <tr><td><code>kubectl config get-contexts</code></td><td>List contexts</td></tr>
+          <tr><td><code>kubectl config use-context</code></td><td>Switch to another context</td></tr>
+          <tr><td><code>kubectl config set-context</code></td><td>Create or change a context</td></tr>
+          <tr><td><code>kubectl config rename-context</code></td><td>Rename a context</td></tr>
+          <tr><td><code>kubectl config delete-context</code></td><td>Remove a context</td></tr>
+          <tr><td><code>kubectl config get-clusters</code></td><td>List clusters</td></tr>
+          <tr><td><code>kubectl config set-cluster</code></td><td>Create or change a cluster entry</td></tr>
+          <tr><td><code>kubectl config delete-cluster</code></td><td>Remove a cluster entry</td></tr>
+          <tr><td><code>kubectl config get-users</code></td><td>List users</td></tr>
+          <tr><td><code>kubectl config set-credentials</code></td><td>Create or change a user entry</td></tr>
+          <tr><td><code>kubectl config delete-user</code></td><td>Remove a user entry</td></tr>
+          <tr><td><code>kubectl config set</code></td><td>Set one value by its path</td></tr>
+          <tr><td><code>kubectl config unset</code></td><td>Remove one value by its path</td></tr>
+        </tbody></table></div>
+        <p>These are all 15 <code>kubectl config</code> subcommands. They edit the kubeconfig file on your machine, <code>~/.kube/config</code> by default. None of them changes the cluster.</p>
+        <figure class="dg">
+          <span class="dg-label">A context is three choices saved under one name</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Cluster</span><span class="nd-s">where: API server address and its certificate</span></div>
+            <span class="arl"><b class="op">+</b></span>
+            <div class="nd"><span class="nd-t">User</span><span class="nd-s">who: a client certificate or a token</span></div>
+            <span class="arl"><b class="op">+</b></span>
+            <div class="nd"><span class="nd-t">Namespace</span><span class="nd-s">the default namespace for your commands</span></div>
+            <span class="arl"><b class="op">=</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Context</span><span class="nd-s font-mono">docker-desktop</span></div>
+          </div>
+          <figcaption class="dg-cap">The <b>current context</b> decides where every command goes. Switching context switches cluster, user and default namespace at once.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="cfg-context" data-t="Switch context">
+        <h3><span class="sn">2</span> Switch context <code>kubectl config use-context</code></h3>
+<pre class="cmds">
+# Which contexts do I have?
+kubectl config get-contexts
+# Which one is active?
+kubectl config current-context
+# Switch
+kubectl config use-context docker-desktop
+# Run one command against another context without switching
+kubectl get pods --context staging
+# Show only the active context: its cluster, user and namespace
+kubectl config view --minify
+# Rename and delete
+kubectl config rename-context old-name new-name
+kubectl config delete-context old-name
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>CURRENT</th><th>NAME</th><th>CLUSTER</th><th>AUTHINFO</th><th>NAMESPACE</th></tr></thead><tbody>
+          <tr><td>*</td><td>docker-desktop</td><td>docker-desktop</td><td>docker-desktop</td><td></td></tr>
+          <tr><td></td><td>staging</td><td>staging-cluster</td><td>staging-admin</td><td>dev</td></tr>
+        </tbody></table></div>
+        <p>The asterisk marks the active context. An empty NAMESPACE column means <code>default</code>.</p>
+        <h4>Several kubeconfig files</h4>
+<pre class="cmds" data-label="Linux · Bash">
+export KUBECONFIG=~/.kube/config:~/.kube/staging.yaml
+</pre>
+<pre class="cmds" data-label="PowerShell">
+$env:KUBECONFIG = "$HOME\.kube\config;$HOME\.kube\staging.yaml"
+</pre>
+<pre class="cmds">
+# Use another file for one command
+kubectl get nodes --kubeconfig ./staging.yaml
+# Print everything merged into one self-contained file
+kubectl config view --flatten
+</pre>
+        <p><code>kubectl config view</code> hides certificates and tokens. <code>--flatten</code> and <code>--raw</code> print them, so treat that output as a password.</p>
+        <div class="callout warn"><p><b>Check the context before you change anything.</b> A command aimed at the wrong cluster runs without asking. <code>kubectl config current-context</code> takes one second.</p></div>
+      </section>
+
+      <section class="sec" id="cfg-ns" data-t="Namespaces">
+        <h3><span class="sn">3</span> Namespaces <code>kubectl get namespaces</code></h3>
+<pre class="cmds">
+kubectl get namespaces
+kubectl create namespace dev
+# Work in one namespace for a single command
+kubectl get pods -n dev
+# Look in every namespace
+kubectl get pods -A
+# Make dev the default namespace of the current context
+kubectl config set-context --current --namespace=dev
+# Which namespace is my default? Empty output means default
+kubectl config view --minify -o jsonpath='{..namespace}'
+# Delete a namespace and everything in it
+kubectl delete namespace dev
+</pre>
+        <p class="alias">Short form <code>kubectl get ns</code></p>
+        <figure class="dg">
+          <div class="zone">
+            <span class="dg-label">one cluster · several namespaces</span>
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="nd text-left"><span class="nd-t font-mono">default</span><span class="nd-s">used when you give no <code>-n</code></span></div>
+              <div class="nd text-left"><span class="nd-t font-mono">kube-system</span><span class="nd-s">cluster components: DNS, kube-proxy</span></div>
+              <div class="nd text-left"><span class="nd-t font-mono">kube-public · kube-node-lease</span><span class="nd-s">public cluster info · node heartbeats</span></div>
+              <div class="nd nd-accent text-left"><span class="nd-t font-mono">dev</span><span class="nd-s">yours: pods · services · configmaps · secrets</span></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="chip"><b>In no namespace</b> nodes · persistentvolumes · storageclasses · namespaces</span>
+              <span class="chip"><b>Same name, different namespace</b> two separate objects</span>
+            </div>
+          </div>
+          <figcaption class="dg-cap">List the cluster-wide types with <code>kubectl api-resources --namespaced=false</code>.</figcaption>
+        </figure>
+        <div class="callout warn"><p><b>Deleting a namespace deletes every resource inside it:</b> Deployments, Services, Secrets and PersistentVolumeClaims included.</p></div>
+      </section>
+
+      <section class="sec" id="cfg-nodes" data-t="Nodes">
+        <h3><span class="sn">4</span> Nodes <code>kubectl get nodes</code></h3>
+<pre class="cmds">
+kubectl get nodes
+# Internal IP, OS image, kernel and container runtime
+kubectl get nodes -o wide
+# Capacity, conditions, allocated resources and the Pods on the node
+kubectl describe node node-1
+# Pods running on one node
+kubectl get pods -A --field-selector spec.nodeName=node-1
+# Add a label, then remove it with a trailing minus
+kubectl label nodes node-1 disktype=ssd
+kubectl label nodes node-1 disktype-
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAME</th><th>STATUS</th><th>ROLES</th><th>AGE</th><th>VERSION</th></tr></thead><tbody>
+          <tr><td>control-plane</td><td>Ready</td><td>control-plane</td><td>12d</td><td>v1.36.1</td></tr>
+          <tr><td>node-1</td><td>Ready</td><td>&lt;none&gt;</td><td>12d</td><td>v1.36.1</td></tr>
+          <tr><td>node-2</td><td>Ready,SchedulingDisabled</td><td>&lt;none&gt;</td><td>12d</td><td>v1.36.1</td></tr>
+        </tbody></table></div>
+        <p class="alias">Short form <code>kubectl get no</code></p>
+        <p>A cordoned node shows <code>SchedulingDisabled</code> in the STATUS column.</p>
+        <h4>Maintenance <code>kubectl cordon</code> <code>kubectl drain</code> <code>kubectl uncordon</code></h4>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Ready</span><span class="nd-s">accepts new Pods</span></div>
+            <span class="arl"><i>cordon</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Cordoned</span><span class="nd-s">running Pods stay, no new ones arrive</span></div>
+            <span class="arl"><i>drain</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Empty</span><span class="nd-s">Pods evicted and recreated on other nodes</span></div>
+            <span class="arl"><i>upgrade · reboot</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Maintained</span><span class="nd-s">still cordoned</span></div>
+            <span class="arl"><i>uncordon</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Ready</span><span class="nd-s">accepts new Pods again</span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+# Stop new Pods from being scheduled on the node
+kubectl cordon node-1
+# Evict its Pods so they restart on other nodes
+kubectl drain node-1 --ignore-daemonsets --delete-emptydir-data
+# Allow scheduling again
+kubectl uncordon node-1
+</pre>
+        <h4>Taints <code>kubectl taint</code></h4>
+<pre class="cmds">
+# Keep Pods off the node unless they tolerate the taint
+kubectl taint nodes node-1 dedicated=batch:NoSchedule
+# Remove the taint: the same text with a trailing minus
+kubectl taint nodes node-1 dedicated=batch:NoSchedule-
+</pre>
+        <div class="callout"><p><b>Drain is polite.</b> It respects PodDisruptionBudgets and waits for Pods to shut down. A Pod with no controller blocks it unless you add <code>--force</code>, and that Pod is not recreated.</p></div>
+      </section>
+
+      <section class="sec" id="cfg-api" data-t="API resources">
+        <h3><span class="sn">5</span> API resources <code>kubectl api-resources</code></h3>
+<pre class="cmds">
+# Every resource type, with short name, API version and kind
+kubectl api-resources
+# Only namespaced types, or only cluster-wide ones
+kubectl api-resources --namespaced=true
+kubectl api-resources --namespaced=false
+# Only one API group
+kubectl api-resources --api-group=apps
+# Names of the types that support a verb
+kubectl api-resources --verbs=list -o name
+# API versions the server offers
+kubectl api-versions
+# Custom resource types installed in the cluster
+kubectl get customresourcedefinitions
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAME</th><th>SHORTNAMES</th><th>APIVERSION</th><th>NAMESPACED</th><th>KIND</th></tr></thead><tbody>
+          <tr><td>pods</td><td>po</td><td>v1</td><td>true</td><td>Pod</td></tr>
+          <tr><td>services</td><td>svc</td><td>v1</td><td>true</td><td>Service</td></tr>
+          <tr><td>deployments</td><td>deploy</td><td>apps/v1</td><td>true</td><td>Deployment</td></tr>
+          <tr><td>nodes</td><td>no</td><td>v1</td><td>false</td><td>Node</td></tr>
+        </tbody></table></div>
+        <p class="alias">Short form <code>kubectl get crd</code></p>
+        <p>APIVERSION and KIND are the first two lines of every manifest. This command is where you look them up.</p>
+      </section>
+
+      <section class="sec" id="cfg-rbac" data-t="Access and RBAC">
+        <h3><span class="sn">6</span> Access and RBAC <code>kubectl auth</code></h3>
+<pre class="cmds">
+# Who does the cluster think I am?
+kubectl auth whoami
+# Am I allowed to do this? Prints yes or no
+kubectl auth can-i create deployments -n dev
+kubectl auth can-i delete nodes
+# Everything I may do in a namespace
+kubectl auth can-i --list -n dev
+# Ask on behalf of a service account
+kubectl auth can-i list pods -n dev --as=system:serviceaccount:dev:ci-bot
+</pre>
+        <h4>Grant read access to Pods</h4>
+<pre class="cmds">
+kubectl create serviceaccount ci-bot -n dev
+kubectl create role pod-reader --verb=get,list,watch --resource=pods -n dev
+kubectl create rolebinding read-pods --role=pod-reader --serviceaccount=dev:ci-bot -n dev
+# A short-lived token for that service account
+kubectl create token ci-bot -n dev
+# Review what exists
+kubectl get roles,rolebindings -n dev
+kubectl describe role pod-reader -n dev
+</pre>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">ServiceAccount <span class="font-mono">ci-bot</span></span><span class="nd-s">who: a user, a group or a service account</span></div>
+            <span class="arl"><i>subject of</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">RoleBinding <span class="font-mono">read-pods</span></span><span class="nd-s">connects the who to the what</span></div>
+            <span class="arl"><i>grants</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Role <span class="font-mono">pod-reader</span></span><span class="nd-s">what: get · list · watch on pods</span></div>
+          </div>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Object</th><th>Scope</th></tr></thead><tbody>
+          <tr><td>Role + RoleBinding</td><td>Permissions inside one namespace</td></tr>
+          <tr><td>ClusterRole + ClusterRoleBinding</td><td>Permissions in every namespace and on cluster-wide types such as nodes</td></tr>
+          <tr><td>ClusterRole + RoleBinding</td><td>A reusable set of permissions, granted in one namespace only</td></tr>
+        </tbody></table></div>
+        <p><code>kubectl auth can-i</code> only asks. It never changes anything, so it is safe to run on any cluster.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 PODS ============================== -->
+  <section class="family" id="pods" style="--accent-l:#7c3aed" data-name="Pods">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">kubectl run · get · logs · exec</p><h2>Pod commands</h2><p class="fam-desc">A Pod is the smallest unit Kubernetes runs: one or more containers that share a network address and storage. These are the verbs you use most.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="pod-lifecycle" data-t="Pod lifecycle">
+        <h3><span class="sn">1</span> Pod lifecycle</h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t"><span class="dot dot-wait"></span>Pending</span><span class="nd-s">accepted; waiting for a node, the image or a volume</span></div>
+            <span class="arl"><i>scheduled · image pulled</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Running</span><span class="nd-s">at least one container is running</span></div>
+            <span class="arl"><i>containers exit</i><b class="ar">→</b></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-2">
+              <div class="nd"><span class="nd-t">Succeeded</span><span class="nd-s">all exited with code 0</span></div>
+              <div class="nd nd-bad"><span class="nd-t"><span class="dot dot-bad"></span>Failed</span><span class="nd-s">a container ended with an error</span></div>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>ContainerCreating</b> still Pending: pulling the image, mounting volumes</span>
+            <span class="chip"><b>CrashLoopBackOff</b> the container keeps crashing; each restart waits longer</span>
+            <span class="chip"><b>Terminating</b> deleted, shutting down within the grace period</span>
+          </div>
+          <figcaption class="dg-cap">The five phases are Pending, Running, Succeeded, Failed and Unknown. A Pod is never moved or repaired: a controller replaces it with a new one.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Phase</th><th>STATUS column shows</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>Pending</td><td><code>Pending</code> <code>ContainerCreating</code> <code>Init:0/1</code></td><td>Accepted, but not all containers have started</td></tr>
+          <tr><td>Running</td><td><code>Running</code></td><td>Bound to a node, at least one container running or restarting</td></tr>
+          <tr><td>Succeeded</td><td><code>Completed</code></td><td>All containers finished with exit code 0</td></tr>
+          <tr><td>Failed</td><td><code>Error</code></td><td>All containers ended and at least one failed</td></tr>
+          <tr><td>Unknown</td><td><code>Unknown</code></td><td>The node stopped reporting</td></tr>
+        </tbody></table></div>
+        <p>The STATUS column is more detailed than the phase. See <a href="#fix-status">Read the STATUS column</a> for what each value means and what to run next.</p>
+      </section>
+
+      <section class="sec" id="pod-all" data-t="Commands for Pods">
+        <h3><span class="sn">2</span> Commands that work on Pods</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>kubectl run</code></td><td>Create a Pod from an image</td></tr>
+          <tr><td><code>kubectl get pods</code></td><td>List Pods</td></tr>
+          <tr><td><code>kubectl describe pod</code></td><td>Show details and recent events</td></tr>
+          <tr><td><code>kubectl logs</code></td><td>Print container logs</td></tr>
+          <tr><td><code>kubectl exec</code></td><td>Run a command inside a container</td></tr>
+          <tr><td><code>kubectl attach</code></td><td>Attach to the main process of a container</td></tr>
+          <tr><td><code>kubectl port-forward</code></td><td>Forward a local port to a Pod</td></tr>
+          <tr><td><code>kubectl cp</code></td><td>Copy files to and from a container</td></tr>
+          <tr><td><code>kubectl top pods</code></td><td>Show CPU and memory usage</td></tr>
+          <tr><td><code>kubectl debug</code></td><td>Add a debugging container, or debug a copy of the Pod</td></tr>
+          <tr><td><code>kubectl wait</code></td><td>Block until a condition is true</td></tr>
+          <tr><td><code>kubectl label</code> · <code>kubectl annotate</code></td><td>Add or change metadata</td></tr>
+          <tr><td><code>kubectl edit</code></td><td>Change the live object in an editor</td></tr>
+          <tr><td><code>kubectl delete pod</code></td><td>Remove Pods</td></tr>
+        </tbody></table></div>
+        <p>Unlike Docker, kubectl has no command group per object. The same verbs, <code>get</code>, <code>describe</code>, <code>edit</code> and <code>delete</code>, work on every resource type.</p>
+      </section>
+
+      <section class="sec" id="pod-run" data-t="Create Pods">
+        <h3><span class="sn">3</span> Create Pods <code>kubectl run</code></h3>
+<pre class="cmds">
+# Create one Pod
+kubectl run web --image=nginx:alpine
+# Declare the container port and add labels
+kubectl run web --image=nginx:alpine --port=80 --labels="app=web,tier=frontend"
+# Set an environment variable
+kubectl run web --image=nginx:alpine --env="APP_ENV=production"
+# Override the image's command
+kubectl run sleeper --image=busybox:1.36 --command -- sleep 3600
+
+# A temporary interactive Pod, deleted when you exit
+kubectl run -it --rm toolbox --image=busybox:1.36 --restart=Never -- sh
+# Run one command, print its output, clean up
+kubectl run -it --rm dns-test --image=busybox:1.36 --restart=Never -- nslookup kubernetes.default.svc.cluster.local
+
+# Print the manifest instead of creating the Pod
+kubectl run web --image=nginx:alpine --dry-run=client -o yaml
+</pre>
+        <p>The first three examples are alternatives: each creates a Pod named <code>web</code>. Everything after <code>--</code> is passed to the container.</p>
+        <h4>Important run options</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>--image</code></td><td>Container image, required</td></tr>
+          <tr><td><code>--port</code></td><td>Port the container listens on</td></tr>
+          <tr><td><code>--env</code></td><td>Set an environment variable; repeat it for more</td></tr>
+          <tr><td><code>-l</code>, <code>--labels</code></td><td>Labels for the Pod. Without it the Pod gets <code>run=&lt;name&gt;</code></td></tr>
+          <tr><td><code>--restart</code></td><td><code>Always</code> (default), <code>OnFailure</code> or <code>Never</code></td></tr>
+          <tr><td><code>--rm</code></td><td>Delete the Pod when it exits; needs <code>-i</code></td></tr>
+          <tr><td><code>-i</code></td><td>Keep standard input open</td></tr>
+          <tr><td><code>-t</code></td><td>Allocate a terminal</td></tr>
+          <tr><td><code>--command</code></td><td>Treat what follows <code>--</code> as the command, not as its arguments</td></tr>
+          <tr><td><code>--expose</code></td><td>Also create a ClusterIP Service; needs <code>--port</code></td></tr>
+          <tr><td><code>--image-pull-policy</code></td><td><code>Always</code>, <code>IfNotPresent</code> or <code>Never</code></td></tr>
+          <tr><td><code>--annotations</code></td><td>Annotations for the Pod</td></tr>
+          <tr><td><code>--privileged</code></td><td>Run the container privileged</td></tr>
+          <tr><td><code>--overrides</code></td><td>Inline JSON merged into the generated Pod</td></tr>
+          <tr><td><code>-q</code>, <code>--quiet</code></td><td>Hide the prompt messages</td></tr>
+          <tr><td><code>--dry-run=client</code></td><td>Print the object, create nothing</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>Remember:</b> <code>kubectl run</code> creates a single Pod with nothing watching over it. If the Pod is deleted or its node fails, it is gone. For anything long-lived use a <a href="#wl-create">Deployment</a>.</p></div>
+      </section>
+
+      <section class="sec" id="pod-get" data-t="List Pods">
+        <h3><span class="sn">4</span> List Pods <code>kubectl get pods</code></h3>
+<pre class="cmds">
+# Pods in the current namespace
+kubectl get pods
+# With Pod IP and node
+kubectl get pods -o wide
+# In every namespace
+kubectl get pods -A
+# In one namespace
+kubectl get pods -n kube-system
+# Show labels
+kubectl get pods --show-labels
+# Watch changes as they happen
+kubectl get pods -w
+# One Pod, complete object
+kubectl get pod web -o yaml
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAME</th><th>READY</th><th>STATUS</th><th>RESTARTS</th><th>AGE</th></tr></thead><tbody>
+          <tr><td>web</td><td>1/1</td><td>Running</td><td>0</td><td>5m</td></tr>
+          <tr><td>api-6d8f5c7b9d-x2k4q</td><td>2/2</td><td>Running</td><td>1 (3h ago)</td><td>2d</td></tr>
+          <tr><td>report-29384710-4mzrq</td><td>0/1</td><td>Completed</td><td>0</td><td>10m</td></tr>
+          <tr><td>cache-7f9c6d5b8-m4c8t</td><td>0/1</td><td>CrashLoopBackOff</td><td>6 (2m ago)</td><td>9m</td></tr>
+        </tbody></table></div>
+        <p><b>READY</b> is containers ready out of containers in the Pod. <b>RESTARTS</b> counts container restarts and shows when the last one happened.</p>
+        <h4>Filtering and sorting</h4>
+<pre class="cmds">
+# By label
+kubectl get pods -l app=web
+# Label in a set of values
+kubectl get pods -l 'app in (web,api)'
+# By field
+kubectl get pods --field-selector status.phase=Running
+# Oldest first
+kubectl get pods --sort-by=.metadata.creationTimestamp
+# Most restarts last
+kubectl get pods --sort-by='.status.containerStatuses[0].restartCount'
+</pre>
+        <p class="alias">Short form <code>kubectl get po</code></p>
+      </section>
+
+      <section class="sec" id="pod-describe" data-t="Describe">
+        <h3><span class="sn">5</span> Describe <code>kubectl describe pod</code></h3>
+        <p>A readable summary of one Pod, with its recent events at the bottom.</p>
+<pre class="cmds">
+kubectl describe pod web
+# Every Pod with a label
+kubectl describe pods -l app=web
+# Works for any type
+kubectl describe deployment web
+kubectl describe node node-1
+</pre>
+        <ul class="list">
+          <li><b>Node</b> and <b>IP</b>: where the Pod runs and its address</li>
+          <li><b>Containers</b>: image, <code>State</code>, <code>Last State</code> with exit code and reason, <code>Restart Count</code>, limits, mounts</li>
+          <li><b>Conditions</b>: PodScheduled, Initialized, ContainersReady, Ready</li>
+          <li><b>Events</b>: scheduling, image pulls, failed probes, kills. Start reading here.</li>
+        </ul>
+        <p class="alias">Short form <code>kubectl describe po web</code></p>
+      </section>
+
+      <section class="sec" id="pod-logs" data-t="Logs">
+        <h3><span class="sn">6</span> Logs <code>kubectl logs</code></h3>
+<pre class="cmds">
+# All available logs
+kubectl logs web
+# Follow logs in real time
+kubectl logs -f web
+# Last 100 lines
+kubectl logs --tail=100 web
+# Logs from the last 30 minutes
+kubectl logs --since=30m web
+# Include timestamps
+kubectl logs --timestamps web
+# One container of a multi-container Pod
+kubectl logs web -c sidecar
+# Every container of the Pod
+kubectl logs web --all-containers
+# The previous run of a restarted container
+kubectl logs web --previous
+</pre>
+        <h4>Logs of a workload</h4>
+<pre class="cmds">
+# One Pod of the Deployment, picked for you
+kubectl logs deployment/web
+# Every Pod with a label, each line prefixed with its source
+kubectl logs -l app=web --prefix --tail=20
+# Follow them all
+kubectl logs -f -l app=web --prefix --max-log-requests=10
+# A Job
+kubectl logs job/hello
+</pre>
+        <p>With a label selector kubectl prints only the last 10 lines of each Pod unless you set <code>--tail</code>.</p>
+        <div class="callout"><p><b>Crashed container?</b> <code>kubectl logs</code> reads the current run, which may be empty. <code>--previous</code> shows what the container printed before it died.</p></div>
+      </section>
+
+      <section class="sec" id="pod-exec" data-t="Run commands inside">
+        <h3><span class="sn">7</span> Run commands inside <code>kubectl exec</code></h3>
+        <p>Start an additional process inside a running container. The command goes after <code>--</code>.</p>
+<pre class="cmds">
+kubectl exec web -- ls /usr/share/nginx/html
+kubectl exec web -- env
+# Open an interactive shell
+kubectl exec -it web -- sh
+# In one container of a multi-container Pod
+kubectl exec -it web -c sidecar -- sh
+# Execute several commands
+kubectl exec web -- sh -c "hostname &amp;&amp; pwd &amp;&amp; ls"
+# In one Pod of a Deployment
+kubectl exec -it deployment/web -- sh
+</pre>
+        <h4>Attach to the main process <code>kubectl attach</code></h4>
+<pre class="cmds">
+kubectl attach -it web
+</pre>
+        <p>Detach without stopping the container with <kbd>Ctrl</kbd> + <kbd>P</kbd> followed by <kbd>Ctrl</kbd> + <kbd>Q</kbd>.</p>
+        <h4>Exec vs attach</h4>
+        <div class="cards grid gap-3 sm:grid-cols-2">
+          <div class="nd nd-good text-left"><span class="nd-t">exec</span><span class="nd-s">Starts a <b>new</b> process next to the main one, for example a shell. Leaving it does not stop the container.</span></div>
+          <div class="nd text-left"><span class="nd-t">attach</span><span class="nd-s">Connects your terminal to the <b>existing</b> main process. <kbd>Ctrl</kbd> + <kbd>C</kbd> can stop it, and Kubernetes then restarts the container.</span></div>
+        </div>
+        <p>For troubleshooting, normally use <code>exec</code>, not <code>attach</code>.</p>
+      </section>
+
+      <section class="sec" id="pod-forward" data-t="Port-forward and copy">
+        <h3><span class="sn">8</span> Port-forward and copy <code>kubectl port-forward</code></h3>
+        <p>Reach a Pod from your machine without exposing it. The format is <code>LOCAL_PORT:POD_PORT</code>.</p>
+<pre class="cmds">
+# localhost:8080 to port 80 of the Pod
+kubectl port-forward pod/web 8080:80
+# To a Service, or to one Pod of a Deployment
+kubectl port-forward service/web 8080:80
+kubectl port-forward deployment/web 8080:80
+# Let kubectl pick a free local port
+kubectl port-forward pod/web :80
+# Listen on every interface of your machine, not only localhost
+kubectl port-forward --address 0.0.0.0 pod/web 8080:80
+</pre>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Your browser</span><span class="nd-s">localhost:8080</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">kubectl</span><span class="nd-s">listens locally while the command runs</span></div>
+            <span class="arl"><i>tunnel</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">API server</span><span class="nd-s">your normal authenticated connection</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">kubelet</span><span class="nd-s">on the Pod's node</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Pod web</span><span class="nd-s">port 80</span></div>
+          </div>
+          <figcaption class="dg-cap">A debugging tool, not a way to publish an application. It ends when you press <kbd>Ctrl</kbd> + <kbd>C</kbd> or the Pod is replaced.</figcaption>
+        </figure>
+        <h4>Copy files <code>kubectl cp</code></h4>
+<pre class="cmds">
+# From your machine to the Pod
+kubectl cp ./index.html web:/usr/share/nginx/html/index.html
+# From the Pod to your machine
+kubectl cp web:/etc/nginx/nginx.conf ./nginx.conf
+# A directory, from a Pod in another namespace
+kubectl cp dev/web:/var/log/nginx ./nginx-logs
+# Into a specific container
+kubectl cp ./index.html web:/tmp/index.html -c sidecar
+</pre>
+        <p><code>kubectl cp</code> needs the <code>tar</code> program inside the container. Minimal and distroless images often do not have it.</p>
+      </section>
+
+      <section class="sec" id="pod-top" data-t="Resource usage">
+        <h3><span class="sn">9</span> Resource usage <code>kubectl top</code></h3>
+        <p>Current CPU and memory use. This needs the Metrics Server add-on in the cluster.</p>
+<pre class="cmds">
+# Pods in the current namespace
+kubectl top pods
+# Per container
+kubectl top pods --containers
+# Every namespace, highest memory first
+kubectl top pods -A --sort-by=memory
+# One Pod
+kubectl top pod web
+# Nodes
+kubectl top nodes
+</pre>
+        <figure class="dg">
+          <span class="dg-label">Illustrative usage against each Pod's limit</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <div class="nd text-left"><span class="nd-t font-mono">web</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>60m of 500m</span></span><span class="bar"><i style="width:12%"></i></span>
+              <span class="nd-s flex justify-between"><span>Memory</span><span>64Mi of 256Mi</span></span><span class="bar"><i style="width:25%"></i></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">database</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>350m of 1000m</span></span><span class="bar"><i style="width:35%"></i></span>
+              <span class="nd-s flex justify-between"><span>Memory</span><span>696Mi of 1Gi</span></span><span class="bar"><i style="width:68%"></i></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">cache</span>
+              <span class="nd-s flex justify-between"><span>CPU</span><span>10m of 250m</span></span><span class="bar"><i style="width:4%"></i></span>
+              <span class="nd-s flex justify-between"><span>Memory</span><span>26Mi of 256Mi</span></span><span class="bar"><i style="width:10%"></i></span></div>
+          </div>
+          <figcaption class="dg-cap"><code>kubectl top</code> prints the used amounts only. <code>m</code> is a thousandth of a CPU core, <code>Mi</code> is a mebibyte. Compare them with the limits shown by <code>kubectl describe pod</code>.</figcaption>
+        </figure>
+        <p>A container that passes its memory limit is killed and shows <code>OOMKilled</code>. A container that passes its CPU limit is slowed down, not killed.</p>
+      </section>
+
+      <section class="sec" id="pod-debug" data-t="Debug">
+        <h3><span class="sn">10</span> Debug <code>kubectl debug</code></h3>
+        <p>For images with no shell, and for Pods that crash before you can <code>exec</code> into them.</p>
+<pre class="cmds">
+# Add a temporary container that shares the processes of the container named web
+kubectl debug -it web --image=busybox:1.36 --target=web
+# Debug a copy of the Pod, leaving the original alone
+kubectl debug web -it --copy-to=web-debug --image=busybox:1.36
+# Copy the Pod and replace its command with a shell
+kubectl debug web -it --copy-to=web-debug --container=web -- sh
+# Open a shell on a node; its filesystem is mounted at /host
+kubectl debug node/node-1 -it --image=busybox:1.36
+</pre>
+        <p><code>--target</code> takes a container name. A Pod made with <code>kubectl run web</code> has one container, also called <code>web</code>.</p>
+        <div class="callout"><p><b>Clean up afterwards.</b> Copies made with <code>--copy-to</code> and node debugging Pods stay until you delete them: <code>kubectl delete pod web-debug</code>.</p></div>
+      </section>
+
+      <section class="sec" id="pod-delete" data-t="Wait and delete">
+        <h3><span class="sn">11</span> Wait and delete <code>kubectl delete pod</code></h3>
+<pre class="cmds">
+# Block until the Pod is ready, or fail after 60 seconds
+kubectl wait --for=condition=Ready pod/web --timeout=60s
+# Block until it is gone
+kubectl wait --for=delete pod/web --timeout=60s
+</pre>
+<pre class="cmds">
+# Delete one Pod, waiting for a graceful shutdown
+kubectl delete pod web
+# Several Pods
+kubectl delete pod web toolbox
+# Every Pod with a label
+kubectl delete pods -l app=web
+# Return immediately instead of waiting
+kubectl delete pod web --wait=false
+# Every Pod in the current namespace
+kubectl delete pods --all
+# Skip the grace period
+kubectl delete pod web --grace-period=0 --force
+</pre>
+        <p class="alias">Short form <code>kubectl delete po web</code></p>
+        <div class="callout"><p><b>The Pod came back?</b> It belongs to a Deployment, StatefulSet, DaemonSet or Job, which replaces what you delete. Scale the controller to zero or delete the controller instead.</p></div>
+        <div class="callout warn"><p><b>Force deletion does not wait for the container to stop.</b> The Pod disappears from the API immediately, while its process may still be running on the node. Avoid it for databases and other stateful Pods.</p></div>
+      </section>
+
+      <section class="sec" id="pod-lab" data-t="Practice lab">
+        <h3><span class="sn">12</span> Practice lab · one Pod</h3>
+        <p>Run these in order against a test cluster such as Docker Desktop, minikube or kind. Tick each step as you go; progress is saved in this browser. The lab assumes local port 8085 is free.</p>
+        <ol class="lab" data-lab="pods" data-title="Kubernetes Pod lab">
+          <li>Create a Pod <code>kubectl run web-lab --image=nginx:alpine --port=80</code></li>
+          <li>Wait until it is ready <code>kubectl wait --for=condition=Ready pod/web-lab --timeout=90s</code></li>
+          <li>List Pods with their IP and node <code>kubectl get pods -o wide</code></li>
+          <li>Read the details and events <code>kubectl describe pod web-lab</code></li>
+          <li>Read the logs <code>kubectl logs web-lab</code></li>
+          <li>Run a command inside <code>kubectl exec web-lab -- nginx -v</code></li>
+          <li>Open a shell, then type exit to return <code>kubectl exec -it web-lab -- sh</code></li>
+          <li>Add a label <code>kubectl label pod web-lab tier=frontend</code></li>
+          <li>Select by that label <code>kubectl get pods -l tier=frontend --show-labels</code></li>
+          <li>Forward a port, open localhost:8085, then press Ctrl+C <code>kubectl port-forward pod/web-lab 8085:80</code></li>
+          <li>Copy a file out of the Pod <code>kubectl cp web-lab:/etc/nginx/nginx.conf ./nginx.conf</code></li>
+          <li>Print the Pod as YAML <code>kubectl get pod web-lab -o yaml</code></li>
+          <li>Delete the Pod <code>kubectl delete pod web-lab</code></li>
+          <li>Confirm it is gone <code>kubectl get pods</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 WORKLOADS ============================== -->
+  <section class="family" id="workloads" style="--accent-l:#0d8478" data-name="Workloads">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">kubectl create · scale · rollout</p><h2>Workload commands</h2><p class="fam-desc">Controllers create Pods for you and keep them running. A Deployment is the one you will use most.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="wl-kinds" data-t="Which controller">
+        <h3><span class="sn">1</span> Which controller</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Kind</th><th>Use it for</th><th>Pod names</th></tr></thead><tbody>
+          <tr><td>Deployment</td><td>Stateless applications: web servers, APIs</td><td><code>web-5d4f7c9b8-x2k4q</code></td></tr>
+          <tr><td>ReplicaSet</td><td>Created by a Deployment; you rarely touch it</td><td><code>web-5d4f7c9b8-x2k4q</code></td></tr>
+          <tr><td>StatefulSet</td><td>Databases and queues: a stable name and its own volume per Pod</td><td><code>db-0</code> <code>db-1</code></td></tr>
+          <tr><td>DaemonSet</td><td>One Pod on every node: log collectors, network plugins</td><td><code>agent-7xk2p</code></td></tr>
+          <tr><td>Job</td><td>A task that runs to completion: a migration, a batch</td><td><code>migrate-8hj2k</code></td></tr>
+          <tr><td>CronJob</td><td>Jobs on a schedule: backups, reports</td><td><code>report-29384710-4mzrq</code></td></tr>
+        </tbody></table></div>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-accent"><span class="nd-t">Deployment <span class="font-mono">web</span></span><span class="nd-s">replicas: 3 · image: nginx:1.28-alpine</span></div>
+            <span class="arl"><i>creates</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">ReplicaSet <span class="block font-mono">web-5d4f7c9b8</span></span><span class="nd-s">keeps 3 Pods of this exact template alive</span></div>
+            <span class="arl"><i>creates</i><b class="ar">→</b></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">Pods · label app=web</span>
+              <div class="flex flex-col gap-2 lg:flex-row">
+                <div class="nd"><span class="nd-t font-mono"><span class="dot"></span>…-x2k4q</span></div>
+                <div class="nd"><span class="nd-t font-mono"><span class="dot"></span>…-7hq9z</span></div>
+                <div class="nd"><span class="nd-t font-mono"><span class="dot"></span>…-m4c8t</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>Delete a Pod</b> the ReplicaSet creates a new one</span>
+            <span class="chip"><b>Change the image</b> the Deployment creates a new ReplicaSet</span>
+          </div>
+        </figure>
+      </section>
+
+      <section class="sec" id="wl-create" data-t="Create a Deployment">
+        <h3><span class="sn">2</span> Create a Deployment <code>kubectl create deployment</code></h3>
+<pre class="cmds">
+# One Pod
+kubectl create deployment web --image=nginx:1.28-alpine
+# Three Pods, with the container port declared
+kubectl create deployment web --image=nginx:1.28-alpine --replicas=3 --port=80
+# Print the manifest instead of creating it
+kubectl create deployment web --image=nginx:1.28-alpine --dry-run=client -o yaml
+</pre>
+<pre class="cmds">
+kubectl get deployments
+# With images and the label selector
+kubectl get deployment web -o wide
+kubectl describe deployment web
+# The ReplicaSet and Pods it created
+kubectl get replicasets
+kubectl get pods -l app=web
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAME</th><th>READY</th><th>UP-TO-DATE</th><th>AVAILABLE</th><th>AGE</th></tr></thead><tbody>
+          <tr><td>web</td><td>3/3</td><td>3</td><td>3</td><td>2m</td></tr>
+        </tbody></table></div>
+        <p class="alias">Short forms <code>kubectl get deploy</code> <code>kubectl get rs</code></p>
+        <p>The first two <code>create</code> examples are alternatives. <code>kubectl create deployment web</code> labels the Deployment and its Pods <code>app=web</code>, and names the container after the image, here <code>nginx</code>.</p>
+      </section>
+
+      <section class="sec" id="wl-scale" data-t="Scale">
+        <h3><span class="sn">3</span> Scale <code>kubectl scale</code></h3>
+<pre class="cmds">
+# Run five Pods
+kubectl scale deployment web --replicas=5
+# Stop the application but keep the Deployment
+kubectl scale deployment web --replicas=0
+# Scale only if there are three now
+kubectl scale deployment web --current-replicas=3 --replicas=5
+# Several Deployments at once
+kubectl scale deployment web api --replicas=2
+</pre>
+        <h4>Scale automatically <code>kubectl autoscale</code></h4>
+<pre class="cmds">
+# Between 2 and 10 Pods, aiming for 80% of the requested CPU
+kubectl autoscale deployment web --min=2 --max=10 --cpu=80%
+kubectl get horizontalpodautoscalers
+kubectl describe horizontalpodautoscaler web
+kubectl delete horizontalpodautoscaler web
+</pre>
+        <p class="alias">Short form <code>kubectl get hpa</code></p>
+        <p>Autoscaling needs the Metrics Server and a CPU request on the containers. Older kubectl releases use <code>--cpu-percent=80</code> instead of <code>--cpu=80%</code>.</p>
+      </section>
+
+      <section class="sec" id="wl-rollout" data-t="Update and roll back">
+        <h3><span class="sn">4</span> Update and roll back <code>kubectl rollout</code></h3>
+<pre class="cmds">
+# Change the image of the container named nginx; this starts a rolling update
+kubectl set image deployment/web nginx=nginx:1.29-alpine
+# Follow the update until it finishes
+kubectl rollout status deployment/web
+# List revisions
+kubectl rollout history deployment/web
+# Details of one revision
+kubectl rollout history deployment/web --revision=2
+# Go back to the previous revision
+kubectl rollout undo deployment/web
+# Go back to a specific revision
+kubectl rollout undo deployment/web --to-revision=1
+# Restart every Pod, one batch at a time, without changing anything
+kubectl rollout restart deployment/web
+# Hold a rollout, make several changes, then continue
+kubectl rollout pause deployment/web
+kubectl rollout resume deployment/web
+</pre>
+        <figure class="dg">
+          <span class="dg-label">Deployment web · image changed from 1.28 to 1.29</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd text-left">
+              <span class="nd-t">ReplicaSet <span class="font-mono">web-7c9d8b6f5</span></span><span class="nd-s font-mono">nginx:1.28-alpine · old</span>
+              <span class="mt-3 flex gap-1.5"><b class="pod pod-old" style="--k:0">v1</b><b class="pod pod-old" style="--k:1">v1</b><b class="pod pod-old" style="--k:2">v1</b></span>
+            </div>
+            <span class="arl"><i>rollout</i><b class="ar">→</b></span>
+            <div class="nd nd-accent text-left">
+              <span class="nd-t">ReplicaSet <span class="font-mono">web-5d4f7c9b8</span></span><span class="nd-s font-mono">nginx:1.29-alpine · new</span>
+              <span class="mt-3 flex gap-1.5"><b class="pod pod-new" style="--k:0">v2</b><b class="pod pod-new" style="--k:1">v2</b><b class="pod pod-new" style="--k:2">v2</b></span>
+            </div>
+          </div>
+          <figcaption class="dg-cap">A new Pod becomes ready before an old one is removed, so the application stays available. The loop then shows <code>kubectl rollout undo</code>: the same steps in the other direction, back to the old ReplicaSet, which was kept with zero Pods.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>kubectl rollout status</code></td><td>Show progress and wait until the rollout finishes</td></tr>
+          <tr><td><code>kubectl rollout history</code></td><td>List revisions</td></tr>
+          <tr><td><code>kubectl rollout undo</code></td><td>Return to an earlier revision</td></tr>
+          <tr><td><code>kubectl rollout restart</code></td><td>Replace every Pod with a fresh one</td></tr>
+          <tr><td><code>kubectl rollout pause</code></td><td>Stop a Deployment from rolling out changes</td></tr>
+          <tr><td><code>kubectl rollout resume</code></td><td>Continue a paused Deployment</td></tr>
+        </tbody></table></div>
+        <p>These are all 6 <code>kubectl rollout</code> subcommands. <code>status</code>, <code>history</code>, <code>undo</code> and <code>restart</code> also work on StatefulSets and DaemonSets.</p>
+<pre class="cmds">
+# Record why a revision exists; shown in the CHANGE-CAUSE column of the history
+kubectl annotate deployment/web kubernetes.io/change-cause="update nginx to 1.29"
+</pre>
+        <div class="callout"><p><b>Important:</b> a rollout starts only when the Pod template changes: image, environment, resources, labels. Scaling does not create a revision.</p></div>
+      </section>
+
+      <section class="sec" id="wl-set" data-t="Change a workload">
+        <h3><span class="sn">5</span> Change a running workload <code>kubectl set</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+          <tr><td><code>kubectl set image</code></td><td>Change a container image</td></tr>
+          <tr><td><code>kubectl set env</code></td><td>Add, change or remove environment variables</td></tr>
+          <tr><td><code>kubectl set resources</code></td><td>Set CPU and memory requests and limits</td></tr>
+          <tr><td><code>kubectl set serviceaccount</code></td><td>Change the service account the Pods run as</td></tr>
+          <tr><td><code>kubectl set selector</code></td><td>Change the selector of a Service</td></tr>
+          <tr><td><code>kubectl set subject</code></td><td>Change who a RoleBinding applies to</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Environment variables: set, list, remove with a trailing minus
+kubectl set env deployment/web APP_ENV=production
+kubectl set env deployment/web --list
+kubectl set env deployment/web APP_ENV-
+# Requests and limits
+kubectl set resources deployment/web --requests=cpu=100m,memory=128Mi --limits=cpu=500m,memory=256Mi
+# Every container of the Deployment to the same image
+kubectl set image deployment/web '*=nginx:1.29-alpine'
+</pre>
+        <p>Each of these changes the Pod template, so each one starts a rolling update. Follow it with <code>kubectl rollout status deployment/web</code>.</p>
+      </section>
+
+      <section class="sec" id="wl-sts-ds" data-t="StatefulSets, DaemonSets">
+        <h3><span class="sn">6</span> StatefulSets and DaemonSets</h3>
+        <p>Neither has a <code>kubectl create</code> shortcut. Write a manifest and <a href="#mf-apply">apply it</a>, then manage it with the same verbs.</p>
+<pre class="cmds">
+kubectl get statefulsets
+kubectl scale statefulset db --replicas=3
+kubectl rollout status statefulset/db
+kubectl rollout restart statefulset/db
+# Each Pod keeps its own claim
+kubectl get persistentvolumeclaims -l app=db
+</pre>
+<pre class="cmds">
+kubectl get daemonsets -A
+kubectl rollout status daemonset/kube-proxy -n kube-system
+kubectl describe daemonset kube-proxy -n kube-system
+</pre>
+        <p class="alias">Short forms <code>kubectl get sts</code> <code>kubectl get ds</code></p>
+        <div class="table-wrap"><table><thead><tr><th>Feature</th><th>Deployment</th><th>StatefulSet</th><th>DaemonSet</th></tr></thead><tbody>
+          <tr><td>Pod names</td><td>Random suffix</td><td>Numbered: db-0, db-1</td><td>Random suffix</td></tr>
+          <tr><td>Number of Pods</td><td><code>replicas</code></td><td><code>replicas</code></td><td>One per matching node</td></tr>
+          <tr><td>Start and stop order</td><td>Any order</td><td>One at a time, in order</td><td>Per node</td></tr>
+          <tr><td>Storage</td><td>Shared by all Pods</td><td>One volume per Pod, kept when the Pod is replaced</td><td>Usually the node's own disk</td></tr>
+          <tr><td><code>kubectl scale</code></td><td>Yes</td><td>Yes</td><td>No</td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b>Scaling a StatefulSet down keeps its volumes.</b> The PersistentVolumeClaims of the removed Pods stay, with their data, until you delete them.</p></div>
+      </section>
+
+      <section class="sec" id="wl-jobs" data-t="Jobs and CronJobs">
+        <h3><span class="sn">7</span> Jobs and CronJobs <code>kubectl create job</code></h3>
+<pre class="cmds">
+# Run a task once
+kubectl create job hello --image=busybox:1.36 -- echo "Hello from Kubernetes"
+kubectl get jobs
+# Wait for it, then read its output
+kubectl wait --for=condition=complete job/hello --timeout=60s
+kubectl logs job/hello
+kubectl delete job hello
+</pre>
+<pre class="cmds">
+# Run a task every five minutes
+kubectl create cronjob report --image=busybox:1.36 --schedule="*/5 * * * *" -- date
+kubectl get cronjobs
+# Start a run now, without waiting for the schedule
+kubectl create job report-now --from=cronjob/report
+# The Jobs it started
+kubectl get jobs
+kubectl delete cronjob report
+</pre>
+        <p class="alias">Short form <code>kubectl get cj</code></p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Schedule</th><th>Runs</th></tr></thead><tbody>
+          <tr><td><code>*/5 * * * *</code></td><td>Every 5 minutes</td></tr>
+          <tr><td><code>0 * * * *</code></td><td>Every hour, on the hour</td></tr>
+          <tr><td><code>0 2 * * *</code></td><td>Every day at 02:00</td></tr>
+          <tr><td><code>0 9 * * 1</code></td><td>Every Monday at 09:00</td></tr>
+        </tbody></table></div>
+        <p>The five fields are minute, hour, day of month, month and day of week. Times follow the control plane's time zone, usually UTC, unless the CronJob sets <code>timeZone</code>.</p>
+      </section>
+
+      <section class="sec" id="wl-delete" data-t="Delete workloads">
+        <h3><span class="sn">8</span> Delete workloads</h3>
+<pre class="cmds">
+# The Deployment, its ReplicaSets and its Pods
+kubectl delete deployment web
+# The Deployment only; its ReplicaSets and Pods keep running
+kubectl delete deployment web --cascade=orphan
+# Deployments and Services that carry a label
+kubectl delete deployments,services -l app=web
+# A StatefulSet; its PersistentVolumeClaims are kept
+kubectl delete statefulset db
+</pre>
+        <p>Deleting a Deployment does not delete its Service, ConfigMaps, Secrets or PersistentVolumeClaims.</p>
+      </section>
+
+      <section class="sec" id="wl-lab" data-t="Practice lab">
+        <h3><span class="sn">9</span> Practice lab · Deployment rollout</h3>
+        <p>Run these in order against a test cluster. The lab creates one Deployment named <code>web-lab</code> and removes it at the end.</p>
+        <ol class="lab" data-lab="workloads" data-title="Kubernetes Deployment lab">
+          <li>Create a Deployment with three Pods <code>kubectl create deployment web-lab --image=nginx:1.28-alpine --replicas=3</code></li>
+          <li>Wait for the rollout <code>kubectl rollout status deployment/web-lab</code></li>
+          <li>See the Deployment, its ReplicaSet and its Pods <code>kubectl get deployments,replicasets,pods -l app=web-lab</code></li>
+          <li>Scale up to five <code>kubectl scale deployment web-lab --replicas=5</code></li>
+          <li>Delete its Pods <code>kubectl delete pods -l app=web-lab</code></li>
+          <li>See that the ReplicaSet replaced them <code>kubectl get pods -l app=web-lab</code></li>
+          <li>Update the image <code>kubectl set image deployment/web-lab nginx=nginx:1.29-alpine</code></li>
+          <li>Follow the rolling update <code>kubectl rollout status deployment/web-lab</code></li>
+          <li>List the revisions <code>kubectl rollout history deployment/web-lab</code></li>
+          <li>See the old and the new ReplicaSet <code>kubectl get replicasets -l app=web-lab</code></li>
+          <li>Roll back <code>kubectl rollout undo deployment/web-lab</code></li>
+          <li>Confirm the image is 1.28 again <code>kubectl get deployment web-lab -o wide</code></li>
+          <li>Restart every Pod <code>kubectl rollout restart deployment/web-lab</code></li>
+          <li>Delete the Deployment <code>kubectl delete deployment web-lab</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 04 NETWORKING ============================== -->
+  <section class="family" id="networking" style="--accent-l:#c02675" data-name="Services and networking">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">kubectl expose · port-forward</p><h2>Service and networking commands</h2><p class="fam-desc">Pods come and go, and their IP addresses change. A Service gives a set of Pods one stable name and address.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="net-types" data-t="Service types">
+        <h3><span class="sn">1</span> Service types</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Type</th><th>Reachable from</th><th>Typical use</th></tr></thead><tbody>
+          <tr><td><code>ClusterIP</code> (default)</td><td>Inside the cluster only</td><td>One application calling another</td></tr>
+          <tr><td><code>NodePort</code></td><td>Any node's IP address, on a port from 30000 to 32767</td><td>Quick external access, clusters without a cloud load balancer</td></tr>
+          <tr><td><code>LoadBalancer</code></td><td>An external IP address from the cloud provider</td><td>The public entry point on a cloud cluster</td></tr>
+          <tr><td><code>ExternalName</code></td><td>Inside the cluster, as a DNS alias</td><td>A cluster name for a host outside the cluster</td></tr>
+          <tr><td>Headless, <code>clusterIP: None</code></td><td>Inside the cluster; DNS returns the Pod IPs</td><td>StatefulSets, clients that pick a Pod themselves</td></tr>
+        </tbody></table></div>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Internet</span><span class="nd-s">a user</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">LoadBalancer</span><span class="nd-s">external IP 203.0.113.10:80</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">NodePort</span><span class="nd-s">every node, port 30080</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">ClusterIP</span><span class="nd-s">stable virtual IP 10.96.120.15:80</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Pods</span><span class="nd-s">app=web, port 80</span></div>
+          </div>
+          <figcaption class="dg-cap">Each type builds on the one before it: a LoadBalancer Service also has a node port and a cluster IP.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="net-expose" data-t="Create a Service">
+        <h3><span class="sn">2</span> Create a Service <code>kubectl expose</code></h3>
+<pre class="cmds">
+# A ClusterIP Service named web, in front of the Deployment's Pods
+kubectl expose deployment web --port=80
+# Service port 80 to container port 8080, with its own name
+kubectl expose deployment web --port=80 --target-port=8080 --name=web-svc
+# Reachable on every node's IP
+kubectl expose deployment web --type=NodePort --port=80 --name=web-np
+# With an external load balancer
+kubectl expose deployment web --type=LoadBalancer --port=80 --name=web-lb
+# In front of a single Pod
+kubectl expose pod web --port=80 --name=web-pod
+</pre>
+<pre class="cmds">
+# Create a Service without an existing workload; it selects Pods labelled app=web
+kubectl create service clusterip web --tcp=80:80
+kubectl create service nodeport web --tcp=80:80 --node-port=30080
+</pre>
+<pre class="cmds">
+kubectl get services
+kubectl describe service web
+# The Pod addresses behind the Service
+kubectl get endpointslices -l kubernetes.io/service-name=web
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>NAME</th><th>TYPE</th><th>CLUSTER-IP</th><th>EXTERNAL-IP</th><th>PORT(S)</th><th>AGE</th></tr></thead><tbody>
+          <tr><td>kubernetes</td><td>ClusterIP</td><td>10.96.0.1</td><td>&lt;none&gt;</td><td>443/TCP</td><td>12d</td></tr>
+          <tr><td>web</td><td>ClusterIP</td><td>10.96.120.15</td><td>&lt;none&gt;</td><td>80/TCP</td><td>3m</td></tr>
+          <tr><td>web-np</td><td>NodePort</td><td>10.96.87.201</td><td>&lt;none&gt;</td><td>80:30080/TCP</td><td>2m</td></tr>
+          <tr><td>web-lb</td><td>LoadBalancer</td><td>10.96.14.9</td><td>203.0.113.10</td><td>80:31422/TCP</td><td>1m</td></tr>
+        </tbody></table></div>
+        <p class="alias">Short form <code>kubectl get svc</code></p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Client Pod</span><span class="nd-s font-mono">http://web</span></div>
+            <span class="arl"><i>DNS</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Service <span class="font-mono">web</span></span><span class="nd-s">10.96.120.15:80 · selector app=web</span></div>
+            <span class="arl"><i>one Pod per connection</i><b class="ar">→</b></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">ready Pods labelled app=web</span>
+              <div class="flex flex-col gap-2 lg:flex-row">
+                <div class="nd"><i class="hit" style="--k:0"></i><span class="nd-t font-mono">…-x2k4q</span><span class="nd-s">10.1.0.21:80</span></div>
+                <div class="nd"><i class="hit" style="--k:1"></i><span class="nd-t font-mono">…-7hq9z</span><span class="nd-s">10.1.0.22:80</span></div>
+                <div class="nd"><i class="hit" style="--k:2"></i><span class="nd-t font-mono">…-m4c8t</span><span class="nd-s">10.1.0.23:80</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">The Service finds its Pods by label, not by name. Pods that are not ready, or that do not carry the label, receive nothing.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Field</th><th>Flag</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>port</code></td><td><code>--port</code></td><td>The port the Service listens on</td></tr>
+          <tr><td><code>targetPort</code></td><td><code>--target-port</code></td><td>The port the container listens on; defaults to <code>port</code></td></tr>
+          <tr><td><code>nodePort</code></td><td><code>--node-port</code></td><td>The port opened on every node, for NodePort and LoadBalancer</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="net-reach" data-t="Reach a Service">
+        <h3><span class="sn">3</span> Reach a Service</h3>
+        <p>Inside the cluster, every Service has a DNS name.</p>
+        <div class="cards grid gap-3 sm:grid-cols-3">
+          <div class="nd text-left"><span class="nd-t font-mono">web</span><span class="nd-s">From a Pod in the same namespace.</span></div>
+          <div class="nd text-left"><span class="nd-t font-mono">web.dev</span><span class="nd-s">From another namespace: add the namespace of the Service.</span></div>
+          <div class="nd nd-accent text-left"><span class="nd-t font-mono">web.dev.svc.cluster.local</span><span class="nd-s">The full name. Works from anywhere in the cluster.</span></div>
+        </div>
+<pre class="cmds">
+# Call a Service by name from a temporary Pod
+kubectl run -it --rm client --image=busybox:1.36 --restart=Never -- wget -qO- http://web
+# The same, for a Service in the namespace dev
+kubectl run -it --rm client --image=busybox:1.36 --restart=Never -- wget -qO- http://web.dev
+# Look up its DNS record
+kubectl run -it --rm client --image=busybox:1.36 --restart=Never -- nslookup web.default.svc.cluster.local
+</pre>
+        <h4>From your own machine</h4>
+<pre class="cmds">
+# Forward a local port to the Service, then open http://localhost:8080
+kubectl port-forward service/web 8080:80
+# Or serve the whole Kubernetes API on localhost:8001
+kubectl proxy --port=8001
+</pre>
+        <p>While <code>kubectl proxy</code> runs, the Service answers at <code>http://localhost:8001/api/v1/namespaces/default/services/web:80/proxy/</code>.</p>
+      </section>
+
+      <section class="sec" id="net-ingress" data-t="Ingress">
+        <h3><span class="sn">4</span> Ingress <code>kubectl create ingress</code></h3>
+        <p>An Ingress routes HTTP and HTTPS requests from outside the cluster to Services, by host name and path.</p>
+<pre class="cmds">
+# Which ingress controllers are installed?
+kubectl get ingressclasses
+# Send every path of one host to the Service web
+kubectl create ingress web --class=nginx --rule="demo.localdev.me/*=web:80"
+# Two paths to two Services
+kubectl create ingress shop --class=nginx --rule="demo.localdev.me/=web:80" --rule="demo.localdev.me/api/*=api:3000"
+# With TLS from the Secret web-tls
+kubectl create ingress web-tls --class=nginx --rule="demo.example.com/*=web:80,tls=web-tls"
+kubectl get ingresses
+kubectl describe ingress web
+</pre>
+        <p class="alias">Short form <code>kubectl get ing</code></p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Browser</span><span class="nd-s font-mono">demo.localdev.me</span></div>
+            <span class="arl"><i>HTTP</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Ingress controller</span><span class="nd-s">a proxy that reads the Ingress rules</span></div>
+            <span class="arl"><i>by path</i><b class="ar">→</b></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">rules of Ingress shop</span>
+              <div class="nd text-left"><span class="nd-t"><span class="font-mono">/</span> → Service <span class="font-mono">web:80</span></span><span class="nd-s">the web Pods</span></div>
+              <div class="nd text-left"><span class="nd-t"><span class="font-mono">/api/*</span> → Service <span class="font-mono">api:3000</span></span><span class="nd-s">the API Pods</span></div>
+            </div>
+          </div>
+        </figure>
+        <div class="callout"><p><b>An Ingress does nothing by itself.</b> It needs an ingress controller running in the cluster. Replace <code>nginx</code> with a class listed by <code>kubectl get ingressclasses</code>. The Gateway API is the newer way to describe the same routing.</p></div>
+      </section>
+
+      <section class="sec" id="net-policy" data-t="Network policies">
+        <h3><span class="sn">5</span> Network policies <code>kubectl get networkpolicies</code></h3>
+        <p>By default every Pod can reach every other Pod. A NetworkPolicy restricts that. There is no <code>kubectl create</code> shortcut, so write a manifest.</p>
+<pre class="code" data-label="default-deny-ingress.yaml · block incoming traffic to every Pod in the namespace">
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+</pre>
+<pre class="cmds">
+kubectl apply -f default-deny-ingress.yaml
+kubectl get networkpolicies
+kubectl describe networkpolicy default-deny-ingress
+kubectl delete networkpolicy default-deny-ingress
+</pre>
+        <p class="alias">Short form <code>kubectl get netpol</code></p>
+        <div class="callout warn"><p><b>Policies need a network plugin that enforces them,</b> such as Calico or Cilium. On a cluster without one, the policy is stored and silently ignored.</p></div>
+      </section>
+
+      <section class="sec" id="net-lab" data-t="Practice lab">
+        <h3><span class="sn">6</span> Practice lab · Service and DNS</h3>
+        <p>Run these in order against a test cluster, in the <code>default</code> namespace. The lab assumes local port 8086 is free.</p>
+        <ol class="lab" data-lab="networking" data-title="Kubernetes Service lab">
+          <li>Create a Deployment with two Pods <code>kubectl create deployment hello-lab --image=nginx:alpine --replicas=2</code></li>
+          <li>Put a Service in front of it <code>kubectl expose deployment hello-lab --port=80</code></li>
+          <li>See the Service and its cluster IP <code>kubectl get service hello-lab</code></li>
+          <li>See the Pod addresses behind it <code>kubectl get endpointslices -l kubernetes.io/service-name=hello-lab</code></li>
+          <li>Call the Service by name from a temporary Pod <code>kubectl run -it --rm client-lab --image=busybox:1.36 --restart=Never -- wget -qO- http://hello-lab</code></li>
+          <li>Look up its DNS record <code>kubectl run -it --rm dns-lab --image=busybox:1.36 --restart=Never -- nslookup hello-lab.default.svc.cluster.local</code></li>
+          <li>Scale to four Pods <code>kubectl scale deployment hello-lab --replicas=4</code></li>
+          <li>See four addresses behind the Service <code>kubectl get endpointslices -l kubernetes.io/service-name=hello-lab</code></li>
+          <li>Forward a port, open localhost:8086, then press Ctrl+C <code>kubectl port-forward service/hello-lab 8086:80</code></li>
+          <li>Remove the Service and the Deployment <code>kubectl delete service,deployment hello-lab</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 05 CONFIG & STORAGE ============================== -->
+  <section class="family" id="config" style="--accent-l:#b45309" data-name="Config and storage">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">kubectl create configmap · secret</p><h2>Configuration and storage commands</h2><p class="fam-desc">Keep settings, credentials and data outside the container image, so the same image runs in every environment.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="cs-configmap" data-t="ConfigMaps">
+        <h3><span class="sn">1</span> ConfigMaps <code>kubectl create configmap</code></h3>
+<pre class="cmds">
+# From key=value pairs
+kubectl create configmap app-config --from-literal=APP_ENV=production --from-literal=LOG_LEVEL=info
+# From a file; the key is the file name
+kubectl create configmap nginx-conf --from-file=nginx.conf
+# From a file, with a key of your choice
+kubectl create configmap nginx-conf --from-file=default.conf=./nginx.conf
+# From every file in a folder
+kubectl create configmap app-files --from-file=./config/
+# From a .env file, one key per line
+kubectl create configmap app-env --from-env-file=.env
+</pre>
+<pre class="cmds">
+kubectl get configmaps
+kubectl describe configmap app-config
+kubectl get configmap app-config -o yaml
+kubectl edit configmap app-config
+kubectl delete configmap app-config
+</pre>
+        <p class="alias">Short form <code>kubectl get cm</code></p>
+        <p>The second and third examples are alternatives: both create <code>nginx-conf</code>.</p>
+      </section>
+
+      <section class="sec" id="cs-secret" data-t="Secrets">
+        <h3><span class="sn">2</span> Secrets <code>kubectl create secret</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Holds</th></tr></thead><tbody>
+          <tr><td><code>kubectl create secret generic</code></td><td>Any keys and values: passwords, tokens, key files</td></tr>
+          <tr><td><code>kubectl create secret tls</code></td><td>A certificate and its private key</td></tr>
+          <tr><td><code>kubectl create secret docker-registry</code></td><td>Credentials for pulling images from a private registry</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+kubectl create secret generic db-secret --from-literal=username=admin --from-literal=password=example
+kubectl create secret generic ssh-key --from-file=id_ed25519
+kubectl create secret tls web-tls --cert=tls.crt --key=tls.key
+kubectl create secret docker-registry regcred --docker-server=ghcr.io --docker-username=username --docker-password="&lt;token&gt;"
+</pre>
+<pre class="cmds">
+kubectl get secrets
+# Key names and sizes, not the values
+kubectl describe secret db-secret
+# One value, still base64-encoded
+kubectl get secret db-secret -o jsonpath='{.data.password}'
+# One value, decoded
+kubectl get secret db-secret -o go-template='{{.data.password | base64decode}}'
+kubectl delete secret db-secret
+</pre>
+        <div class="callout warn"><p><b>Base64 is an encoding, not encryption.</b> Anyone who may read Secrets in a namespace can read the values. Limit that with RBAC, and do not commit Secret manifests to Git.</p></div>
+      </section>
+
+      <section class="sec" id="cs-use" data-t="Use them in a Pod">
+        <h3><span class="sn">3</span> Use them in a Pod <code>kubectl set env --from</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="flex min-w-0 flex-1 flex-col gap-2">
+              <div class="nd"><span class="nd-t">ConfigMap <span class="font-mono">app-config</span></span><span class="nd-s font-mono">APP_ENV=production</span></div>
+              <div class="nd"><span class="nd-t">Secret <span class="font-mono">db-secret</span></span><span class="nd-s font-mono">password=•••••••</span></div>
+            </div>
+            <span class="arl"><i>read when the Pod starts</i><b class="ar">→</b></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">container in Pod web</span>
+              <div class="nd nd-accent text-left"><span class="nd-t">Environment variables</span><span class="nd-s font-mono">APP_ENV · DB_PASSWORD</span></div>
+              <div class="nd text-left"><span class="nd-t">Files in a mounted volume</span><span class="nd-s font-mono">/etc/app/app.properties</span></div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Environment variables are read once, when the container starts. Mounted files are refreshed after a change, usually within a minute or two.</figcaption>
+        </figure>
+<pre class="cmds">
+# Import every key of a ConfigMap as environment variables
+kubectl set env deployment/web --from=configmap/app-config
+# Import the keys of a Secret with a prefix: DB_USERNAME, DB_PASSWORD
+kubectl set env deployment/web --from=secret/db-secret --prefix=DB_
+# List the variables the Deployment defines
+kubectl set env deployment/web --list
+# Check inside a running container
+kubectl exec deployment/web -- env
+</pre>
+<pre class="code" data-label="The same in a manifest · part of the Pod template">
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: password
+          volumeMounts:
+            - name: app-files
+              mountPath: /etc/app
+      volumes:
+        - name: app-files
+          configMap:
+            name: app-files
+</pre>
+        <div class="callout"><p><b>Changed a ConfigMap or Secret?</b> Running Pods keep their old environment variables. Restart them with <code>kubectl rollout restart deployment/web</code>.</p></div>
+      </section>
+
+      <section class="sec" id="cs-storage" data-t="Storage">
+        <h3><span class="sn">4</span> Storage <code>kubectl get persistentvolumeclaims</code></h3>
+        <p>A Pod asks for storage with a PersistentVolumeClaim. The cluster answers with a PersistentVolume.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Pod</span><span class="nd-s">mounts the claim at <span class="font-mono">/data</span></span></div>
+            <span class="arl"><i>uses</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">PVC <span class="font-mono">data</span></span><span class="nd-s">a request: 1Gi, ReadWriteOnce</span></div>
+            <span class="arl"><i>bound to</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">PV <span class="font-mono">pvc-3f2a…</span></span><span class="nd-s">the volume as the cluster sees it</span></div>
+            <span class="arl"><i>backed by</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Disk</span><span class="nd-s">cloud disk, NFS share, local path</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>StorageClass</b> creates the PV and the disk when a claim appears</span>
+            <span class="chip"><b>Delete the Pod</b> the claim and its data stay</span>
+            <span class="chip"><b>Delete the claim</b> the reclaim policy decides</span>
+          </div>
+        </figure>
+<pre class="code" data-label="data-pvc.yaml">
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+</pre>
+<pre class="cmds">
+kubectl apply -f data-pvc.yaml
+# Which kinds of storage does the cluster offer?
+kubectl get storageclasses
+# Claims in this namespace, and the volumes in the cluster
+kubectl get persistentvolumeclaims
+kubectl get persistentvolumes
+# Why is a claim still Pending? Read its events
+kubectl describe persistentvolumeclaim data
+kubectl delete persistentvolumeclaim data
+</pre>
+        <p class="alias">Short forms <code>kubectl get pvc</code> <code>kubectl get pv</code> <code>kubectl get sc</code></p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Access mode</th><th>Short</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>ReadWriteOnce</code></td><td>RWO</td><td>Read-write by the Pods of one node</td></tr>
+          <tr><td><code>ReadOnlyMany</code></td><td>ROX</td><td>Read-only by many nodes</td></tr>
+          <tr><td><code>ReadWriteMany</code></td><td>RWX</td><td>Read-write by many nodes; needs shared storage such as NFS</td></tr>
+          <tr><td><code>ReadWriteOncePod</code></td><td>RWOP</td><td>Read-write by a single Pod</td></tr>
+        </tbody></table></div>
+        <p>A claim that stays <code>Pending</code> is often waiting on purpose: many storage classes create the volume only when the first Pod that uses the claim is scheduled.</p>
+        <div class="callout warn"><p><b>Deleting a claim can delete the data.</b> With the reclaim policy <code>Delete</code>, the default for most storage classes, the volume and its disk go with it. <code>Retain</code> keeps them.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 06 MANIFESTS ============================== -->
+  <section class="family" id="manifests" style="--accent-l:#0877c9" data-name="Manifests and output">
+    <header class="fam-head"><span class="fam-badge">06</span><div><p class="fam-kicker">kubectl apply · diff · patch</p><h2>Manifest and output commands</h2><p class="fam-desc">Describe what you want in YAML, apply it, and shape what kubectl prints.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="mf-model" data-t="Commands for manifests">
+        <h3><span class="sn">1</span> Commands that work with manifests</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Behaviour</th></tr></thead><tbody>
+          <tr><td><code>kubectl apply -f</code></td><td>Create the object, or update it to match the file. The everyday command.</td></tr>
+          <tr><td><code>kubectl create -f</code></td><td>Create the object; fails if it already exists</td></tr>
+          <tr><td><code>kubectl replace -f</code></td><td>Replace the whole object; fails if it does not exist</td></tr>
+          <tr><td><code>kubectl diff -f</code></td><td>Show what <code>apply</code> would change</td></tr>
+          <tr><td><code>kubectl delete -f</code></td><td>Delete the objects the file describes</td></tr>
+          <tr><td><code>kubectl edit</code></td><td>Open the live object in an editor</td></tr>
+          <tr><td><code>kubectl patch</code></td><td>Change a few fields of the live object</td></tr>
+          <tr><td><code>kubectl kustomize</code></td><td>Print the manifests a kustomization directory produces</td></tr>
+        </tbody></table></div>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">web.yaml</span><span class="nd-s">desired state: 3 replicas of nginx</span></div>
+            <span class="arl"><i>kubectl apply</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">API server</span><span class="nd-s">validates and stores it</span></div>
+            <span class="arl"><i>watch</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t"><i class="loop"></i>Controller</span><span class="nd-s">compares desired with actual, again and again</span></div>
+            <span class="arl"><i>creates · deletes</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Cluster</span><span class="nd-s">actual state: 3 Pods running</span></div>
+          </div>
+          <figcaption class="dg-cap">You declare the result, not the steps. <code>kubectl apply</code> returns as soon as the API server has stored the object; the controllers do the work afterwards.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="mf-apply" data-t="Apply manifests">
+        <h3><span class="sn">2</span> Apply manifests <code>kubectl apply</code></h3>
+<pre class="code" data-label="web.yaml · a Deployment and its Service, the example used below">
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+</pre>
+<pre class="cmds">
+# Preview the changes against the live cluster
+kubectl diff -f web.yaml
+# Create or update
+kubectl apply -f web.yaml
+# Every manifest in a folder, and in its subfolders
+kubectl apply -f ./manifests/
+kubectl apply -R -f ./manifests/
+# From a URL
+kubectl apply -f https://k8s.io/examples/application/deployment.yaml
+# A kustomization directory
+kubectl apply -k ./overlays/production
+# Delete everything the file describes
+kubectl delete -f web.yaml
+</pre>
+        <h4>Try it without changing anything <code>--dry-run</code></h4>
+        <div class="cards grid gap-3 sm:grid-cols-2">
+          <div class="nd text-left"><span class="nd-t font-mono">--dry-run=client</span><span class="nd-s">kubectl builds the object and prints it. Nothing is sent for creation, so it works for generating YAML.</span></div>
+          <div class="nd nd-accent text-left"><span class="nd-t font-mono">--dry-run=server</span><span class="nd-s">The API server runs full validation and admission checks, then discards the result. The best test before a real apply.</span></div>
+        </div>
+<pre class="cmds">
+kubectl apply -f web.yaml --dry-run=server
+</pre>
+        <div class="callout"><p><b>Apply is repeatable.</b> Running the same <code>kubectl apply</code> twice changes nothing the second time. Keep the manifests in Git and treat them as the source of truth.</p></div>
+      </section>
+
+      <section class="sec" id="mf-generate" data-t="Generate YAML">
+        <h3><span class="sn">3</span> Generate YAML <code>--dry-run=client -o yaml</code></h3>
+        <p>Let kubectl write the first version of a manifest instead of typing it from memory.</p>
+<pre class="cmds">
+kubectl run web --image=nginx:alpine --dry-run=client -o yaml
+kubectl create deployment web --image=nginx:alpine --replicas=3 --dry-run=client -o yaml
+kubectl create service clusterip web --tcp=80:80 --dry-run=client -o yaml
+kubectl create configmap app-config --from-literal=APP_ENV=production --dry-run=client -o yaml
+kubectl create job hello --image=busybox:1.36 --dry-run=client -o yaml -- echo hello
+# Save it to a file
+kubectl create deployment web --image=nginx:alpine --dry-run=client -o yaml &gt; deployment.yaml
+# Look up a field you are unsure about
+kubectl explain deployments.spec.strategy
+</pre>
+<pre class="cmds">
+# Print a live object as YAML
+kubectl get deployment web -o yaml
+</pre>
+        <p>A live object also contains <code>status</code> and fields the server filled in, such as <code>uid</code>, <code>resourceVersion</code> and <code>creationTimestamp</code>. Remove them before you reuse the YAML as a manifest.</p>
+      </section>
+
+      <section class="sec" id="mf-output" data-t="Output formats">
+        <h3><span class="sn">4</span> Output formats <code>-o</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Prints</th></tr></thead><tbody>
+          <tr><td><code>-o wide</code></td><td>The table with more columns: Pod IP, node, images, selector</td></tr>
+          <tr><td><code>-o yaml</code></td><td>The complete object as YAML</td></tr>
+          <tr><td><code>-o json</code></td><td>The complete object as JSON</td></tr>
+          <tr><td><code>-o name</code></td><td>Only <code>type/name</code>, one per line</td></tr>
+          <tr><td><code>-o jsonpath='{…}'</code></td><td>The fields a JSONPath expression selects</td></tr>
+          <tr><td><code>-o custom-columns=…</code></td><td>A table with the columns you define</td></tr>
+          <tr><td><code>-o go-template='{{…}}'</code></td><td>The output of a Go template</td></tr>
+          <tr><td><code>--show-labels</code></td><td>The table plus a LABELS column</td></tr>
+          <tr><td><code>-L app,tier</code></td><td>The table plus one column per label</td></tr>
+          <tr><td><code>--no-headers</code></td><td>The table without its header row</td></tr>
+          <tr><td><code>--sort-by=&lt;field&gt;</code></td><td>The list sorted by a field</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Names only, ready to pass to another command
+kubectl get pods -o name
+# One field
+kubectl get pod web -o jsonpath='{.status.podIP}'
+kubectl get deployment web -o jsonpath='{.spec.template.spec.containers[*].image}'
+# One field of every item
+kubectl get pods -o jsonpath='{.items[*].metadata.name}'
+# Your own table
+kubectl get pods -o "custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[*].image,NODE:.spec.nodeName"
+# Newest last
+kubectl get pods --sort-by=.metadata.creationTimestamp
+</pre>
+<pre class="cmds" data-label="Bash · PowerShell 7.3 or newer (double quotes inside single quotes)">
+# One line per Pod: name, tab, IP
+kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.podIP}{"\n"}{end}'
+# Filter inside the expression: the internal IP of every node
+kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'
+</pre>
+        <p>Unsure about a path? Print the object with <code>-o json</code> first and read the field names from it.</p>
+      </section>
+
+      <section class="sec" id="mf-labels" data-t="Labels and selectors">
+        <h3><span class="sn">5</span> Labels and selectors <code>kubectl label</code></h3>
+        <p>Labels are how Kubernetes objects find each other: a Service finds its Pods, a Deployment its ReplicaSets.</p>
+<pre class="cmds">
+# Add a label
+kubectl label pod web tier=frontend
+# Change an existing label
+kubectl label pod web tier=backend --overwrite
+# Remove it with a trailing minus
+kubectl label pod web tier-
+# Label every Pod in the namespace
+kubectl label pods --all env=dev
+</pre>
+        <figure class="dg">
+          <span class="dg-label">kubectl get pods -l app=web</span>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="nd nd-accent text-left"><span class="nd-t font-mono"><span class="dot"></span>web-1</span><span class="nd-s font-mono">app=web · tier=frontend</span></div>
+            <div class="nd nd-accent text-left"><span class="nd-t font-mono"><span class="dot"></span>web-2</span><span class="nd-s font-mono">app=web · tier=frontend</span></div>
+            <div class="nd text-left opacity-50"><span class="nd-t font-mono">api-1</span><span class="nd-s font-mono">app=api · tier=backend</span></div>
+            <div class="nd text-left opacity-50"><span class="nd-t font-mono">db-0</span><span class="nd-s font-mono">app=db · tier=data</span></div>
+          </div>
+          <figcaption class="dg-cap">A selector matches labels, never names. The two highlighted Pods match <code>app=web</code>; the others are ignored.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Selector</th><th>Matches</th></tr></thead><tbody>
+          <tr><td><code>-l app=web</code></td><td>Label <code>app</code> equals <code>web</code></td></tr>
+          <tr><td><code>-l 'app!=web'</code></td><td>Label <code>app</code> is something else, or missing</td></tr>
+          <tr><td><code>-l app=web,tier=frontend</code></td><td>Both conditions; the comma means AND</td></tr>
+          <tr><td><code>-l 'env in (dev,staging)'</code></td><td>Label <code>env</code> is one of the listed values</td></tr>
+          <tr><td><code>-l tier</code></td><td>The label <code>tier</code> exists, with any value</td></tr>
+          <tr><td><code>-l '!tier'</code></td><td>The label <code>tier</code> does not exist</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+kubectl get pods -l app=web,tier=frontend
+kubectl get pods -l 'env in (dev,staging)' --show-labels
+# Selectors work with most verbs
+kubectl logs -l app=web --prefix
+kubectl delete pods -l app=web
+</pre>
+        <h4>Annotations <code>kubectl annotate</code></h4>
+<pre class="cmds">
+kubectl annotate pod web description="front page"
+kubectl annotate pod web description-
+</pre>
+        <p>Annotations hold notes and tool settings. You cannot select by them.</p>
+      </section>
+
+      <section class="sec" id="mf-edit" data-t="Edit and patch">
+        <h3><span class="sn">6</span> Edit and patch <code>kubectl edit</code></h3>
+<pre class="cmds">
+# Open the live object in your editor; it is applied when you save and close
+kubectl edit deployment web
+# Change fields from a file
+kubectl patch deployment web --patch-file patch.yaml
+# Replace the whole object with the file's version
+kubectl replace -f web.yaml
+# Delete and recreate; needed for fields that cannot be changed in place
+kubectl replace --force -f web.yaml
+</pre>
+<pre class="code" data-label="patch.yaml">
+spec:
+  replicas: 3
+</pre>
+<pre class="cmds" data-label="Bash · PowerShell 7.3 or newer (double quotes inside single quotes)">
+# Inline patch
+kubectl patch deployment web -p '{"spec":{"replicas":3}}'
+# Pause a CronJob
+kubectl patch cronjob report -p '{"spec":{"suspend":true}}'
+# JSON patch: one precise operation
+kubectl patch deployment web --type=json -p '[{"op":"replace","path":"/spec/replicas","value":3}]'
+</pre>
+        <h4>Choose the editor</h4>
+<pre class="cmds" data-label="Linux · Bash">
+KUBE_EDITOR="nano" kubectl edit deployment web
+</pre>
+<pre class="cmds" data-label="PowerShell">
+$env:KUBE_EDITOR = "code --wait"
+</pre>
+        <div class="callout"><p><b>Live edits drift from your files.</b> A change made with <code>edit</code>, <code>patch</code>, <code>scale</code> or <code>set</code> is overwritten by the next <code>kubectl apply</code> of a manifest that sets the same field. Put lasting changes in the manifest.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 07 TROUBLESHOOTING ============================== -->
+  <section class="family" id="fix" style="--accent-l:#52607a" data-name="Troubleshooting">
+    <header class="fam-head"><span class="fam-badge">07</span><div><p class="fam-kicker">kubectl describe · events · delete</p><h2>Troubleshooting and cleanup</h2><p class="fam-desc">Find out why something is not running, then remove what you no longer need.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="fix-ladder" data-t="Where to look first">
+        <h3><span class="sn">1</span> Where to look first</h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">1 · get</span><span class="nd-s">What is the STATUS? How many restarts?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">2 · describe</span><span class="nd-s">Why? Read the Events at the bottom.</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">3 · logs</span><span class="nd-s">What did the application print?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">4 · exec · debug</span><span class="nd-s">Look inside the container.</span></div>
+          </div>
+          <figcaption class="dg-cap">Most problems are explained by step 2. Kubernetes records why a Pod is not scheduled, not pulled or not ready as events.</figcaption>
+        </figure>
+<pre class="cmds">
+# 1 · Status, restarts, node
+kubectl get pods -o wide
+# 2 · Details and events
+kubectl describe pod web
+# 3 · Application output, now and before the last restart
+kubectl logs web
+kubectl logs web --previous
+# 4 · A shell in the container, or a debugging container next to it
+kubectl exec -it web -- sh
+kubectl debug -it web --image=busybox:1.36 --target=web
+</pre>
+      </section>
+
+      <section class="sec" id="fix-status" data-t="Read the STATUS column">
+        <h3><span class="sn">2</span> Read the STATUS column</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>STATUS</th><th>Usual cause</th><th>Run next</th></tr></thead><tbody>
+          <tr><td><code>Pending</code></td><td>No node fits: not enough CPU or memory, a taint, or a claim that is not bound</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>ContainerCreating</code></td><td>Pulling the image, or waiting for a volume, ConfigMap or Secret</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>ErrImagePull</code> <code>ImagePullBackOff</code></td><td>Wrong image name or tag, or missing registry credentials</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>CreateContainerConfigError</code></td><td>A ConfigMap or Secret the Pod refers to does not exist</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>Init:0/1</code></td><td>An init container has not finished</td><td><code>kubectl logs web -c &lt;init-container&gt;</code></td></tr>
+          <tr><td><code>CrashLoopBackOff</code></td><td>The container starts, exits, and is restarted with a growing delay</td><td><code>kubectl logs web --previous</code></td></tr>
+          <tr><td><code>OOMKilled</code></td><td>The container used more memory than its limit</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>Error</code></td><td>The container exited with a non-zero code</td><td><code>kubectl logs web</code></td></tr>
+          <tr><td><code>Running</code> with READY <code>0/1</code></td><td>The readiness probe fails, so the Pod gets no traffic</td><td><code>kubectl describe pod web</code></td></tr>
+          <tr><td><code>Completed</code></td><td>Normal for Jobs: the container finished successfully</td><td><code>kubectl logs web</code></td></tr>
+          <tr><td><code>Evicted</code></td><td>The node ran out of memory or disk and removed the Pod</td><td><code>kubectl describe node node-1</code></td></tr>
+          <tr><td><code>Terminating</code>, for a long time</td><td>The process ignores the stop signal, or the node is unreachable</td><td><code>kubectl describe pod web</code></td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="fix-events" data-t="Events">
+        <h3><span class="sn">3</span> Events <code>kubectl events</code></h3>
+<pre class="cmds">
+# Events in the current namespace, oldest first
+kubectl events
+# Warnings only
+kubectl events --types=Warning
+# Events of one object
+kubectl events --for pod/web
+# Every namespace, and keep watching
+kubectl events -A --watch
+</pre>
+<pre class="cmds" data-label="The older form, with field selectors">
+kubectl get events --sort-by=.lastTimestamp
+kubectl get events -A --field-selector type=Warning
+kubectl get events --field-selector involvedObject.name=web
+</pre>
+        <p>Events are kept for about one hour by default. If a problem happened earlier, the events that explain it may already be gone.</p>
+      </section>
+
+      <section class="sec" id="fix-service" data-t="A Service does not answer">
+        <h3><span class="sn">4</span> A Service that does not answer</h3>
+<pre class="cmds">
+# 1 · Does the Service have Pod addresses behind it?
+kubectl get endpointslices -l kubernetes.io/service-name=web
+# 2 · Does its selector match the labels of the Pods?
+kubectl describe service web
+kubectl get pods --show-labels
+# 3 · Are those Pods ready?
+kubectl get pods -l app=web
+# 4 · Does the target port match the port the container listens on?
+kubectl get service web -o jsonpath='{.spec.ports[*].targetPort}'
+# 5 · Does it answer from inside the cluster?
+kubectl run -it --rm client --image=busybox:1.36 --restart=Never -- wget -qO- http://web
+</pre>
+        <div class="callout"><p><b>No addresses in step 1?</b> Then the selector matches no ready Pod. That is the most common reason a Service does not answer, and steps 2 and 3 show which half is wrong.</p></div>
+      </section>
+
+      <section class="sec" id="fix-usage" data-t="Usage and cluster health">
+        <h3><span class="sn">5</span> Resource usage and cluster health</h3>
+<pre class="cmds">
+kubectl top nodes
+kubectl top pods -A --sort-by=cpu
+# Requests and limits already promised on a node
+kubectl describe node node-1
+# Pods that are not in the Running phase, in every namespace
+kubectl get pods -A --field-selector status.phase!=Running
+# Health checks of the API server
+kubectl get --raw='/readyz?verbose'
+# Save a full diagnostic dump to a folder
+kubectl cluster-info dump --output-directory=./cluster-dump
+</pre>
+        <p>The field selector lists Pods that are Pending, Failed or Completed. A Pod stuck in <code>CrashLoopBackOff</code> is still in the Running phase, so check the RESTARTS column as well.</p>
+      </section>
+
+      <section class="sec" id="fix-delete" data-t="Cleanup">
+        <h3><span class="sn">6</span> Cleanup <code>kubectl delete</code></h3>
+        <p>Preview first, then remove the narrowest thing that solves the problem.</p>
+<pre class="cmds">
+# Preview what a delete would remove
+kubectl delete pods --all -n dev --dry-run=client
+# Show the list and ask for confirmation
+kubectl delete pods --all -n dev -i
+# Everything a manifest created
+kubectl delete -f web.yaml
+# Workloads and Services that carry a label
+kubectl delete all -l app=web
+# Pods that have finished
+kubectl delete pods --field-selector status.phase=Succeeded
+kubectl delete pods --field-selector status.phase=Failed
+# A whole namespace
+kubectl delete namespace dev
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Removes</th><th>Leaves behind</th></tr></thead><tbody>
+          <tr><td><code>kubectl delete pod web</code></td><td>That Pod</td><td>Its controller, which creates a replacement</td></tr>
+          <tr><td><code>kubectl delete deployment web</code></td><td>The Deployment, its ReplicaSets and Pods</td><td>Services, ConfigMaps, Secrets, claims</td></tr>
+          <tr><td><code>kubectl delete all -l app=web</code></td><td>Labelled Pods, Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs and Services</td><td>ConfigMaps, Secrets, claims, Ingresses, RBAC objects</td></tr>
+          <tr><td><code>kubectl delete -f web.yaml</code></td><td>Exactly the objects in the file</td><td>Everything else</td></tr>
+          <tr><td><code>kubectl delete namespace dev</code></td><td>Every namespaced object in <code>dev</code></td><td>Cluster-wide objects</td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b>kubectl deletes without asking, and there is no undo.</b> Check the context and the namespace first. <code>all</code> does not mean everything, and <code>kubectl delete all --all</code> in the wrong namespace removes every running workload in it.</p></div>
+      </section>
+
+      <section class="sec" id="fix-docker" data-t="Docker to kubectl">
+        <h3><span class="sn">7</span> Coming from Docker</h3>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Docker</th><th>kubectl</th><th>Difference</th></tr></thead><tbody>
+          <tr><td><code>docker container run -d --name web nginx</code></td><td><code>kubectl create deployment web --image=nginx</code></td><td>The Deployment keeps the Pod alive</td></tr>
+          <tr><td><code>docker container ls</code></td><td><code>kubectl get pods</code></td><td>Finished Pods are listed too</td></tr>
+          <tr><td><code>docker container logs -f web</code></td><td><code>kubectl logs -f web</code></td><td></td></tr>
+          <tr><td><code>docker container exec -it web sh</code></td><td><code>kubectl exec -it web -- sh</code></td><td>The command goes after <code>--</code></td></tr>
+          <tr><td><code>docker container inspect web</code></td><td><code>kubectl describe pod web</code></td><td>Or <code>kubectl get pod web -o yaml</code> for the full object</td></tr>
+          <tr><td><code>docker container stats</code></td><td><code>kubectl top pods</code></td><td>Needs the Metrics Server</td></tr>
+          <tr><td><code>docker container cp</code></td><td><code>kubectl cp</code></td><td>Needs <code>tar</code> in the container</td></tr>
+          <tr><td><code>docker container run -p 8080:80</code></td><td><code>kubectl port-forward pod/web 8080:80</code></td><td>For testing; publish with a Service</td></tr>
+          <tr><td><code>docker container stop web</code></td><td><code>kubectl scale deployment web --replicas=0</code></td><td>Pods are not stopped, only removed</td></tr>
+          <tr><td><code>docker container rm -f web</code></td><td><code>kubectl delete deployment web</code></td><td>Deleting only the Pod brings it back</td></tr>
+          <tr><td><code>docker compose up -d</code></td><td><code>kubectl apply -f ./manifests/</code></td><td></td></tr>
+          <tr><td><code>docker compose down</code></td><td><code>kubectl delete -f ./manifests/</code></td><td></td></tr>
+          <tr><td><code>docker system events</code></td><td><code>kubectl events --watch</code></td><td></td></tr>
+          <tr><td><code>docker context use</code></td><td><code>kubectl config use-context</code></td><td></td></tr>
+        </tbody></table></div>
+        <p>kubectl does not build or push images. Build and push with Docker; the nodes pull the image themselves when a Pod starts. See the <a href="../docker/docker-commands-cheat-sheet.html">Docker commands cheat sheet</a>.</p>
+      </section>
+
+      <section class="sec" id="fix-help" data-t="Help and documentation">
+        <h3><span class="sn">8</span> Help and documentation</h3>
+        <p>You do not need to memorize every flag. kubectl documents each command and each field itself.</p>
+<pre class="cmds">
+kubectl --help
+kubectl get --help
+kubectl rollout undo --help
+kubectl explain pods.spec.containers.resources
+</pre>
+        <p>Official references: <a href="https://kubernetes.io/docs/reference/kubectl/" target="_blank" rel="noopener noreferrer">kubectl ↗</a> · <a href="https://kubernetes.io/docs/reference/kubectl/quick-reference/" target="_blank" rel="noopener noreferrer">kubectl quick reference ↗</a> · <a href="https://kubernetes.io/docs/reference/kubectl/jsonpath/" target="_blank" rel="noopener noreferrer">JSONPath support ↗</a> · <a href="https://kubernetes.io/docs/tasks/debug/debug-application/" target="_blank" rel="noopener noreferrer">Debugging applications ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Educational quick reference. Commands follow the official kubectl reference, and flags were checked against the built-in help of kubectl v1.36; outputs are illustrative. Some options depend on your kubectl and cluster version. Check the context, the namespace and the target before running a delete command.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-search" title="Search (/)">⌕ Search</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then flags
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb');
+    if (pre.dataset.label) box.append(el('div', 'cb-label', pre.dataset.label));
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.dataset.text = line.toLowerCase();
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: files and multi-line snippets, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb');
+    const label = el('div', 'cb-label'); label.append(el('span', '', pre.dataset.label || 'Code'), copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(label, body); pre.replaceWith(box);
+  });
+
+  // ---------- practice labs: checklist with saved progress ----------
+  $$('ol.lab').forEach(ol => {
+    const key = 'k8s-sheet-lab-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$('li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset lab'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Lab'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' completed'; fill.style.width = (done.size / items.length * 100) + '%';
+    };
+    items.forEach((li, i) => {
+      const code = li.querySelector('code'); const cmd = code.textContent;
+      const text = el('span', 'lab-text', (i + 1) + '. ' + li.firstChild.textContent.trim());
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      li.textContent = ''; li.append(box, text, code, copyBtn(cmd, 'step ' + (i + 1)));
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    ol.prepend(head, bar); paint();
+  });
+
+  // ---------- diagrams: number the parts for the staggered entrance, animate only while in view ----------
+  const figs = $$('.dg, .cards');
+  figs.forEach(f => $$('.nd, .arl, .chip, .zone', f).forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14))));
+  if ('IntersectionObserver' in window) {
+    const stage = new IntersectionObserver(entries => entries.forEach(e => {
+      e.target.toggleAttribute('data-run', e.isIntersecting);
+      if (e.isIntersecting) e.target.setAttribute('data-seen', '');
+    }), { threshold: .1 });
+    figs.forEach(f => stage.observe(f));
+  } else figs.forEach(f => { f.setAttribute('data-seen', ''); f.setAttribute('data-run', ''); });
+
+  // ---------- sidebar table of contents + family chips ----------
+  const toc = $('#sheet-toc'), chips = $('#family-chips');
+  const families = $$('.family'), secs = $$('.sec'), links = new Map();
+  families.forEach(f => {
+    const part = el('p', 'toc-part', f.dataset.name); toc.append(part); f._part = part;
+    const chip = el('a', 'chip no-underline hover:border-(--accent) hover:text-(--accent)', f.dataset.name); chip.href = '#' + f.id; chips.append(chip);
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id;
+      a.append(el('span', 'n', String(i + 1).padStart(2, '0')), el('span', 't', s.dataset.t || s.querySelector('h3').textContent));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-15% 0px -75% 0px' });
+  secs.forEach(s => spy.observe(s));
+
+  // ---------- search ----------
+  const search = $('#search'), countEl = $('#count'), empty = $('#empty');
+  secs.forEach(s => { s._text = s.textContent.toLowerCase(); });
+  function filter() {
+    const q = search.value.trim().toLowerCase(); let shown = 0;
+    secs.forEach(s => { const hit = !q || s._text.includes(q); s.hidden = !hit; links.get(s).classList.toggle('dim', !hit); if (hit) shown++; });
+    families.forEach(f => { const any = $$('.sec', f).some(s => !s.hidden); f.hidden = !any; });
+    $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    empty.hidden = shown > 0;
+    countEl.textContent = q ? shown + ' of ' + secs.length + ' sections' : secs.length + ' sections';
+  }
+  search.addEventListener('input', filter);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); search.focus(); }
+    if (e.key === 'Escape' && document.activeElement === search) { search.value = ''; filter(); search.blur(); }
+  });
+  $('#hud-search').addEventListener('click', () => { search.focus(); search.scrollIntoView({ block: 'center' }); });
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  // a search can be shared as a link: k8s-commands-cheat-sheet.html?q=rollout
+  const q0 = new URLSearchParams(location.search).get('q'); if (q0) search.value = q0;
+  filter();
+})();
+</script>
+</body>
+</html>
