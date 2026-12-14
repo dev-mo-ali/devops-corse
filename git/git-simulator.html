@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth" data-course="git">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive Git simulator: type Git commands and watch what they do to the working directory, the staging area, the commit graph, the remote and the .git folder. Guided lessons explain how Git works inside.">
+  <title>Git Simulator — Git Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #d94b32; --amber: #b45309; }
+    :root[data-theme="dark"] { --amber: #fbbf24; }
+    /* course.css is not in a cascade layer, so its element rules and its .grid rule would beat every Tailwind
+       utility on this page. Inside the lesson, hand those properties back to Tailwind's layers. */
+    :is(.lesson, #editor) :is(h1, h2, h3) { color: revert-layer; font-family: revert-layer; letter-spacing: revert-layer; }
+    :is(.lesson, #editor) button { font: revert-layer; color: revert-layer; }
+    :is(.lesson, #editor) .grid { gap: revert-layer; }
+  </style>
+  <style type="text/tailwindcss">
+    /* Tailwind colour names alias the shared course tokens, so every utility follows light / dark mode. */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --color-ink: var(--bg); --color-panel: var(--panel); --color-panel-2: var(--panel-2); --color-line: var(--line);
+      --color-fg: var(--text); --color-fg-2: var(--text-2); --color-muted: var(--muted); --color-heading: var(--heading);
+      --color-accent: var(--accent); --color-accent-tint: var(--accent-tint); --color-accent-line: var(--accent-line);
+      --color-cyan: var(--cyan); --color-green: var(--green); --color-purple: var(--purple); --color-red: var(--red); --color-amber: var(--amber);
+      --color-term: #0f172a; --color-term-2: #1e293b; --color-term-3: #334155; --color-term-fg: #e2e8f0; --color-term-muted: #94a3b8;
+
+      /* One-shot animations: fired when a command changes something. */
+      --animate-appear: appear 0.45s ease-out both;
+      --animate-pop: pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+      --animate-flash: flash 1s ease-out 2 both;
+      --animate-travel-x: travel-x 0.9s ease-in-out 2 both;
+      --animate-travel-x-back: travel-x-back 0.9s ease-in-out 2 both;
+      --animate-travel-y: travel-y 0.9s ease-in-out 2 both;
+      --animate-travel-y-back: travel-y-back 0.9s ease-in-out 2 both;
+      --animate-blink: blink 1.1s step-end infinite;
+      /* Looping animations: the small explanatory diagrams. */
+      --animate-stream: travel-x 2.6s ease-in-out infinite both;
+      --animate-stream-back: travel-x-back 2.6s ease-in-out infinite both;
+      --animate-trace: trace 6s ease-in-out infinite both;
+      --animate-hop: hop 6s ease-in-out infinite both;
+      --animate-arrive: arrive 6s ease-in-out infinite both;
+
+      @keyframes appear { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes pop { from { opacity: 0; scale: 0.2; } to { opacity: 1; scale: 1; } }
+      @keyframes flash {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent); }
+        60% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 12%, transparent); }
+        100% { box-shadow: 0 0 0 0 transparent; }
+      }
+      @keyframes travel-x { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+      @keyframes travel-x-back { 0% { left: 100%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+      @keyframes travel-y { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+      @keyframes travel-y-back { 0% { top: 100%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 0; opacity: 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      @keyframes trace {
+        0%, 22%, 100% { box-shadow: 0 0 0 0 transparent; }
+        6%, 14% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 45%, transparent); }
+      }
+      @keyframes hop { 0%, 38% { translate: 0 0; } 52%, 92% { translate: 4.5rem 0; } 100% { translate: 0 0; } }
+      @keyframes arrive { 0%, 34% { opacity: 0; scale: 0.2; } 46%, 92% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 0.2; } }
+    }
+
+    @layer components {
+      /* ---- page text ---- */
+      .lesson h1 { @apply mt-1.5 mb-2 text-3xl font-extrabold tracking-tight text-heading sm:text-4xl; }
+      .lesson h1 span { @apply text-accent; }
+      .kicker { @apply m-0 font-mono text-xs font-bold tracking-[0.18em] text-accent uppercase; }
+      .lesson h2 { @apply mt-2 mb-3 text-2xl font-extrabold tracking-tight text-heading sm:text-3xl; }
+      .subtitle { @apply mt-0 mb-6 max-w-3xl text-base text-muted; }
+      .lesson > section { @apply scroll-mt-6 border-t border-line/70 py-12; }
+      .lesson code { @apply font-mono text-[.9em]; }
+      .lesson p code, .lesson li code, .lesson td code { @apply rounded bg-panel-2 px-1.5 py-0.5 text-heading; }
+      .pcard { @apply rounded-2xl border border-line bg-panel p-5 shadow-[var(--shadow)]; }
+      .pcard h3 { @apply m-0 text-lg font-bold text-heading; }
+      .pcard p { @apply mt-2 mb-0 text-sm leading-6 text-fg-2; }
+      .btn { @apply inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-[13px] font-semibold text-fg-2 transition hover:border-accent hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-line; }
+      .btn-primary { @apply border-accent bg-accent text-white hover:text-white; }
+      .btn[aria-pressed="true"] { @apply border-heading bg-heading text-ink; }
+      .tablewrap { @apply overflow-auto rounded-2xl border border-line bg-panel; }
+      .tablewrap table { @apply w-full min-w-[720px] border-collapse text-left text-sm; }
+      .tablewrap th, .tablewrap td { @apply border-b border-line px-4 py-2.5 align-top; }
+      .tablewrap th { @apply bg-accent-tint text-xs font-bold tracking-wider text-heading uppercase; }
+      .tablewrap td { @apply text-fg-2; }
+      .tablewrap tr:last-child td { @apply border-0; }
+      .tablewrap td.w { @apply font-semibold text-heading; }
+      .tablewrap td.n { @apply text-muted; }
+
+      /* ---- the four places ---- */
+      .zone { @apply flex min-w-0 flex-col rounded-2xl border border-line bg-panel shadow-[var(--shadow)] transition-opacity duration-500 data-off:opacity-50; }
+      .zone-head { @apply flex min-h-14 items-center justify-between gap-2 border-b border-line px-3.5 py-2; }
+      .zone-name { @apply m-0 truncate text-sm leading-5 font-bold text-heading; }
+      .zone-sub { @apply m-0 truncate font-mono text-[11px] leading-4 text-muted; }
+      .zone-body { @apply max-h-64 min-h-20 overflow-y-auto p-2 @2xl:h-60 @5xl:h-64; }
+      .empty { @apply m-0 p-2.5 text-[13px] leading-5 text-muted; }
+      .mini { @apply cursor-pointer rounded-md border border-line bg-panel px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-fg-2 hover:border-accent hover:text-heading disabled:cursor-default disabled:opacity-40 disabled:hover:border-line; }
+      .file { @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-left font-mono text-[12.5px] text-fg-2 hover:border-line hover:bg-panel-2; }
+      .file-name { @apply min-w-0 truncate; }
+      .file[data-state="deleted"] .file-name { @apply line-through opacity-60; }
+      .file[data-state="same"], .file[data-state="ignored"] { @apply text-muted; }
+      .stat { @apply ml-auto shrink-0 rounded-md border px-1.5 py-px font-sans text-[10px] leading-4 font-bold tracking-wide uppercase; }
+      .b-red { @apply border-red/40 bg-red/10 text-red; }
+      .b-green { @apply border-green/40 bg-green/10 text-green; }
+      .b-muted { @apply border-line bg-transparent font-medium text-muted normal-case; }
+
+      /* ---- commit graph: one row per commit, lanes drawn with borders ---- */
+      .g-row { @apply flex min-h-10 cursor-pointer items-stretch rounded-lg hover:bg-panel-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-dim:opacity-45; }
+      .g-lanes { @apply relative w-(--w) shrink-0; }
+      .g-v { @apply absolute left-(--x) w-0.5 -translate-x-1/2 bg-current; }
+      .g-up { @apply top-0 h-3.5; }
+      .g-down { @apply top-3.5 bottom-0; }
+      .g-el { @apply absolute left-(--x) w-(--d) border-current; }
+      .g-join { @apply top-0 h-[15px] border-b-2; }
+      .g-fork { @apply top-[13px] bottom-0 border-t-2; }
+      .g-right.g-join { @apply rounded-br-lg border-r-2; }
+      .g-right.g-fork { @apply rounded-tr-lg border-r-2; }
+      .g-left.g-join { @apply rounded-bl-lg border-l-2; }
+      .g-left.g-fork { @apply rounded-tl-lg border-l-2; }
+      .g-node { @apply absolute top-3.5 left-(--x) size-3 -translate-1/2 rounded-full bg-current ring-2 ring-panel; }
+      .g-node[data-head] { @apply size-3.5 outline-2 outline-offset-2 outline-current; }
+      .g-node[data-merge] { @apply bg-panel ring-0 outline-2 -outline-offset-2 outline-current; }
+      .g-text { @apply min-w-0 flex-1 py-1 pr-1 pl-1.5; }
+      .g-line { @apply m-0 truncate text-[12.5px] leading-5 text-fg-2; }
+      .g-sha { @apply mr-1.5 font-mono text-[11.5px] font-semibold text-amber; }
+      .g-refs { @apply mt-0.5 mb-1 flex flex-wrap gap-1; }
+      .lane-0 { @apply text-accent; } .lane-1 { @apply text-cyan; } .lane-2 { @apply text-purple; } .lane-3 { @apply text-green; } .lane-4 { @apply text-amber; }
+      .ref { @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-px font-mono text-[11px] leading-4 font-semibold whitespace-nowrap; }
+      .ref-current { @apply border-accent bg-accent text-white; }
+      .ref-branch { @apply border-accent-line bg-accent-tint text-accent; }
+      .ref-remote { @apply border-purple/50 bg-purple/10 text-purple; }
+      .ref-tag { @apply border-amber/50 bg-amber/10 text-amber; }
+      .ref-head { @apply border-heading bg-heading text-ink; }
+      .ref-stash { @apply border-line bg-panel-2 text-muted; }
+
+      /* ---- links between the places: a dot travels when a command uses one ---- */
+      .track { @apply flex items-center justify-center gap-2 text-[10.5px] leading-3.5 font-semibold text-muted transition-colors data-active:text-accent; }
+      .track-line { @apply relative shrink-0 rounded-full bg-line transition-colors; }
+      .track[data-active] .track-line { @apply bg-accent/50; }
+      .track-dot { @apply absolute hidden size-2.5 -translate-1/2 rounded-full bg-accent; }
+      .track[data-active] .track-dot { @apply block; }
+
+      /* ---- terminal (dark in both themes, like every terminal in the course) ---- */
+      .term { @apply flex min-w-0 flex-col overflow-hidden rounded-2xl border border-term-2 bg-term text-term-fg shadow-[var(--shadow-lg)]; }
+      .term-bar { @apply flex items-center gap-2 bg-term-2 px-3.5 py-2 font-mono text-xs text-term-muted; }
+      .term-btn { @apply cursor-pointer rounded-md border border-term-3 bg-term px-2 py-0.5 font-sans text-[11px] font-semibold text-term-fg hover:bg-term-3 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-term; }
+      .term-out { @apply h-72 overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-[1.6] break-words whitespace-pre-wrap [tab-size:8]; }
+      .t-cmd { @apply mt-1.5 animate-appear text-white first:mt-0; }
+      .t-ps { @apply text-emerald-400 select-none; }
+      .t-ps b { @apply font-normal text-sky-300; }
+      .t-g { @apply text-emerald-400; } .t-r { @apply text-rose-400; } .t-y { @apply text-amber-300; } .t-c { @apply text-sky-300; } .t-d { @apply text-slate-500; } .t-b { @apply font-semibold; }
+      .chip { @apply cursor-pointer rounded-md border border-term-3 bg-term-2 px-2 py-1 font-mono text-[11.5px] text-term-fg hover:border-emerald-400 hover:text-white; }
+
+      /* ---- "what Git just did" and the .git explorer ---- */
+      .tab { @apply cursor-pointer rounded-lg border border-transparent bg-transparent px-3 py-1.5 text-[13px] font-semibold text-muted hover:text-heading aria-selected:border-line aria-selected:bg-panel aria-selected:text-heading; }
+      .ex { @apply flex animate-appear items-start gap-3 rounded-xl border border-line bg-panel px-3 py-2.5 text-[13.5px] leading-6 text-fg-2; }
+      .ex-area { @apply mt-0.5 w-[5.5rem] shrink-0 rounded-md border px-1 py-0.5 text-center text-[10px] leading-4 font-bold tracking-wide uppercase; }
+      .a-wd { @apply border-cyan/40 bg-cyan/10 text-cyan; } .a-index { @apply border-green/40 bg-green/10 text-green; } .a-objects { @apply border-amber/40 bg-amber/10 text-amber; }
+      .a-refs { @apply border-accent-line bg-accent-tint text-accent; } .a-remote { @apply border-purple/40 bg-purple/10 text-purple; } .a-note { @apply border-line bg-panel-2 text-muted; }
+      .ex code, .view-note code, .step code { @apply rounded bg-panel-2 px-1 py-0.5 font-mono text-[.88em] text-heading; }
+      .obj { @apply cursor-pointer rounded border-0 bg-amber/10 px-1 py-px font-mono text-[.88em] font-semibold text-amber underline decoration-dotted underline-offset-2 hover:decoration-solid; }
+      .tree-item { @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1 text-left font-mono text-[12px] text-fg-2 hover:bg-panel-2 aria-selected:bg-accent-tint aria-selected:text-heading; }
+      .tree-val { @apply ml-auto shrink-0 text-[11px] text-muted; }
+      .o-chip { @apply inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold hover:brightness-110 aria-selected:outline-2 aria-selected:outline-offset-1 aria-selected:outline-accent data-loose:border-dashed data-loose:opacity-60; }
+      .o-commit { @apply border-amber/50 bg-amber/10 text-amber; } .o-tree { @apply border-green/50 bg-green/10 text-green; } .o-blob { @apply border-cyan/50 bg-cyan/10 text-cyan; } .o-tag { @apply border-purple/50 bg-purple/10 text-purple; }
+      .view-pre { @apply m-0 overflow-auto rounded-xl border border-term-2 bg-term px-3.5 py-3 font-mono text-[12px] leading-[1.7] whitespace-pre text-term-fg [tab-size:4]; }
+      .view-pre .obj { @apply bg-transparent p-0 text-amber-300; }
+      .view-note { @apply m-0 text-[13px] leading-5 text-fg-2; }
+      .snap { @apply m-0 list-none border-l-2 border-line pl-3; }
+      .snap li { @apply relative mt-1.5 before:absolute before:top-3 before:-left-3 before:h-0.5 before:w-2.5 before:bg-line; }
+      .snap-row { @apply flex flex-wrap items-center gap-1.5 font-mono text-[12px] text-fg-2; }
+
+      /* ---- guided lessons ---- */
+      .step { @apply text-sm leading-6 text-fg-2; }
+      .dot { @apply h-1.5 flex-1 rounded-full bg-line transition-colors data-done:bg-accent/45 data-now:bg-accent; }
+
+      /* ---- looping concept diagrams ---- */
+      .d-box { @apply rounded-xl border border-line bg-panel-2 px-1.5 py-2 text-center text-[11px] leading-4 font-semibold text-fg-2 @md:px-2.5; }
+      .d-sub { @apply hidden font-mono font-normal @md:inline; }
+      .d-pipe { @apply relative h-0.5 min-w-4 flex-1 rounded-full bg-line; }
+      .d-dot { @apply absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-accent; }
+      .d-commit { @apply grid size-9 shrink-0 place-items-center rounded-full border-2 border-accent bg-accent-tint font-mono text-[10px] font-bold text-accent; }
+      .d-link { @apply h-0.5 w-9 shrink-0 bg-accent-line; }
+    }
+  </style>
+</head>
+<body class="sidebar-collapsed">
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+
+<aside id="sidebar" aria-label="Course navigation">
+  <div class="sb-head">
+    <div class="sb-mark">git</div>
+    <div style="min-width:0">
+      <p class="sb-title">Git Course</p>
+      <p class="sb-sub">Interactive · Git simulator</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="git.html"><span aria-hidden="true">▤</span> Git course</a>
+  <nav class="sb-nav" id="toc">
+    <p class="toc-part">On this page</p>
+    <a class="toc-link" href="#sim"><span class="n">01</span><span class="t">The simulator</span></a>
+    <a class="toc-link" href="#model"><span class="n">02</span><span class="t">How Git works</span></a>
+    <a class="toc-link" href="#effects"><span class="n">03</span><span class="t">What each command touches</span></a>
+    <a class="toc-link" href="#limits"><span class="n">04</span><span class="t">What is simulated</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="git.html"><span class="n">▤</span><span class="t">Git course slides</span></a>
+    <a class="toc-link" href="git-reset.html"><span class="n">⟲</span><span class="t">Deep dive · git reset</span></a>
+    <a class="toc-link" href="git-submodules.html"><span class="n">⑂</span><span class="t">Deep dive · Git submodules</span></a>
+    <a class="toc-link" href="cheat-sheet.html"><span class="n">▤</span><span class="t">Git cheat sheet</span></a>
+    <a class="toc-link" href="github.html"><span class="n">◆</span><span class="t">GitHub course</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<div class="hub">
+  <header class="hub-top">
+    <button type="button" class="sb-close" data-sidebar-toggle aria-label="Toggle navigation" style="margin:0">☰</button>
+    <a class="brand" href="git.html"><span class="sb-mark">git</span><span>Git Course<small>Interactive · Git simulator</small></span></a>
+    <nav aria-label="Course links"><a href="git.html">← Git course</a><a href="git-reset.html">git reset lab</a><a href="github.html">GitHub course</a><a href="../index.html">All courses</a></nav>
+  </header>
+
+  <main class="lesson @container mx-auto max-w-[100rem] px-4 pb-24 sm:px-6 lg:px-8">
+    <header class="pt-6 pb-5">
+      <p class="kicker">Git · Interactive simulator</p>
+      <h1>Git <span>simulator</span></h1>
+      <p class="m-0 max-w-5xl text-base leading-7 text-muted">Type Git commands and watch what they really do: to your files, to the staging area, to the commit graph, to the remote, and inside the <code class="rounded bg-panel-2 px-1.5 py-0.5 text-heading">.git</code> folder. Everything runs in this page; no real repository is touched.</p>
+    </header>
+
+    <!-- ============================== simulator ============================== -->
+    <div id="sim" class="scroll-mt-4">
+      <h2 class="sr-only">The simulator</h2>
+
+      <!-- guided lessons -->
+      <div class="rounded-2xl border border-accent-line bg-panel p-4 shadow-[var(--shadow)]">
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="kicker mr-1">Guided lessons</p>
+          <div id="lessons" class="flex flex-wrap gap-1.5" role="group" aria-label="Choose a lesson"></div>
+          <button type="button" id="reset" class="btn ml-auto" title="Start this lesson again from the beginning">↻ Restart</button>
+        </div>
+        <div class="mt-3 grid items-end gap-x-6 gap-y-3 @4xl:grid-cols-[minmax(0,1fr)_auto]">
+          <div aria-live="polite">
+            <p class="m-0 text-base font-bold text-heading"><span id="step-count" class="mr-1 font-mono text-xs font-bold text-accent"></span><span id="step-title"></span></p>
+            <p id="step-text" class="step mt-1 mb-0 max-w-4xl"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="step-run" class="btn btn-primary max-w-full"></button>
+            <button type="button" id="step-auto" class="btn" aria-pressed="false">▶ Autoplay</button>
+          </div>
+        </div>
+        <div id="step-dots" class="mt-3 flex gap-1" aria-hidden="true"></div>
+      </div>
+
+      <!-- the four places -->
+      <div id="places" class="mt-4 grid grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] @5xl:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)_5rem_minmax(0,1.25fr)_5rem_minmax(0,1.15fr)]">
+
+        <section id="z-wd" class="zone"aria-label="Working directory">
+          <div class="zone-head">
+            <div class="min-w-0"><h3 class="zone-name">Working directory</h3><p class="zone-sub">~/my-project · the files you edit</p></div>
+            <button type="button" id="new-file" class="mini">+ New file</button>
+          </div>
+          <div id="wd" class="zone-body"></div>
+        </section>
+
+        <div class="flex h-14 justify-center gap-10 @2xl:h-auto @2xl:flex-col @2xl:gap-6 @2xl:px-1.5" aria-hidden="true">
+          <div class="track @2xl:flex-col" data-flow="add"><span>git add <span class="@2xl:hidden">↓</span><span class="hidden @2xl:inline">→</span></span><span class="track-line h-full w-0.5 @2xl:h-0.5 @2xl:w-full"><i class="track-dot left-1/2 animate-travel-y @2xl:top-1/2 @2xl:animate-travel-x"></i></span></div>
+          <div class="track @2xl:flex-col" data-flow="restore"><span class="track-line h-full w-0.5 @2xl:h-0.5 @2xl:w-full"><i class="track-dot left-1/2 animate-travel-y-back @2xl:top-1/2 @2xl:animate-travel-x-back"></i></span><span><span class="@2xl:hidden">↑</span><span class="hidden @2xl:inline">←</span> git restore</span></div>
+        </div>
+
+        <section id="z-index" class="zone"aria-label="Staging area">
+          <div class="zone-head">
+            <div class="min-w-0"><h3 class="zone-name">Staging area <span class="font-medium text-muted">(index)</span></h3><p class="zone-sub">.git/index · the next commit, in draft</p></div>
+          </div>
+          <div id="index" class="zone-body"></div>
+        </section>
+
+        <div class="flex h-14 justify-center gap-10 @2xl:col-span-3 @5xl:col-span-1 @5xl:h-auto @5xl:flex-col @5xl:gap-6 @5xl:px-1.5" aria-hidden="true">
+          <div class="track @5xl:flex-col" data-flow="commit"><span>git commit <span class="@5xl:hidden">↓</span><span class="hidden @5xl:inline">→</span></span><span class="track-line h-full w-0.5 @5xl:h-0.5 @5xl:w-full"><i class="track-dot left-1/2 animate-travel-y @5xl:top-1/2 @5xl:animate-travel-x"></i></span></div>
+          <div class="track @5xl:flex-col" data-flow="unstage"><span class="track-line h-full w-0.5 @5xl:h-0.5 @5xl:w-full"><i class="track-dot left-1/2 animate-travel-y-back @5xl:top-1/2 @5xl:animate-travel-x-back"></i></span><span class="text-center"><span class="@5xl:hidden">↑</span><span class="hidden @5xl:inline">←</span> git restore<br>--staged</span></div>
+        </div>
+
+        <section id="z-local" class="zone"aria-label="Local repository">
+          <div class="zone-head">
+            <div class="min-w-0"><h3 class="zone-name">Local repository</h3><p class="zone-sub">.git · commits, branches, HEAD</p></div>
+            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap text-muted" title="Commits that no branch or tag reaches any more"><input type="checkbox" id="show-all" class="accent-(--accent)" checked> unreachable</label>
+          </div>
+          <div id="local" class="zone-body"></div>
+        </section>
+
+        <div class="flex h-14 justify-center gap-10 @2xl:h-auto @2xl:flex-col @2xl:gap-6 @2xl:px-1.5" aria-hidden="true">
+          <div class="track @2xl:flex-col" data-flow="push"><span>git push <span class="@2xl:hidden">↓</span><span class="hidden @2xl:inline">→</span></span><span class="track-line h-full w-0.5 @2xl:h-0.5 @2xl:w-full"><i class="track-dot left-1/2 animate-travel-y @2xl:top-1/2 @2xl:animate-travel-x"></i></span></div>
+          <div class="track @2xl:flex-col" data-flow="fetch"><span class="track-line h-full w-0.5 @2xl:h-0.5 @2xl:w-full"><i class="track-dot left-1/2 animate-travel-y-back @2xl:top-1/2 @2xl:animate-travel-x-back"></i></span><span><span class="@2xl:hidden">↑</span><span class="hidden @2xl:inline">←</span> git fetch</span></div>
+        </div>
+
+        <section id="z-remote" class="zone"aria-label="Remote repository">
+          <div class="zone-head">
+            <div class="min-w-0"><h3 class="zone-name">Remote <span id="remote-name" class="font-medium text-muted"></span></h3><p class="zone-sub" id="remote-sub">a copy on a server</p></div>
+            <button type="button" id="mate" class="mini" title="Simulate a colleague pushing a commit from another computer">Teammate pushes</button>
+          </div>
+          <div id="remote" class="zone-body"></div>
+        </section>
+      </div>
+
+      <!-- terminal + what happened -->
+      <div class="mt-4 grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div class="term">
+          <div class="term-bar">
+            <span aria-hidden="true">● ● ●</span><span class="truncate">bash — ~/my-project</span>
+            <button type="button" id="undo" class="term-btn ml-auto" disabled title="Step back: undo the last command (a simulator feature, not a Git one)">↶ Undo</button>
+            <button type="button" id="clear" class="term-btn">Clear</button>
+          </div>
+          <div id="out" class="term-out" tabindex="0" role="log" aria-label="Terminal output"></div>
+          <form id="form" class="flex items-center gap-2 border-t border-term-2 px-4 py-2.5 font-mono text-[12.5px]" autocomplete="off">
+            <label for="cmd" id="ps" class="t-ps shrink-0"></label>
+            <input id="cmd" class="min-w-0 flex-1 border-0 bg-transparent font-mono text-white caret-emerald-400 outline-none placeholder:text-slate-600" placeholder="type a command, or click one below" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Command">
+            <button type="submit" class="term-btn">Run ↵</button>
+          </form>
+          <div class="flex flex-wrap items-center gap-1.5 border-t border-term-2 px-4 py-2.5">
+            <span class="mr-1 text-[10px] font-bold tracking-[0.14em] text-term-muted uppercase">Try</span>
+            <span id="suggest" class="contents"></span>
+            <button type="button" class="chip" data-cmd="help">help</button>
+          </div>
+        </div>
+
+        <div class="flex min-w-0 flex-col rounded-2xl border border-line bg-panel-2 p-2 shadow-[var(--shadow)]">
+          <div class="flex items-center gap-1 px-1 pb-2" role="tablist" aria-label="Under the hood">
+            <button type="button" class="tab" role="tab" id="tab-did" aria-controls="pane-did" aria-selected="true">What Git just did</button>
+            <button type="button" class="tab" role="tab" id="tab-dir" aria-controls="pane-dir" aria-selected="false">Inside .git</button>
+          </div>
+          <div id="pane-did" role="tabpanel" aria-labelledby="tab-did" class="h-[25.5rem] overflow-y-auto px-1 pb-1">
+            <p id="did-cmd" class="m-0 mb-2 px-1 font-mono text-xs text-muted"></p>
+            <div id="did" class="grid gap-2"></div>
+          </div>
+          <div id="pane-dir" role="tabpanel" aria-labelledby="tab-dir" class="grid h-[25.5rem] gap-2 px-1 pb-1 @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]" hidden>
+            <div id="dir" class="max-h-44 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 @3xl:max-h-none"></div>
+            <div id="viewer" class="min-h-0 overflow-y-auto rounded-xl border border-line bg-panel p-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== how Git works ============================== -->
+    <section id="model" class="mt-12">
+      <p class="kicker">02 / The model</p>
+      <h2>How Git works, in four ideas</h2>
+      <p class="subtitle">The simulator shows all of this live. Here is the same model on one screen.</p>
+      <div class="grid gap-4 @3xl:grid-cols-2">
+
+        <article class="pcard">
+          <div class="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line bg-ink p-2.5 @md:gap-2 @md:p-4" aria-hidden="true">
+            <div class="d-box">Working<br>directory</div>
+            <div class="flex min-w-12 flex-1 flex-col items-center gap-1.5 text-[10px] font-semibold whitespace-nowrap text-muted">git add<div class="d-pipe w-full flex-none"><i class="d-dot animate-stream"></i></div></div>
+            <div class="d-box">Staging<br>area</div>
+            <div class="flex min-w-12 flex-1 flex-col items-center gap-1.5 text-[10px] font-semibold whitespace-nowrap text-muted">git commit<div class="d-pipe w-full flex-none"><i class="d-dot animate-stream [animation-delay:1.3s]"></i></div></div>
+            <div class="d-box">Repository<br><span class="font-mono font-normal">.git</span></div>
+          </div>
+          <h3>1 · A change travels in two hops</h3>
+          <p>You edit files in the <b>working directory</b>. <code>git add</code> copies a file's current content into the <b>staging area</b>, and <code>git commit</code> freezes the staging area as a snapshot in the <b>repository</b>. The stop in the middle is what lets you choose exactly what goes into a commit.</p>
+        </article>
+
+        <article class="pcard">
+          <div class="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line bg-ink p-2.5 @md:gap-2 @md:p-4" aria-hidden="true">
+            <div class="d-box animate-trace border-amber/50 bg-amber/10 text-amber">commit<span class="d-sub"><br>who, when, why</span></div>
+            <div class="d-pipe"></div>
+            <div class="d-box animate-trace border-green/50 bg-green/10 text-green [animation-delay:1.5s]">tree<span class="d-sub"><br>names</span></div>
+            <div class="d-pipe"></div>
+            <div class="grid gap-1.5">
+              <div class="d-box animate-trace border-cyan/50 bg-cyan/10 py-1 text-cyan [animation-delay:3s]">blob<span class="d-sub"> content</span></div>
+              <div class="d-box animate-trace border-cyan/50 bg-cyan/10 py-1 text-cyan [animation-delay:3s]">blob<span class="d-sub"> content</span></div>
+            </div>
+          </div>
+          <h3>2 · A commit is a snapshot made of three kinds of object</h3>
+          <p>A <b>blob</b> is the content of one file. A <b>tree</b> is a folder: names pointing at blobs and other trees. A <b>commit</b> points at one tree and at its parent commit. Each object is stored under the SHA-1 of its own content, so identical content is stored once and nothing can change without its id changing.</p>
+        </article>
+
+        <article class="pcard">
+          <div class="mb-4 rounded-xl border border-line bg-ink px-4 pt-4 pb-3" aria-hidden="true">
+            <div class="flex items-center">
+              <div class="d-commit">A</div><div class="d-link"></div><div class="d-commit">B</div><div class="d-link animate-arrive origin-left"></div><div class="d-commit animate-arrive">C</div>
+              <span class="ml-auto hidden text-[11px] font-semibold text-muted @md:inline">each commit points at its parent ←</span>
+            </div>
+            <div class="mt-2 ml-9 w-fit animate-hop"><span class="ref ref-current"><span class="opacity-75">HEAD →</span> main</span></div>
+          </div>
+          <h3>3 · A branch is a pointer, and HEAD says which one you are on</h3>
+          <p>A branch is a one-line file holding a commit id. Committing writes a new commit and moves the branch that <code>HEAD</code> names. Creating, switching or deleting a branch copies no files, which is why branches are cheap. History is whatever you reach by following parent links from a branch.</p>
+        </article>
+
+        <article class="pcard">
+          <div class="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-line bg-ink p-2.5 @md:gap-3 @md:p-4" aria-hidden="true">
+            <div class="d-box">Your repository<span class="d-sub"><br>main · origin/main</span></div>
+            <div class="flex min-w-20 flex-1 flex-col gap-1 text-center text-[10px] font-semibold whitespace-nowrap text-muted">
+              git push →<div class="d-pipe w-full flex-none"><i class="d-dot animate-stream"></i></div>
+              <div class="d-pipe mt-2.5 w-full flex-none"><i class="d-dot animate-stream-back [animation-delay:1.3s]"></i></div>← git fetch
+            </div>
+            <div class="d-box border-purple/50 bg-purple/10 text-purple">Remote<span class="d-sub"><br>origin · main</span></div>
+          </div>
+          <h3>4 · A remote is another full copy</h3>
+          <p>Your repository and the one on the server are separate and complete. <code>git push</code> uploads commits and asks the server to move its branch. <code>git fetch</code> downloads commits and moves your <code>origin/…</code> refs, your record of where the server was. <code>git pull</code> is fetch followed by merge.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== what each command touches ============================== -->
+    <section id="effects">
+      <p class="kicker">03 / Reference</p>
+      <h2>What each command touches</h2>
+      <p class="subtitle">Most confusion about Git disappears once you know which of the four places a command changes. A dash means the command leaves that place alone.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Command</th><th>Working directory</th><th>Staging area</th><th>Local repository</th><th>Remote</th></tr></thead>
+          <tbody>
+            <tr><td><code>git add</code></td><td class="n">read</td><td class="w">updated</td><td>new blobs</td><td class="n">—</td></tr>
+            <tr><td><code>git commit</code></td><td class="n">—</td><td class="n">read</td><td class="w">new tree + commit, branch moves</td><td class="n">—</td></tr>
+            <tr><td><code>git restore &lt;file&gt;</code></td><td class="w">file overwritten</td><td class="n">read</td><td class="n">—</td><td class="n">—</td></tr>
+            <tr><td><code>git restore --staged &lt;file&gt;</code></td><td class="n">—</td><td class="w">entry reset to HEAD</td><td class="n">read</td><td class="n">—</td></tr>
+            <tr><td><code>git switch &lt;branch&gt;</code></td><td class="w">updated</td><td class="w">updated</td><td class="w">HEAD moves</td><td class="n">—</td></tr>
+            <tr><td><code>git merge</code></td><td class="w">updated</td><td class="w">updated</td><td class="w">branch moves, maybe a merge commit</td><td class="n">—</td></tr>
+            <tr><td><code>git rebase</code></td><td class="w">updated</td><td class="w">updated</td><td class="w">new commits, branch moves</td><td class="n">—</td></tr>
+            <tr><td><code>git reset --soft</code></td><td class="n">—</td><td class="n">—</td><td class="w">branch moves</td><td class="n">—</td></tr>
+            <tr><td><code>git reset</code> (mixed)</td><td class="n">—</td><td class="w">reset</td><td class="w">branch moves</td><td class="n">—</td></tr>
+            <tr><td><code>git reset --hard</code></td><td class="w">overwritten</td><td class="w">reset</td><td class="w">branch moves</td><td class="n">—</td></tr>
+            <tr><td><code>git stash</code></td><td class="w">back to HEAD</td><td class="w">back to HEAD</td><td class="w">new stash commits</td><td class="n">—</td></tr>
+            <tr><td><code>git fetch</code></td><td class="n">—</td><td class="n">—</td><td class="w">new objects, origin/* moves</td><td class="n">read</td></tr>
+            <tr><td><code>git pull</code></td><td class="w">updated</td><td class="w">updated</td><td class="w">fetch, then merge or rebase</td><td class="n">read</td></tr>
+            <tr><td><code>git push</code></td><td class="n">—</td><td class="n">—</td><td>origin/* moves</td><td class="w">new objects, branch moves</td></tr>
+            <tr><td><code>git status</code> · <code>log</code> · <code>diff</code></td><td class="n">read</td><td class="n">read</td><td class="n">read</td><td class="n">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================== what is simulated ============================== -->
+    <section id="limits">
+      <p class="kicker">04 / Fine print</p>
+      <h2>What is simulated, and what is not</h2>
+      <div class="grid gap-4 @3xl:grid-cols-2">
+        <article class="pcard">
+          <h3>Faithful to real Git</h3>
+          <ul class="mt-2 mb-0 grid list-disc gap-1.5 pl-5 text-sm leading-6 text-fg-2">
+            <li>Object ids are real. Blobs, trees, commits and annotated tags are hashed byte for byte as Git hashes them, so <code>echo "hello" | git hash-object --stdin</code> gives <code>ce01362…</code> here and in a real terminal.</li>
+            <li>The index, refs, <code>HEAD</code>, <code>ORIG_HEAD</code>, the reflog and remote-tracking refs behave as in Git, including detached HEAD and unreachable commits.</li>
+            <li>Merges are three-way and line-based, with real conflict markers. Rebase, cherry-pick and revert replay commits and can stop on a conflict.</li>
+            <li>Messages follow Git 2.45 closely, so what you read here is what a real terminal prints.</li>
+          </ul>
+        </article>
+        <article class="pcard">
+          <h3>Simplified</h3>
+          <ul class="mt-2 mb-0 grid list-disc gap-1.5 pl-5 text-sm leading-6 text-fg-2">
+            <li>One project folder and one remote. The "server" lives in this page: no network, no login.</li>
+            <li>No text editor, so commit messages need <code>-m</code>, and there is no interactive rebase or <code>git add -p</code>.</li>
+            <li>Objects are not compressed or packed, and nothing is ever garbage-collected.</li>
+            <li>Merging lacks some of Git's finer heuristics. Renames are detected only when the content is identical. <code>.gitignore</code> understands simple patterns only.</li>
+            <li>File modes, symlinks, submodules, hooks and worktrees are left out. Type <code>help</code> in the terminal for the full list of commands.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="hub-foot">Git Course · Git simulator · Object ids here are real SHA-1 ids, computed the way <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-Objects" target="_blank" rel="noopener">Pro Git — Git Objects ↗</a> describes.</footer>
+</div>
+
+<!-- file editor -->
+<dialog id="editor" class="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-line bg-panel p-0 text-fg shadow-[var(--shadow-lg)] backdrop:bg-black/50">
+  <form method="dialog" class="grid gap-3 p-5">
+    <h3 id="ed-title" class="m-0 text-lg font-bold text-heading">New file</h3>
+    <label class="grid gap-1 text-xs font-semibold text-muted">File name
+      <input id="ed-name" class="rounded-lg border border-line bg-ink px-3 py-2 font-mono text-sm text-fg outline-none focus:border-accent" placeholder="notes.txt or src/app.js" spellcheck="false" autocapitalize="off">
+    </label>
+    <label class="grid gap-1 text-xs font-semibold text-muted">Content
+      <textarea id="ed-text" rows="8" class="rounded-lg border border-line bg-ink px-3 py-2 font-mono text-sm leading-6 text-fg outline-none focus:border-accent" spellcheck="false"></textarea>
+    </label>
+    <p id="ed-error" class="m-0 text-sm text-red" hidden></p>
+    <p class="m-0 text-xs text-muted">Saving only writes the file in the working directory. Git records nothing until you <code class="rounded bg-panel-2 px-1 py-0.5 text-heading">git add</code> it.</p>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" id="ed-save" class="btn btn-primary">Save file</button>
+      <button type="submit" class="btn">Cancel</button>
+      <button type="button" id="ed-delete" class="btn ml-auto text-red">Delete file</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="../assets/course.js"></script>
+<script src="../assets/git-sim-engine.js"></script>
+<script>
+(() => {
+  const sim = createGitSim();
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const short = s => s.slice(0, 7);
+  const el = { wd: $('wd'), index: $('index'), local: $('local'), remote: $('remote'), out: $('out'), cmd: $('cmd'), ps: $('ps'), suggest: $('suggest'), did: $('did'), didCmd: $('did-cmd'), dir: $('dir'), viewer: $('viewer') };
+
+  // What the last render showed, so only new or changed things animate.
+  let seen = null;
+  let sel = { file: 'HEAD' };            // what the .git explorer shows
+  const undo = [], typed = []; let typedAt = 0;
+
+  // ---------- the four places ----------
+  const STATE = { untracked: 'b-red', modified: 'b-red', deleted: 'b-red', conflict: 'b-red', ignored: 'b-muted', 'new file': 'b-green', renamed: 'b-green' };
+  function places() {
+    const v = sim.view(), now = { wd: {}, index: {}, local: new Set(), remote: new Set(), refs: {}, objs: new Set() }, st = sim.state, sv = st.server;
+    const changed = (kind, key, val) => { now[kind][key] = val; return seen && seen[kind][key] !== val ? ' animate-flash' : ''; };
+
+    el.wd.innerHTML = v.wd.length ? v.wd.map(f => {
+      const tag = !v.init ? '' : f.state === 'clean' ? '<span class="stat b-muted" title="Same as the staged version">✓</span>' : `<span class="stat ${STATE[f.state]}">${f.state}</span>`;
+      return `<button type="button" class="file${changed('wd', f.path, f.state + '\n' + f.text)}" data-edit="${esc(f.path)}" data-state="${f.state}" title="Click to edit this file"><span class="file-name">${esc(f.path)}</span>${tag}</button>`;
+    }).join('') : `<p class="empty">An empty folder. Create a file with <code>echo "Hello Git" &gt; notes.txt</code> or the <b>+ New file</b> button.</p>`;
+
+    $('z-index').toggleAttribute('data-off', !v.init); $('z-local').toggleAttribute('data-off', !v.init);
+    const staged = v.counts.staged;
+    el.index.innerHTML = !v.init ? '<p class="empty">No repository yet, so there is no staging area. <code>git init</code> creates one.</p>'
+      : !v.index.length ? '<p class="empty">Nothing is tracked yet. <code>git add &lt;file&gt;</code> copies a file\'s current content in here, ready for the next commit.</p>'
+      : `<p class="empty pb-1">${v.counts.unmerged ? 'A conflict: Git is holding several versions of a file.' : staged ? `<b class="text-green">${staged} change${staged > 1 ? 's' : ''}</b> staged for the next commit.` : 'Identical to the last commit. Nothing is staged.'}</p>` + v.index.map(f => {
+        const tag = f.state === 'same' ? '<span class="stat b-muted">= HEAD</span>' : f.state === 'conflict' ? '<span class="stat b-red">conflict</span>' : `<span class="stat ${STATE[f.state] || 'b-green'}">${f.state}</span>`;
+        return `<div class="file cursor-default${changed('index', f.path, f.state + f.sha)}" data-state="${f.state}"><span class="file-name">${esc(f.path)}</span>${f.sha ? `<button type="button" class="obj" data-obj="${f.sha}" title="The blob this path points at">${short(f.sha)}</button>` : ''}${tag}</div>`;
+      }).join('');
+
+    const g = v.init ? sim.graph('local', $('show-all').checked) : null, far = st.remote ? sim.graph('remote') : null, pushed = sv && Object.keys(sv.heads).length ? sv.has : null;
+    el.local.innerHTML = !v.init ? '<p class="empty">No repository here yet. Run <code>git init</code> and a hidden <code>.git</code> folder appears: that folder <i>is</i> the repository.</p>'
+      : g.empty && !g.rows.length ? '<p class="empty">No commits yet. <span class="ref ref-current"><span class="opacity-75">HEAD →</span> ' + esc(st.HEAD.ref || '') + '</span> names a branch that the first commit will create.</p>'
+      : graphHtml(g, 'local', now, r => (pushed && !r.dim && !pushed[r.sha] && !r.refs.some(x => x.kind === 'stash') ? 'not pushed' : ''));
+    $('z-remote').toggleAttribute('data-off', !st.remote);
+    $('remote-name').textContent = st.remote ? '· ' + st.remote.name : '';
+    $('remote-sub').textContent = st.remote ? st.remote.url.replace(/^https?:\/\//, '') : 'another copy, on a server';
+    $('mate').disabled = !(far && far.rows.length);
+    el.remote.innerHTML = !st.remote ? '<p class="empty">No remote configured. A remote is another copy of the repository, usually on a server such as GitHub. Add one with <code>git remote add origin https://github.com/you/my-project.git</code>, or start over with <code>git clone</code>.</p>'
+      : !far.rows.length ? '<p class="empty">The repository on the server is empty. Send it your commits: <code>git push -u origin main</code></p>'
+      : graphHtml(far, 'remote', now, r => (st.local[r.sha] ? '' : 'not fetched'));
+    seen = Object.assign(now, { objs: seen ? seen.objs : null });
+  }
+  const X = k => 12 + k * 18;
+  function graphHtml(g, where, now, note) {
+    const w = 24 + Math.max(0, g.width - 1) * 18;
+    return g.rows.map(r => {
+      const bits = [], lane = k => `lane-${k % 5}`;
+      const v = (k, c) => bits.push(`<i class="g-v ${c} ${lane(k)}" style="--x:${X(k)}px"></i>`);
+      const bend = (k, c) => bits.push(`<i class="g-el ${c} ${k > r.lane ? 'g-right' : 'g-left'} ${lane(k)}" style="--x:${Math.min(X(k), X(r.lane)) - 1}px;--d:${Math.abs(X(k) - X(r.lane)) + 2}px"></i>`);
+      for (let k = 0; k < Math.max(r.before.length, r.after.length); k++) {
+        const b = r.before[k], a = r.after[k];
+        if (k === r.lane) { if (b === r.sha) v(k, 'g-up'); if (a) v(k, 'g-down'); continue; }
+        if (b === r.sha) bend(k, 'g-join'); else if (b) v(k, 'g-up');
+        if (r.forks.includes(k)) bend(k, 'g-fork');
+        if (a && a === b) v(k, 'g-down');
+      }
+      const fresh = seen && !seen[where].has(r.sha); now[where].add(r.sha);
+      const refs = r.refs.map(x => {
+        const key = where + ':' + x.kind + ':' + x.name, moved = seen && seen.refs[key] !== r.sha ? ' animate-flash' : ''; now.refs[key] = r.sha;
+        const text = x.kind === 'current' ? `<span class="opacity-75">HEAD →</span> ${esc(x.name)}` : x.kind === 'head' ? 'HEAD <span class="font-normal opacity-75">(detached)</span>' : x.kind === 'tag' ? `<span class="font-normal opacity-75">tag</span> ${esc(x.name)}` : esc(x.name);
+        return `<span class="ref ref-${x.kind}${moved}">${text}</span>`;
+      }).join('');
+      const extra = note(r), why = r.dim && !r.refs.length ? '<span class="stat b-muted ml-0">unreachable</span>' : extra ? `<span class="stat b-muted ml-0">${extra}</span>` : '';
+      return `<div class="g-row${fresh ? ' animate-appear' : ''}" role="button" tabindex="0" data-obj="${r.sha}"${r.dim ? ' data-dim' : ''} title="${esc(r.subject)} — ${esc(r.author)}. Click to inspect.">
+        <div class="g-lanes" style="--w:${w}px">${bits.join('')}<i class="g-node ${lane(r.lane)}${fresh ? ' animate-pop' : ''}" style="--x:${X(r.lane)}px"${r.head ? ' data-head' : ''}${r.parents > 1 ? ' data-merge' : ''}></i></div>
+        <div class="g-text"><p class="g-line"><span class="g-sha">${short(r.sha)}</span>${esc(r.subject)}</p>${refs || why ? `<div class="g-refs">${refs}${why}</div>` : ''}</div></div>`;
+    }).join('');
+  }
+  function flows(names) {
+    for (const n of new Set(names)) {
+      const t = document.querySelector(`[data-flow="${n}"]`); if (!t) continue;
+      t.removeAttribute('data-active'); void t.offsetWidth; t.setAttribute('data-active', '');
+      clearTimeout(t.timer); t.timer = setTimeout(() => t.removeAttribute('data-active'), 1900);
+    }
+  }
+
+  // ---------- terminal ----------
+  const psHtml = () => { const p = sim.prompt(); return `~/my-project${p.branch ? ` <b>(${esc(p.branch)})</b>` : ''} $`; };
+  const say = html => { el.out.insertAdjacentHTML('beforeend', html); el.out.scrollTop = el.out.scrollHeight; };
+  const READS = [
+    [/^git status/, 'Nothing changed: <code>git status</code> only reads. It compares the working directory with the index (changes not staged) and the index with the HEAD commit (changes to be committed).'],
+    [/^git log/, 'Nothing changed: <code>git log</code> only reads. It starts at a commit, usually HEAD, and follows the parent links backwards.'],
+    [/^git diff/, 'Nothing changed: <code>git diff</code> only reads. Plain <code>git diff</code> compares the working directory with the index; <code>--staged</code> compares the index with the HEAD commit.'],
+    [/^git reflog/, 'Nothing changed. The reflog is a private diary of every position <code>HEAD</code> has had in this repository. It is never pushed, and it is how "lost" commits are found again.'],
+    [/^git branch/, 'Nothing changed. Listing branches reads the files in <code>.git/refs/heads</code>; the star marks the one <code>HEAD</code> points at.'],
+    [/^git show/, 'Nothing changed: <code>git show</code> prints one object. For a commit that is its header plus the difference from its parent.'],
+    [/^cat \.git/, 'You read one of Git\'s own files. Most of <code>.git</code> is plain text like this.'],
+  ];
+  function explain(res) {
+    el.didCmd.textContent = res.cmd.startsWith('#') ? res.cmd.slice(2) : '$ ' + res.cmd;
+    const read = (READS.find(([re]) => re.test(res.cmd)) || [])[1] || 'This command only read and printed. Nothing changed: not your files, not the index, not the repository.';
+    el.did.innerHTML = res.explain.length ? res.explain.map((e, i) => `<div class="ex" style="animation-delay:${i * 90}ms"><span class="ex-area a-${e.area}">${{ wd: 'Working dir', index: 'Index', objects: 'Objects', refs: 'Refs', remote: 'Remote', note: 'Note' }[e.area]}</span><div class="min-w-0">${e.html}</div></div>`).join('')
+      : `<div class="ex"><span class="ex-area a-note">Read only</span><div class="min-w-0">${read}</div></div>`;
+  }
+  function paint(res) {
+    places(); explorer();
+    el.ps.innerHTML = psHtml();
+    el.suggest.innerHTML = sim.suggest().map(c => `<button type="button" class="chip" data-cmd="${esc(c)}">${esc(c)}</button>`).join('');
+    $('undo').disabled = !undo.length;
+    if (res) { explain(res); flows(res.flows); }
+  }
+  // Run one command (or one page action such as saving a file) and show everything it did.
+  function run(cmd, action) {
+    cmd = cmd.trim(); if (!cmd) return null;
+    const ps = psHtml(), snap = { state: sim.snapshot(), lesson: lessonState() };
+    const res = action ? action() : sim.exec(cmd);
+    undo.push(snap); if (undo.length > 80) undo.shift();
+    if (res.clear) el.out.innerHTML = '';
+    else say((action ? '' : `<div class="t-cmd"><span class="t-ps">${ps}</span> ${esc(cmd)}</div>`) + (res.out.length ? `<div${action ? ' class="t-cmd"' : ''}>${res.out.join('\n')}</div>` : ''));
+    paint(res); lessonSaw(cmd);
+    return res;
+  }
+  $('form').addEventListener('submit', e => { e.preventDefault(); const c = el.cmd.value; el.cmd.value = ''; if (c.trim()) { typed.push(c); typedAt = typed.length; run(c); } });
+  el.cmd.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); typedAt = Math.max(0, Math.min(typed.length, typedAt + (e.key === 'ArrowUp' ? -1 : 1))); el.cmd.value = typed[typedAt] || '';
+  });
+  el.out.addEventListener('click', () => { if (!String(getSelection())) el.cmd.focus({ preventScroll: true }); });
+  $('clear').addEventListener('click', () => { el.out.innerHTML = ''; });
+  $('undo').addEventListener('click', () => {
+    const s = undo.pop(); if (!s) return;
+    sim.restore(s.state); lessonRestore(s.lesson);
+    say('<div class="t-cmd t-d"># undone: the simulator stepped back one command</div>');
+    paint(); el.didCmd.textContent = 'undo'; el.did.innerHTML = '<div class="ex"><span class="ex-area a-note">Note</span><div>The simulator went back to the state before the last command. This is a feature of the page, not of Git.</div></div>';
+  });
+  $('show-all').addEventListener('change', () => { seen = null; places(); });
+  $('mate').addEventListener('click', () => run('# a teammate pushes', () => sim.teammate()));
+
+  // ---------- inside .git ----------
+  const NOTES = [
+    [/^HEAD$/, 'Where you are. Normally this names a branch, and Git follows the branch to find the current commit. A bare commit id here means a "detached HEAD".'],
+    [/^ORIG_HEAD$/, 'Where HEAD was before the last big move (reset, merge, rebase). A quick way back: <code>git reset --hard ORIG_HEAD</code>.'],
+    [/^MERGE_HEAD$/, 'Exists only while a merge is unfinished: the commit being merged in. It becomes the second parent of the merge commit.'],
+    [/_HEAD$/, 'Exists only while this operation is unfinished: the commit being applied.'],
+    [/^config$/, 'Settings of this repository: who you are, which remotes exist, and which branch tracks which remote branch.'],
+    [/^index$/, 'The staging area: every tracked path and the blob it will have in the next commit. The real file is binary; this is what <code>git ls-files -s</code> prints. The third column is 0 normally, and 1, 2, 3 (base, ours, theirs) during a conflict.'],
+    [/^refs\/heads\//, 'A branch is this one-line file: the id of the commit at its tip. Committing on the branch rewrites the line. Nothing else makes a branch.'],
+    [/^refs\/remotes\//, 'A remote-tracking ref: where this branch was on the server the last time you fetched or pushed. Your own commits never move it.'],
+    [/^refs\/tags\//, 'A tag: a name for one commit that never moves. An annotated tag points at a tag object, which points at the commit.'],
+    [/^refs\/stash$/, 'Points at the newest stash, which is an ordinary commit object.'],
+    [/^logs\/HEAD$/, 'The reflog, oldest entry first: every value HEAD has had (old id, new id, reason). Ids are shortened here. <code>git reflog</code> prints it newest first.'],
+  ];
+  const ABOUT = {
+    blob: 'A <b>blob</b> is the content of one file and nothing else: no name, no date. Two files with the same content share one blob.',
+    tree: 'A <b>tree</b> is one folder: each line gives a mode, the type and id of an object, and the name it has here. Sub-folders are trees inside trees.',
+    commit: 'A <b>commit</b> names the tree holding the full snapshot, its parent commit(s), the author and committer with dates, and the message.',
+    tag: 'An <b>annotated tag</b> names the object it points at and stores who tagged it, when, and why.',
+  };
+  const linkIds = html => html.replace(/\b[0-9a-f]{40}\b/g, id => (sim.state.objects[id] ? `<button type="button" class="obj" data-obj="${id}">${id}</button>` : id));
+  function explorer() {
+    const list = sim.gitFiles();
+    if (!list.length) { el.dir.innerHTML = '<p class="empty">There is no <code>.git</code> folder yet. <code>git init</code> creates it.</p>'; el.viewer.innerHTML = '<p class="empty">Everything Git knows about a project lives in one folder: <code>.git</code>. Once it exists you can open its files and objects here.</p>'; return; }
+    if (sel.file && !list.find(f => f.path === sel.file)) sel = { file: 'HEAD' };
+    if (sel.obj && !sim.state.objects[sel.obj]) sel = { file: 'HEAD' };
+    const objs = sim.objects(), now = new Set(objs.map(o => o.sha)), old = seen && seen.objs;
+    const val = f => (f.path === 'HEAD' ? (f.text.startsWith('ref:') ? f.text.slice(16) : short(f.text)) : f.path === 'index' ? f.text.split('\n').filter(Boolean).length + ' entries' : /^(config|logs)/.test(f.path) ? '' : short(f.text));
+    const group = (type, title) => { const g = objs.filter(o => o.type === type); return g.length ? `<p class="m-0 px-2 pt-2 pb-1 text-[11px] font-semibold text-muted">${title} · ${g.length}</p><div class="flex flex-wrap gap-1 px-2">${g.map(o => `<button type="button" class="o-chip o-${type}${old && !old.has(o.sha) ? ' animate-pop' : ''}" data-obj="${o.sha}" aria-selected="${sel.obj === o.sha}"${o.state === 'live' ? '' : ' data-loose'} title="${type}${o.label ? ' · ' + esc(o.label) : ''}${o.state === 'live' ? '' : o.state === 'reflog' ? ' · unreachable, kept by the reflog' : ' · unreachable'}">${short(o.sha)}</button>`).join('')}</div>` : ''; };
+    el.dir.innerHTML = '<p class="kicker px-2 pt-1 pb-1.5">.git/</p>' + list.map(f => `<button type="button" class="tree-item" data-file="${esc(f.path)}" aria-selected="${sel.file === f.path}"><span class="truncate">${esc(f.path)}</span><span class="tree-val">${esc(val(f))}</span></button>`).join('')
+      + `<p class="kicker px-2 pt-3">objects/</p>` + (objs.length ? group('commit', 'commits') + group('tree', 'trees') + group('blob', 'blobs') + group('tag', 'tags') : '<p class="empty">Empty. <code>git add</code> writes the first object.</p>');
+    if (seen) seen.objs = now;
+    if (sel.obj) return viewObject(sel.obj);
+    const f = list.find(x => x.path === sel.file);
+    el.viewer.innerHTML = `<p class="m-0 mb-2 font-mono text-xs font-bold text-heading">.git/${esc(f.path)}</p><pre class="view-pre">${linkIds(esc(f.text)) || '<span class="t-d">(empty)</span>'}</pre><p class="view-note mt-3">${(NOTES.find(([re]) => re.test(f.path)) || [])[1] || ''}</p>`;
+  }
+  function viewObject(sha) {
+    const o = sim.inspect(sha);
+    const node = n => `<li><div class="snap-row"><span class="o-chip o-${n.type} cursor-default">${n.type}</span><button type="button" class="obj" data-obj="${n.sha}">${short(n.sha)}</button><span>${n.name ? esc(n.name) + (n.type === 'tree' ? '/' : '') : 'project root'}</span>${o.parents.length ? (n.shared ? '<span class="stat b-muted ml-0">same as parent commit</span>' : '<span class="stat b-green ml-0">new in this commit</span>') : ''}</div>${n.kids.length ? `<ul class="snap mt-1 ml-2">${n.kids.map(node).join('')}</ul>` : ''}</li>`;
+    el.viewer.innerHTML = `<p class="m-0 mb-2 flex flex-wrap items-center gap-2"><span class="o-chip o-${o.type} cursor-default">${o.type}</span><span class="font-mono text-[11px] break-all text-heading">${sha}</span></p>
+      <pre class="view-pre">${o.lines.map(linkIds).join('\n') || '<span class="t-d">(empty file)</span>'}</pre>
+      <p class="view-note mt-3">${ABOUT[o.type]}</p>
+      <p class="view-note mt-2 text-muted">${o.local ? `Stored compressed at <code>${o.path.slice(0, 20)}…</code>.` : 'This object is only on the server so far. <code>git fetch</code> downloads it.'} Its id is the SHA-1 of <code>${o.type} ${o.size}\\0</code> followed by exactly the ${o.size} bytes shown above.</p>`
+      + (o.type === 'commit' ? `<p class="kicker mt-4 mb-1">The snapshot this commit points at</p><p class="view-note mb-2 text-muted">Every commit holds the whole project, not a difference. Files that did not change are not copied: the tree points at the same blob as before.</p><ul class="snap">${node(o.tree)}</ul>` : '');
+  }
+  function show(tab) {
+    for (const t of ['did', 'dir']) { $('tab-' + t).setAttribute('aria-selected', String(t === tab)); $('pane-' + t).hidden = t !== tab; }
+  }
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.g-row')) { e.preventDefault(); e.target.click(); } });
+  $('tab-did').addEventListener('click', () => show('did'));
+  $('tab-dir').addEventListener('click', () => show('dir'));
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-obj], [data-file], [data-edit], [data-cmd]'); if (!t || !t.closest('.lesson')) return;
+    if (t.dataset.cmd) return void run(t.dataset.cmd);
+    if (t.dataset.edit) return void edit(t.dataset.edit);
+    sel = t.dataset.file ? { file: t.dataset.file } : { obj: t.dataset.obj };
+    show('dir'); explorer();
+    if (t.dataset.obj && !t.closest('#pane-dir')) $('pane-dir').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
+  // ---------- file editor ----------
+  const ed = { box: $('editor'), name: $('ed-name'), text: $('ed-text'), err: $('ed-error') };
+  function edit(path) {
+    const existing = path != null && path in sim.state.wd;
+    $('ed-title').textContent = path == null ? 'New file' : existing ? 'Edit ' + path : 'Re-create ' + path;
+    ed.name.value = path || ''; ed.name.readOnly = path != null; ed.text.value = existing ? sim.state.wd[path] : '';
+    $('ed-delete').hidden = !existing; ed.err.hidden = true;
+    ed.box.showModal(); (path == null ? ed.name : ed.text).focus();
+  }
+  $('new-file').addEventListener('click', () => edit(null));
+  $('ed-save').addEventListener('click', () => {
+    const name = ed.name.value.trim(); let text = ed.text.value.replace(/\r\n/g, '\n'); if (text && !text.endsWith('\n')) text += '\n';
+    if (!name) { ed.err.textContent = 'Give the file a name, for example notes.txt'; ed.err.hidden = false; return; }
+    const res = run(`# edit ${name}`, () => sim.edit(name, text));
+    if (res.ok) ed.box.close(); else { ed.err.innerHTML = res.out[0].replace(/^sim: /, ''); ed.err.hidden = false; }
+  });
+  $('ed-delete').addEventListener('click', () => { const p = ed.name.value; ed.box.close(); run(`rm ${p}`); });
+
+  // ---------- guided lessons: a list of steps, each one a few real commands ----------
+  const E = (path, text) => ({ edit: [path, text] }), MATE = { mate: 1 };
+  const lastOf = type => { const o = sim.objects().filter(x => x.type === type).pop(); return o ? short(o.sha) : '<id>'; };
+  const BASE = ['git init', E('README.md', '# My project\n\nA small demo.\n'), 'git add .', 'git commit -m "Add README"', E('app.js', "console.log('v1');\n"), 'git add .', 'git commit -m "Add app"'];
+  const LESSONS = [
+    { id: 'first', name: 'First commit', about: 'From an empty folder to two commits.', setup: [],
+      end: 'You have seen the whole everyday cycle: edit a file, <code>git add</code> it to the staging area, <code>git commit</code> the staging area as a snapshot.',
+      steps: [
+        { t: 'Start with a plain folder', d: 'This is <code>~/my-project</code>, an ordinary empty folder. Git knows nothing about it. Begin by creating a file.', run: ['echo "Hello Git" > notes.txt'], n: 'The file appears under <b>Working directory</b>. That is the only place it exists: a normal file on disk. The other boxes are still empty.' },
+        { t: 'Create the repository', d: '<code>git init</code> turns the folder into a repository. All it does is add one hidden sub-folder, <code>.git</code>.', run: ['git init'], n: 'Open the <b>Inside .git</b> tab on the right: there is a <code>HEAD</code> file and an empty object database. Your file was not touched and is not tracked yet.' },
+        { t: 'Ask Git what it sees', d: '<code>git status</code> is the command you will run most. It compares your files with the staging area, and the staging area with the last commit.', run: ['git status'], n: '<code>notes.txt</code> is listed as <b>untracked</b>: Git sees the file but is not recording it.' },
+        { t: 'Stage the file', d: '<code>git add</code> takes the content the file has right now, stores it inside <code>.git</code>, and lists it in the staging area (also called the index).', run: ['git add notes.txt'], n: 'Two things happened. A <b>blob</b> object holding the content was written to <code>.git/objects</code>, and the staging area now says <code>notes.txt</code> → that blob. Click the blob id to read it.' },
+        { t: 'Commit', d: 'A commit turns whatever is in the staging area into a permanent snapshot with a message.', run: ['git commit -m "Add notes"'], n: 'Git wrote a <b>tree</b> (the list of files) and a <b>commit</b> (pointing at the tree), then created the branch <code>main</code> pointing at that commit. Click the commit in the graph to follow the chain commit → tree → blob.' },
+        { t: 'Change the file', d: 'Edit the file again. Appending a line with <code>&gt;&gt;</code> is the quickest way here. You can also click a file to open an editor.', run: ['echo "Second line" >> notes.txt'], n: 'The file is marked <b>modified</b>: it now differs from the version in the staging area. The commit is unaffected.' },
+        { t: 'See what changed', d: '<code>git diff</code> shows the difference between the working directory and the staging area: what you changed but have not staged.', run: ['git diff'], n: 'One added line, shown in green with a <code>+</code>.' },
+        { t: 'Stage and commit again', d: 'The same two steps as before: stage the new content, then commit it.', run: ['git add notes.txt', 'git commit -m "Add second line"'], n: 'The new commit points back at the first one. That parent link <i>is</i> the history. <code>main</code> moved forward, and <code>HEAD</code> followed because it points at <code>main</code>.' },
+        { t: 'Read the history', d: '<code>git log</code> starts at <code>HEAD</code> and follows the parent links backwards.', run: ['git log --oneline'], n: 'Two commits, newest first. <code>HEAD -&gt; main</code> means: HEAD points at the branch <code>main</code>, and <code>main</code> points at this commit.' },
+      ] },
+    { id: 'branch', name: 'Branch and merge', about: 'Branches are pointers. Fast-forward and three-way merges.', setup: BASE,
+      end: 'A branch is a movable pointer to a commit. Merging either slides a pointer forward (fast-forward) or writes one commit with two parents.',
+      steps: [
+        { t: 'Create a branch', d: 'The repository already has two commits on <code>main</code>. A branch is a movable name for a commit. Create one called <code>feature</code>.', run: ['git branch feature'], n: 'A second label, <code>feature</code>, sits on the same commit as <code>main</code>. Nothing was copied: Git wrote one tiny file, <code>.git/refs/heads/feature</code>. HEAD still points at <code>main</code>.' },
+        { t: 'Switch to it', d: '<code>git switch</code> moves <code>HEAD</code> to another branch. From then on, new commits move that branch.', run: ['git switch feature'], n: '<code>.git/HEAD</code> now reads <code>ref: refs/heads/feature</code>. Both branches are on the same commit, so no file had to change.' },
+        { t: 'Commit on the branch', d: 'Change a file and commit. <code>-a</code> stages every tracked file that changed, so add and commit happen in one command.', run: ['echo "console.log(\'feature\');" >> app.js', 'git commit -am "Add feature log"'], n: 'Only <code>feature</code> moved forward. <code>main</code> still points at the older commit. That is all there is to working on a branch.' },
+        { t: 'Go back to main', d: 'Switch back and watch the working directory.', run: ['git switch main'], n: 'Git rewrote <code>app.js</code> to the version in <code>main</code>\'s commit. The feature line left your file, but it is safe inside the feature commit.' },
+        { t: 'Merge: the easy case', d: '<code>main</code> has no new commits of its own, so bringing in <code>feature</code> is trivial.', run: ['git merge feature'], n: 'Git slid <code>main</code> forward to feature\'s commit. No new commit was made. This is called a <b>fast-forward</b>.' },
+        { t: 'Commit on main', d: 'Now make the two branches really go separate ways. First a commit on <code>main</code>.', run: ['echo "More docs." >> README.md', 'git commit -am "Extend README"'], n: '<code>main</code> is one commit ahead of <code>feature</code>.' },
+        { t: 'Commit on feature too', d: 'Then a different commit on <code>feature</code>.', run: ['git switch feature', 'echo "console.log(\'more\');" >> app.js', 'git commit -am "More feature work"'], n: 'The graph forks: each branch has a commit the other one lacks.' },
+        { t: 'Merge: the real case', d: 'A fast-forward is impossible now. Git finds the last commit both branches share and combines what each side changed since then: a three-way merge.', run: ['git switch main', 'git merge feature'], n: 'A <b>merge commit</b> with two parents ties the lines together. Click it: its snapshot has the README from <code>main</code> and <code>app.js</code> from <code>feature</code>.' },
+        { t: 'Delete the merged branch', d: 'The work is merged, so the label is no longer needed.', run: ['git branch -d feature'], n: 'Only the label is gone. Every commit is still there, reachable from <code>main</code>.' },
+      ] },
+    { id: 'conflict', name: 'Merge conflict', about: 'Two branches change the same line.',
+      setup: ['git init', E('colors.txt', 'red\ngreen\nblue\n'), 'git add .', 'git commit -m "Add colors"', 'git switch -c dark', E('colors.txt', 'red\ndark green\nblue\n'), 'git commit -am "Use dark green"', 'git switch main', E('colors.txt', 'red\nlime\nblue\n'), 'git commit -am "Use lime"'],
+      end: 'A conflict is Git asking you a question it cannot answer. You answer by editing the file, <code>git add</code>, then <code>git commit</code>.',
+      steps: [
+        { t: 'Two branches, one line', d: 'Line 2 of <code>colors.txt</code> was changed on both branches: <code>main</code> made it <i>lime</i>, <code>dark</code> made it <i>dark green</i>. Look at the history first.', run: ['git log --oneline --all'], n: 'The graph forks right after the first commit. Each side has one commit.' },
+        { t: 'Try to merge', d: 'Ask Git to merge <code>dark</code> into <code>main</code>.', run: ['git merge dark'], n: 'Git cannot pick a winner, so it stopped half-way. The prompt shows <code>MERGING</code>, a <code>MERGE_HEAD</code> file exists, and the staging area holds three versions of the file. <code>git merge --abort</code> would cancel everything.' },
+        { t: 'Read the conflict', d: 'Git wrote both versions into the file so you can choose.', run: ['cat colors.txt'], n: 'Between <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> and <code>=======</code> is your side. Between <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; dark</code> is theirs.' },
+        { t: 'Resolve it', d: 'Resolving means editing the file until it is what you want, with the markers gone. This step edits it for you; you could also click the file and do it by hand.', run: [E('colors.txt', 'red\nlime green\nblue\n')], n: 'The file is fixed, but Git still lists it as a conflict. It waits for you to say so.' },
+        { t: 'Mark it resolved', d: '<code>git add</code> tells Git this is the version to keep.', run: ['git add colors.txt', 'git status'], n: 'The three versions in the staging area were replaced by one. Status says all conflicts are fixed, but you are still merging.' },
+        { t: 'Finish the merge', d: 'A plain <code>git commit</code> concludes it. Git already prepared the message.', run: ['git commit'], n: 'The merge commit has two parents, and its snapshot contains your resolution.' },
+      ] },
+    { id: 'remote', name: 'Remotes', about: 'push, fetch, pull, and a rejected push.', setup: BASE,
+      end: 'Your repository and the server are two separate copies. <code>fetch</code> and <code>push</code> are the only moments they talk, and <code>origin/main</code> is your memory of the last conversation.',
+      steps: [
+        { t: 'Add a remote', d: 'A remote is another copy of the repository, usually on a server. Give the server\'s address the conventional name <code>origin</code>.', run: ['git remote add origin https://github.com/you/my-project.git'], n: 'Only <code>.git/config</code> changed. The repository on the server, in the right-hand box, is still empty.' },
+        { t: 'Push', d: '<code>git push</code> uploads commits and asks the server to move its branch. <code>-u</code> also links your <code>main</code> to the server\'s <code>main</code>.', run: ['git push -u origin main'], n: 'The server now has the same commits. Your repository gained <code>origin/main</code>: a <b>remote-tracking ref</b>, your own note of where the server\'s <code>main</code> is.' },
+        { t: 'A teammate pushes', d: 'Meanwhile a colleague pushes a commit from another computer.', run: [MATE], n: 'Compare the two graphs. The server has a new commit marked <i>not fetched</i>, but your <code>origin/main</code> has not moved. Your repository learns about the server only when you ask it to.' },
+        { t: 'Fetch', d: '<code>git fetch</code> downloads what is new and updates the remote-tracking refs. It never touches your own branches or files.', run: ['git fetch'], n: 'The commit arrived and <code>origin/main</code> moved up to it. <code>main</code>, the staging area and your files are exactly as before.' },
+        { t: 'How far behind?', d: 'With <code>origin/main</code> updated, Git can compare it with your branch.', run: ['git status'], n: 'Your branch is <b>behind by 1 commit</b> and can be fast-forwarded.' },
+        { t: 'Bring it in', d: 'Merge the fetched commit into your branch. Fetch followed by merge is exactly what <code>git pull</code> does in one step.', run: ['git merge origin/main'], n: '<code>main</code> fast-forwarded to <code>origin/main</code>, and the teammate\'s new file appeared in your working directory.' },
+        { t: 'Both sides change', d: 'Now you commit locally, and the teammate pushes again before you do.', run: ['echo "Local idea" >> README.md', 'git commit -am "Add local idea"', MATE], n: 'You and your teammate both built on the same commit. The server has a commit you lack; you have one it lacks.' },
+        { t: 'The push is rejected', d: 'Try to push your commit.', run: ['git push'], n: 'The server refuses: moving its <code>main</code> to your commit would throw the teammate\'s commit away. Nothing changed on either side.' },
+        { t: 'Pull, then push', d: '<code>git pull --rebase</code> fetches, then replays your commit on top of the teammate\'s. (<code>--no-rebase</code> would make a merge commit instead.)', run: ['git pull --rebase', 'git push'], n: 'Your commit got a new id, because rebasing rewrites it on a new parent. The old one is shown faded. After that the push was a simple fast-forward for the server.' },
+      ] },
+    { id: 'undo', name: 'Undo and recover', about: 'restore, amend, the three resets, and the reflog.',
+      setup: ['git init', E('notes.txt', 'one\n'), 'git add .', 'git commit -m "One"', E('notes.txt', 'one\ntwo\n'), 'git commit -am "Two"', E('notes.txt', 'one\ntwo\nthree\n'), 'git commit -am "Three"'],
+      end: 'Committed work is very hard to lose: the reflog remembers every position of HEAD. Uncommitted edits are the only thing <code>restore</code> and <code>reset --hard</code> destroy for good.',
+      steps: [
+        { t: 'Discard an edit', d: 'Make an unwanted change, then throw it away. <code>git restore</code> copies the file from the staging area over your working copy.', run: ['echo "oops" >> notes.txt', 'git restore notes.txt'], n: 'The file is clean again. That edit was never stored in Git, so it is gone for good.' },
+        { t: 'Unstage', d: 'Stage a change, then take it back out of the staging area.', run: ['echo "draft" >> notes.txt', 'git add notes.txt', 'git restore --staged notes.txt'], n: 'The staging area went back to the HEAD version. Your edit is still in the file, just unstaged.' },
+        { t: 'Fix the last commit', d: 'Drop the draft, then reword the last commit with <code>--amend</code>.', run: ['git restore notes.txt', 'git commit --amend -m "Three, with a better message"'], n: 'Amend did not edit the commit. It wrote a new one and moved <code>main</code> to it. The old commit is still in the graph, faded and marked <i>unreachable</i>.' },
+        { t: 'reset --soft', d: '<code>git reset</code> moves the current branch to another commit. <code>--soft</code> does only that.', run: ['git reset --soft HEAD~1'], n: '<code>main</code> moved back one commit. The staging area and the file still contain line three, so it shows up as a staged change.' },
+        { t: 'reset (mixed)', d: 'Without a flag, reset also resets the staging area.', run: ['git reset'], n: 'The staging area now matches HEAD. Line three is still in the file, as an unstaged change.' },
+        { t: 'reset --hard', d: '<code>--hard</code> resets the working directory too. This is the one that can destroy work.', run: ['git reset --hard'], n: 'Line three is gone from the file, the staging area and the branch. It looks lost.' },
+        { t: 'Find it in the reflog', d: 'Git kept a diary of every position <code>HEAD</code> has had.', run: ['git reflog'], n: 'The amended commit is listed at <code>HEAD@{3}</code>. Its object never left <code>.git/objects</code>.' },
+        { t: 'Recover it', d: 'Point the branch at that commit again.', run: ['git reset --hard HEAD@{3}'], n: '<code>main</code> is back on the "lost" commit and line three is back in the file.' },
+      ] },
+    { id: 'rebase', name: 'Rebase', about: 'Replaying commits on a new base.',
+      setup: [...BASE, 'git switch -c feature', E('feature.js', 'export const on = true;\n'), 'git add .', 'git commit -m "Start feature"', E('feature.js', 'export const on = true;\nexport const level = 2;\n'), 'git commit -am "Tune feature"', 'git switch main', E('README.md', '# My project\n\nA small demo.\n\nNow with docs.\n'), 'git commit -am "Improve README"'],
+      end: 'Rebase gives a straight history by writing new copies of your commits. Because the copies have new ids, only rebase commits that nobody else has yet.',
+      steps: [
+        { t: 'The starting point', d: '<code>feature</code> has two commits. Since it was created, <code>main</code> gained one commit of its own.', run: ['git log --oneline --all'], n: 'The graph forks at "Add app". Merging would work, and would add a merge commit. Rebase is the other way to combine them.' },
+        { t: 'Rebase feature onto main', d: 'On <code>feature</code>, ask Git to rebuild its commits on top of <code>main</code>.', run: ['git switch feature', 'git rebase main'], n: 'Both feature commits now sit on top of <code>main</code>, with <b>new ids</b>. The originals are still there, faded: rebase never edits a commit, it writes new ones.' },
+        { t: 'Fast-forward main', d: 'Because <code>feature</code> is now directly ahead of <code>main</code>, merging it is a fast-forward.', run: ['git switch main', 'git merge feature'], n: 'One straight line of history and no merge commit.' },
+        { t: 'Where the old commits went', d: 'The reflog shows every step of the rebase.', run: ['git reflog -6'], n: 'The original commits are no longer on any branch, but the reflog still reaches them. Real Git deletes such commits only after weeks.' },
+      ] },
+    { id: 'inside', name: 'Under the hood', about: 'Build a commit by hand from blob, tree and ref.', setup: ['git init'],
+      end: 'That is the whole storage model: blobs hold content, trees hold names, commits hold history, and refs are text files holding one id.',
+      steps: [
+        { t: 'Hash some content', d: 'Every object is named by the SHA-1 of its content plus a small header. Ask Git for the id of the text <code>hello</code>.', run: ['echo "hello" | git hash-object --stdin'], n: 'The id starts with <code>ce01362</code>. Run the same command in a real terminal and you get the same id, on any computer. Nothing was stored yet.' },
+        { t: 'Store it', d: '<code>-w</code> writes the object into the database.', run: ['echo "hello" | git hash-object -w --stdin'], n: 'Same id, and now a blob exists. Open <b>Inside .git</b> to see it. It is shown dashed because nothing points at it.' },
+        { t: 'Read it back', d: '<code>git cat-file -p</code> prints any object.', run: ['git cat-file -p ce01362'], n: 'A blob is only content. No file name, no date.' },
+        { t: 'Stage a file with that content', d: 'Create a file containing the same text and add it.', run: ['echo "hello" > greeting.txt', 'git add greeting.txt'], n: 'No new blob was written: same content, same id, so Git reuses the object. The staging area now maps <code>greeting.txt</code> → <code>ce01362</code>.' },
+        { t: 'Write a tree by hand', d: '<code>git write-tree</code> turns the staging area into a tree object. This is the first thing <code>git commit</code> does.', run: ['git write-tree'], n: 'The tree is where the file name lives: one line saying <code>greeting.txt</code> is that blob.' },
+        { t: 'Write a commit by hand', d: '<code>git commit-tree</code> wraps a tree in a commit object.', run: () => [`git commit-tree ${lastOf('tree')} -m "A commit made by hand"`], n: 'A commit object exists, shown faded in the graph, but no branch points at it. <code>git log</code> would not find it.' },
+        { t: 'Point a branch at it', d: 'The last thing <code>git commit</code> does is move a ref. Do that by hand too.', run: () => [`git update-ref refs/heads/main ${lastOf('commit')}`, 'git log --oneline'], n: 'Now <code>main</code> exists and the commit is reachable. You just did what <code>git commit</code> does: write-tree, commit-tree, update-ref.' },
+        { t: 'Read Git\'s own files', d: 'Refs are plain text files.', run: ['cat .git/HEAD', 'cat .git/refs/heads/main'], n: '<code>HEAD</code> names the branch. The branch file holds one commit id. That is the whole mechanism.' },
+      ] },
+    { id: 'free', name: 'Free play', about: 'No script. Experiment.', setup: [], end: '',
+      steps: [{ t: 'Free play', d: 'No script here. Type any command in the terminal, click a suggestion under it, or edit files in the Working directory box. <code>help</code> lists what is simulated, and <b>Undo</b> steps back if an experiment goes wrong. Want something to explore right away?', run: [...BASE, 'git switch -c feature', E('feature.js', 'export const on = true;\n'), 'git add .', 'git commit -m "Start feature"', 'git switch main'], n: 'A sample project is loaded: three commits and a <code>feature</code> branch. Try <code>git merge feature</code>, <code>git log --oneline --all</code>, or add a remote.' }] },
+  ];
+  let L = LESSONS[0], at = 0, phase = 'do', got = 0, inStep = false, timer = null;
+  const cmdsOf = s => (typeof s.run === 'function' ? s.run() : s.run);
+  const act = c => (typeof c === 'string' ? run(c) : c.edit ? run(`# edit ${c.edit[0]}`, () => sim.edit(c.edit[0], c.edit[1])) : run('# a teammate pushes', () => sim.teammate()));
+  const lessonState = () => ({ id: L.id, at, phase, got });
+  function lessonRestore(s) { if (s.id !== L.id) return; at = s.at; phase = s.phase; got = s.got; lessonPaint(); }
+  function lessonPaint() {
+    document.querySelectorAll('#lessons button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lesson === L.id)));
+    const s = L.steps[at], n = L.steps.length, go = $('step-run'), free = L.id === 'free';
+    $('step-dots').innerHTML = n > 1 ? L.steps.map((_, i) => `<i class="dot"${i < at || phase === 'end' ? ' data-done' : i === at ? ' data-now' : ''}></i>`).join('') : '';
+    $('step-auto').hidden = free || phase === 'end';
+    if (phase === 'end') {
+      const next = LESSONS[LESSONS.indexOf(L) + 1];
+      $('step-count').textContent = 'Done ·'; $('step-title').textContent = `${L.name}: lesson complete`;
+      $('step-text').innerHTML = `${L.end} The repository stays as it is, so you can keep experimenting in the terminal.`;
+      go.hidden = false; go.textContent = next.id === 'free' ? 'Free play →' : `Next lesson: ${next.name} →`;
+      return;
+    }
+    const list = cmdsOf(s);
+    $('step-count').textContent = n > 1 ? `Step ${at + 1} of ${n} ·` : '';
+    $('step-title').textContent = s.t;
+    $('step-text').innerHTML = phase === 'seen' ? `<b class="text-heading">What to notice:</b> ${s.n}` : s.d + (free ? '' : `<span class="mt-2 block w-fit max-w-full rounded-lg border border-term-2 bg-term px-3 py-1.5 font-mono text-[12.5px] leading-6 break-words text-term-fg">${list.map(c => `<span class="block">${typeof c === 'string' ? `<span class="t-ps">$</span> ${esc(c)}` : `<span class="t-d">${c.edit ? `# edit ${esc(c.edit[0])} in your editor` : '# a teammate pushes a commit to the server'}</span>`}</span>`).join('')}</span>`);
+    go.hidden = free && phase === 'seen';
+    go.textContent = phase === 'do' ? (free ? 'Load a sample project' : '▶ Run this step') : at < n - 1 ? 'Next step →' : 'Finish lesson ✓';
+  }
+  function step() {                                    // one press of the main button
+    if (phase === 'end') return start(LESSONS[LESSONS.indexOf(L) + 1].id);
+    if (phase === 'do') { inStep = true; try { cmdsOf(L.steps[at]).forEach(act); } finally { inStep = false; } phase = 'seen'; }
+    else if (at < L.steps.length - 1) { at++; phase = 'do'; got = 0; }
+    else phase = 'end';
+    lessonPaint();
+  }
+  function lessonSaw(cmd) {                            // typing the step's commands yourself also moves the lesson on
+    if (inStep || phase !== 'do' || L.id === 'free') return;
+    const want = cmdsOf(L.steps[at]), norm = s => String(s).replace(/\s+/g, ' ').trim();
+    if (want.some(c => typeof c !== 'string') || norm(cmd) !== norm(want[got])) return;
+    if (++got === want.length) phase = 'seen';
+    lessonPaint();
+  }
+  function autoplay(on) {
+    clearTimeout(timer); timer = null;
+    $('step-auto').setAttribute('aria-pressed', String(on)); $('step-auto').textContent = on ? '❚❚ Pause' : '▶ Autoplay';
+    const tick = () => { if (phase === 'end') return autoplay(false); step(); timer = setTimeout(tick, phase === 'seen' ? 5500 : 3200); };
+    if (on) tick();
+  }
+  function start(id) {
+    autoplay(false);
+    L = LESSONS.find(x => x.id === id) || LESSONS[0]; at = 0; phase = 'do'; got = 0;
+    sim.reset(); undo.length = 0; seen = null; sel = { file: 'HEAD' };
+    for (const c of L.setup) { const r = typeof c === 'string' ? sim.exec(c) : sim.edit(c.edit[0], c.edit[1]); if (!r.ok) console.warn('lesson setup failed:', c, r.out); }
+    el.out.innerHTML = `<div class="t-d"># ${esc(L.name)}: ${L.setup.length > 1 ? 'this lesson starts in a small repository that is already set up.' : L.setup.length ? 'an empty repository, just initialised.' : 'a fresh, empty folder. Type help to see every command.'}</div>`;
+    paint(); show('did');
+    el.didCmd.textContent = 'nothing has run yet';
+    el.did.innerHTML = '<div class="ex"><span class="ex-area a-note">How to read</span><div>After every command this panel lists, step by step, what Git did inside: which objects it wrote, which pointers it moved, and what it left alone. Ids like <button type="button" class="obj cursor-default">a1b2c3d</button> can be clicked to open the object.</div></div>';
+    lessonPaint();
+  }
+  $('lessons').innerHTML = LESSONS.map((l, i) => `<button type="button" class="btn" data-lesson="${l.id}" aria-pressed="false" title="${esc(l.about)}">${l.id === 'free' ? '' : `<span class="font-mono text-[11px] opacity-60">${i + 1}</span>`}${esc(l.name)}</button>`).join('');
+  $('lessons').addEventListener('click', e => { const b = e.target.closest('[data-lesson]'); if (b) start(b.dataset.lesson); });
+  $('step-run').addEventListener('click', () => { autoplay(false); step(); });
+  $('step-auto').addEventListener('click', () => autoplay(!timer));
+  $('reset').addEventListener('click', () => start(L.id));
+
+  // Links can open a lesson part-way: ?lesson=remote&step=6 presses the main button six times (run, next, run, …).
+  // ?run=git init;;git status runs commands on load, ?obj=HEAD opens an object, ?tab=dir opens the .git explorer.
+  const q = new URLSearchParams(location.search);
+  start(q.get('lesson') || 'first');
+  for (let i = +q.get('step') || 0; i > 0 && phase !== 'end'; i--) step();
+  (q.get('run') || '').split(';;').filter(Boolean).forEach(c => run(c));
+  if (q.get('obj')) { const id = sim.exec(`git rev-parse ${q.get('obj')}`).out[0]; if (sim.state.objects[id]) { sel = { obj: id }; show('dir'); explorer(); } }
+  else if (q.get('tab') === 'dir') show('dir');
+
+  // Sidebar: mark the section in view, and close the overlay after a choice on small screens.
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active')); links.get(en.target.id)?.classList.add('active');
+  }), { rootMargin: '-30% 0px -60% 0px' });
+  links.forEach((a, id) => { const s = $(id); if (s) spy.observe(s); a.addEventListener('click', () => { $('sidebar').classList.remove('open'); $('scrim').classList.remove('show'); }); });
+})();
+</script>
+</body>
+</html>
