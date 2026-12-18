@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive network namespace simulator, a preparation for Docker networking: create namespaces, connect them with veth pairs and a bridge, and see the Linux commands behind docker run. Type real ip, nft, bridge, ping and curl commands and follow each packet through namespaces, veth pairs, a bridge, netfilter hooks, routing, NAT and sockets. With guided explorations, a build-it-yourself lab and repair missions.">
+  <title>Network namespace simulator: Linux networking before Docker</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html, nano.html and linux-networking.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      /* The packet travels from (--fx, --fy) to (--tx, --ty); the script sets the four values. */
+      --animate-hop: hop var(--hop, 600ms) cubic-bezier(.45, .05, .35, 1) both;
+      --animate-ping-ring: ping-ring 1.5s ease-out infinite;
+      --animate-lost: lost 0.7s ease-out both;
+      --animate-flash: flash 1.1s ease-out 2 both;
+      --animate-cable: cable 1.1s linear infinite;
+      --animate-appear: appear 0.35s ease-out both;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      @keyframes hop {
+        from { left: var(--fx); top: var(--fy); }
+        to { left: var(--tx); top: var(--ty); }
+      }
+      @keyframes ping-ring {
+        0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ring, var(--color-tux)) 70%, transparent); }
+        70%, 100% { box-shadow: 0 0 0 9px transparent; }
+      }
+      @keyframes lost {
+        0% { scale: 1; opacity: 1; }
+        40% { scale: 1.35; opacity: 1; }
+        100% { scale: 0.85; opacity: 0.55; }
+      }
+      @keyframes flash {
+        0%, 100% { background-color: transparent; }
+        35% { background-color: color-mix(in oklab, var(--color-tux) 38%, transparent); }
+      }
+      @keyframes cable { to { background-position: 16px 0; } }
+      @keyframes appear { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+
+    :root { color-scheme: dark; }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb;
+      --color-panel: #ffffff;
+      --color-panel-2: #e9edf6;
+      --color-line: #d3dae8;
+      --color-tux: #a16207;
+      --color-mint: #047857;
+      --color-sky: #1d4ed8;
+      --color-rose: #be123c;
+      --color-violet: #6d28d9;
+      --color-muted: #5b6886;
+      --color-fg: #0f172a;
+      --color-fg-2: #1e293b;
+      --color-fg-3: #334155;
+      --color-heading: #0b1020;
+      --color-on-accent: #ffffff;
+      --color-code-bg: #111833;
+      --color-code-inline: #f3ebd3;
+    }
+    /* The terminal stays dark in both themes. */
+    .term { --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-line: #27315c; --color-muted: #9aa5c7; --color-fg: #f1f5f9; --color-fg-3: #cbd5e1; --color-panel-2: #171f3f; color-scheme: dark; }
+    body { @apply bg-ink font-sans text-fg antialiased; }
+
+    /* In a layer, so that utility classes in the markup can override these rules. */
+    @layer components {
+      .card { @apply rounded-2xl border border-line bg-panel shadow-lg shadow-black/20; }
+      .cap { @apply text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase; }
+      .btn { @apply cursor-pointer rounded-lg border border-line bg-panel px-3 py-1.5 text-sm font-semibold text-fg-2 transition hover:border-tux/60 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tux disabled:cursor-default disabled:opacity-40; }
+      .btn-main { @apply border-tux bg-tux text-on-accent hover:bg-tux hover:brightness-110; }
+      .chip { @apply cursor-pointer rounded-lg border border-line bg-panel px-2.5 py-1 text-left text-[13px] font-semibold text-fg-3 transition hover:border-tux/60 hover:text-heading focus-visible:outline-2 focus-visible:outline-tux aria-pressed:border-tux aria-pressed:bg-tux/15 aria-pressed:text-heading; }
+      .tab { @apply cursor-pointer rounded-lg px-2.5 py-1 text-[13px] font-semibold text-muted transition hover:bg-panel-2 hover:text-heading focus-visible:outline-2 focus-visible:outline-tux aria-selected:bg-tux/15 aria-selected:text-tux; }
+      code { @apply rounded bg-code-inline px-1.5 py-0.5 font-mono text-[0.9em] text-tux; }
+      kbd { @apply inline-block rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap text-heading; }
+      .prose-p { @apply my-3 max-w-3xl text-[15px] leading-relaxed text-fg-2; }
+
+      /* ---------- The drawing ---------- */
+      .stage { @apply relative isolate @container overflow-hidden rounded-2xl border border-line bg-panel p-3 shadow-lg shadow-black/20; }
+      .world { @apply grid gap-4 @min-[54rem]:grid-cols-[9.5rem_minmax(0,1fr)_8.25rem] @min-[54rem]:gap-6; }
+      .box { @apply relative rounded-xl border-2 border-dashed border-line p-2.5; }
+      .box-name { @apply relative z-10 flex w-fit flex-wrap items-baseline gap-x-1.5 bg-panel pr-1 text-[13px] leading-5 font-extrabold text-heading; }
+      .box-note { @apply text-[10.5px] font-medium text-muted; }
+      .box[data-box="red"] { @apply border-rose/50; }
+      .box[data-box="blue"] { @apply border-sky/50; }
+      .box[data-box="host"] { @apply border-tux/50; }
+      .box[data-missing] { @apply opacity-35; }
+      /* A station is a place where the packet can stop. */
+      .at { @apply relative z-10 min-w-0 rounded-lg border border-line bg-panel-2 px-1.5 py-1.5 text-center font-mono text-[10.5px] leading-4 font-semibold text-fg-2 transition-colors duration-300; }
+      .at small { @apply block font-sans text-[10px] leading-[0.85rem] font-medium break-words text-muted; }
+      .at[data-missing] { @apply border-dashed bg-panel text-muted opacity-60; }
+      .at[data-off] { @apply border-rose/60 bg-[color-mix(in_oklab,var(--color-rose)_14%,var(--color-panel))]; }
+      .at[data-rules] { @apply border-violet/60 bg-[color-mix(in_oklab,var(--color-violet)_16%,var(--color-panel))]; }
+      .at-if { @apply border-sky/45 bg-[color-mix(in_oklab,var(--color-sky)_14%,var(--color-panel))]; }
+      .at-br { @apply border-mint/50 bg-[color-mix(in_oklab,var(--color-mint)_16%,var(--color-panel))]; }
+      .at-app { @apply border-tux/40 bg-[color-mix(in_oklab,var(--color-tux)_12%,var(--color-panel))]; }
+      /* The station the packet is at. Last, so it wins over the colours above. */
+      .at[data-here] { @apply animate-ping-ring border-tux text-heading outline-2 outline-tux; }
+      .at[data-here="drop"] { @apply border-rose outline-rose [--ring:var(--color-rose)]; }
+      .at[data-here="change"] { @apply border-mint outline-mint [--ring:var(--color-mint)]; }
+      /* Cables and arrows are plain boxes, placed and rotated by the script between two stations. */
+      .cable { @apply pointer-events-none absolute left-0 top-0 z-0 h-[3px] origin-left rounded-full; background: repeating-linear-gradient(90deg, var(--w, var(--color-sky)) 0 9px, transparent 9px 16px); background-size: 16px 3px; @apply animate-cable opacity-70; }
+      .cable[data-kind="path"] { @apply h-0.5 animate-none opacity-100; background: var(--color-line); }
+      .cable[data-kind="path"][data-hot] { background: var(--color-tux); }
+      .cable[data-down] { @apply animate-none opacity-50; --w: var(--color-rose); }
+      #packet { @apply pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 font-mono text-[11px] leading-none font-bold whitespace-nowrap text-white shadow-lg ring-2 shadow-black/40 ring-white/30; background: var(--pk, #2563eb); }
+      #packet.go { @apply animate-hop; }
+      #packet.lost { @apply animate-lost; background: #be123c; }
+
+      /* ---------- Packet envelopes ---------- */
+      .env { @apply rounded-lg border p-2; }
+      .env-h { @apply mb-1 text-[11px] font-bold; }
+      .f { @apply grid grid-cols-[3.2rem_minmax(0,1fr)] gap-x-2 rounded px-1 font-mono text-[11.5px] leading-5; }
+      .f dt { @apply text-muted; }
+      .f dd { @apply text-fg [overflow-wrap:anywhere]; }
+      .f dd small { @apply inline-block font-sans text-[10.5px] whitespace-nowrap text-muted; }
+      .f.new { @apply animate-flash; }
+      .f.new dd { @apply font-bold text-tux; }
+
+      /* ---------- Kernel tables ---------- */
+      .row { @apply rounded-md border-l-4 border-transparent px-2 py-1 font-mono text-[11.5px] leading-5 break-words whitespace-pre-wrap text-fg-2; }
+      .row.hit { @apply animate-appear border-tux bg-tux/15 text-heading; }
+      .row.dim { @apply text-muted; }
+      .empty { @apply px-2 py-3 text-[13px] text-muted; }
+
+      /* ---------- Terminal ---------- */
+      .out { @apply overflow-y-auto bg-[#070b18] px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap text-fg-3; tab-size: 4; overflow-wrap: anywhere; }
+      .out .ps { @apply text-mint; } .out .cmd { @apply font-semibold text-white; } .out .err { @apply text-rose; } .out .ok { @apply text-mint; } .out .dim { @apply text-muted; }
+      .sug { @apply cursor-pointer rounded-md border border-line bg-panel-2 px-2 py-1 text-left font-mono text-[11.5px] leading-4 text-fg-3 transition hover:border-tux hover:text-white focus-visible:outline-2 focus-visible:outline-tux; }
+      .sug b { @apply font-semibold text-mint; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+<a href="#app" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to the simulator</a>
+
+<header class="border-b border-line bg-panel">
+  <div class="mx-auto flex max-w-[100rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+    <div class="hidden h-9 w-9 place-items-center rounded-xl bg-tux/15 font-mono font-bold text-tux sm:grid" aria-hidden="true">&gt;_</div>
+    <div class="min-w-0 flex-1 basis-full sm:basis-0">
+      <h1 class="text-lg leading-6 font-extrabold tracking-tight text-heading sm:text-xl">Network namespace simulator</h1>
+      <p class="text-[13px] text-muted">Create namespaces, connect them, and see what docker run really does. Every packet walks through tables you can change.</p>
+    </div>
+    <a href="linux-networking.html" class="btn">← The lesson</a>
+    <a href="../docker/docker-networking-simulator.html" class="btn">Docker networking →</a>
+    <button type="button" id="theme" class="btn rounded-full" title="Toggle light / dark" aria-pressed="false">☀ Light</button>
+  </div>
+</header>
+
+<main id="app" class="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4 sm:px-6 xl:grid-cols-[20.5rem_minmax(0,1fr)] xl:items-start">
+
+  <!-- Left: mission and terminal -->
+  <div class="contents xl:flex xl:flex-col xl:gap-4">
+    <section class="card order-1 p-4" aria-label="Mission">
+      <div class="flex items-center justify-between gap-2">
+        <label for="mission" class="cap">Mission</label>
+        <span id="solved" class="text-[11px] font-semibold text-muted"></span>
+      </div>
+      <div class="mt-2 flex gap-1.5">
+        <select id="mission" class="btn min-w-0 flex-1 font-bold"></select>
+        <button type="button" id="restart" class="btn" title="Start this mission again">↻<span class="sr-only"> Restart</span></button>
+      </div>
+      <p id="story" class="mt-3 text-sm leading-relaxed text-fg-2"></p>
+      <ul id="tests" class="mt-3 space-y-1.5 text-[13px]" aria-live="polite"></ul>
+      <p id="look" class="mt-3 rounded-lg border-l-4 border-sky bg-sky/10 px-3 py-2 text-[13px] leading-relaxed text-fg-2"></p>
+      <div id="helpers" class="mt-3 flex flex-wrap gap-1.5">
+        <button type="button" id="hint" class="btn">Hint</button>
+        <button type="button" id="solve" class="btn">Show the solution</button>
+      </div>
+      <div id="hints" class="mt-2 space-y-2 text-[13px] leading-relaxed"></div>
+      <div id="won" class="mt-3 hidden animate-appear rounded-lg border-l-4 border-mint bg-mint/10 px-3 py-2 text-[13px] leading-relaxed text-fg"></div>
+    </section>
+
+    <section class="term card order-3 flex flex-col overflow-hidden border-line bg-[#0b1020]" aria-label="Terminal">
+      <div class="flex flex-wrap items-center gap-1 border-b border-line bg-[#111833] px-2 py-1.5">
+        <span class="cap px-1 text-muted">Shell in</span>
+        <span id="shells" class="flex flex-wrap gap-0.5" role="tablist" aria-label="Choose where commands run"></span>
+      </div>
+      <div id="out" class="out h-60 xl:h-64" role="log" tabindex="0" aria-label="Terminal output"></div>
+      <form id="form" class="flex items-center gap-2 border-t border-line bg-[#070b18] px-3 py-2 font-mono text-[12.5px]" autocomplete="off">
+        <label for="cmd" id="ps" class="shrink-0 text-mint"></label>
+        <input id="cmd" class="min-w-0 flex-1 bg-transparent font-mono text-white caret-tux outline-none placeholder:text-muted" placeholder="type a command, or help" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go">
+      </form>
+      <div class="border-t border-line bg-[#0b1020] p-2.5">
+        <p class="mb-1.5 text-[11px] font-semibold text-muted">Try these, in order</p>
+        <div id="sugs" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Right: drawing, narration, packet, tables -->
+  <div class="contents min-w-0 xl:flex xl:flex-col xl:gap-4">
+    <section class="order-2 min-w-0" aria-label="The network and the current step">
+      <div id="stage" class="stage">
+        <div id="cables" aria-hidden="true"></div>
+        <div class="world">
+          <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-1 @min-[54rem]:content-around">
+            <div class="box" data-box="red">
+              <p class="box-name">red <span class="box-note" data-note="red">namespace</span></p>
+              <div class="mt-1.5 grid gap-2">
+                <div class="at at-app" data-at="red:app">programs<small data-x="red:app"></small></div>
+                <div class="at" data-at="red:stack">IP stack<small data-x="red:stack"></small></div>
+                <div class="at at-if" data-at="red:eth0">eth0<small data-x="red:eth0"></small></div>
+              </div>
+            </div>
+            <div class="box" data-box="blue">
+              <p class="box-name">blue <span class="box-note" data-note="blue">namespace</span></p>
+              <div class="mt-1.5 grid gap-2">
+                <div class="at at-if @max-[54rem]:order-3" data-at="blue:eth0">eth0<small data-x="blue:eth0"></small></div>
+                <div class="at @max-[54rem]:order-2" data-at="blue:stack">IP stack<small data-x="blue:stack"></small></div>
+                <div class="at at-app @max-[54rem]:order-1" data-at="blue:app">programs<small data-x="blue:app"></small></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="box flex flex-col" data-box="host">
+            <p class="box-name">host <span class="box-note">the initial namespace: one Linux machine, one kernel</span></p>
+            <div class="mt-2 grid flex-1 gap-5 @min-[54rem]:grid-cols-[5.75rem_minmax(0,1fr)_5.5rem] @min-[54rem]:gap-4">
+              <div class="grid grid-cols-3 items-center gap-4 @min-[54rem]:grid-cols-1 @min-[54rem]:content-around">
+                <div class="at at-if" data-at="host:veth-red">veth-red<small data-x="host:veth-red"></small></div>
+                <div class="at at-br @min-[54rem]:py-4" data-at="host:br0">br0<small>switch</small><small data-x="host:br0"></small></div>
+                <div class="at at-if" data-at="host:veth-blue">veth-blue<small data-x="host:veth-blue"></small></div>
+              </div>
+              <div class="grid grid-cols-4 content-between gap-x-2.5 gap-y-5 self-stretch">
+                <div class="at at-app col-span-4" data-at="host:app">local programs<small data-x="host:app"></small></div>
+                <div class="at col-span-4" data-at="host:l4">TCP · UDP · ICMP<small>sockets</small></div>
+                <div></div>
+                <div class="at" data-at="host:input">INPUT<small data-x="hook:input"></small></div>
+                <div class="at" data-at="host:output">OUTPUT<small data-x="hook:output"></small></div>
+                <div></div>
+                <div class="at" data-at="host:pre">PRE&shy;ROUTING<small data-x="hook:prerouting"></small></div>
+                <div class="at" data-at="host:route">routing decision<small data-x="host:route"></small></div>
+                <div class="at" data-at="host:forward">FORWARD<small data-x="hook:forward"></small></div>
+                <div class="at" data-at="host:post">POST&shy;ROUTING<small data-x="hook:postrouting"></small></div>
+                <p class="col-span-2 -mt-3 text-[10.5px] leading-4 text-muted">↑ received from br0, eth0 or lo</p>
+                <p class="col-span-2 -mt-3 text-right text-[10.5px] leading-4 text-muted">sent to br0, eth0 or lo ↑</p>
+              </div>
+              <div class="grid grid-cols-2 items-center gap-4 @min-[54rem]:grid-cols-1 @min-[54rem]:content-around">
+                <div class="at" data-at="host:lo">lo<small data-x="host:lo"></small></div>
+                <div class="at at-if" data-at="host:eth0">eth0<small data-x="host:eth0"></small></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-1 @min-[54rem]:content-around @min-[54rem]:gap-8">
+            <div class="box" data-box="web">
+              <p class="box-name">web <span class="box-note">remote server</span></p>
+              <div class="mt-1.5 grid gap-2">
+                <div class="at at-app" data-at="web:app">programs<small data-x="web:app"></small></div>
+                <div class="at" data-at="web:stack">IP stack</div>
+                <div class="at at-if" data-at="web:eth0">eth0<small data-x="web:eth0"></small></div>
+              </div>
+            </div>
+            <div class="box" data-box="isp">
+              <p class="box-name">isp <span class="box-note">router</span></p>
+              <div class="mt-1.5 grid gap-2">
+                <div class="at at-if @max-[54rem]:order-3" data-at="isp:wan">wan<small data-x="isp:wan"></small></div>
+                <div class="at @max-[54rem]:order-2" data-at="isp:stack">routing</div>
+                <div class="at at-if" data-at="isp:lan">lan<small data-x="isp:lan"></small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="packet" hidden></div>
+      </div>
+
+      <div class="card mt-4 p-3 max-xl:sticky max-xl:bottom-2 max-xl:z-40 max-xl:shadow-2xl sm:p-4" id="say">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="play" class="btn btn-main min-w-24">▶ Play</button>
+          <button type="button" id="prev" class="btn" title="Previous step (←)">←<span class="sr-only"> Previous step</span></button>
+          <button type="button" id="next" class="btn" title="Next step (→)">→<span class="sr-only"> Next step</span></button>
+          <button type="button" id="end" class="btn" title="Jump to the result">Skip to result</button>
+          <span id="count" class="px-1 font-mono text-xs text-muted"></span>
+          <label class="ml-auto flex items-center gap-1.5 text-xs font-semibold text-muted">Speed
+            <select id="speed" class="btn py-1 text-xs"><option value="2">Slow</option><option value="1" selected>Normal</option><option value="0.35">Fast</option></select>
+          </label>
+        </div>
+        <input type="range" id="scrub" min="0" max="0" value="0" class="mt-2.5 block w-full accent-tux" aria-label="Position in the trace">
+        <div id="trips" class="mt-1.5 flex gap-1 overflow-x-auto xl:flex-wrap" aria-label="Packets of this run"></div>
+        <div class="mt-2 min-h-24 sm:mt-3" aria-live="polite">
+          <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1"><strong id="t-title" class="text-base text-heading"></strong><span id="t-where" class="font-mono text-[11px] text-muted"></span></p>
+          <p id="t-text" class="mt-1 max-w-4xl text-[13px] leading-5 text-fg-2 sm:text-sm sm:leading-relaxed"></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="order-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:items-start">
+      <section class="card p-3" aria-label="Packet headers">
+        <p class="cap">The packet right now</p>
+        <div id="env" class="mt-2"></div>
+      </section>
+      <section class="card min-w-0 p-3" aria-label="Kernel tables">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p class="cap">Tables of</p>
+          <span id="nstabs" class="flex flex-wrap gap-0.5" role="tablist" aria-label="Namespace"></span>
+          <label class="ml-auto flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted"><input type="checkbox" id="follow" checked class="accent-tux"> follow the packet</label>
+        </div>
+        <div id="tabs" class="mt-1.5 flex flex-wrap gap-0.5 border-b border-line pb-1.5" role="tablist" aria-label="Table"></div>
+        <p id="tabnote" class="px-2 pt-2 text-[12.5px] leading-5 text-muted"></p>
+        <div id="table" class="mt-1 max-h-80 min-h-40 overflow-y-auto"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<section class="mx-auto max-w-[100rem] px-4 pt-6 pb-16 sm:px-6">
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div class="card p-5">
+      <h2 class="font-bold text-heading">Reading the drawing</h2>
+      <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-fg-2">
+        <li>Dashed boxes are <strong>network namespaces</strong> or separate machines. Each has its own interfaces, routes, neighbours, rules and sockets. A faded box does not exist yet.</li>
+        <li>Moving dashes are <strong>cables</strong>: veth pairs on the left, real links on the right. A red, still line is a link that is down.</li>
+        <li>Inside the host you see the <strong>netfilter hooks</strong>. A violet hook has rules attached.</li>
+        <li>A <span class="font-semibold text-mint">green</span> ring means the packet was rewritten, a <span class="font-semibold text-rose">red</span> ring means it was lost there.</li>
+      </ul>
+    </div>
+    <div class="card p-5">
+      <h2 class="font-bold text-heading">What is simulated</h2>
+      <p class="mt-2 text-sm leading-relaxed text-fg-2">The simulator computes each step from the tables. It knows namespaces and veth pairs, the steps behind <code>docker run</code>, ARP with ageing, bridge learning and flooding, longest-prefix routing, TTL, MTU and path MTU discovery, nftables chains with priorities and policies, connection tracking, SNAT, DNAT and TCP set-up and close. Change any table and the result changes with it.</p>
+      <p class="mt-2 text-sm leading-relaxed text-fg-2">Repeated steps of later packets are played fast. The arrow buttons jump from one new idea to the next.</p>
+    </div>
+    <div class="card p-5">
+      <h2 class="font-bold text-heading">What is simplified</h2>
+      <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-fg-2">
+        <li>IPv4 only, one packet at a time. No congestion, loss or real timing.</li>
+        <li>No VLANs, policy routing, <code>rp_filter</code>, <code>br_netfilter</code>, XDP or traffic control.</li>
+        <li><code>docker</code> knows only run, ps, exec, inspect and rm. The bridge is called br0 here and docker0 in reality, and there is no name service.</li>
+        <li>Command output is shortened, and lost TCP packets are reported without showing every retry.</li>
+        <li>Nothing here touches your computer. For the real thing, use the labs in <a class="font-semibold text-sky underline underline-offset-2" href="linux-networking.html#labs">the lesson</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script src="../assets/linux-net-sim-engine.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sim = createNetSim(), stage = $('stage'), packet = $('packet');
+  const HOOKS = { prerouting: 'pre', input: 'input', forward: 'forward', output: 'output', postrouting: 'post' };
+  const TABS = [
+    ['route', 'Routes', 'Where does a packet for this destination go next? The longest matching prefix wins. Command: ip route'],
+    ['neigh', 'Neighbours', 'Which MAC address belongs to this next hop? Filled by ARP. Command: ip neigh'],
+    ['fdb', 'Bridge FDB', 'Behind which switch port does this MAC live? Learned from source addresses. Command: bridge fdb show'],
+    ['nft', 'nftables', 'May this packet pass, and should it be rewritten? Command: nft list ruleset'],
+    ['ct', 'conntrack', 'Which flow does this packet belong to? Holds the NAT mappings. Command: conntrack -L'],
+    ['sock', 'Sockets', 'Which program gets the data? Command: ss -tanp'],
+    ['link', 'Interfaces', 'Which devices exist, and are they up? Commands: ip link, ip addr'],
+  ];
+  let solved = new Set(); try { solved = new Set(JSON.parse(localStorage.getItem('net-sim-solved') || '[]')); } catch (e) {}
+  let mission, shell = 'host', hist = [], hpos = 0, ev = [], trips = [], i = -1, timer = null, pending = null, nsTab = 'host', tab = 'route', world = null, hintN = 0, lastAt = null;
+
+  // ---------- Terminal ----------
+  const print = (text, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = text || ' '; $('out').append(d); $('out').scrollTop = 1e9; };
+  const prompt = ns => `root@${ns}:~#`;
+  function setShell(ns) {
+    shell = sim.state.ns[ns] ? ns : 'host'; $('ps').textContent = prompt(shell);
+    const names = ['host', ...Object.values(sim.state.ns).filter(n => n.kind === 'netns').map(n => n.name), 'web'];
+    $('shells').innerHTML = names.map(n => `<button type="button" role="tab" class="tab" aria-selected="${n === shell}" data-shell="${esc(n)}">${esc(n)}</button>`).join('');
+  }
+  function run(line, ns = shell) {
+    line = line.trim(); finish();
+    if (!line) return;
+    if (line === 'clear') { $('out').textContent = ''; return; }
+    if (line === 'reset') { load(mission.id); return; }
+    const p = document.createElement('div'); p.innerHTML = `<span class="ps">${esc(prompt(ns))}</span> <span class="cmd">${esc(line)}</span>`; $('out').append(p); $('out').scrollTop = 1e9;
+    if (hist[hist.length - 1] !== line) hist.push(line); hpos = hist.length;
+    let r; const before = sim.describe();
+    try { r = sim.exec(line, ns); } catch (e) { print('simulator error: ' + e.message, 'err'); console.error(e); return; }
+    if (r.events.length) {
+      ev = r.events; trips = r.trips; pending = r; i = -1; lastAt = null;
+      $('scrub').max = ev.length - 1; paintTrips(); play(true); step(1);
+    } else { r.out.forEach(o => print(o[0], o[1])); done(r); tellChanges(changes(before, world)); }
+    if (r.shell) setShell(r.shell); else setShell(shell);
+  }
+  // A command without traffic: say what is different now, because the drawing has just changed.
+  function changes(a, b) {
+    const out = [], ls = N => N ? N.links : [], rules = N => N ? N.tables.reduce((x, t) => x + t.chains.reduce((y, c) => y + c.rules.length, 0), 0) : 0;
+    for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const A = a[n], B = b[n];
+      if (!A) out.push(`new namespace ${n}`); if (!B) { out.push(`namespace ${n} is gone, and its cable with it`); continue; }
+      for (const l of B.links) {
+        const o = ls(A).find(x => x.id === l.id), at = `${n} ${l.name}`;
+        if (!o && l.type !== 'lo') out.push(`new interface ${at}`);
+        if (l.up && !(o && o.up)) out.push(`${at} is up`); else if (o && o.up && !l.up) out.push(`${at} is down`);
+        l.addrs.filter(x => l.type !== 'lo' && !(o && o.addrs.some(y => y.ip === x.ip))).forEach(x => out.push(`${at} has the address ${x.ip}/${x.len}`));
+        if (l.masterName && !(o && o.masterName)) out.push(`${l.name} is plugged into ${l.masterName}`); else if (o && o.masterName && !l.masterName) out.push(`${l.name} is unplugged from ${o.masterName}`);
+      }
+      ls(A).filter(o => !B.links.some(l => l.id === o.id)).forEach(o => out.push(`${n} ${o.name} is gone`));
+      if (B.routes.some(r => /^default/.test(r.text)) && !(A && A.routes.some(r => /^default/.test(r.text)))) out.push(`${n} has a default route`);
+      if (A && A.routes.some(r => /^default/.test(r.text)) && !B.routes.some(r => /^default/.test(r.text))) out.push(`${n} lost its default route`);
+      if (rules(B) !== rules(A)) out.push(`${n}: ${rules(B)} firewall and NAT rules (before: ${rules(A)})`);
+      if (A && A.fwd !== B.fwd) out.push(`${n}: forwarding is ${B.fwd ? 'on' : 'off'}`);
+      B.socks.filter(x => x.kind === 'listen' && !(A && A.socks.some(y => y.key === x.key && y.pid === x.pid))).forEach(x => out.push(`${x.prog} listens on port ${x.port} in ${n}`));
+    }
+    return out;
+  }
+  function tellChanges(list) {
+    if (!list.length) return;
+    ev = []; trips = []; i = -1; lastAt = null; packet.hidden = true; paintTrips(); $('scrub').max = 0; $('scrub').value = 0; $('count').textContent = '';
+    $('play').disabled = $('prev').disabled = $('next').disabled = $('end').disabled = true;
+    $('t-title').textContent = 'The network has changed'; $('t-where').textContent = 'no packet was sent';
+    $('t-text').textContent = list.slice(0, 12).join(' · ') + (list.length > 12 ? ' · …' : '') + '. Look at the drawing and the tables.';
+    paint(world, null);
+  }
+  // Prints the result that was held back while the packet was travelling.
+  function finish() { if (pending) { const r = pending; pending = null; r.out.forEach(o => print(o[0], o[1])); done(r); } pause(); }
+  function done() { world = sim.describe(); if (i < 0 || i >= ev.length - 1) paint(world, ev[i]); check(); }
+
+  // ---------- Missions ----------
+  const groups = [...new Set(NET_MISSIONS.map(m => m.group))];
+  function paintMissionList() {
+    $('mission').innerHTML = groups.map(g => `<optgroup label="${g}">${NET_MISSIONS.filter(m => m.group === g).map(m => `<option value="${m.id}">${solved.has(m.id) ? '✓ ' : ''}${esc(m.title)}</option>`).join('')}</optgroup>`).join('');
+    const t = NET_MISSIONS.filter(m => m.tests); $('solved').textContent = `${t.filter(m => solved.has(m.id)).length} of ${t.length} solved`;
+    if (mission) $('mission').value = mission.id;
+  }
+  function load(id) {
+    pause(); pending = null; ev = []; trips = []; i = -1; lastAt = null; hintN = 0;
+    mission = NET_MISSIONS.find(m => m.id === id) || NET_MISSIONS[0];
+    sim.load(mission.setup); world = sim.describe(); paintMissionList();
+    $('story').textContent = mission.story; $('look').textContent = mission.look || ''; $('look').hidden = !mission.look;
+    $('helpers').hidden = !mission.hints; $('hints').innerHTML = ''; $('won').classList.add('hidden'); $('hint').disabled = false;
+    $('sugs').innerHTML = mission.run.map(([n, c]) => `<button type="button" class="sug" data-ns="${n}" data-cmd="${esc(c)}"><b>${n}#</b> ${esc(c)}</button>`).join('');
+    $('out').textContent = ''; print(`Mission: ${mission.title}. Click a suggestion below or type a command.`, 'dim');
+    nsTab = mission.run[0][0]; tab = 'route'; setShell(mission.run[0][0]);
+    $('scrub').max = 0; $('scrub').value = 0; paintTrips(); packet.hidden = true;
+    $('t-title').textContent = 'Nothing is moving yet'; $('t-where').textContent = ''; $('t-text').textContent = 'Run one of the suggested commands. Each stop of the packet is explained here, and you can pause or go back at any time.';
+    $('count').textContent = ''; $('play').disabled = $('prev').disabled = $('next').disabled = $('end').disabled = true;
+    paint(world, null); check(true);
+  }
+  function check(quiet) {
+    if (!mission.tests) { $('tests').innerHTML = ''; return; }
+    const res = mission.tests.map(([label, f]) => [label, sim.probe(f)]), all = res.every(r => r[1]);
+    $('tests').innerHTML = res.map(([l, k]) => `<li class="flex gap-2"><span class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${k ? 'bg-mint text-on-accent' : 'border border-muted text-transparent'}" aria-hidden="true">✓</span><span class="${k ? 'text-fg' : 'text-fg-3'}">${esc(l)}<span class="sr-only">${k ? ', done' : ', not yet'}</span></span></li>`).join('');
+    if (all && !quiet) {
+      $('won').classList.remove('hidden'); $('won').innerHTML = `<strong class="text-mint">Solved.</strong> ${esc(mission.why)}`;
+      if (!solved.has(mission.id)) { solved.add(mission.id); try { localStorage.setItem('net-sim-solved', JSON.stringify([...solved])); } catch (e) {} paintMissionList(); }
+    } else $('won').classList.add('hidden');
+  }
+
+  // ---------- Playback ----------
+  const fresh = k => ev[k] && (!ev[k].repeat || ev[k].kind === 'drop' || ev[k].done);
+  function play(on) { if (!ev.length) return; $('play').textContent = on ? '❚❚ Pause' : '▶ Play'; $('play').dataset.on = on ? '1' : ''; if (!on) { clearTimeout(timer); timer = null; } }
+  function pause() { play(false); clearTimeout(timer); timer = null; }
+  const playing = () => $('play').dataset.on === '1';
+  function schedule() {
+    clearTimeout(timer); if (!playing()) return;
+    const e = ev[i], k = +$('speed').value, ms = fresh(i) ? 800 + e.text.length * 7 : 220;
+    timer = setTimeout(() => { if (i >= ev.length - 1) { finish(); return; } step(1); }, ms * k);
+  }
+  function step(d) { show(Math.min(ev.length - 1, Math.max(0, i + d))); schedule(); }
+  function jump(d) { pause(); let k = i + d; while (k > 0 && k < ev.length - 1 && !fresh(k)) k += d; show(Math.min(ev.length - 1, Math.max(0, k))); if (i >= ev.length - 1) finish(); }
+  function show(k, still) {
+    const back = still || k < i; i = k; const e = ev[i];
+    $('play').disabled = $('prev').disabled = $('next').disabled = $('end').disabled = false;
+    $('prev').disabled = i <= 0; $('next').disabled = i >= ev.length - 1; $('scrub').value = i; $('count').textContent = `${i + 1} / ${ev.length}`;
+    if (fresh(i) || !playing()) { $('t-title').textContent = e.title; $('t-text').textContent = e.text; }
+    else if (e.trip !== null) { $('t-title').textContent = trips[e.trip].label; $('t-text').textContent = 'The same steps as an earlier packet in this direction, shown fast.'; }
+    $('t-where').textContent = `${e.ns} · ${e.fn}`;
+    if ($('follow').checked && e.table) { nsTab = e.table.ns; tab = e.table.tab === 'sysctl' ? 'route' : e.table.tab; }
+    paint(sim.describe(e.snap), e); move(e, back);
+    [...$('trips').children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.trip === e.trip)));
+  }
+  function paintTrips() {
+    $('trips').innerHTML = trips.map(t => `<button type="button" class="chip shrink-0 px-2 py-0.5 text-[11px]" data-trip="${t.id}" aria-pressed="false">${t.id + 1}. ${esc(t.label)}</button>`).join('');
+  }
+
+  // ---------- The drawing ----------
+  const inner = new Set(['pre', 'input', 'forward', 'output', 'post', 'route', 'l4', 'lo']);
+  function station(at) {
+    const [ns, loc] = at.split(/:(.*)/s);
+    return stage.querySelector(`[data-at="${CSS.escape(at)}"]`) || (ns !== 'host' && inner.has(loc) && stage.querySelector(`[data-at="${CSS.escape(ns)}:stack"]`)) || stage.querySelector(`[data-at="${CSS.escape(ns)}:${ns === 'host' ? 'route' : 'stack'}"]`) || stage.querySelector('[data-at="host:route"]');
+  }
+  const pos = (el, top) => { const a = el.getBoundingClientRect(), b = stage.getBoundingClientRect(); return { x: a.left - b.left - stage.clientLeft + a.width / 2, y: a.top - b.top - stage.clientTop + (top ? -7 : a.height / 2) }; };
+  const COLOR = { arp: '#7c3aed', icmp: '#047857', tcp: '#1d4ed8', udp: '#a16207' };
+  function move(e, still) {
+    const el = station(e.at), to = pos(el, true), from = lastAt && !still ? pos(station(lastAt), true) : to;
+    packet.hidden = !e.pkt; if (!e.pkt) return;
+    const proto = e.pkt.arp ? 'arp' : e.pkt.l4.proto;
+    packet.textContent = (e.kind === 'drop' ? '✕ ' : '') + e.pkt.label;
+    packet.style.setProperty('--pk', /error|RST/.test(e.pkt.label) ? '#be123c' : COLOR[proto]);
+    // Keep the pill inside the drawing at the edges.
+    const half = packet.offsetWidth / 2 + 4, w = stage.clientWidth, clamp = p => ({ x: Math.min(w - half, Math.max(half, p.x)), y: Math.max(12, p.y) });
+    const f = clamp(from), t = clamp(to);
+    packet.style.setProperty('--fx', f.x + 'px'); packet.style.setProperty('--fy', f.y + 'px'); packet.style.setProperty('--tx', t.x + 'px'); packet.style.setProperty('--ty', t.y + 'px');
+    packet.style.setProperty('--hop', (fresh(i) ? 620 : 230) * Math.max(0.5, +$('speed').value) + 'ms');
+    packet.style.left = t.x + 'px'; packet.style.top = t.y + 'px';
+    packet.classList.remove('go', 'lost'); void packet.offsetWidth; packet.classList.add(e.kind === 'drop' && f.x === t.x && f.y === t.y ? 'lost' : 'go');
+    lastAt = e.at;
+    if (innerWidth < 1280 && fresh(i)) {
+      const r = el.getBoundingClientRect(), floor = $('say').getBoundingClientRect().top;
+      if (r.top < 40 || r.bottom > floor - 10) scrollBy({ top: r.top - Math.max(60, floor / 2 - r.height), behavior: 'smooth' });
+    }
+  }
+  const PATHS = [['host:pre', 'host:route'], ['host:route', 'host:input'], ['host:input', 'host:l4'], ['host:l4', 'host:app'], ['host:l4', 'host:output'], ['host:output', 'host:post'], ['host:route', 'host:forward'], ['host:forward', 'host:post']];
+  const WIRES = [['red:eth0', 'blue:eth0'], ['red:eth0', 'host:veth-red'], ['host:veth-red', 'host:br0'], ['blue:eth0', 'host:veth-blue'], ['host:veth-blue', 'host:br0'], ['host:eth0', 'isp:lan'], ['isp:wan', 'web:eth0'], ['red:stack', 'red:eth0'], ['red:app', 'red:stack'], ['blue:stack', 'blue:eth0'], ['blue:app', 'blue:stack'], ['web:app', 'web:stack'], ['web:stack', 'web:eth0'], ['isp:lan', 'isp:stack'], ['isp:stack', 'isp:wan']];
+  function cables(d, e) {
+    const L = (ns, n) => d[ns] && d[ns].links.find(l => l.name === n), prev = e && ev[i - 1] && ev[i - 1].at;
+    const list = PATHS.map(p => [...p, 'path']).concat(WIRES.map(([a, b]) => {
+      const [an, al] = a.split(':'), [bn, bl] = b.split(':');
+      if (an === bn && (al === 'app' || al === 'stack' || bl === 'stack')) return d[an] && (al === 'app' || L(an, al === 'stack' ? bl : al)) ? [a, b, 'path'] : null;
+      const la = L(an, al), lb = L(bn, bl); if (!la || !lb) return null;
+      if (bl === 'br0') return la.masterName === 'br0' ? [a, b, 'port', !(la.up && lb.up)] : null;
+      return la.peer === lb.id ? [a, b, 'wire', !(la.up && lb.up)] : null;
+    }).filter(Boolean));
+    $('cables').innerHTML = list.map(([a, b, kind, down]) => {
+      const p = pos(stage.querySelector(`[data-at="${a}"]`)), q = pos(stage.querySelector(`[data-at="${b}"]`)), w = Math.hypot(q.x - p.x, q.y - p.y), r = Math.atan2(q.y - p.y, q.x - p.x);
+      const hot = e && prev && ((prev === a && e.at === b) || (prev === b && e.at === a));
+      return `<i class="cable" data-kind="${kind}"${down ? ' data-down' : ''}${hot ? ' data-hot' : ''} style="width:${w.toFixed(1)}px;transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${r.toFixed(4)}rad);${kind === 'port' ? '--w:var(--color-mint)' : ''}"></i>`;
+    }).join('');
+  }
+  function paint(d, e) {
+    world = d;
+    const set = (k, t) => { const el = stage.querySelector(`[data-x="${k}"]`); if (el) { el.textContent = t; el.title = t; } };
+    const flag = (el, n, v) => { if (v || v === '') el.setAttribute(n, v === true ? '' : v); else el.removeAttribute(n); };
+    for (const ns of ['red', 'blue', 'host', 'isp', 'web']) {
+      const N = d[ns]; flag(stage.querySelector(`[data-box="${ns}"]`), 'data-missing', !N);
+      const note = stage.querySelector(`[data-note="${ns}"]`), host = Object.values(d).find(x => x.cons.includes(ns));
+      if (note) note.textContent = !N ? (host ? `container, lives in ${host.name}` : 'does not exist') : N.cons.length > 1 ? `shared by ${N.cons.join(' + ')}` : N.cons.length ? 'container' : 'namespace';
+      const listen = N ? N.socks.filter(s => s.kind === 'listen') : [];
+      set(`${ns}:app`, N ? listen.map(s => `${s.prog} ${s.ip === '0.0.0.0' ? '' : s.ip}:${s.port}`).join(', ') || 'no listener' : 'not created');
+      if (ns === 'red' || ns === 'blue') set(`${ns}:stack`, N ? (N.routes.some(r => r.text.startsWith('default')) ? 'has default route' : 'no default route') : '');
+      for (const n of { red: ['eth0'], blue: ['eth0'], host: ['eth0', 'br0', 'veth-red', 'veth-blue', 'lo'], isp: ['lan', 'wan'], web: ['eth0'] }[ns]) {
+        const el = stage.querySelector(`[data-at="${ns}:${n}"]`), l = N && N.links.find(x => x.name === n);
+        flag(el, 'data-missing', !l); flag(el, 'data-off', !!l && !l.up);
+        const ip = l && l.addrs.map(a => a.ip).join(' ');
+        set(`${ns}:${n}`, !l ? 'not created' : !l.up ? 'DOWN' : [ip, l.mtu !== 1500 && l.type !== 'lo' ? `mtu ${l.mtu}` : ''].filter(Boolean).join(' · ') || (n.startsWith('veth') ? (l.masterName ? 'port of br0' : 'no bridge') : 'up, no IP'));
+      }
+    }
+    const H = d.host;
+    set('host:route', H.fwd ? 'forwarding on' : 'forwarding off'); flag(stage.querySelector('[data-at="host:route"]'), 'data-off', !H.fwd);
+    for (const [h, loc] of Object.entries(HOOKS)) { const ch = H.tables.flatMap(t => t.chains.filter(c => c.hook === h)), n = ch.reduce((s, c) => s + c.rules.length, 0); set(`hook:${h}`, ch.length ? `${n} rule${n === 1 ? '' : 's'}${ch.some(c => c.policy === 'drop') ? ', drop' : ''}` : 'no rules'); flag(stage.querySelector(`[data-at="host:${loc}"]`), 'data-rules', ch.length > 0); }
+    stage.querySelectorAll('[data-here]').forEach(x => x.removeAttribute('data-here'));
+    if (e) station(e.at).setAttribute('data-here', e.kind === 'drop' ? 'drop' : e.changed.some(c => /^(ip\.(src|dst)|l4)/.test(c)) ? 'change' : 'on');
+    cables(d, e); envelope(e); tables(d, e);
+  }
+
+  // ---------- Packet headers ----------
+  function envelope(e) {
+    const p = e && e.pkt;
+    if (!p) { $('env').innerHTML = '<p class="empty">Headers appear here as each layer adds them. A field that was just rewritten flashes.</p>'; return; }
+    const ch = new Set(e.changed), f = (n, v, k, note) => `<div class="f${ch.has(k) ? ' new' : ''}"><dt>${n}</dt><dd>${esc(v)}${note ? ` <small>${esc(note)}</small>` : ''}</dd></div>`;
+    const ipn = ip => ({ '10.10.0.2': 'red', '10.10.0.3': 'blue', '10.10.0.1': 'host br0', '203.0.113.10': 'host eth0', '203.0.113.1': 'isp', '198.51.100.1': 'isp', '198.51.100.20': 'web' }[ip] || '');
+    let in1 = '';
+    if (p.arp) in1 = `<dl class="env border-violet/50 bg-violet/10"><p class="env-h text-violet">ARP</p>${f('op', p.arp.op === 1 ? 'request' : 'reply')}${f('asks', p.arp.op === 1 ? `who has ${p.arp.tpa}?` : `${p.arp.spa} is at`)}${f(p.arp.op === 1 ? 'tell' : '', p.arp.op === 1 ? p.arp.spa : p.arp.sha, '', p.arp.op === 1 ? ipn(p.arp.spa) : sim.macOwner(p.arp.sha, e.snap))}</dl>`;
+    else {
+      const l = p.l4;
+      const t = l.proto === 'icmp' ? `<dl class="env border-mint/50 bg-mint/10"><p class="env-h text-mint">ICMP</p>${f('type', l.type.replace('-', ' '))}${l.code && l.code !== 'ttl' ? f('code', l.code.replace('-', ' ')) : ''}${l.id ? f('id/seq', `${l.id} / ${l.seq}`) : ''}${l.mtu ? f('mtu', l.mtu) : ''}${l.inner ? f('quotes', `${l.inner.src} → ${l.inner.dst}`) : ''}</dl>`
+        : `<dl class="env border-violet/50 bg-violet/10"><p class="env-h text-violet">${l.proto.toUpperCase()}</p>${f('sport', l.sport, 'l4.sport')}${f('dport', l.dport, 'l4.dport')}${l.flags ? f('flags', { S: 'SYN', 'S.': 'SYN, ACK', '.': 'ACK', 'P.': 'PSH, ACK', 'F.': 'FIN, ACK', R: 'RST', 'R.': 'RST, ACK' }[l.flags]) : ''}${l.data ? `<div class="mt-1.5 rounded border border-mint/50 bg-mint/10 px-2 py-1 font-mono text-[11.5px] text-fg">${esc(l.data)}</div>` : ''}</dl>`;
+      in1 = `<dl class="env border-tux/50 bg-tux/10"><p class="env-h text-tux">IPv4</p>${f('src', p.ip.src || 'not chosen yet', 'ip.src', ipn(p.ip.src))}${f('dst', p.ip.dst, 'ip.dst', ipn(p.ip.dst))}${f('ttl', p.ip.ttl, 'ip.ttl')}${f('length', `${p.ip.len} bytes`, '', p.ip.df ? 'don’t fragment' : '')}<div class="mt-2">${t}</div></dl>`;
+    }
+    const lo = /:lo$/.test(e.at);
+    $('env').innerHTML = p.eth && !lo ? `<dl class="env border-sky/50 bg-sky/10"><p class="env-h text-sky">Ethernet <span class="font-medium text-muted">this link only</span></p>${f('dst', p.eth.dst, 'eth.dst', sim.macOwner(p.eth.dst, e.snap))}${f('src', p.eth.src, 'eth.src', sim.macOwner(p.eth.src, e.snap))}<div class="mt-2">${in1}</div></dl>` : in1;
+  }
+
+  // ---------- Kernel tables ----------
+  function tables(d, e) {
+    if (!d[nsTab]) nsTab = 'host';
+    const N = d[nsTab], hit = e && e.table && e.table.ns === nsTab ? e.table : null;
+    $('nstabs').innerHTML = Object.keys(d).map(n => `<button type="button" role="tab" class="tab" aria-selected="${n === nsTab}" data-nstab="${esc(n)}">${esc(n)}</button>`).join('');
+    const count = { route: N.routes.length, neigh: N.neigh.length, fdb: N.fdb.length, nft: N.tables.reduce((s, t) => s + t.chains.reduce((x, c) => x + c.rules.length, 0), 0), ct: N.ct.length, sock: N.socks.length, link: N.links.length };
+    $('tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" class="tab" aria-selected="${k === tab}" data-tab="${k}">${l} <span class="font-mono text-[11px] opacity-70">${count[k]}</span></button>`).join('');
+    $('tabnote').textContent = TABS.find(t => t[0] === tab)[2];
+    const on = k => hit && (hit.tab === tab || (tab === 'ct' && hit.ct)) && (String(hit.key) === String(k) || (tab === 'ct' && hit.ct === k));
+    const row = (t, k, cls = '') => `<div class="row ${on(k) ? 'hit' : ''} ${cls}">${t}</div>`;
+    let h = '';
+    if (tab === 'route') {
+      h = N.routes.map(r => row(esc(r.text), r.id)).join('') + row(esc(`local ${N.links.flatMap(l => l.addrs.map(a => a.ip)).join(', ')} (the local table, asked first)`), 'local', 'dim') + (nsTab === 'isp' || nsTab === 'web' ? '' : row(`net.ipv4.ip_forward = ${N.fwd}`, '-', 'dim')) + Object.entries(N.pmtu).map(([k, v]) => row(`learned path MTU: ${esc(k)} → ${v}`, 'pmtu')).join('');
+      if (hit && hit.tab === 'sysctl') h = h.replace('class="row  dim">net.ipv4', 'class="row hit">net.ipv4');
+      if (hit && hit.tab === 'route' && hit.key === null) h += '<p class="empty text-rose">No line matches this destination.</p>';
+    } else if (tab === 'neigh') h = N.neigh.map(n => row(`${esc(n.ip)} dev ${esc(n.dev)} ${n.mac ? 'lladdr ' + esc(n.mac) : ''} <span class="${/FAILED|INCOMPLETE/.test(n.state) ? 'text-rose' : n.state === 'REACHABLE' ? 'text-mint' : 'text-tux'}">${n.state}</span>`, n.ip)).join('') || '<p class="empty">Empty. Entries appear when ARP gets an answer.</p>';
+    else if (tab === 'fdb') h = N.fdb.map(f => row(`${esc(f.mac)} → ${esc(f.port)} <span class="text-muted">${esc(sim.macOwner(f.mac, e && e.snap))}</span>`, f.mac)).join('') || `<p class="empty">${N.links.some(l => l.type === 'bridge') ? 'Empty. The bridge learns a MAC each time a frame arrives.' : 'No bridge in this namespace.'}</p>`;
+    else if (tab === 'nft') h = N.tables.map(t => row(`table ${esc(t.family)} ${esc(t.name)}`, '-', 'dim') + t.chains.map(c => row(`  chain ${esc(c.name)}  ${c.hook ? `hook ${c.hook}, priority ${c.prio}, policy ${c.policy}` : ''}`, `policy:${t.name}:${c.name}`, c.policy === 'drop' ? '' : 'dim') + c.rules.map(r => row(`    ${esc(r.text)}  <span class="text-muted">(${r.n} packets)</span>`, r.h)).join('')).join('')).join('') || '<p class="empty">No rules. Every hook lets packets pass.</p>';
+    else if (tab === 'ct') h = N.ct.map(c => { const t = x => x.proto === 'icmp' ? `${x.src} → ${x.dst}` : `${x.src}:${x.sport} → ${x.dst}:${x.dport}`; return row(`${c.proto} ${c.st || ''} ${c.seen ? 'answered' : 'no reply yet'}\n  first packet     ${esc(t(c.orig))}\n  expected reply   ${esc(t(c.reply))}`, c.id); }).join('') || '<p class="empty">No tracked flows. Tracking starts when a rule needs it.</p>';
+    else if (tab === 'sock') h = N.socks.map(s => row(s.kind === 'listen' ? `LISTEN      ${s.ip}:${s.port}  ${esc(s.prog)}` : `${s.state.padEnd(11)} ${s.ip}:${s.port} ↔ ${s.rip}:${s.rport}  ${esc(s.prog)}`, s.key)).join('') || '<p class="empty">No sockets. Pings are answered by the kernel without one.</p>';
+    else h = N.links.map(l => row(`${esc(l.full)}  <span class="${l.oper === 'UP' || l.oper === 'UNKNOWN' ? 'text-mint' : 'text-rose'}">${l.oper}</span>  mtu ${l.mtu}${l.masterName ? `  master ${esc(l.masterName)}` : ''}\n  ${l.mac}${l.addrs.length ? '  ' + l.addrs.map(a => `${a.ip}/${a.len}`).join(' ') : ''}  <span class="text-muted">rx ${l.rx} tx ${l.tx}</span>`, l.name)).join('');
+    $('table').innerHTML = h;
+    const r = $('table').querySelector('.hit'); if (r) $('table').scrollTop = Math.max(0, r.offsetTop - $('table').offsetTop - 60);
+  }
+
+  // ---------- Events ----------
+  $('form').addEventListener('submit', e => { e.preventDefault(); const v = $('cmd').value; $('cmd').value = ''; v.split('\n').forEach(l => run(l)); });
+  $('cmd').addEventListener('keydown', e => {
+    if (e.key === 'ArrowUp' && hist.length) { e.preventDefault(); hpos = Math.max(0, hpos - 1); $('cmd').value = hist[hpos] || ''; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); hpos = Math.min(hist.length, hpos + 1); $('cmd').value = hist[hpos] || ''; }
+    if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); $('out').textContent = ''; }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
+    if (s.shell) { setShell(s.shell); $('cmd').focus(); }
+    if (s.cmd) { setShell(s.ns); run(s.cmd, s.ns); }
+    if (s.nstab) { nsTab = s.nstab; tables(world, ev[i]); }
+    if (s.tab) { tab = s.tab; tables(world, ev[i]); }
+    if (s.trip) { pause(); const k = ev.findIndex(x => x.trip === +s.trip); if (k >= 0) show(k, true); }
+  });
+  $('play').addEventListener('click', () => { if (playing()) return pause(); if (i >= ev.length - 1) { i = -1; lastAt = null; } play(true); step(1); });
+  $('prev').addEventListener('click', () => jump(-1));
+  $('next').addEventListener('click', () => jump(1));
+  $('end').addEventListener('click', () => { pause(); show(ev.length - 1, true); finish(); });
+  $('scrub').addEventListener('input', e => { pause(); if (ev.length) show(+e.target.value, true); });
+  $('speed').addEventListener('change', () => { if (playing()) schedule(); });
+  $('mission').addEventListener('change', e => { load(e.target.value); history.replaceState(null, '', '?m=' + e.target.value); });
+  $('restart').addEventListener('click', () => load(mission.id));
+  $('hint').addEventListener('click', () => { const h = mission.hints[hintN++]; if (h) $('hints').insertAdjacentHTML('beforeend', `<p class="animate-appear rounded-lg bg-panel-2 px-3 py-2 text-fg-2">${esc(h)}</p>`); $('hint').disabled = hintN >= mission.hints.length; });
+  $('solve').addEventListener('click', () => { $('solve').blur(); if ($('hints').querySelector('[data-fix]')) return; $('hints').insertAdjacentHTML('beforeend', `<div data-fix class="animate-appear rounded-lg bg-panel-2 px-3 py-2"><p class="mb-1.5 text-fg-2">Run these from top to bottom:</p><div class="term grid gap-1">${mission.fix.map(([n, c]) => `<button type="button" class="sug" data-ns="${n}" data-cmd="${esc(c)}"><b>${n}#</b> ${esc(c)}</button>`).join('')}</div></div>`); });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowRight' && ev.length) { e.preventDefault(); jump(1); }
+    if (e.key === 'ArrowLeft' && ev.length) { e.preventDefault(); jump(-1); }
+    if (e.key === ' ' && !e.target.closest('button,a') && ev.length) { e.preventDefault(); $('play').click(); }
+    if (e.key === 't' || e.key === 'T') $('theme').click();
+  });
+
+  // Light / dark theme: the same saved choice as the other course pages
+  const root = document.documentElement, paintTheme = () => { const dark = root.dataset.theme !== 'light'; $('theme').textContent = dark ? '☀ Light' : '☾ Dark'; $('theme').setAttribute('aria-pressed', String(!dark)); };
+  $('theme').addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; try { localStorage.setItem('theme', root.dataset.theme); } catch (e) {} paintTheme(); });
+  paintTheme();
+
+  // The drawing is measured, so measure again whenever its size changes (also when Tailwind finishes styling it).
+  new ResizeObserver(() => { if (!world) return; cables(world, ev[i]); if (ev[i]) { const l = lastAt; move(ev[i], true); lastAt = l; } }).observe(stage);
+  load(new URLSearchParams(location.search).get('m') || 'empty');
+  window.netSimUi = { run, show, finish, get ev() { return ev; }, get i() { return i; } }; // handy for trying things from the console
+})();
+</script>
+</body>
+</html>
