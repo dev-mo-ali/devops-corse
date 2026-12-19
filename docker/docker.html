@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">19 topics · 152 slides</p>
+      <p class="sb-sub">19 topics · 153 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -1993,6 +1993,57 @@ docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}
   </tbody></table></div>
 </section>
 
+<section class="slide topic" id="container-commit" style="--accent-l:#a34432" data-title="docker commit">
+  <p class="kicker">Topic 08 · Save changes</p>
+  <h2>Turn a container into an image: <code>docker commit</code></h2>
+  <p>The writable layer is lost when you remove the container. <code>docker commit</code> saves it: Docker freezes the container's changes as one new <strong>read-only layer</strong> on top of the original image layers and stores the result as a new image.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">Container · webserver</span>
+        <div class="nd nd-accent sig"><span class="nd-t">Writable layer</span><span class="nd-s">your changes, for example a new <span class="font-mono">index.html</span></span></div>
+        <div class="nd"><span class="nd-t">Image layers · <span class="font-mono">nginx:alpine</span></span><span class="nd-s">read-only</span></div>
+      </div>
+      <span class="arl"><span>docker commit</span><span class="ar sig-ar-x [animation-delay:1s]">→</span></span>
+      <div class="zone">
+        <span class="zone-t">New image · my-nginx:v1</span>
+        <div class="nd nd-good sig [animation-delay:2s]"><span class="nd-t">New layer</span><span class="nd-s">the same changes, now read-only</span></div>
+        <div class="nd"><span class="nd-t">Image layers · <span class="font-mono">nginx:alpine</span></span><span class="nd-s">the same layers, shared, not copied</span></div>
+      </div>
+      <span class="arl"><span>docker run</span><span class="ar sig-ar-x [animation-delay:3s]">→</span></span>
+      <div class="zone">
+        <span class="zone-t">New container · web2</span>
+        <div class="nd nd-dash sig [animation-delay:4s]"><span class="nd-t">Writable layer</span><span class="nd-s">new and empty</span></div>
+        <div class="nd"><span class="nd-t">Image · <span class="font-mono">my-nginx:v1</span></span><span class="nd-s">starts with your changes inside</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The container is not changed by the commit. It keeps running, and the image is a copy of its state at that moment.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">LAB · CHANGE A CONTAINER, THEN SAVE IT AS AN IMAGE</div><pre><code>docker exec webserver sh -c 'echo "&lt;h1&gt;Saved with docker commit&lt;/h1&gt;" &gt; /usr/share/nginx/html/index.html'
+docker diff webserver                                  # C /usr/share/nginx/html/index.html, and more
+docker commit -a "Your Name" -m "new home page" webserver my-nginx:v1
+docker image ls my-nginx                               # the new image
+docker history my-nginx:v1                             # top layer: your commit, with its message
+docker run -d --name web2 -p 5006:80 my-nginx:v1       # a new container from the new image
+curl localhost:5006                                    # &lt;h1&gt;Saved with docker commit&lt;/h1&gt;
+docker rm -f web2</code></pre></div>
+  <div class="table-scroll"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>-m</code>, <span class="whitespace-nowrap"><code>--message</code></span></td><td>A commit message. It appears in <code>docker history</code>.</td></tr>
+    <tr><td><code>-a</code>, <span class="whitespace-nowrap"><code>--author</code></span></td><td>Who made the image.</td></tr>
+    <tr><td><code>-c</code>, <span class="whitespace-nowrap"><code>--change</code></span></td><td>Apply a Dockerfile instruction to the new image: <code>CMD</code>, <code>ENTRYPOINT</code>, <code>ENV</code>, <code>EXPOSE</code>, <code>LABEL</code>, <code>ONBUILD</code>, <code>USER</code>, <code>VOLUME</code>, or <code>WORKDIR</code>.</td></tr>
+    <tr><td><span class="whitespace-nowrap"><code>--no-pause</code></span></td><td>Do not pause the container during the commit. Older Docker versions use <span class="whitespace-nowrap"><code>--pause=false</code></span>.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">CHANGE THE IMAGE SETTINGS WHILE YOU COMMIT</div><pre><code>docker commit --change "ENV DEBUG=true" -c "EXPOSE 8080" webserver my-nginx:v2
+docker inspect --format '{{.Config.Env}}' my-nginx:v2         # … DEBUG=true
+docker image rm my-nginx:v1 my-nginx:v2                       # clean up</code></pre></div>
+  <div class="grid three">
+    <div class="mini"><span class="mini-label">SAVED</span><p>The files in the writable layer and the container's settings, such as its start command and environment.</p></div>
+    <div class="mini"><span class="mini-label">NOT SAVED</span><p>Data in mounted volumes, and the running processes with their memory.</p></div>
+    <div class="mini"><span class="mini-label">PAUSED</span><p>Docker pauses the container's processes during the commit, so that no file is saved half-written.</p></div>
+  </div>
+  <div class="callout"><p><strong>When to use it:</strong> to keep the state of a broken container for debugging, or to move a working dataset to another server. Do not build your real images this way: nobody can see how the image was made, and nobody can repeat it. A Dockerfile (Topic 11) is the repeatable way.</p></div>
+</section>
+
 <section class="slide topic" id="container-stop" style="--accent-l:#a34432" data-title="Stop, kill, remove">
   <p class="kicker">Topic 08 · Stop</p>
   <h2>How a container stops</h2>
@@ -2078,6 +2129,7 @@ docker container prune             # remove every stopped container (asks first)
     <tr><td><code>docker exec -it &lt;name&gt; sh</code></td><td>Open a shell in a running container.</td></tr>
     <tr><td><code>docker logs &lt;name&gt;</code></td><td>Show the output of the main process.</td></tr>
     <tr><td><code>docker inspect &lt;name&gt;</code></td><td>Show the full configuration and state.</td></tr>
+    <tr><td><code>docker commit &lt;name&gt; &lt;image&gt;</code></td><td>Save a container's changes as a new image.</td></tr>
     <tr><td><code>docker stop</code> / <code>start</code> / <code>restart</code></td><td>Stop gracefully, start again, or both.</td></tr>
     <tr><td><code>docker rm</code></td><td>Delete a stopped container. <code>-f</code> also stops it.</td></tr>
     <tr><td><code>docker stats</code> / <code>docker top</code></td><td>Live resource use / process list.</td></tr>
@@ -2088,7 +2140,7 @@ docker container prune             # remove every stopped container (asks first)
     <li>Stop keeps the container. Remove deletes it and its writable layer.</li>
     <li>Use restart policies for self-healing and resource limits for safety.</li>
   </ul>
-  <p class="source">References: <a href="https://docs.docker.com/engine/containers/run/" target="_blank" rel="noopener noreferrer">Docker · Running containers</a> · <a href="https://docs.docker.com/engine/containers/start-containers-automatically/" target="_blank" rel="noopener noreferrer">Restart policies</a> · <a href="https://docs.docker.com/engine/containers/resource_constraints/" target="_blank" rel="noopener noreferrer">Resource constraints</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 7</p>
+  <p class="source">References: <a href="https://docs.docker.com/engine/containers/run/" target="_blank" rel="noopener noreferrer">Docker · Running containers</a> · <a href="https://docs.docker.com/engine/containers/start-containers-automatically/" target="_blank" rel="noopener noreferrer">Restart policies</a> · <a href="https://docs.docker.com/engine/containers/resource_constraints/" target="_blank" rel="noopener noreferrer">Resource constraints</a> · <a href="https://docs.docker.com/reference/cli/docker/container/commit/" target="_blank" rel="noopener noreferrer">docker container commit</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 7</p>
 </section>
 
 <!-- ================= TOPIC 09 · NETWORKING ================= -->
