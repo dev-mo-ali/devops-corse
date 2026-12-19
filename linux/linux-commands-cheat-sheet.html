@@ -1,0 +1,2107 @@
+<!doctype html>
+<html lang="en" data-course="linux">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Linux commands cheat sheet sorted by task: files and directories, viewing and searching text, pipes and redirection, permissions and users, processes and services, disks and archives, networking and SSH, packages and system information, with copyable examples, animated diagrams and three practice labs.">
+  <title>Linux Commands — Cheat Sheet</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} const r = document.documentElement; r.dataset.theme = t; r.classList.add('js'); })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #b7791f; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every command family carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child, .sheet table.nw2 td:nth-child(2) { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .toc-link.dim { opacity: .35; }
+    [hidden] { display: none !important; }
+    /* diagrams: parts stay hidden until the figure scrolls into view, and loops rest while it is off screen */
+    .js :is(.dg, .cards):not([data-seen]) :is(.nd, .arl, .chip, .zone) { opacity: 0; }
+    .js .dg:not([data-seen]) .bar > i { transform: scaleX(0); }
+    .dg:not([data-run]) *, .dg:not([data-run]) *::after { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .searchbar, .cp, .lab-reset, .lab input { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+      :is(.dg, .cards) :is(.nd, .arl, .chip, .zone) { opacity: 1 !important; }
+      .dg *, .dg *::after, .cards * { animation: none !important; }
+      .bar > i { transform: none !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    /* Tailwind v4 animations used by the diagrams (animate-rise, animate-flow, …) */
+    @theme {
+      --animate-rise: rise .6s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-grow: grow 1s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-flow: flow 1.8s ease-in-out infinite;
+      --animate-turn3: turn3 3.6s ease-in-out infinite;
+      --animate-turn4: turn4 4.8s ease-in-out infinite;
+      --animate-turn5: turn5 6s ease-in-out infinite;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      --animate-quit-term: quit-term 6s ease-in-out infinite;
+      --animate-quit-kill: quit-kill 6s ease-in-out infinite;
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes grow { from { transform: scaleX(0); } }
+      @keyframes flow { 0%, 100% { opacity: .35; transform: translateX(-3px); } 50% { opacity: 1; transform: translateX(3px); } }
+      @keyframes turn3 { 0%, 34%, 100% { opacity: 0; } 6%, 26% { opacity: 1; } }
+      @keyframes turn4 { 0%, 25%, 100% { opacity: 0; } 5%, 20% { opacity: 1; } }
+      @keyframes turn5 { 0%, 20%, 100% { opacity: 0; } 4%, 16% { opacity: 1; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      /* SIGTERM: the process takes a moment to clean up, then exits. SIGKILL: it is gone at once. */
+      @keyframes quit-term { 0%, 40% { opacity: 1; transform: none; } 56%, 88% { opacity: .15; transform: scale(.8); } 96%, 100% { opacity: 1; transform: none; } }
+      @keyframes quit-kill { 0%, 10% { opacity: 1; transform: none; } 14%, 88% { opacity: .15; transform: scale(.8); } 96%, 100% { opacity: 1; transform: none; } }
+    }
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet h4 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code, .sheet .chip code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-24 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply scroll-mt-24 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-6 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      .alias { @apply my-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-(--line) bg-(--panel-2) py-1 pr-3 pl-3 text-xs font-semibold text-(--muted); }
+      .sheet ul.list { @apply my-3 list-disc space-y-1 pl-6 text-(--text-2); }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cmd.hit { @apply bg-amber-300/15; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+
+      /* practice labs */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--line) px-4 py-2.5 text-sm text-(--text-2); }
+      .lab li.done .lab-text { @apply text-(--muted) line-through; }
+      .lab-text { @apply min-w-0 flex-1 basis-56; }
+      .lab li > code { @apply rounded-md border border-[#1e293b] bg-[#0f172a] px-2 py-1 font-mono text-xs break-all text-slate-100; }
+      .lab li .cp { @apply border-(--line) text-(--muted) hover:bg-(--panel-2); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams */
+      .dg { @apply my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .dg-line { @apply mt-2 block overflow-x-auto rounded-lg bg-[#0f172a] px-3 py-2 font-mono text-[13px] whitespace-nowrap text-slate-100; }
+      .nd { @apply relative flex min-w-0 flex-1 flex-col justify-center rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center break-words; }
+      .nd.text-left { @apply justify-start; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint); }
+      .nd-good { @apply border-(--green) bg-(--green-tint); }
+      .zone { @apply flex min-w-0 flex-col gap-2 rounded-xl border border-dashed border-(--accent) p-3; }
+      .arl { @apply flex shrink-0 flex-col items-center self-center text-center font-mono text-[10px] font-bold text-(--accent); }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+
+      /* diagram animation. Entrance: each part rises in turn (--i is its position, set by the script) once the figure is in view. */
+      :is(.dg, .cards)[data-seen] :is(.nd, .arl, .chip, .zone) { @apply animate-rise; animation-delay: calc(var(--i, 0) * 80ms); }
+      .dg[data-seen] .bar > i { @apply animate-grow; animation-delay: calc(var(--i, 0) * 80ms + 250ms); }
+      /* arrows drift in the direction of travel, one after the other */
+      .ar { @apply inline-block rotate-90 text-lg leading-none font-extrabold text-(--accent) sm:rotate-0 animate-flow; animation-delay: calc(var(--i, 0) * 120ms); }
+      /* status dot with a ping ring */
+      .dot { @apply relative mr-1 inline-block size-2 rounded-full bg-(--green) align-middle; }
+      .dot::after { content: ""; @apply absolute inset-0 animate-ping rounded-full bg-(--green); }
+      .dot-bad, .dot-bad::after { @apply bg-(--red); }
+      .dot-wait { @apply animate-pulse bg-(--muted); }
+      .dot-wait::after { @apply hidden; }
+      /* rings that light up in turn (--k is the slot). Five parts by default; .of4 and .of3 for shorter rows. */
+      .scan { @apply pointer-events-none absolute -inset-px rounded-xl border-2 border-(--accent) opacity-0 animate-turn5; animation-delay: calc(var(--k, 0) * 1.2s); }
+      .scan.of4 { @apply animate-turn4; }
+      .scan.of3 { @apply animate-turn3; }
+      /* terminal cursor */
+      .cur { @apply ml-0.5 inline-block h-[1.1em] w-[.55em] translate-y-[.15em] bg-(--accent) animate-blink; }
+      /* a process that ends: slowly after SIGTERM, at once after SIGKILL */
+      .proc { @apply mx-auto mt-2 grid h-8 w-fit place-items-center rounded-lg border border-(--accent) bg-(--accent-tint) px-3 font-mono text-[11px] font-bold text-(--accent); }
+      .proc-term { @apply animate-quit-term; }
+      .proc-kill { @apply animate-quit-kill; }
+      /* usage bars and the "runs again and again" spinner */
+      .bar { @apply mt-1 block h-1.5 rounded-full bg-(--panel-2); }
+      .bar > i { @apply block h-full origin-left rounded-full bg-(--accent); }
+      .bar.bar-bad > i { @apply bg-(--red); }
+      .loop { @apply mr-1 inline-block size-3 rounded-full border-2 border-(--accent) border-t-transparent align-middle animate-spin; animation-duration: 2.4s; }
+    }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Cheat sheet navigation">
+  <div class="sb-head">
+    <div class="sb-mark">$_</div>
+    <div style="min-width:0">
+      <p class="sb-title">Linux Commands</p>
+      <p class="sb-sub">Cheat sheet · Ubuntu · Bash</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="linux.html"><span aria-hidden="true">▤</span> Linux course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="linux-processes-lesson.html"><span class="n">◎</span><span class="t">Processes &amp; isolation</span></a>
+    <a class="toc-link" href="linux-networking.html"><span class="n">⇄</span><span class="t">Network namespaces</span></a>
+    <a class="toc-link" href="nano.html"><span class="n">✎</span><span class="t">The nano editor</span></a>
+    <a class="toc-link" href="../environment-variables.html"><span class="n">$</span><span class="t">Environment variables</span></a>
+    <a class="toc-link" href="../docker/docker-commands-cheat-sheet.html"><span class="n">&gt;_</span><span class="t">Docker commands cheat sheet</span></a>
+    <a class="toc-link" href="../k8s/k8s-commands-cheat-sheet.html"><span class="n">&gt;_</span><span class="t">Kubernetes commands cheat sheet</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>/</kbd> search · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Linux · Reference</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Linux commands, sorted by task.</h1>
+    <p class="lead mt-5!">Each section starts from what you want to do, such as find a file, free disk space or stop a process, then gives the command with the options people use most, for example <code>ls -lah</code> and <code>df -h</code>. Examples are written for Ubuntu and Bash. Where another distribution differs, the section says so.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" id="family-chips" aria-label="Command families"></nav>
+  </header>
+
+  <!-- search -->
+  <div class="searchbar sticky top-0 z-20 -mx-5 mt-8 border-y border-(--line) bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+    <div class="flex items-center gap-3 pr-24 sm:pr-28">
+      <input id="search" type="search" placeholder="Search a command, option, or task…  (press /)" aria-label="Search the cheat sheet" class="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-4 text-sm text-(--text) outline-none placeholder:text-(--muted) focus:border-(--accent)">
+      <span id="count" class="hidden text-xs whitespace-nowrap text-(--muted) sm:block" aria-live="polite"></span>
+    </div>
+  </div>
+  <p id="empty" class="mt-10 rounded-2xl border border-dashed border-(--line) p-10 text-center text-(--muted)!" hidden>No section matches. Try a shorter word, such as <code>grep</code> or <code>disk</code>.</p>
+
+  <!-- ============================== 00 START ============================== -->
+  <section class="family" id="start" style="--accent-l:#b7791f" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">man · type · history</p><h2>Start here</h2><p class="fam-desc">How a command is built, how to get help without leaving the terminal, the keys that save typing, and a first look around a machine.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="start-anatomy" data-t="Command structure">
+        <h3><span class="sn">1</span> Command structure</h3>
+        <p>A command is a program name, then options that change how it behaves, then arguments that say what to work on. Spaces separate the parts.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">alice@web-1:~$<i class="cur"></i></span><span class="nd-s">prompt: user, host, current directory. <b>$</b> normal user, <b>#</b> root</span></div>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">ls</span><span class="nd-s">command: the program to run</span></div>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">-l -h</span><span class="nd-s">options: how to do it</span></div>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">/var/log</span><span class="nd-s">argument: what to do it to</span></div>
+          </div>
+          <figcaption class="dg-cap">Read it left to right: <code>ls -l -h /var/log</code> lists <code>/var/log</code> in long format with readable sizes. You type only what comes after the prompt.</figcaption>
+        </figure>
+        <h4>Short and long options</h4>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Short</th><th>Long</th><th>Usual meaning</th></tr></thead><tbody>
+          <tr><td><code>-a</code></td><td><code>--all</code></td><td>Include everything, hidden items too</td></tr>
+          <tr><td><code>-r</code> or <code>-R</code></td><td><code>--recursive</code></td><td>Go into subdirectories</td></tr>
+          <tr><td><code>-f</code></td><td><code>--force</code></td><td>Do not ask, ignore what is missing</td></tr>
+          <tr><td><code>-i</code></td><td><code>--interactive</code></td><td>Ask before each change</td></tr>
+          <tr><td><code>-v</code></td><td><code>--verbose</code></td><td>Print what is being done</td></tr>
+          <tr><td><code>-n</code></td><td><code>--dry-run</code></td><td>Show what would happen, change nothing (rsync, apt and others)</td></tr>
+          <tr><td>—</td><td><code>--help</code></td><td>Print a short usage summary</td></tr>
+          <tr><td>—</td><td><code>--version</code></td><td>Print the program version</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Short options combine: these three are the same command
+ls -l -a -h
+ls -lah
+ls --all --human-readable -l
+# An option can take a value
+head -n 5 /etc/passwd
+# Two dashes end the options: remove a file whose name starts with a dash
+rm -- -oops.txt
+</pre>
+        <div class="callout"><p><b>A letter does not mean the same thing everywhere.</b> <code>-h</code> is "human-readable sizes" for <code>ls</code>, <code>df</code> and <code>du</code>, but "help" for many other programs. Check the manual of the command you are using.</p></div>
+        <p><strong>Syntax key:</strong> <code>&lt;value&gt;</code> means replace it with your own value. <code>alice</code>, <code>web-1</code>, <code>notes.txt</code> and <code>203.0.113.10</code> are placeholders. Linux is case-sensitive: <code>Notes.txt</code> and <code>notes.txt</code> are two different files. Lines that start with <code>#</code> are comments.</p>
+      </section>
+
+      <section class="sec" id="start-help" data-t="Get help">
+        <h3><span class="sn">2</span> Get help <code>man</code> <code>--help</code> <code>type</code></h3>
+        <p>Every command explains itself. Learn these four and you can look up the rest.</p>
+<pre class="cmds">
+# The full manual page
+man ls
+# A short usage summary
+ls --help
+# One-line description of a command
+whatis ls
+# Search the manual titles for a word, when you do not know the command name
+man -k "disk space"
+# What will actually run when I type this name?
+type ls
+type cd
+# Where is the program file?
+which python3
+command -v python3
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key in <code>man</code></th><th>Action</th></tr></thead><tbody>
+          <tr><td><kbd>Space</kbd> / <kbd>b</kbd></td><td>One page down / one page up</td></tr>
+          <tr><td><kbd>/</kbd>word <kbd>Enter</kbd></td><td>Search forward for "word"</td></tr>
+          <tr><td><kbd>n</kbd> / <kbd>N</kbd></td><td>Next / previous match</td></tr>
+          <tr><td><kbd>g</kbd> / <kbd>G</kbd></td><td>Top / bottom of the page</td></tr>
+          <tr><td><kbd>q</kbd></td><td>Quit</td></tr>
+        </tbody></table></div>
+        <figure class="dg">
+          <span class="dg-label">What happens when you press Enter</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">ls -l</span><span class="nd-s">you type a name</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Bash</span><span class="nd-s">alias? built-in? else search each directory in <b>PATH</b></span></div>
+            <span class="arl"><i>found</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">/usr/bin/ls</span><span class="nd-s">a program file on disk</span></div>
+            <span class="arl"><i>run</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Kernel</span><span class="nd-s">starts it as a new process</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Terminal</span><span class="nd-s">shows the output</span></div>
+          </div>
+          <figcaption class="dg-cap"><code>command not found</code> means the shell found no alias, no built-in and no file of that name in any <code>PATH</code> directory. The program is either not installed or installed somewhere <code>PATH</code> does not list.</figcaption>
+        </figure>
+        <p>Built-in commands such as <code>cd</code> and <code>export</code> have no manual page of their own. Use <code>help cd</code> for those.</p>
+      </section>
+
+      <section class="sec" id="start-keys" data-t="Keys and history">
+        <h3><span class="sn">3</span> Keys and history <code>history</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key</th><th>What it does</th></tr></thead><tbody>
+          <tr><td><kbd>Tab</kbd></td><td>Complete a command, file name or option. Press twice to list every match</td></tr>
+          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Previous / next command in the history</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>R</kbd></td><td>Search the history as you type. Press again for an older match</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd></td><td>Stop the running command</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>End of input. On an empty prompt it closes the shell</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Pause the running command and return to the prompt. See <a href="#proc-jobs">background jobs</a></td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td><td>Clear the screen, same as <code>clear</code></td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>A</kbd> / <kbd>E</kbd></td><td>Jump to the start / end of the line</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>U</kbd> / <kbd>K</kbd></td><td>Delete from the cursor to the start / end of the line</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>W</kbd></td><td>Delete the word before the cursor</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Show the numbered history
+history
+# Only the commands that mention ssh
+history | grep ssh
+# Run the previous command again
+!!
+# Run it again with sudo, after "Permission denied"
+sudo !!
+# Run history entry number 42
+!42
+# Reuse the last argument of the previous command
+mkdir -p /tmp/demo/reports
+cd !$
+</pre>
+        <p>The history is saved in <code>~/.bash_history</code> when the shell exits. Do not type passwords or tokens as part of a command, because they end up in that file.</p>
+      </section>
+
+      <section class="sec" id="start-workflow" data-t="First minute on a server">
+        <h3><span class="sn">4</span> First minute on a server</h3>
+        <p>Who am I, where am I, what is this machine and is it healthy? Each line is a separate command, and none of them changes anything.</p>
+<pre class="cmds">
+# 1 · Which user am I?
+whoami
+# 2 · Which machine is this?
+hostname
+# 3 · Which directory am I in?
+pwd
+# 4 · What is here, hidden files included?
+ls -la
+# 5 · Which distribution and version?
+cat /etc/os-release
+# 6 · Which kernel?
+uname -r
+# 7 · How long has it been up, and how busy is it?
+uptime
+# 8 · Is there free disk space?
+df -h
+# 9 · Is there free memory?
+free -h
+</pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 FILES ============================== -->
+  <section class="family" id="files" style="--accent-l:#7c3aed" data-name="Files and directories">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">ls · cd · cp · mv · rm · find</p><h2>Files and directories</h2><p class="fam-desc">Everything on Linux lives in one tree that starts at <code>/</code>. These commands move you around it and create, copy, rename, find and remove what is in it.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="file-tree" data-t="The directory tree">
+        <h3><span class="sn">1</span> The directory tree</h3>
+        <p>There are no drive letters. Every disk, USB stick and network share is attached somewhere under the single root directory <code>/</code>.</p>
+        <figure class="dg">
+          <div class="nd nd-accent"><span class="nd-t font-mono">/</span><span class="nd-s">root of the tree: every path starts here</span></div>
+          <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div class="nd text-left"><span class="nd-t font-mono">/home</span><span class="nd-s">one directory per user: <b>/home/alice</b></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/root</span><span class="nd-s">home of the root user</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/etc</span><span class="nd-s">system configuration, plain text</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/var</span><span class="nd-s">data that grows: logs in <b>/var/log</b>, databases, caches</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/tmp</span><span class="nd-s">temporary files, cleared on reboot</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/usr</span><span class="nd-s">installed programs and libraries: <b>/usr/bin</b></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/bin · /sbin</span><span class="nd-s">links to <b>/usr/bin</b> and <b>/usr/sbin</b> on modern systems</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/opt</span><span class="nd-s">software installed outside the package manager</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/boot</span><span class="nd-s">kernel and boot loader</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/dev</span><span class="nd-s">devices as files: <b>/dev/sda</b>, <b>/dev/null</b></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/proc · /sys</span><span class="nd-s">live kernel and process information, not stored on disk</span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/mnt · /media</span><span class="nd-s">where extra disks and USB sticks are attached</span></div>
+          </div>
+          <figcaption class="dg-cap">The layout is the same on every distribution, so configuration is always under <code>/etc</code> and logs are always under <code>/var/log</code>.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="file-paths" data-t="Paths">
+        <h3><span class="sn">2</span> Paths: absolute and relative</h3>
+        <div class="cards grid gap-3 sm:grid-cols-2">
+          <div class="nd nd-accent text-left"><span class="nd-t">Absolute path</span><span class="nd-s">Starts with <b>/</b> and means the same place from anywhere.</span><span class="mt-2 block"><code>/var/log/syslog</code></span></div>
+          <div class="nd text-left"><span class="nd-t">Relative path</span><span class="nd-s">Does not start with <b>/</b>. It is followed from the directory you are in.</span><span class="mt-2 block"><code>log/syslog</code> · <code>../etc/hosts</code></span></div>
+        </div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Name</th><th>Means</th><th>Example</th></tr></thead><tbody>
+          <tr><td><code>/</code></td><td>The root directory</td><td><code>ls /</code></td></tr>
+          <tr><td><code>~</code></td><td>Your home directory</td><td><code>ls ~/Downloads</code></td></tr>
+          <tr><td><code>.</code></td><td>The current directory</td><td><code>cp /etc/hosts .</code></td></tr>
+          <tr><td><code>..</code></td><td>The parent directory</td><td><code>cd ../..</code></td></tr>
+          <tr><td><code>-</code></td><td>The directory you were in before, for <code>cd</code> only</td><td><code>cd -</code></td></tr>
+          <tr><td><code>.name</code></td><td>A hidden file or directory: the name starts with a dot</td><td><code>~/.bashrc</code></td></tr>
+        </tbody></table></div>
+        <p>Put quotes around a path that contains spaces: <code>cd "My Files"</code>. Or let <kbd>Tab</kbd> complete it for you.</p>
+      </section>
+
+      <section class="sec" id="file-cd" data-t="Move around">
+        <h3><span class="sn">3</span> Move around <code>pwd</code> <code>cd</code></h3>
+<pre class="cmds">
+# Print the working directory
+pwd
+# Go to an absolute path
+cd /var/log
+# Go into a subdirectory of the current one
+cd nginx
+# Go up one level
+cd ..
+# Go to your home directory
+cd
+cd ~
+# Go back to where you just were
+cd -
+</pre>
+      </section>
+
+      <section class="sec" id="file-ls" data-t="List">
+        <h3><span class="sn">4</span> List <code>ls</code></h3>
+<pre class="cmds">
+# Names only
+ls
+# Long format: permissions, owner, size, date
+ls -l
+# Hidden files too, sizes in K, M, G
+ls -lah
+# Another directory
+ls -l /etc
+# Newest first
+ls -lt
+# Oldest first, so the newest ends up next to your prompt
+ls -ltr
+# Largest first
+ls -lS
+# The directory itself, not its contents
+ls -ld /var/log
+# Subdirectories too
+ls -R
+# A whole tree, two levels deep
+tree -L 2
+</pre>
+        <p><code>tree</code> is not installed by default: <code>sudo apt install tree</code>. To read the columns of <code>ls -l</code>, see <a href="#perm-read">Read ls -l</a>.</p>
+      </section>
+
+      <section class="sec" id="file-create" data-t="Create">
+        <h3><span class="sn">5</span> Create <code>mkdir</code> <code>touch</code></h3>
+<pre class="cmds">
+# Create a directory
+mkdir reports
+# Create parents as needed, no error if it already exists
+mkdir -p projects/web/logs
+# Several at once
+mkdir src tests docs
+# Create an empty file, or update the timestamp of an existing one
+touch notes.txt
+# Create a file with one line of text
+echo "first line" &gt; notes.txt
+# Add a line to the end
+echo "second line" &gt;&gt; notes.txt
+</pre>
+        <div class="callout warn"><p><b><code>&gt;</code> replaces the whole file without asking.</b> Use <code>&gt;&gt;</code> to add to the end. See <a href="#text-redirect">redirection</a>.</p></div>
+      </section>
+
+      <section class="sec" id="file-cp" data-t="Copy, move, rename">
+        <h3><span class="sn">6</span> Copy, move, rename <code>cp</code> <code>mv</code></h3>
+<pre class="code" data-label="Syntax">
+cp SOURCE DESTINATION
+mv SOURCE DESTINATION
+</pre>
+<pre class="cmds">
+# Copy a file
+cp notes.txt notes.bak
+# Copy into a directory, keep the name
+cp notes.txt /tmp/
+# Copy a directory and everything in it
+cp -r projects projects-copy
+# Copy and keep permissions, owners and timestamps (good for backups)
+cp -a /etc/nginx /tmp/nginx-backup
+# Ask before overwriting
+cp -i notes.txt /tmp/
+
+# Rename
+mv notes.txt todo.txt
+# Move into a directory
+mv todo.txt projects/
+# Move several files: the last argument is the destination directory
+mv a.txt b.txt c.txt projects/
+# Never overwrite an existing file
+mv -n todo.txt projects/
+</pre>
+        <p>There is no separate rename command. Renaming is moving a file to a new name in the same directory. Both <code>cp</code> and <code>mv</code> overwrite an existing destination file silently unless you add <code>-i</code> or <code>-n</code>.</p>
+      </section>
+
+      <section class="sec" id="file-rm" data-t="Remove">
+        <h3><span class="sn">7</span> Remove <code>rm</code> <code>rmdir</code></h3>
+<pre class="cmds">
+# Remove a file
+rm notes.bak
+# Ask before each removal
+rm -i *.log
+# Remove an empty directory
+rmdir reports
+# Remove a directory and everything in it
+rm -r projects-copy
+# Same, without questions or errors for missing files
+rm -rf projects-copy
+</pre>
+        <div class="callout warn"><p><b>There is no recycle bin.</b> A removed file is gone. Before a recursive or wildcard removal, run the same pattern with <code>ls</code> first and read what it matches. Never run <code>rm -rf</code> on a path built from a variable that might be empty.</p></div>
+      </section>
+
+      <section class="sec" id="file-glob" data-t="Wildcards">
+        <h3><span class="sn">8</span> Wildcards</h3>
+        <p>The shell replaces a pattern with the matching file names before the command starts. The command never sees the pattern.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Pattern</th><th>Matches</th><th>Example</th></tr></thead><tbody>
+          <tr><td><code>*</code></td><td>Any number of characters, also none</td><td><code>ls *.log</code></td></tr>
+          <tr><td><code>?</code></td><td>Exactly one character</td><td><code>ls report-?.txt</code></td></tr>
+          <tr><td><code>[abc]</code></td><td>One of the listed characters</td><td><code>ls file[123].txt</code></td></tr>
+          <tr><td><code>[0-9]</code></td><td>One character in the range</td><td><code>ls log.[0-9]</code></td></tr>
+          <tr><td><code>{a,b}</code></td><td>Each listed word in turn (brace expansion)</td><td><code>cp app.conf{,.bak}</code></td></tr>
+          <tr><td><code>{1..5}</code></td><td>A sequence</td><td><code>touch day{1..5}.txt</code></td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# See what a pattern expands to before you use it
+echo *.txt
+# Quotes switch expansion off: the pattern reaches the program unchanged
+find . -name "*.txt"
+</pre>
+        <p><code>*</code> does not match hidden files. <code>cp app.conf{,.bak}</code> expands to <code>cp app.conf app.conf.bak</code>, a quick way to back up a file before editing it.</p>
+      </section>
+
+      <section class="sec" id="file-find" data-t="Find files">
+        <h3><span class="sn">9</span> Find files <code>find</code></h3>
+<pre class="code" data-label="Syntax">
+find WHERE TESTS ACTION
+</pre>
+<pre class="cmds">
+# By name, in the current directory and below
+find . -name "*.log"
+# Ignore upper and lower case
+find . -iname "readme*"
+# Only directories, only files
+find /etc -type d -name "*nginx*"
+find /var/log -type f -name "*.gz"
+# Larger than 100 MB
+find / -type f -size +100M 2&gt;/dev/null
+# Changed in the last 24 hours
+find /etc -type f -mtime -1
+# Not changed for more than 30 days
+find /var/log -type f -mtime +30
+# Owned by a user
+find /home -user alice
+# Do not go deeper than one level
+find . -maxdepth 1 -type f
+# Empty files
+find . -type f -empty
+# Run a command on every match
+find . -name "*.log" -exec ls -lh {} +
+# Delete every match. Run it without -delete first and read the list
+find /tmp -name "*.tmp" -mtime +7 -delete
+</pre>
+        <p><code>2&gt;/dev/null</code> hides the "Permission denied" messages you get when searching directories you may not read.</p>
+        <h4>Search an index instead <code>locate</code></h4>
+<pre class="cmds">
+sudo apt install plocate
+locate nginx.conf
+# Refresh the index now. It is normally rebuilt once a day
+sudo updatedb
+</pre>
+        <p><code>locate</code> is instant because it reads a prepared index, so it does not know about files created a minute ago. <code>find</code> walks the real directories every time.</p>
+      </section>
+
+      <section class="sec" id="file-ln" data-t="Links">
+        <h3><span class="sn">10</span> Links <code>ln</code></h3>
+<pre class="cmds">
+# Symbolic link: ln -s TARGET LINK_NAME
+ln -s /var/log/nginx logs
+# Replace an existing symbolic link
+ln -sfn /opt/app-2.0 /opt/app
+# Hard link: a second name for the same file
+ln report.txt same-report.txt
+# Where does a link point?
+ls -l logs
+readlink -f logs
+</pre>
+        <figure class="dg @container">
+          <div class="grid gap-3 @2xl:grid-cols-2">
+            <div class="zone">
+              <span class="dg-label">symbolic link · ln -s</span>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div class="nd"><span class="nd-t font-mono">latest</span><span class="nd-s">stores a path</span></div>
+                <span class="arl"><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t font-mono">report.txt</span><span class="nd-s">the real name</span></div>
+                <span class="arl"><b class="ar">→</b></span>
+                <div class="nd nd-accent"><span class="nd-t">Data</span><span class="nd-s">on disk</span></div>
+              </div>
+              <span class="nd-s">Remove or rename <b>report.txt</b> and the link is broken. Works for directories and across disks.</span>
+            </div>
+            <div class="zone">
+              <span class="dg-label">hard link · ln</span>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                  <div class="nd"><span class="nd-t font-mono">report.txt</span></div>
+                  <div class="nd"><span class="nd-t font-mono">same-report.txt</span></div>
+                </div>
+                <span class="arl"><b class="ar">→</b></span>
+                <div class="nd nd-accent"><span class="nd-t">Data</span><span class="nd-s">one file, two names</span></div>
+              </div>
+              <span class="nd-s">Remove one name and the data stays until the last name is gone. Files only, same filesystem only.</span>
+            </div>
+          </div>
+          <figcaption class="dg-cap">In <code>ls -l</code> a symbolic link starts with <code>l</code> and shows <code>logs -&gt; /var/log/nginx</code>. Use symbolic links unless you have a reason not to.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="file-info" data-t="File information">
+        <h3><span class="sn">11</span> File information <code>stat</code> <code>file</code> <code>du</code></h3>
+<pre class="cmds">
+# Size, owner, permissions and all three timestamps
+stat notes.txt
+# What kind of file is it? Linux does not rely on the extension
+file notes.txt
+file /usr/bin/ls
+# Lines, words and bytes
+wc notes.txt
+# Size of a directory with everything in it
+du -sh projects
+# The file name and the directory part of a path
+basename /var/log/nginx/access.log
+dirname /var/log/nginx/access.log
+# The full absolute path of a file
+realpath notes.txt
+</pre>
+      </section>
+
+      <section class="sec" id="file-lab" data-t="Practice lab">
+        <h3><span class="sn">12</span> Practice lab · files</h3>
+        <p>Run these in order on any Linux machine. Everything happens inside <code>~/lab-files</code>, and the last step removes it. Tick each step as you go; progress is saved in this browser.</p>
+        <ol class="lab" data-lab="files" data-title="Files and directories lab">
+          <li>Create a practice directory with a subdirectory <code>mkdir -p ~/lab-files/notes</code></li>
+          <li>Go into it <code>cd ~/lab-files</code></li>
+          <li>Confirm where you are <code>pwd</code></li>
+          <li>Create two empty files <code>touch notes/a.txt notes/b.txt</code></li>
+          <li>Write a line into the first file <code>echo "hello linux" &gt; notes/a.txt</code></li>
+          <li>List with details, hidden entries included <code>ls -la notes</code></li>
+          <li>Copy a file <code>cp notes/a.txt notes/a.bak</code></li>
+          <li>Rename a file <code>mv notes/b.txt notes/todo.txt</code></li>
+          <li>Find the text files <code>find . -name "*.txt"</code></li>
+          <li>Make a symbolic link <code>ln -s notes/a.txt latest</code></li>
+          <li>Read the file through the link <code>cat latest</code></li>
+          <li>See the size of the directory <code>du -sh notes</code></li>
+          <li>Leave and remove the practice directory <code>cd ~ &amp;&amp; rm -r ~/lab-files</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 TEXT ============================== -->
+  <section class="family" id="text" style="--accent-l:#0d8478" data-name="Viewing and text">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">cat · less · grep · | · &gt;</p><h2>Viewing and text</h2><p class="fam-desc">Configuration, logs and command output are plain text. Small commands that each do one thing are joined with pipes to read, filter, count and change it.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="text-view" data-t="View files">
+        <h3><span class="sn">1</span> View files <code>cat</code> <code>less</code> <code>head</code> <code>tail</code></h3>
+<pre class="cmds">
+# Print a whole file. Good for short files
+cat /etc/hostname
+# With line numbers
+cat -n /etc/hosts
+# Read a long file page by page
+less /var/log/syslog
+# The first 10 lines, or the first 25
+head /var/log/syslog
+head -n 25 /var/log/syslog
+# The last 10 lines, or the last 50
+tail /var/log/syslog
+tail -n 50 /var/log/syslog
+# Keep printing new lines as they are written. Stop with Ctrl + C
+tail -f /var/log/syslog
+# Everything from line 100 to the end
+tail -n +100 /var/log/syslog
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key in <code>less</code></th><th>Action</th></tr></thead><tbody>
+          <tr><td><kbd>Space</kbd> / <kbd>b</kbd></td><td>One page down / one page up</td></tr>
+          <tr><td><kbd>g</kbd> / <kbd>G</kbd></td><td>First line / last line</td></tr>
+          <tr><td><kbd>/</kbd>word <kbd>Enter</kbd></td><td>Search forward. <kbd>?</kbd>word searches backward</td></tr>
+          <tr><td><kbd>n</kbd> / <kbd>N</kbd></td><td>Next / previous match</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Follow new lines like <code>tail -f</code>. <kbd>Ctrl</kbd> + <kbd>C</kbd> returns to normal mode</td></tr>
+          <tr><td><kbd>q</kbd></td><td>Quit</td></tr>
+        </tbody></table></div>
+        <p>Use <code>less</code> for anything longer than a screen. <code>cat</code> on a large log scrolls past faster than you can read. Use <code>tail -F</code> with a capital F for logs that get rotated: it keeps following when the file is replaced.</p>
+      </section>
+
+      <section class="sec" id="text-redirect" data-t="Redirection">
+        <h3><span class="sn">2</span> Streams and redirection <code>&gt;</code> <code>&gt;&gt;</code> <code>2&gt;</code></h3>
+        <p>Every command has three streams. By default all three are connected to your terminal. Redirection connects them to a file instead.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan of3" style="--k:0"></i><span class="nd-t">stdin · 0</span><span class="nd-s">input. Default: your keyboard. <b>&lt;</b> reads a file</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Command</span><span class="nd-s">reads input, writes results and errors separately</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="flex min-w-0 flex-[2] flex-col gap-2">
+              <div class="nd nd-good"><i class="scan of3" style="--k:1"></i><span class="nd-t">stdout · 1</span><span class="nd-s">normal output. Default: your terminal. <b>&gt;</b> and <b>&gt;&gt;</b> write a file, <b>|</b> feeds the next command</span></div>
+              <div class="nd nd-bad"><i class="scan of3" style="--k:2"></i><span class="nd-t">stderr · 2</span><span class="nd-s">error messages. Default: your terminal. <b>2&gt;</b> writes a file</span></div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Errors travel on their own stream, so <code>command &gt; out.txt</code> saves the results and still shows the errors on screen.</figcaption>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Write</th><th>Effect</th></tr></thead><tbody>
+          <tr><td><code>cmd &gt; file</code></td><td>Send output to a file. The file is replaced</td></tr>
+          <tr><td><code>cmd &gt;&gt; file</code></td><td>Add output to the end of a file</td></tr>
+          <tr><td><code>cmd &lt; file</code></td><td>Read input from a file</td></tr>
+          <tr><td><code>cmd 2&gt; file</code></td><td>Send only the errors to a file</td></tr>
+          <tr><td><code>cmd &gt; file 2&gt;&amp;1</code></td><td>Send output and errors to the same file</td></tr>
+          <tr><td><code>cmd &amp;&gt; file</code></td><td>The same, shorter, in Bash</td></tr>
+          <tr><td><code>cmd 2&gt; /dev/null</code></td><td>Throw the errors away</td></tr>
+          <tr><td><code>cmd | tee file</code></td><td>Show the output and save it too</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Save a listing
+ls -l /etc &gt; etc-list.txt
+# Add a dated line to a log
+echo "$(date) backup finished" &gt;&gt; backup.log
+# Keep results and errors in separate files
+find / -name "*.conf" &gt; found.txt 2&gt; errors.txt
+# Run quietly: discard everything
+ping -c 1 example.com &gt; /dev/null 2&gt;&amp;1
+# Empty a file without removing it
+: &gt; app.log
+</pre>
+        <div class="callout"><p><b>Writing to a root-owned file:</b> <code>sudo echo "x" &gt; /etc/file</code> fails, because your own shell opens the file before <code>sudo</code> runs. Use <code>echo "x" | sudo tee /etc/file</code>, or <code>sudo tee -a</code> to add to the end.</p></div>
+      </section>
+
+      <section class="sec" id="text-pipes" data-t="Pipes">
+        <h3><span class="sn">3</span> Pipes <code>|</code></h3>
+        <p>A pipe connects the output of one command to the input of the next. Nothing is written to disk in between.</p>
+        <figure class="dg">
+          <span class="dg-label">How many failed SSH logins are in the journal?</span>
+          <span class="dg-line">journalctl -u ssh | grep "Failed password" | wc -l</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">journalctl -u ssh</span><span class="nd-s">prints every log line of the service</span></div>
+            <span class="arl"><i>|</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">grep "Failed password"</span><span class="nd-s">keeps only the lines that match</span></div>
+            <span class="arl"><i>|</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">wc -l</span><span class="nd-s">counts the lines it receives</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono">37</span><span class="nd-s">one number on your terminal</span></div>
+          </div>
+          <figcaption class="dg-cap">Build a pipeline one command at a time. Run the first part, look at the output, then add the next <code>|</code>.</figcaption>
+        </figure>
+<pre class="cmds">
+# Page through long output
+ps aux | less
+# The ten largest items in a directory
+du -sh /var/* 2&gt;/dev/null | sort -h | tail -n 10
+# Which shells are in use, most common first
+cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn
+# Turn lines of input into arguments of another command
+find . -name "*.tmp" | xargs rm
+# Run the second command only if the first succeeds
+sudo apt update &amp;&amp; sudo apt upgrade
+# Run the second command only if the first fails
+ping -c 1 web-1 || echo "web-1 is down"
+</pre>
+        <p><code>|</code> passes data. <code>&amp;&amp;</code> and <code>||</code> pass no data: they decide whether the next command runs, based on success or failure. <code>;</code> runs the next command in any case.</p>
+      </section>
+
+      <section class="sec" id="text-grep" data-t="Search text">
+        <h3><span class="sn">4</span> Search text <code>grep</code></h3>
+<pre class="code" data-label="Syntax">
+grep OPTIONS "PATTERN" FILE...
+</pre>
+<pre class="cmds">
+# Lines that contain a word
+grep "error" /var/log/syslog
+# Ignore upper and lower case
+grep -i "error" /var/log/syslog
+# Show line numbers
+grep -n "PermitRootLogin" /etc/ssh/sshd_config
+# Search every file below a directory
+grep -r "listen" /etc/nginx
+# Only the names of the files that match
+grep -rl "listen" /etc/nginx
+# Lines that do NOT match: here, hide comment lines
+grep -v "^#" /etc/ssh/sshd_config
+# Count matching lines
+grep -c "Failed password" /var/log/auth.log
+# Whole words only: "root" but not "chroot"
+grep -w "root" /etc/passwd
+# Three lines of context after, before, or around each match
+grep -A 3 "error" app.log
+grep -B 3 "error" app.log
+grep -C 3 "error" app.log
+# Either of two patterns (extended regular expression)
+grep -E "error|warning" app.log
+# Take the pattern literally, no special characters
+grep -F "1.2.3.4" access.log
+# Filter the output of another command
+ps aux | grep nginx
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>In a pattern</th><th>Matches</th></tr></thead><tbody>
+          <tr><td><code>^</code></td><td>Start of the line: <code>^root</code></td></tr>
+          <tr><td><code>$</code></td><td>End of the line: <code>bash$</code></td></tr>
+          <tr><td><code>.</code></td><td>Any one character</td></tr>
+          <tr><td><code>.*</code></td><td>Any text, also none</td></tr>
+          <tr><td><code>[0-9]</code></td><td>One character from the set</td></tr>
+          <tr><td><code>\.</code></td><td>A real dot. The backslash removes the special meaning</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="text-sort" data-t="Sort, count, cut">
+        <h3><span class="sn">5</span> Sort, count, cut <code>sort</code> <code>uniq</code> <code>wc</code> <code>cut</code></h3>
+<pre class="cmds">
+# Count lines, words, bytes
+wc -l /etc/passwd
+wc -w notes.txt
+wc -c notes.txt
+
+# Sort alphabetically, in reverse, by number, by readable size
+sort names.txt
+sort -r names.txt
+sort -n numbers.txt
+du -sh * | sort -h
+# Sort by the third field, with ":" as the separator, numerically
+sort -t: -k3 -n /etc/passwd
+# Sort and drop duplicate lines
+sort -u names.txt
+
+# Count how often each line appears. uniq needs sorted input
+sort names.txt | uniq -c
+# Most frequent first
+sort names.txt | uniq -c | sort -rn
+
+# Take field 1 of each line, fields separated by ":"
+cut -d: -f1 /etc/passwd
+# Fields 1 and 7
+cut -d: -f1,7 /etc/passwd
+# Characters 1 to 10
+cut -c1-10 notes.txt
+
+# Replace or delete characters
+echo "Hello" | tr 'a-z' 'A-Z'
+echo "a,b,c" | tr ',' '\n'
+tr -d '\r' &lt; windows.txt &gt; unix.txt
+# Line up columns
+mount | column -t
+</pre>
+      </section>
+
+      <section class="sec" id="text-sed" data-t="sed and awk">
+        <h3><span class="sn">6</span> Change and extract <code>sed</code> <code>awk</code></h3>
+        <h4><code>sed</code> edits lines as they pass through</h4>
+<pre class="cmds">
+# Replace the first "old" on each line, print the result, leave the file alone
+sed 's/old/new/' config.txt
+# Replace every "old" on each line
+sed 's/old/new/g' config.txt
+# Change the file itself, keeping a backup as config.txt.bak
+sed -i.bak 's/old/new/g' config.txt
+# Change the file itself, no backup
+sed -i 's/old/new/g' config.txt
+# Print only lines 5 to 10
+sed -n '5,10p' config.txt
+# Delete comment lines and empty lines from the output
+sed '/^#/d; /^$/d' config.txt
+# Use another separator when the text contains slashes
+sed 's|/var/www|/srv/www|g' site.conf
+</pre>
+        <h4><code>awk</code> works with columns</h4>
+<pre class="cmds">
+# Print the first column. Columns are split on spaces by default
+awk '{print $1}' access.log
+# Columns 1 and 7 with another separator
+awk -F: '{print $1, $7}' /etc/passwd
+# Only the rows where a condition holds: users with UID 1000 or higher
+awk -F: '$3 &gt;= 1000 {print $1}' /etc/passwd
+# The last column, whatever its number
+awk '{print $NF}' access.log
+# Add up a column
+awk '{sum += $5} END {print sum}' sizes.txt
+# Only line 5
+awk 'NR == 5' config.txt
+</pre>
+        <div class="callout warn"><p><b><code>sed -i</code> rewrites the file immediately.</b> Run the command without <code>-i</code> first and read the output, or use <code>-i.bak</code> to keep the original.</p></div>
+      </section>
+
+      <section class="sec" id="text-diff" data-t="Compare and verify">
+        <h3><span class="sn">7</span> Compare and verify <code>diff</code> <code>sha256sum</code></h3>
+<pre class="cmds">
+# What differs between two files?
+diff old.conf new.conf
+# The same in the format used by Git and patches
+diff -u old.conf new.conf
+# Compare two directories
+diff -r dir1 dir2
+# Only say whether they differ
+diff -q old.conf new.conf
+
+# The checksum of a file
+sha256sum ubuntu.iso
+# Verify files against a published checksum list
+sha256sum -c SHA256SUMS
+</pre>
+        <p>In <code>diff -u</code> output, lines that start with <code>-</code> exist only in the first file and lines that start with <code>+</code> only in the second. No output means the files are identical.</p>
+      </section>
+
+      <section class="sec" id="text-edit" data-t="Edit files">
+        <h3><span class="sn">8</span> Edit files <code>nano</code> <code>vim</code></h3>
+<pre class="cmds">
+# Open or create a file
+nano notes.txt
+# A system file needs root
+sudo nano /etc/hosts
+# Open at line 42
+nano +42 /etc/ssh/sshd_config
+</pre>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Task</th><th>nano</th><th>vim</th></tr></thead><tbody>
+          <tr><td>Start typing</td><td>just type</td><td><kbd>i</kbd> enters insert mode, <kbd>Esc</kbd> leaves it</td></tr>
+          <tr><td>Save</td><td><kbd>Ctrl</kbd> + <kbd>O</kbd>, <kbd>Enter</kbd></td><td><kbd>Esc</kbd> then <code>:w</code> <kbd>Enter</kbd></td></tr>
+          <tr><td>Quit</td><td><kbd>Ctrl</kbd> + <kbd>X</kbd></td><td><kbd>Esc</kbd> then <code>:q</code> <kbd>Enter</kbd></td></tr>
+          <tr><td>Save and quit</td><td><kbd>Ctrl</kbd> + <kbd>X</kbd>, <kbd>Y</kbd>, <kbd>Enter</kbd></td><td><kbd>Esc</kbd> then <code>:wq</code> <kbd>Enter</kbd></td></tr>
+          <tr><td>Quit without saving</td><td><kbd>Ctrl</kbd> + <kbd>X</kbd>, <kbd>N</kbd></td><td><kbd>Esc</kbd> then <code>:q!</code> <kbd>Enter</kbd></td></tr>
+          <tr><td>Search</td><td><kbd>Ctrl</kbd> + <kbd>W</kbd></td><td><kbd>/</kbd>word <kbd>Enter</kbd>, <kbd>n</kbd> for the next match</td></tr>
+          <tr><td>Delete a line</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td><kbd>dd</kbd></td></tr>
+          <tr><td>Undo</td><td><kbd>Alt</kbd> + <kbd>U</kbd></td><td><kbd>u</kbd></td></tr>
+        </tbody></table></div>
+        <p>If you land in <code>vim</code> by accident, press <kbd>Esc</kbd>, type <code>:q!</code> and press <kbd>Enter</kbd>. For a full walk-through of nano, see <a href="nano.html">The nano editor</a>.</p>
+      </section>
+
+      <section class="sec" id="text-lab" data-t="Practice lab">
+        <h3><span class="sn">9</span> Practice lab · text</h3>
+        <p>You work on a copy of <code>/etc/passwd</code>, the list of user accounts. Its fields are separated by <code>:</code> and the seventh field is the login shell. Everything happens inside <code>~/lab-text</code>.</p>
+        <ol class="lab" data-lab="text" data-title="Text and pipes lab">
+          <li>Create a working directory and go into it <code>mkdir -p ~/lab-text &amp;&amp; cd ~/lab-text</code></li>
+          <li>Copy a real file to practise on <code>cp /etc/passwd users.txt</code></li>
+          <li>Count its lines <code>wc -l users.txt</code></li>
+          <li>Show the first three lines <code>head -n 3 users.txt</code></li>
+          <li>Find the line for root, with its line number <code>grep -n "^root" users.txt</code></li>
+          <li>Count the accounts that cannot log in <code>grep -c "nologin" users.txt</code></li>
+          <li>Print only the user names <code>cut -d: -f1 users.txt</code></li>
+          <li>Sort the names and save them to a file <code>cut -d: -f1 users.txt | sort &gt; names.txt</code></li>
+          <li>Count the shells, most common first <code>cut -d: -f7 users.txt | sort | uniq -c | sort -rn</code></li>
+          <li>Print name and shell with awk <code>awk -F: '{print $1, $7}' users.txt</code></li>
+          <li>Replace text in the output, not in the file <code>sed 's/nologin/NO-LOGIN/' users.txt | head -n 5</code></li>
+          <li>Send an error message to a file <code>ls /does-not-exist 2&gt; errors.txt</code></li>
+          <li>Read the saved error <code>cat errors.txt</code></li>
+          <li>Leave and remove the working directory <code>cd ~ &amp;&amp; rm -r ~/lab-text</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 PERMISSIONS ============================== -->
+  <section class="family" id="perms" style="--accent-l:#c02675" data-name="Permissions and users">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">chmod · chown · sudo · adduser</p><h2>Permissions and users</h2><p class="fam-desc">Every file has an owner, a group and three sets of permissions. Every process runs as a user. Together they decide who may read, change or run what.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="perm-read" data-t="Read ls -l">
+        <h3><span class="sn">1</span> Read <code>ls -l</code></h3>
+        <figure class="dg">
+          <span class="dg-label">One line of ls -l</span>
+          <span class="dg-line">-rwxr-xr--  1  alice  devs  4096  Dec 19 10:30  deploy.sh</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">-</span><span class="nd-s">type: <b>-</b> file, <b>d</b> directory, <b>l</b> symbolic link</span></div>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">rwx</span><span class="nd-s">user (the owner, alice): read, write, execute</span></div>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">r-x</span><span class="nd-s">group (devs): read and execute</span></div>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">r--</span><span class="nd-s">others (everyone else): read only</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>1</b> number of hard links</span>
+            <span class="chip"><b>alice</b> owner</span>
+            <span class="chip"><b>devs</b> group</span>
+            <span class="chip"><b>4096</b> size in bytes</span>
+            <span class="chip"><b>Dec 19 10:30</b> last change</span>
+            <span class="chip"><b>deploy.sh</b> name</span>
+          </div>
+          <figcaption class="dg-cap">Linux checks the three sets in order and uses the first one that fits you: owner, else member of the group, else others.</figcaption>
+        </figure>
+        <div class="table-wrap"><table><thead><tr><th>Letter</th><th>On a file</th><th>On a directory</th></tr></thead><tbody>
+          <tr><td><code>r</code> read</td><td>Read the contents</td><td>List the names in it</td></tr>
+          <tr><td><code>w</code> write</td><td>Change the contents</td><td>Create, rename and remove entries in it</td></tr>
+          <tr><td><code>x</code> execute</td><td>Run it as a program</td><td>Enter it with <code>cd</code> and reach what is inside</td></tr>
+        </tbody></table></div>
+        <p>Removing a file needs write permission on its <b>directory</b>, not on the file. The root user is not held back by any of these permissions.</p>
+      </section>
+
+      <section class="sec" id="perm-chmod" data-t="Change permissions">
+        <h3><span class="sn">2</span> Change permissions <code>chmod</code></h3>
+        <h4>With letters</h4>
+        <p>Who (<code>u</code> user, <code>g</code> group, <code>o</code> others, <code>a</code> all), then <code>+</code> add, <code>-</code> remove or <code>=</code> set exactly, then the permissions.</p>
+<pre class="cmds">
+# Make a script executable for its owner
+chmod u+x deploy.sh
+# Executable for everyone
+chmod +x deploy.sh
+# Take write permission away from group and others
+chmod go-w notes.txt
+# Others get nothing at all
+chmod o= secrets.txt
+# Several changes at once
+chmod u=rw,g=r,o= notes.txt
+</pre>
+        <h4>With numbers</h4>
+        <p>Add up <code>r</code> = 4, <code>w</code> = 2, <code>x</code> = 1 for each set. Three digits: user, group, others.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-accent"><span class="nd-t font-mono">rwx</span><span class="nd-s">4 + 2 + 1</span><span class="nd-t mt-1 font-mono">7</span></div>
+            <div class="nd"><span class="nd-t font-mono">r-x</span><span class="nd-s">4 + 0 + 1</span><span class="nd-t mt-1 font-mono">5</span></div>
+            <div class="nd"><span class="nd-t font-mono">r--</span><span class="nd-s">4 + 0 + 0</span><span class="nd-t mt-1 font-mono">4</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono">chmod 754 deploy.sh</span><span class="nd-s">sets <b>rwxr-xr--</b></span></div>
+          </div>
+        </figure>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Mode</th><th>Shown as</th><th>Typical use</th></tr></thead><tbody>
+          <tr><td><code>644</code></td><td><code>rw-r--r--</code></td><td>Normal files: the owner edits, everyone reads</td></tr>
+          <tr><td><code>755</code></td><td><code>rwxr-xr-x</code></td><td>Directories, scripts and programs</td></tr>
+          <tr><td><code>600</code></td><td><code>rw-------</code></td><td>Private files: SSH private keys, files with passwords</td></tr>
+          <tr><td><code>400</code></td><td><code>r--------</code></td><td>Read-only private key, such as an AWS <code>.pem</code> file</td></tr>
+          <tr><td><code>700</code></td><td><code>rwx------</code></td><td>Private directories: <code>~/.ssh</code></td></tr>
+          <tr><td><code>750</code></td><td><code>rwxr-x---</code></td><td>Shared with a group, closed to everyone else</td></tr>
+          <tr><td><code>777</code></td><td><code>rwxrwxrwx</code></td><td>Anyone may change it. Almost never the right fix</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+chmod 644 notes.txt
+chmod 755 deploy.sh
+chmod 400 my-key.pem
+# A directory and everything below it
+chmod -R 750 /srv/app
+# Capital X: add execute to directories only, not to plain files
+chmod -R u=rwX,g=rX,o= /srv/app
+</pre>
+        <div class="callout warn"><p><b>Do not reach for <code>chmod 777</code>.</b> It hides the real problem, which is usually the wrong owner or group. Check with <code>ls -l</code> and <code>id</code>, then fix the owner.</p></div>
+      </section>
+
+      <section class="sec" id="perm-chown" data-t="Change owner">
+        <h3><span class="sn">3</span> Change owner <code>chown</code></h3>
+        <p>Only root may give a file to another user, so these need <code>sudo</code>.</p>
+<pre class="cmds">
+# Change the owner
+sudo chown alice notes.txt
+# Change owner and group
+sudo chown alice:devs notes.txt
+# Change only the group
+sudo chown :devs notes.txt
+sudo chgrp devs notes.txt
+# A directory and everything below it
+sudo chown -R www-data:www-data /var/www/site
+# Take back files you created with sudo by accident
+sudo chown -R "$USER":"$USER" ~/project
+</pre>
+      </section>
+
+      <section class="sec" id="perm-sudo" data-t="Run as root">
+        <h3><span class="sn">4</span> Run as root <code>sudo</code> <code>su</code></h3>
+<pre class="cmds">
+# Run one command as root. It asks for YOUR password
+sudo apt update
+# Repeat the previous command with sudo
+sudo !!
+# Run one command as another user
+sudo -u postgres psql
+# Open a root shell. Leave it with exit
+sudo -i
+# What am I allowed to run with sudo?
+sudo -l
+# Forget the cached password now
+sudo -k
+# Switch to another user with that user's environment. It asks for THEIR password
+su - alice
+# Edit the sudo rules safely: the file is checked before it is saved
+sudo visudo
+</pre>
+        <div class="cards grid gap-3 sm:grid-cols-2">
+          <div class="nd nd-good text-left"><span class="nd-t">sudo</span><span class="nd-s">One command with root rights, your own password, every use logged. On Ubuntu the root account has no password, so this is the normal way.</span></div>
+          <div class="nd text-left"><span class="nd-t">su</span><span class="nd-s">Become another user until you type <b>exit</b>. Needs that user's password, or use <b>sudo su - alice</b>.</span></div>
+        </div>
+        <p>On Ubuntu, a user may use <code>sudo</code> when they are a member of the <code>sudo</code> group. On RHEL, Fedora and Amazon Linux the group is called <code>wheel</code>.</p>
+      </section>
+
+      <section class="sec" id="perm-users" data-t="Users and groups">
+        <h3><span class="sn">5</span> Users and groups <code>id</code> <code>adduser</code> <code>usermod</code></h3>
+<pre class="cmds">
+# Who am I, and which groups am I in?
+whoami
+id
+groups
+# The same for another user
+id alice
+# Who is logged in right now, and the recent logins
+who
+last -n 10
+
+# Create a user with a home directory. Asks for a password
+sudo adduser alice
+# Create a group
+sudo addgroup devs
+# Add a user to a group, keeping the groups they already have
+sudo usermod -aG devs alice
+# Allow a user to use sudo
+sudo usermod -aG sudo alice
+# Allow yourself to run docker without sudo
+sudo usermod -aG docker "$USER"
+# Change a password: your own, or someone else's
+passwd
+sudo passwd alice
+# Lock and unlock an account
+sudo passwd -l alice
+sudo passwd -u alice
+# Remove a user, with the home directory
+sudo deluser --remove-home alice
+</pre>
+        <div class="callout warn"><p><b>Never leave out the <code>a</code> in <code>usermod -aG</code>.</b> Without it, the user is removed from every other group, including <code>sudo</code>. A new group membership takes effect at the next login.</p></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>File</th><th>Holds</th></tr></thead><tbody>
+          <tr><td><code>/etc/passwd</code></td><td>One line per account: name, user ID, home directory, login shell</td></tr>
+          <tr><td><code>/etc/shadow</code></td><td>The password hashes. Readable by root only</td></tr>
+          <tr><td><code>/etc/group</code></td><td>The groups and their members</td></tr>
+          <tr><td><code>/etc/sudoers</code></td><td>Who may use <code>sudo</code>. Edit only with <code>visudo</code></td></tr>
+        </tbody></table></div>
+        <p><code>adduser</code> and <code>deluser</code> are the friendly Debian and Ubuntu tools. The low-level commands that exist on every distribution are <code>useradd -m -s /bin/bash alice</code> and <code>userdel -r alice</code>.</p>
+      </section>
+
+      <section class="sec" id="perm-special" data-t="Defaults and special bits">
+        <h3><span class="sn">6</span> Defaults and special bits <code>umask</code></h3>
+<pre class="cmds">
+# Show the permissions that are removed from every new file
+umask
+# New files private to you, for this shell session
+umask 077
+</pre>
+        <p>With the usual <code>umask 022</code>, new files get <code>644</code> and new directories get <code>755</code>.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Bit</th><th>Looks like</th><th>Effect</th></tr></thead><tbody>
+          <tr><td>Sticky <code>chmod +t</code></td><td><code>drwxrwxrwt</code> on <code>/tmp</code></td><td>In a shared directory, only the owner of a file may remove it</td></tr>
+          <tr><td>Setgid <code>chmod g+s</code></td><td><code>drwxrws---</code></td><td>New files in the directory get the directory's group: useful for team folders</td></tr>
+          <tr><td>Setuid <code>chmod u+s</code></td><td><code>-rwsr-xr-x</code> on <code>/usr/bin/passwd</code></td><td>The program runs as its owner, not as the user who started it</td></tr>
+        </tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 04 PROCESSES ============================== -->
+  <section class="family" id="procs" style="--accent-l:#2563eb" data-name="Processes and services">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">ps · kill · systemctl · journalctl</p><h2>Processes and services</h2><p class="fam-desc">A process is a running program with a number, its PID. A service is a process that systemd starts, watches and restarts for you. For the model behind this, see <a href="linux-processes-lesson.html">Processes &amp; isolation</a>.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="proc-ps" data-t="See processes">
+        <h3><span class="sn">1</span> See processes <code>ps</code> <code>pgrep</code> <code>top</code></h3>
+<pre class="cmds">
+# The processes of this terminal only
+ps
+# Every process on the machine, with user, CPU and memory
+ps aux
+# Every process, with the parent PID
+ps -ef
+# As a tree: who started whom
+ps -ef --forest
+pstree -p
+# Find processes by name, with their command line
+pgrep -a nginx
+# Just the PIDs of a program
+pidof nginx
+# Chosen columns for one PID
+ps -p 1234 -o pid,ppid,user,stat,etime,cmd
+# The five biggest memory users, then the five biggest CPU users
+ps aux --sort=-%mem | head -n 6
+ps aux --sort=-%cpu | head -n 6
+# A live view that refreshes. Quit with q
+top
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key in <code>top</code></th><th>Action</th></tr></thead><tbody>
+          <tr><td><kbd>P</kbd> / <kbd>M</kbd></td><td>Sort by CPU / by memory</td></tr>
+          <tr><td><kbd>1</kbd></td><td>Show every CPU core separately</td></tr>
+          <tr><td><kbd>k</kbd></td><td>Send a signal to a PID</td></tr>
+          <tr><td><kbd>u</kbd></td><td>Show one user's processes</td></tr>
+          <tr><td><kbd>q</kbd></td><td>Quit</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>STAT</th><th>State of the process</th></tr></thead><tbody>
+          <tr><td><code>R</code></td><td>Running or ready to run</td></tr>
+          <tr><td><code>S</code></td><td>Sleeping: waiting for input, a timer or the network. Most processes, most of the time</td></tr>
+          <tr><td><code>D</code></td><td>Waiting for the disk and cannot be interrupted</td></tr>
+          <tr><td><code>T</code></td><td>Stopped, for example with <kbd>Ctrl</kbd> + <kbd>Z</kbd></td></tr>
+          <tr><td><code>Z</code></td><td>Zombie: it has ended, but its parent has not collected the result yet</td></tr>
+        </tbody></table></div>
+        <p><code>htop</code> is a friendlier <code>top</code> with colours and mouse support: <code>sudo apt install htop</code>.</p>
+      </section>
+
+      <section class="sec" id="proc-kill" data-t="Stop processes">
+        <h3><span class="sn">2</span> Stop processes <code>kill</code> <code>pkill</code></h3>
+        <p><code>kill</code> does not kill. It sends a signal, and the process decides what to do with it, except for two signals the kernel handles itself.</p>
+        <figure class="dg">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="zone">
+              <span class="dg-label">kill 1234 · SIGTERM · 15</span>
+              <div class="nd nd-good"><span class="nd-t">A polite request</span><b class="proc proc-term">PID 1234</b><span class="nd-s">The process finishes its work, saves, closes files, then exits.</span></div>
+            </div>
+            <div class="zone">
+              <span class="dg-label">kill -9 1234 · SIGKILL · 9</span>
+              <div class="nd nd-bad"><span class="nd-t">Removed by the kernel</span><b class="proc proc-kill">PID 1234</b><span class="nd-s">Gone at once. No cleanup, and the process cannot refuse.</span></div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Send a plain <code>kill</code> first and wait a few seconds. Use <code>kill -9</code> only when the process does not react, because it can leave half-written files and stale lock files behind.</figcaption>
+        </figure>
+<pre class="cmds">
+# Ask a process to end (SIGTERM)
+kill 1234
+# Force it (SIGKILL)
+kill -9 1234
+# By name instead of PID
+pkill nginx
+pkill -9 nginx
+# Every process of one user
+sudo pkill -u alice
+# Ask a daemon to re-read its configuration (SIGHUP)
+sudo kill -HUP 1234
+# Pause and continue a process
+kill -STOP 1234
+kill -CONT 1234
+# List every signal name and number
+kill -l
+</pre>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Signal</th><th>Number</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>SIGHUP</code></td><td>1</td><td>Terminal closed. Many daemons reload their configuration</td></tr>
+          <tr><td><code>SIGINT</code></td><td>2</td><td>Interrupt: what <kbd>Ctrl</kbd> + <kbd>C</kbd> sends</td></tr>
+          <tr><td><code>SIGKILL</code></td><td>9</td><td>End now. Cannot be caught or ignored</td></tr>
+          <tr><td><code>SIGTERM</code></td><td>15</td><td>Please end. The default of <code>kill</code></td></tr>
+          <tr><td><code>SIGCONT</code></td><td>18</td><td>Continue after a stop</td></tr>
+          <tr><td><code>SIGSTOP</code></td><td>19</td><td>Pause. Cannot be caught or ignored</td></tr>
+          <tr><td><code>SIGTSTP</code></td><td>20</td><td>Pause from the keyboard: what <kbd>Ctrl</kbd> + <kbd>Z</kbd> sends</td></tr>
+        </tbody></table></div>
+        <p>You may signal only your own processes. For anyone else's, use <code>sudo</code>. Docker does the same thing: <code>docker container stop</code> sends SIGTERM, waits ten seconds, then sends SIGKILL.</p>
+      </section>
+
+      <section class="sec" id="proc-jobs" data-t="Background jobs">
+        <h3><span class="sn">3</span> Background jobs <code>&amp;</code> <code>jobs</code> <code>fg</code> <code>bg</code></h3>
+<pre class="cmds">
+# Start a command in the background: you get the prompt back at once
+sleep 300 &amp;
+# List the jobs of this shell
+jobs
+# Bring job 1 to the foreground
+fg %1
+# Pause the foreground job with Ctrl + Z, then let it continue in the background
+bg %1
+# End job 1
+kill %1
+# Keep a command running after you log out, output goes to nohup.out
+nohup ./long-task.sh &amp;
+# Same, with your own log file
+nohup ./long-task.sh &gt; task.log 2&gt;&amp;1 &amp;
+# Wait until every background job has finished
+wait
+</pre>
+        <p>Jobs belong to one shell. When that shell closes, they receive SIGHUP and normally end, unless they were started with <code>nohup</code>. For long work over SSH, a terminal multiplexer such as <code>tmux</code> keeps the whole session alive: <code>tmux new -s work</code>, detach with <kbd>Ctrl</kbd> + <kbd>B</kbd> then <kbd>D</kbd>, return with <code>tmux attach -t work</code>.</p>
+      </section>
+
+      <section class="sec" id="proc-systemctl" data-t="Services">
+        <h3><span class="sn">4</span> Services <code>systemctl</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t"><span class="dot dot-wait"></span>inactive (dead)</span><span class="nd-s">not running</span></div>
+            <span class="arl"><i>start</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>active (running)</span><span class="nd-s">systemd watches the main process</span></div>
+            <span class="arl"><i>stop</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t"><span class="dot dot-wait"></span>inactive (dead)</span><span class="nd-s">stopped on purpose</span></div>
+            <span class="arl"><i>or</i></span>
+            <div class="nd nd-bad"><span class="nd-t"><span class="dot dot-bad"></span>failed</span><span class="nd-s">ended with an error: read the journal</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>restart</b> stop, then start</span>
+            <span class="chip"><b>reload</b> re-read the configuration, keep running</span>
+            <span class="chip"><b>enable</b> start at every boot</span>
+            <span class="chip"><b>disable</b> do not start at boot</span>
+            <span class="chip"><b>enable --now</b> enable and start</span>
+          </div>
+          <figcaption class="dg-cap">Running now and starting at boot are two separate settings. <code>start</code> does not survive a reboot, and <code>enable</code> does not start anything today.</figcaption>
+        </figure>
+<pre class="cmds">
+# Is it running? Shows the state, the main PID and the last log lines
+systemctl status nginx
+# Start, stop, restart, reload
+sudo systemctl start nginx
+sudo systemctl stop nginx
+sudo systemctl restart nginx
+sudo systemctl reload nginx
+# Start at boot, and stop starting at boot
+sudo systemctl enable nginx
+sudo systemctl disable nginx
+# Enable and start in one step
+sudo systemctl enable --now nginx
+# One-word answers, handy in scripts
+systemctl is-active nginx
+systemctl is-enabled nginx
+# Every running service
+systemctl list-units --type=service --state=running
+# Everything that failed
+systemctl --failed
+# Show the unit file that defines a service
+systemctl cat nginx
+# After you edit or add a unit file
+sudo systemctl daemon-reload
+</pre>
+        <p>The SSH server is the service <code>ssh</code> on Ubuntu and Debian, and <code>sshd</code> on RHEL, Fedora and Amazon Linux. Unit files installed by packages are in <code>/usr/lib/systemd/system</code>. Your own go in <code>/etc/systemd/system</code>.</p>
+      </section>
+
+      <section class="sec" id="proc-logs" data-t="Logs">
+        <h3><span class="sn">5</span> Logs <code>journalctl</code></h3>
+<pre class="cmds">
+# The log of one service
+journalctl -u nginx
+# The last 50 lines
+journalctl -u nginx -n 50
+# Follow new lines as they arrive. Stop with Ctrl + C
+journalctl -u nginx -f
+# Since a point in time
+journalctl -u nginx --since "1 hour ago"
+journalctl --since today
+journalctl --since "2026-12-19 09:00" --until "2026-12-19 10:00"
+# Everything since the last boot, and from the boot before
+journalctl -b
+journalctl -b -1
+# Only errors and worse
+journalctl -p err -b
+# Kernel messages
+journalctl -k
+# Newest first
+journalctl -r
+# Jump to the end with explanations: the usual first look after a failure
+journalctl -xe
+# How much disk the journal uses, and trim it to one week
+journalctl --disk-usage
+sudo journalctl --vacuum-time=7d
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Text log</th><th>Holds</th></tr></thead><tbody>
+          <tr><td><code>/var/log/syslog</code></td><td>General system messages (Ubuntu, Debian)</td></tr>
+          <tr><td><code>/var/log/auth.log</code></td><td>Logins, <code>sudo</code> use, SSH attempts</td></tr>
+          <tr><td><code>/var/log/dpkg.log</code></td><td>Which packages were installed, upgraded or removed, and when</td></tr>
+          <tr><td><code>/var/log/nginx/</code></td><td>Many services keep their own directory</td></tr>
+        </tbody></table></div>
+        <p>Add yourself to the <code>adm</code> group, or use <code>sudo</code>, to read every log. Without it <code>journalctl</code> shows only your own messages. The text logs are written by <code>rsyslog</code>. On a system without it there is no <code>/var/log/syslog</code>, and the journal holds the same messages.</p>
+      </section>
+
+      <section class="sec" id="proc-cron" data-t="Schedule">
+        <h3><span class="sn">6</span> Schedule <code>crontab</code></h3>
+        <figure class="dg">
+          <span class="dg-label">One crontab line: five time fields, then the command</span>
+          <span class="dg-line">30 2 * * 1-5  /usr/local/bin/backup.sh</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t font-mono">30</span><span class="nd-s">minute<br>0–59</span></div>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t font-mono">2</span><span class="nd-s">hour<br>0–23</span></div>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t font-mono">*</span><span class="nd-s">day of month<br>1–31</span></div>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t font-mono">*</span><span class="nd-s">month<br>1–12</span></div>
+            <div class="nd nd-accent"><i class="scan" style="--k:4"></i><span class="nd-t font-mono">1-5</span><span class="nd-s">day of week<br>0–7, 0 and 7 are Sunday</span></div>
+          </div>
+          <figcaption class="dg-cap"><span class="loop"></span>This line runs at 02:30 from Monday to Friday. <code>*</code> means "every". cron wakes up once a minute and runs each line whose five fields match the current time.</figcaption>
+        </figure>
+<pre class="cmds">
+# Edit your own schedule
+crontab -e
+# Show it
+crontab -l
+# Show another user's schedule
+sudo crontab -u alice -l
+# Did the job run?
+journalctl -u cron --since today
+# Scheduled systemd timers, the modern alternative
+systemctl list-timers
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Schedule</th><th>Runs</th></tr></thead><tbody>
+          <tr><td><code>*/5 * * * *</code></td><td>Every 5 minutes</td></tr>
+          <tr><td><code>0 * * * *</code></td><td>Every hour, on the hour</td></tr>
+          <tr><td><code>0 2 * * *</code></td><td>Every day at 02:00</td></tr>
+          <tr><td><code>0 9 * * 1-5</code></td><td>At 09:00, Monday to Friday</td></tr>
+          <tr><td><code>0 0 1 * *</code></td><td>At midnight on the first day of every month</td></tr>
+          <tr><td><code>0 8,20 * * *</code></td><td>At 08:00 and at 20:00</td></tr>
+          <tr><td><code>@reboot</code></td><td>Once, when the machine starts</td></tr>
+        </tbody></table></div>
+<pre class="code" data-label="A complete crontab line that keeps a log">
+0 2 * * * /usr/local/bin/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1
+</pre>
+        <div class="callout"><p><b>cron runs with a minimal environment.</b> Its <code>PATH</code> is short and your <code>~/.bashrc</code> is not loaded, so use full paths for commands and files, and redirect the output to a log you can read. <code>crontab -r</code> removes your whole schedule without asking.</p></div>
+      </section>
+
+      <section class="sec" id="proc-lab" data-t="Practice lab">
+        <h3><span class="sn">7</span> Practice lab · processes and services</h3>
+        <p>Use a fresh terminal on an Ubuntu machine. <code>sleep 300</code> is a harmless program that does nothing for five minutes, which makes it a good target.</p>
+        <ol class="lab" data-lab="processes" data-title="Processes and services lab">
+          <li>Start a long-running process in the background <code>sleep 300 &amp;</code></li>
+          <li>List the jobs of this shell <code>jobs</code></li>
+          <li>Find its PID by name <code>pgrep -a sleep</code></li>
+          <li>See its parent PID and state <code>ps -o pid,ppid,stat,cmd -C sleep</code></li>
+          <li>Ask it to end with SIGTERM <code>kill %1</code></li>
+          <li>Confirm it is gone: this prints nothing <code>pgrep -a sleep</code></li>
+          <li>Start another one <code>sleep 300 &amp;</code></li>
+          <li>End it with SIGKILL this time <code>pkill -9 sleep</code></li>
+          <li>Check the state of a service <code>systemctl status cron</code></li>
+          <li>Does it start at boot? <code>systemctl is-enabled cron</code></li>
+          <li>Read its last ten log lines <code>journalctl -u cron -n 10 --no-pager</code></li>
+          <li>Check how busy the machine is <code>uptime</code></li>
+          <li>List the five biggest memory users <code>ps aux --sort=-%mem | head -n 6</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 05 STORAGE ============================== -->
+  <section class="family" id="storage" style="--accent-l:#4d7c0f" data-name="Disks and archives">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">df · du · lsblk · mount · tar</p><h2>Disks and archives</h2><p class="fam-desc">See how full the disks are and what fills them, attach a new disk to the tree, and pack directories into a single file.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="disk-df" data-t="Disk space">
+        <h3><span class="sn">1</span> Disk space <code>df</code> <code>du</code></h3>
+        <p><code>df</code> answers "how full is each filesystem?". <code>du</code> answers "what is using the space in this directory?".</p>
+<pre class="cmds">
+# Every filesystem, with readable sizes
+df -h
+# With the filesystem type
+df -hT
+# Only the filesystem that holds a path
+df -h /var
+# Inodes: a disk can be "full" because it ran out of file entries
+df -i
+
+# Total size of one directory
+du -sh /var/log
+# Each item in a directory, smallest to largest
+sudo du -sh /var/* | sort -h
+# One level deep, largest last
+sudo du -h --max-depth=1 /var | sort -h
+# The ten largest files and directories below here
+du -ah . | sort -rh | head -n 10
+</pre>
+        <figure class="dg">
+          <span class="dg-label">Illustrative df -h</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <div class="nd text-left"><span class="nd-t font-mono">/</span><span class="nd-s">/dev/sda2 · ext4</span>
+              <span class="nd-s flex justify-between"><span>12G of 40G</span><span>30%</span></span><span class="bar"><i style="width:30%"></i></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">/boot</span><span class="nd-s">/dev/sda1 · ext4</span>
+              <span class="nd-s flex justify-between"><span>180M of 1.0G</span><span>18%</span></span><span class="bar"><i style="width:18%"></i></span></div>
+            <div class="nd nd-bad text-left"><span class="nd-t font-mono"><span class="dot dot-bad"></span>/data</span><span class="nd-s">/dev/sdb1 · ext4</span>
+              <span class="nd-s flex justify-between"><span>46G of 50G</span><span>92%</span></span><span class="bar bar-bad"><i style="width:92%"></i></span></div>
+          </div>
+          <figcaption class="dg-cap">Each mounted filesystem fills up on its own. A full <code>/data</code> does not use the free space on <code>/</code>. When one passes 90%, run <code>du</code> inside it to find what grew.</figcaption>
+        </figure>
+        <p>For an interactive view, <code>ncdu</code> lets you walk the tree and see sizes: <code>sudo apt install ncdu</code>, then <code>sudo ncdu /var</code>.</p>
+      </section>
+
+      <section class="sec" id="disk-mount" data-t="Disks and mounts">
+        <h3><span class="sn">2</span> Disks and mounts <code>lsblk</code> <code>mount</code></h3>
+<pre class="cmds">
+# Disks, partitions and where they are mounted
+lsblk
+# With filesystem type and UUID
+lsblk -f
+# The UUID of one partition
+sudo blkid /dev/sdb1
+# Everything that is mounted, as a tree
+findmnt
+# Attach a filesystem to a directory
+sudo mkdir -p /mnt/data
+sudo mount /dev/sdb1 /mnt/data
+# Detach it. Leave the directory first, or it is "busy"
+sudo umount /mnt/data
+# Mount everything listed in /etc/fstab, a safe test after editing it
+sudo mount -a
+# Check /etc/fstab for mistakes
+sudo findmnt --verify
+</pre>
+<pre class="code" data-label="/etc/fstab · mount at every boot">
+# device                                   mount point  type  options          dump  check
+UUID=3f1c2b8e-9a4d-4c1e-8f6a-1b2c3d4e5f60  /mnt/data    ext4  defaults,nofail  0     2
+</pre>
+        <h4>Put a filesystem on a new, empty disk</h4>
+<pre class="cmds">
+sudo mkfs.ext4 /dev/sdb1
+</pre>
+        <div class="callout warn"><p><b><code>mkfs</code> erases everything on the device.</b> Check the device name with <code>lsblk</code> first. In <code>/etc/fstab</code>, use the UUID and not a name such as <code>/dev/sdb1</code>, because names can change between boots. <code>nofail</code> lets the machine boot when the disk is missing.</p></div>
+      </section>
+
+      <section class="sec" id="disk-tar" data-t="Archives">
+        <h3><span class="sn">3</span> Archives <code>tar</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Directory</span><span class="nd-s">many files, owners, permissions</span></div>
+            <span class="arl"><i>tar -c</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">site.tar</span><span class="nd-s">one file, same size as the contents</span></div>
+            <span class="arl"><i>-z gzip</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono">site.tar.gz</span><span class="nd-s">one file, compressed</span></div>
+            <span class="arl"><i>tar -x</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Directory</span><span class="nd-s">restored as it was</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>c</b> create</span>
+            <span class="chip"><b>x</b> extract</span>
+            <span class="chip"><b>t</b> list the contents</span>
+            <span class="chip"><b>f</b> the archive file name comes next</span>
+            <span class="chip"><b>z</b> gzip</span>
+            <span class="chip"><b>v</b> print each file</span>
+            <span class="chip"><b>C</b> change to this directory first</span>
+          </div>
+        </figure>
+<pre class="cmds">
+# Create a compressed archive of a directory
+tar -czf site.tar.gz /var/www/site
+# List what is inside without extracting
+tar -tzf site.tar.gz
+# Extract into the current directory
+tar -xzf site.tar.gz
+# Extract into another directory
+tar -xzf site.tar.gz -C /tmp/restore
+# Extract one file only
+tar -xzf site.tar.gz var/www/site/index.html
+# Leave something out
+tar -czf site.tar.gz --exclude="*.log" /var/www/site
+# Name the archive after today's date
+tar -czf "backup-$(date +%F).tar.gz" /etc
+# Stronger but slower compression: xz
+tar -cJf site.tar.xz /var/www/site
+</pre>
+        <p><code>f</code> must be the last letter of the group, because the file name follows it. Modern <code>tar</code> detects the compression when extracting, so <code>tar -xf</code> opens <code>.tar.gz</code>, <code>.tar.bz2</code> and <code>.tar.xz</code> alike.</p>
+      </section>
+
+      <section class="sec" id="disk-zip" data-t="Compress">
+        <h3><span class="sn">4</span> Compress <code>gzip</code> <code>zip</code></h3>
+<pre class="cmds">
+# Compress one file. It is replaced by app.log.gz
+gzip app.log
+# Keep the original
+gzip -k app.log
+# Decompress
+gunzip app.log.gz
+# Read or search a compressed file without unpacking it
+zcat app.log.gz | head
+zgrep "error" app.log.gz
+
+# Zip a directory, for sharing with Windows and macOS
+zip -r site.zip site/
+# List and extract
+unzip -l site.zip
+unzip site.zip -d /tmp/site
+</pre>
+        <p><code>gzip</code> compresses a single file and nothing more. That is why directories are packed with <code>tar</code> first. <code>zip</code> and <code>unzip</code> may need installing: <code>sudo apt install zip unzip</code>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 06 NETWORK ============================== -->
+  <section class="family" id="network" style="--accent-l:#0e7490" data-name="Networking">
+    <header class="fam-head"><span class="fam-badge">06</span><div><p class="fam-kicker">ip · ping · ss · curl · ssh</p><h2>Networking</h2><p class="fam-desc">Find your addresses, test a connection step by step, see which program listens on which port, and work on another machine over SSH. For how the kernel connects containers, see <a href="linux-networking.html">Network namespaces</a>.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="net-ip" data-t="Addresses and routes">
+        <h3><span class="sn">1</span> Addresses and routes <code>ip</code></h3>
+<pre class="cmds">
+# Interfaces and their addresses, one line each
+ip -br addr
+# The full details
+ip addr show
+# Is the link up? Shows the MAC address too
+ip -br link
+# The routing table. "default via" is your gateway
+ip route
+# Which route and interface would be used to reach an address?
+ip route get 1.1.1.1
+# Neighbours on the local network: IP address to MAC address
+ip neigh
+# Just my IP addresses
+hostname -I
+# Which DNS servers are in use?
+resolvectl status
+# Names defined on this machine
+cat /etc/hosts
+# My public address, as the internet sees it
+curl ifconfig.me
+</pre>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Old command</th><th>Use today</th><th>Shows</th></tr></thead><tbody>
+          <tr><td><code>ifconfig</code></td><td><code>ip addr</code></td><td>Interfaces and addresses</td></tr>
+          <tr><td><code>route -n</code></td><td><code>ip route</code></td><td>Routing table</td></tr>
+          <tr><td><code>arp -a</code></td><td><code>ip neigh</code></td><td>Neighbour table</td></tr>
+          <tr><td><code>netstat -tulpn</code></td><td><code>ss -tulpn</code></td><td>Listening ports</td></tr>
+        </tbody></table></div>
+        <p>The old commands come from the <code>net-tools</code> package, which Ubuntu no longer installs by default.</p>
+      </section>
+
+      <section class="sec" id="net-test" data-t="Test connectivity">
+        <h3><span class="sn">2</span> Test connectivity <code>ping</code> <code>dig</code> <code>curl</code></h3>
+        <p>When something cannot be reached, test from the bottom up. The first step that fails tells you where the problem is.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t font-mono">ip -br addr</span><span class="nd-s">Do I have an address?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t font-mono">ping gateway</span><span class="nd-s">Can I reach my router?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t font-mono">ping 1.1.1.1</span><span class="nd-s">Can I reach the internet?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t font-mono">dig name</span><span class="nd-s">Do names resolve?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan" style="--k:4"></i><span class="nd-t font-mono">curl -I url</span><span class="nd-s">Does the service answer?</span></div>
+          </div>
+          <figcaption class="dg-cap">A ping to an IP address that works while a ping to a name fails is a DNS problem, not a network problem.</figcaption>
+        </figure>
+<pre class="cmds">
+# Send four packets, then stop
+ping -c 4 1.1.1.1
+ping -c 4 example.com
+# Look up a name: the short answer, then the full one
+dig +short example.com
+dig example.com
+# Ask a specific DNS server
+dig @1.1.1.1 example.com
+# Look up a name the way programs do, /etc/hosts included
+getent hosts example.com
+# Is a TCP port reachable?
+nc -zv example.com 443
+# Does the web server answer? Headers only
+curl -I https://example.com
+# The path packets take, hop by hop
+tracepath example.com
+traceroute example.com
+</pre>
+        <p><code>traceroute</code> needs installing: <code>sudo apt install traceroute</code>. Many servers and cloud firewalls drop ping on purpose, so a failed <code>ping</code> does not prove a host is down. Test the real port with <code>nc -zv</code> or <code>curl</code>.</p>
+      </section>
+
+      <section class="sec" id="net-ss" data-t="Ports and sockets">
+        <h3><span class="sn">3</span> Ports and sockets <code>ss</code></h3>
+<pre class="cmds">
+# Every listening port with the program behind it
+sudo ss -tulpn
+# TCP only
+sudo ss -tlnp
+# What is using port 80?
+sudo ss -tlnp | grep ":80 "
+sudo lsof -i :80
+# Established connections
+ss -tn state established
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>-t</code> / <code>-u</code></td><td>TCP / UDP sockets</td></tr>
+          <tr><td><code>-l</code></td><td>Only sockets that listen for new connections</td></tr>
+          <tr><td><code>-p</code></td><td>Show the process. Needs <code>sudo</code> for other users' processes</td></tr>
+          <tr><td><code>-n</code></td><td>Numbers, not names: <code>:22</code> instead of <code>:ssh</code></td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Local address</th><th>Reachable from</th></tr></thead><tbody>
+          <tr><td><code>127.0.0.1:5432</code></td><td>This machine only</td></tr>
+          <tr><td><code>0.0.0.0:80</code></td><td>Every IPv4 interface, so other machines too</td></tr>
+          <tr><td><code>[::]:80</code></td><td>Every IPv6 interface, and usually IPv4 as well</td></tr>
+          <tr><td><code>10.0.0.5:8080</code></td><td>Only through that one address</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="net-curl" data-t="Download and call APIs">
+        <h3><span class="sn">4</span> Download and call APIs <code>curl</code> <code>wget</code></h3>
+<pre class="cmds">
+# Print a page or an API response
+curl https://example.com
+# Response headers only
+curl -I https://example.com
+# Follow redirects
+curl -L http://example.com
+# Save to a file: your name, or the name from the URL
+curl -o page.html https://example.com
+curl -LO https://example.com/files/tool.tar.gz
+# Just the HTTP status code
+curl -s -o /dev/null -w "%{http_code}\n" https://example.com
+# Show the whole conversation, for debugging
+curl -v https://example.com
+# Fail on HTTP errors, stay quiet, follow redirects: the usual flags in install scripts
+curl -fsSL https://example.com/install.sh -o install.sh
+# Send JSON to an API
+curl -X POST -H "Content-Type: application/json" -d '{"name":"web"}' https://api.example.com/items
+# Send a header, such as a token
+curl -H "Authorization: Bearer $TOKEN" https://api.example.com/items
+
+# Download a file with wget
+wget https://example.com/files/tool.tar.gz
+# Continue an interrupted download
+wget -c https://example.com/files/tool.tar.gz
+</pre>
+        <div class="callout warn"><p><b>Read a script before you run it.</b> <code>curl … | sudo bash</code> runs whatever the server sends, as root. Download the file, open it with <code>less</code>, then run it.</p></div>
+      </section>
+
+      <section class="sec" id="net-ssh" data-t="Remote login">
+        <h3><span class="sn">5</span> Remote login <code>ssh</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Your machine</span><span class="nd-s">private key <b>~/.ssh/id_ed25519</b>, never leaves it</span></div>
+            <span class="arl"><i>ssh · port 22</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">sshd on the server</span><span class="nd-s">compares with the public key in <b>~/.ssh/authorized_keys</b></span></div>
+            <span class="arl"><i>match</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Shell</span><span class="nd-s">as that user, everything encrypted</span></div>
+          </div>
+          <figcaption class="dg-cap">The server holds only the public half. Whoever has the private half can log in, so protect it with a passphrase and <code>chmod 600</code>.</figcaption>
+        </figure>
+<pre class="cmds">
+# Log in as a user on a host
+ssh alice@203.0.113.10
+# Another port
+ssh -p 2222 alice@203.0.113.10
+# With a specific key file, as on AWS EC2
+ssh -i ~/.ssh/my-key.pem ubuntu@203.0.113.10
+# Run one command and come back
+ssh alice@203.0.113.10 "uptime"
+# Show what happens during the connection, for debugging
+ssh -v alice@203.0.113.10
+# Reach port 80 of the server as localhost:8080 on your machine
+ssh -L 8080:localhost:80 alice@203.0.113.10
+# Leave the remote shell
+exit
+</pre>
+        <h4>Key-based login</h4>
+<pre class="cmds">
+# 1 · Create a key pair on your machine
+ssh-keygen -t ed25519 -C "alice@laptop"
+# 2 · Install the public key on the server. Asks for the password one last time
+ssh-copy-id alice@203.0.113.10
+# 3 · Log in without a password
+ssh alice@203.0.113.10
+</pre>
+<pre class="code" data-label="~/.ssh/config · then just type: ssh web">
+Host web
+    HostName 203.0.113.10
+    User alice
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519
+</pre>
+        <p>SSH refuses keys that other users can read. If you see <code>UNPROTECTED PRIVATE KEY FILE</code>, run <code>chmod 600</code> on the key (or <code>chmod 400</code> for a <code>.pem</code> file) and <code>chmod 700 ~/.ssh</code>.</p>
+      </section>
+
+      <section class="sec" id="net-scp" data-t="Copy between machines">
+        <h3><span class="sn">6</span> Copy between machines <code>scp</code> <code>rsync</code></h3>
+<pre class="cmds">
+# From your machine to the server
+scp notes.txt alice@203.0.113.10:/tmp/
+# From the server to your machine
+scp alice@203.0.113.10:/var/log/syslog .
+# A whole directory
+scp -r site/ alice@203.0.113.10:/var/www/
+# Another port (capital P) and a key file
+scp -P 2222 -i ~/.ssh/my-key.pem notes.txt ubuntu@203.0.113.10:~
+
+# Synchronise a directory: only what changed is sent
+rsync -avz site/ alice@203.0.113.10:/var/www/site/
+# Show what would be copied, change nothing
+rsync -avzn site/ alice@203.0.113.10:/var/www/site/
+# Also delete files on the destination that no longer exist in the source
+rsync -avz --delete site/ alice@203.0.113.10:/var/www/site/
+# Between two local directories, with progress
+rsync -a --progress /data/ /mnt/backup/data/
+</pre>
+        <div class="callout"><p><b>The trailing slash matters in rsync.</b> <code>site/</code> copies the contents of <code>site</code>. <code>site</code> without the slash copies the directory itself, so you get <code>/var/www/site/site</code>. Run with <code>-n</code> first, always before <code>--delete</code>.</p></div>
+      </section>
+
+      <section class="sec" id="net-ufw" data-t="Firewall">
+        <h3><span class="sn">7</span> Firewall <code>ufw</code></h3>
+<pre class="cmds">
+# Is the firewall on, and what are the rules?
+sudo ufw status verbose
+# 1 · Allow SSH first
+sudo ufw allow OpenSSH
+# 2 · Then switch the firewall on
+sudo ufw enable
+# Open a port
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+# Open a port for one network only
+sudo ufw allow from 203.0.113.0/24 to any port 5432 proto tcp
+# Close a port
+sudo ufw deny 23
+# List rules with numbers, then delete rule 3
+sudo ufw status numbered
+sudo ufw delete 3
+# Switch the firewall off
+sudo ufw disable
+</pre>
+        <div class="callout warn"><p><b>Allow SSH before you enable the firewall</b> on a remote machine, or you lock yourself out. Once enabled, <code>ufw</code> blocks every incoming connection that no rule allows. In the cloud there is a second firewall in front of the machine, such as an AWS security group, and both must allow the port.</p></div>
+        <p><code>ufw</code> is the Ubuntu front end. RHEL, Fedora and Amazon Linux use <code>firewall-cmd</code>. Both write rules for the same kernel firewall.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 07 SYSTEM ============================== -->
+  <section class="family" id="system" style="--accent-l:#52607a" data-name="Packages and system">
+    <header class="fam-head"><span class="fam-badge">07</span><div><p class="fam-kicker">apt · uname · free · export · shutdown</p><h2>Packages and system</h2><p class="fam-desc">Install and update software, read what the machine is and how loaded it is, set environment variables, and know where to look first when something is wrong.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="sys-apt" data-t="Packages">
+        <h3><span class="sn">1</span> Packages <code>apt</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">apt update</span><span class="nd-s">downloads the current package lists. Installs nothing</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">apt install nginx</span><span class="nd-s">works out the dependencies, downloads the <b>.deb</b> files</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">dpkg</span><span class="nd-s">unpacks and configures each package</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Installed</span><span class="nd-s">program in <b>/usr</b>, configuration in <b>/etc</b>, service started</span></div>
+          </div>
+          <figcaption class="dg-cap">Run <code>apt update</code> before installing, so <code>apt</code> knows the newest versions and where to download them.</figcaption>
+        </figure>
+<pre class="cmds">
+# Refresh the package lists
+sudo apt update
+# Install the available updates
+sudo apt upgrade
+# Install a package, or several
+sudo apt install nginx
+sudo apt install -y curl git htop
+# Remove a package, keep its configuration
+sudo apt remove nginx
+# Remove it with its configuration
+sudo apt purge nginx
+# Remove dependencies nothing needs any more
+sudo apt autoremove
+# Search for a package, and show the details of one
+apt search "web server"
+apt show nginx
+# What is installed, and what can be upgraded?
+apt list --installed
+apt list --upgradable
+# Which version is installed, and which is available?
+apt-cache policy nginx
+# Which files did a package install?
+dpkg -L curl
+# Which package does a file belong to?
+dpkg -S /usr/bin/curl
+# Install a .deb file you downloaded, with its dependencies
+sudo apt install ./package.deb
+</pre>
+        <div class="table-wrap"><table class="nw nw2"><thead><tr><th>Ubuntu, Debian</th><th>RHEL, Fedora, Amazon Linux</th><th>Task</th></tr></thead><tbody>
+          <tr><td><code>apt update</code></td><td><code>dnf check-update</code></td><td>Refresh the package lists</td></tr>
+          <tr><td><code>apt upgrade</code></td><td><code>dnf upgrade</code></td><td>Install updates</td></tr>
+          <tr><td><code>apt install nginx</code></td><td><code>dnf install nginx</code></td><td>Install</td></tr>
+          <tr><td><code>apt remove nginx</code></td><td><code>dnf remove nginx</code></td><td>Remove</td></tr>
+          <tr><td><code>apt search nginx</code></td><td><code>dnf search nginx</code></td><td>Search</td></tr>
+          <tr><td><code>apt show nginx</code></td><td><code>dnf info nginx</code></td><td>Details</td></tr>
+          <tr><td><code>dpkg -L curl</code></td><td><code>rpm -ql curl</code></td><td>Files of a package</td></tr>
+          <tr><td><code>dpkg -S /usr/bin/curl</code></td><td><code>rpm -qf /usr/bin/curl</code></td><td>Package of a file</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="sys-info" data-t="System information">
+        <h3><span class="sn">2</span> System information <code>uname</code> <code>hostnamectl</code></h3>
+<pre class="cmds">
+# Distribution name and version
+cat /etc/os-release
+lsb_release -a
+# Kernel version, and everything uname knows
+uname -r
+uname -a
+# Host name, operating system, kernel, virtualisation in one view
+hostnamectl
+# Change the host name
+sudo hostnamectl set-hostname web-1
+# CPU model and number of cores
+lscpu
+nproc
+# Hardware messages from the kernel, with readable times
+sudo dmesg -T | tail -n 20
+# Who is logged in, and what are they running?
+w
+</pre>
+      </section>
+
+      <section class="sec" id="sys-mem" data-t="Memory and load">
+        <h3><span class="sn">3</span> Memory and load <code>free</code> <code>uptime</code></h3>
+<pre class="cmds">
+# Memory and swap, with readable sizes
+free -h
+# Uptime and load average
+uptime
+# CPU, memory and disk activity: one line per second, five times
+vmstat 1 5
+# Full details straight from the kernel
+head -n 5 /proc/meminfo
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Column of <code>free</code></th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>total</code></td><td>Installed memory</td></tr>
+          <tr><td><code>used</code></td><td>Memory held by programs</td></tr>
+          <tr><td><code>free</code></td><td>Memory nothing uses at all. Normally small, and that is fine</td></tr>
+          <tr><td><code>buff/cache</code></td><td>Copies of files kept to speed up the disk. Given back the moment a program needs it</td></tr>
+          <tr><td><code>available</code></td><td>What new programs can still get. <b>This is the number to read</b></td></tr>
+        </tbody></table></div>
+        <p><code>load average: 0.42, 0.35, 0.30</code> is the average number of processes running or waiting, over the last 1, 5 and 15 minutes. Compare it with the number of cores from <code>nproc</code>: a load of 4 keeps a 4-core machine exactly busy, and on a 1-core machine it means three processes are always waiting.</p>
+      </section>
+
+      <section class="sec" id="sys-env" data-t="Variables and aliases">
+        <h3><span class="sn">4</span> Variables and aliases <code>export</code> <code>alias</code></h3>
+<pre class="cmds">
+# Read a variable
+echo "$HOME"
+printenv PATH
+# List every environment variable
+env
+# Set a variable for this shell only
+NAME=web
+# Set it for this shell and every program started from it
+export APP_ENV=production
+# Set it for one command only
+APP_ENV=test ./run.sh
+# Remove a variable
+unset APP_ENV
+# Add a directory to PATH
+export PATH="$HOME/bin:$PATH"
+
+# Create a shortcut for a command, list them, remove one
+alias ll='ls -lah'
+alias
+unalias ll
+
+# Make a setting permanent: add it to ~/.bashrc, then load the file
+echo 'export EDITOR=nano' &gt;&gt; ~/.bashrc
+source ~/.bashrc
+</pre>
+        <p>A variable or alias typed at the prompt lasts until that shell closes. <code>~/.bashrc</code> is read by every new interactive shell, which is why permanent settings go there. For the full story, with practice in Bash and PowerShell, see <a href="../environment-variables.html">Environment variables</a>.</p>
+      </section>
+
+      <section class="sec" id="sys-time" data-t="Time and power">
+        <h3><span class="sn">5</span> Time and power <code>date</code> <code>shutdown</code></h3>
+<pre class="cmds">
+# The date and time, in UTC, and in the form 2026-12-19
+date
+date -u
+date +%F
+# Clock, time zone and whether it is synchronised
+timedatectl
+# Change the time zone
+timedatectl list-timezones | grep Europe
+sudo timedatectl set-timezone Europe/Berlin
+
+# Restart now
+sudo reboot
+# Power off now
+sudo shutdown -h now
+# Restart in 10 minutes and warn everyone who is logged in
+sudo shutdown -r +10 "Restart for kernel update"
+# Cancel a scheduled shutdown
+sudo shutdown -c
+# Does the machine need a restart after updates? Ubuntu creates this file when it does
+ls /var/run/reboot-required
+</pre>
+      </section>
+
+      <section class="sec" id="sys-trouble" data-t="Where to look first">
+        <h3><span class="sn">6</span> Where to look first</h3>
+        <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>First commands</th><th>Section</th></tr></thead><tbody>
+          <tr><td><code>No space left on device</code></td><td><code>df -h</code>, then <code>df -i</code>, then <code>sudo du -sh /var/* | sort -h</code></td><td><a href="#disk-df">Disk space</a></td></tr>
+          <tr><td>The machine is slow</td><td><code>uptime</code>, <code>top</code>, <code>free -h</code></td><td><a href="#sys-mem">Memory and load</a></td></tr>
+          <tr><td>A service does not start</td><td><code>systemctl status nginx</code>, <code>journalctl -u nginx -n 50</code></td><td><a href="#proc-logs">Logs</a></td></tr>
+          <tr><td><code>Address already in use</code></td><td><code>sudo ss -tlnp | grep ":80 "</code></td><td><a href="#net-ss">Ports and sockets</a></td></tr>
+          <tr><td><code>Permission denied</code></td><td><code>ls -l file</code>, <code>ls -ld directory</code>, <code>id</code></td><td><a href="#perm-read">Read ls -l</a></td></tr>
+          <tr><td><code>command not found</code></td><td><code>type name</code>, <code>echo "$PATH"</code>, <code>apt search name</code></td><td><a href="#start-help">Get help</a></td></tr>
+          <tr><td>A host cannot be reached</td><td><code>ip -br addr</code>, <code>ping</code>, <code>dig</code>, <code>curl -I</code></td><td><a href="#net-test">Test connectivity</a></td></tr>
+          <tr><td>SSH login fails</td><td><code>ssh -v</code> on your side, <code>sudo journalctl -u ssh -n 30</code> on the server</td><td><a href="#net-ssh">Remote login</a></td></tr>
+          <tr><td>A process hangs</td><td><code>pgrep -a name</code>, <code>kill PID</code>, wait, then <code>kill -9 PID</code></td><td><a href="#proc-kill">Stop processes</a></td></tr>
+          <tr><td>What changed recently?</td><td><code>last</code>, <code>journalctl --since "1 hour ago"</code>, <code>tail /var/log/dpkg.log</code></td><td><a href="#proc-logs">Logs</a></td></tr>
+        </tbody></table></div>
+        <p>The method is always the same: read the exact error message, ask the system what it sees, change one thing, look again.</p>
+        <p>References: <a href="https://manpages.ubuntu.com/" target="_blank" rel="noopener noreferrer">Ubuntu manual pages ↗</a> · <a href="https://www.gnu.org/software/coreutils/manual/" target="_blank" rel="noopener noreferrer">GNU coreutils manual ↗</a> · <a href="https://man7.org/linux/man-pages/" target="_blank" rel="noopener noreferrer">Linux man-pages ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Educational quick reference. Commands are written for Ubuntu LTS releases and Bash; outputs are illustrative. Other distributions use other package managers and some different service names. Read what a remove, overwrite or format command will act on before you run it.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-search" title="Search (/)">⌕ Search</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then options
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z0-9][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb');
+    if (pre.dataset.label) box.append(el('div', 'cb-label', pre.dataset.label));
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.dataset.text = line.toLowerCase();
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: files and multi-line snippets, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb');
+    const label = el('div', 'cb-label'); label.append(el('span', '', pre.dataset.label || 'Code'), copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(label, body); pre.replaceWith(box);
+  });
+
+  // ---------- practice labs: checklist with saved progress ----------
+  $$('ol.lab').forEach(ol => {
+    const key = 'linux-sheet-lab-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$('li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset lab'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Lab'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' completed'; fill.style.width = (done.size / items.length * 100) + '%';
+    };
+    items.forEach((li, i) => {
+      const code = li.querySelector('code'); const cmd = code.textContent;
+      const text = el('span', 'lab-text', (i + 1) + '. ' + li.firstChild.textContent.trim());
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      li.textContent = ''; li.append(box, text, code, copyBtn(cmd, 'step ' + (i + 1)));
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    ol.prepend(head, bar); paint();
+  });
+
+  // ---------- diagrams: number the parts for the staggered entrance, animate only while in view ----------
+  const figs = $$('.dg, .cards');
+  figs.forEach(f => $$('.nd, .arl, .chip, .zone', f).forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14))));
+  if ('IntersectionObserver' in window) {
+    const stage = new IntersectionObserver(entries => entries.forEach(e => {
+      e.target.toggleAttribute('data-run', e.isIntersecting);
+      if (e.isIntersecting) e.target.setAttribute('data-seen', '');
+    }), { threshold: .1 });
+    figs.forEach(f => stage.observe(f));
+  } else figs.forEach(f => { f.setAttribute('data-seen', ''); f.setAttribute('data-run', ''); });
+
+  // ---------- sidebar table of contents + family chips ----------
+  const toc = $('#sheet-toc'), chips = $('#family-chips');
+  const families = $$('.family'), secs = $$('.sec'), links = new Map();
+  families.forEach(f => {
+    const part = el('p', 'toc-part', f.dataset.name); toc.append(part); f._part = part;
+    const chip = el('a', 'chip no-underline hover:border-(--accent) hover:text-(--accent)', f.dataset.name); chip.href = '#' + f.id; chips.append(chip);
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id;
+      a.append(el('span', 'n', String(i + 1).padStart(2, '0')), el('span', 't', s.dataset.t || s.querySelector('h3').textContent));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-15% 0px -75% 0px' });
+  secs.forEach(s => spy.observe(s));
+
+  // ---------- search ----------
+  const search = $('#search'), countEl = $('#count'), empty = $('#empty');
+  secs.forEach(s => { s._text = s.textContent.toLowerCase(); });
+  function filter() {
+    const q = search.value.trim().toLowerCase(); let shown = 0;
+    secs.forEach(s => { const hit = !q || s._text.includes(q); s.hidden = !hit; links.get(s).classList.toggle('dim', !hit); if (hit) shown++; });
+    families.forEach(f => { const any = $$('.sec', f).some(s => !s.hidden); f.hidden = !any; });
+    $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    empty.hidden = shown > 0;
+    countEl.textContent = q ? shown + ' of ' + secs.length + ' sections' : secs.length + ' sections';
+  }
+  search.addEventListener('input', filter);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); search.focus(); }
+    if (e.key === 'Escape' && document.activeElement === search) { search.value = ''; filter(); search.blur(); }
+  });
+  $('#hud-search').addEventListener('click', () => { search.focus(); search.scrollIntoView({ block: 'center' }); });
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  // a link inside the page may point at a section that the current search hides: clear the search first
+  document.addEventListener('click', e => {
+    const a = e.target.closest('main a[href^="#"]'); if (!a) return;
+    const target = document.getElementById(a.getAttribute('href').slice(1));
+    if (target && target.closest('[hidden]')) { search.value = ''; filter(); }
+  });
+  // a search can be shared as a link: linux-commands-cheat-sheet.html?q=grep
+  const q0 = new URLSearchParams(location.search).get('q'); if (q0) search.value = q0;
+  filter();
+})();
+</script>
+</body>
+</html>
