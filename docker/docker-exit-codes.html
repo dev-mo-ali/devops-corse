@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="en" data-course="docker">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Docker container exit codes reference: what 0, 1, 2, 125, 126, 127, 130, 134, 137, 139, 143 and 255 mean, who sets each code, how to read it, and what to check first. With commands that reproduce every code.">
+  <title>Docker Exit Codes — Reference</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #0877c9; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); --cyan-tint: color-mix(in oklab, var(--cyan) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every group of codes carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child, .sheet table.nw2 td:nth-child(2) { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .toc-link.dim { opacity: .35; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .searchbar, .cp, .lab-reset, .lab input, #decode { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    @theme {
+      /* Diagram motion, same vocabulary as docker.html. Stagger with ad-<ms>; change the cycle length with adur-<ms>. */
+      --animate-signal: signal 6s ease-in-out infinite;               /* a pulse that passes from box to box */
+      --animate-signal-arrow: signal-arrow 6s ease-in-out infinite;   /* the same pulse on an arrow */
+      --animate-grace: grace 8s linear infinite;                      /* the grace period of docker stop running out */
+      --animate-kill: kill 8s ease-in-out infinite;                   /* SIGKILL lands when the grace period is over */
+      --animate-pop: pop .45s ease-out both;                          /* a value that has just changed */
+      @keyframes signal { 0%, 18%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 7% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--ring, var(--accent)) 35%, transparent); transform: scale(1.02); } }
+      @keyframes signal-arrow { 0%, 18%, 100% { opacity: .35; } 7% { opacity: 1; } }
+      @keyframes grace { 0%, 12% { width: 0; } 78%, 100% { width: 100%; } }
+      @keyframes kill { 0%, 76%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 84% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--red) 40%, transparent); transform: scale(1.04); } }
+      @keyframes pop { from { transform: scale(.8); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-24 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply @container scroll-mt-24 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-6 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      /* the exit code itself, large, in front of each entry */
+      .xc { @apply rounded-xl bg-(--accent-l) px-3 py-1 font-mono text-2xl leading-tight font-extrabold text-white; }
+      .who { @apply rounded-full border border-(--line) bg-(--panel-2) px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-(--muted) uppercase; }
+      .alias { @apply my-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-(--line) bg-(--panel-2) py-1 pr-3 pl-3 text-xs font-semibold text-(--muted); }
+      .sheet ul.bul { @apply my-3 list-disc space-y-1.5 pl-6 text-(--text-2); }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cmd.hit { @apply bg-amber-300/15; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+
+      /* practice lab */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--line) px-4 py-2.5 text-sm text-(--text-2); }
+      .lab li.done .lab-text { @apply text-(--muted) line-through; }
+      .lab-text { @apply min-w-0 flex-1 basis-56; }
+      .lab li > code { @apply rounded-md border border-[#1e293b] bg-[#0f172a] px-2 py-1 font-mono text-xs break-all text-slate-100; }
+      .lab li .cp { @apply border-(--line) text-(--muted) hover:bg-(--panel-2); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams: each figure is a size container, so rows fold by their own width, not the window's */
+      .dg { @apply @container my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .dgr { @apply flex flex-col gap-2 @2xl:flex-row @2xl:items-stretch; }
+      .dgc { @apply flex min-w-0 flex-1 flex-col gap-2; }
+      .g2 { @apply grid grid-cols-1 gap-3 sm:grid-cols-2; }
+      .g3 { @apply grid grid-cols-1 gap-3 @2xl:grid-cols-3; }
+      .g5 { @apply grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-5; }
+      .nd { @apply flex min-w-0 flex-1 flex-col justify-center rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-n { @apply block font-mono text-xl leading-tight font-extrabold text-(--accent); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint) [--ring:var(--red)]; }
+      .nd-bad .nd-n { @apply text-(--red); }
+      .nd-good { @apply border-(--green) bg-(--green-tint) [--ring:var(--green)]; }
+      .nd-good .nd-n { @apply text-(--green); }
+      .nd-info { @apply border-(--cyan) bg-(--cyan-tint) [--ring:var(--cyan)]; }
+      .nd-left { @apply items-start text-left; }
+      a.nd { @apply no-underline hover:border-(--accent); }
+      .ar { @apply inline-block shrink-0 rotate-90 self-center text-lg leading-none font-extrabold text-(--accent) @2xl:rotate-0; }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+      .sig { @apply animate-signal motion-reduce:animate-none; }
+      .sig-ar { @apply animate-signal-arrow motion-reduce:animate-none; }
+      .pop { @apply animate-pop motion-reduce:animate-none; }
+      .meter { @apply mt-2 block h-2.5 w-full overflow-hidden rounded-full bg-(--panel-2); }
+      .meter > i { @apply block h-full w-full animate-grace rounded-full bg-(--red) motion-reduce:animate-none; }
+
+      /* the 0 to 255 map */
+      .band { @apply grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-[.8fr_1.3fr_1.2fr_1.5fr_.9fr]; }
+      .rg { @apply flex flex-col rounded-xl border border-t-4 border-(--line) border-t-(--c) bg-(--panel) px-3 py-2.5 no-underline [--ring:var(--c)] hover:border-(--c); }
+      .rg-n { @apply font-mono text-lg leading-tight font-extrabold text-(--c); }
+      .rg-t { @apply mt-1 text-[13px] leading-tight font-bold text-(--heading); }
+      .rg-s { @apply mt-1 text-[11px] leading-snug text-(--muted); }
+
+      /* 128 + n */
+      .eqb { @apply flex min-w-20 flex-col items-center rounded-xl border border-(--line) bg-(--panel) px-4 py-2.5 no-underline; }
+      .eqb > b { @apply font-mono text-2xl leading-tight font-extrabold text-(--heading); }
+      .eqb > small { @apply mt-0.5 font-mono text-[11px] font-bold text-(--muted); }
+      .eqb-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .eqb-solid { @apply border-(--accent-l) bg-(--accent-l); }
+      .eqb-solid > b { @apply text-white; }
+      .eqb-solid > small { @apply text-white/85; }
+      .eqo { @apply font-mono text-2xl font-extrabold text-(--accent); }
+    }
+    /* Unlayered on purpose: course.css styles every <button> outside a layer, so these must be outside one too. */
+    .sgb { @apply cursor-pointer rounded-lg border border-(--line) bg-(--panel) px-2.5 py-1 font-mono text-xs font-bold text-(--text-2) hover:border-(--accent); }
+    .sgb[aria-pressed="true"] { @apply border-(--accent-l) bg-(--accent-l) text-white; }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Exit codes navigation">
+  <div class="sb-head">
+    <div class="sb-mark">$?</div>
+    <div style="min-width:0">
+      <p class="sb-title">Docker Exit Codes</p>
+      <p class="sb-sub">Reference · every code explained</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="docker.html"><span aria-hidden="true">▤</span> Docker course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
+    <a class="toc-link" href="docker-commands.html"><span class="n">&gt;_</span><span class="t">Docker commands · lessons</span></a>
+    <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
+    <a class="toc-link" href="docker-simulator.html"><span class="n">◎</span><span class="t">Docker simulator</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>/</kbd> search · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Docker · Reference</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Container exit codes, one by one.</h1>
+    <p class="lead mt-5!">When a container stops, it leaves a number from 0 to 255. This page tells you what each number means, who set it, and what to check first. Type a code in the search box to decode it.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" id="code-chips" aria-label="Jump to a code"></nav>
+  </header>
+
+  <!-- search + decoder -->
+  <div class="searchbar sticky top-0 z-20 -mx-5 mt-8 border-y border-(--line) bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+    <div class="flex items-center gap-3 pr-24 sm:pr-28">
+      <input id="search" type="search" placeholder="Type a code (137), a signal (SIGKILL) or a word (memory)…  press /" aria-label="Search the exit codes" class="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-4 text-sm text-(--text) outline-none placeholder:text-(--muted) focus:border-(--accent)">
+      <span id="count" class="hidden text-xs whitespace-nowrap text-(--muted) sm:block" aria-live="polite"></span>
+    </div>
+  </div>
+  <div id="decode" class="mt-6 rounded-2xl border-2 border-(--accent) bg-(--accent-tint) p-5" aria-live="polite" hidden>
+    <p class="fam-kicker">Decoder</p>
+    <div class="mt-2 flex flex-wrap items-center gap-3">
+      <span class="xc" id="dc-code"></span>
+      <strong class="text-xl leading-snug font-extrabold text-(--heading)" id="dc-title"></strong>
+      <span class="who" id="dc-who"></span>
+    </div>
+    <p class="mb-2!" id="dc-text"></p>
+    <a class="text-sm font-bold" id="dc-link" href="#top">Open the full entry ↓</a>
+  </div>
+  <p id="empty" class="mt-10 rounded-2xl border border-dashed border-(--line) p-10 text-center text-(--muted)!" hidden>No section matches. Try a code such as <code>137</code>, or a word such as <code>memory</code> or <code>not found</code>.</p>
+
+  <!-- ============================== 00 START ============================== -->
+  <section class="family" id="start" style="--accent-l:#0877c9" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">the basics</p><h2>Start here</h2><p class="fam-desc">What an exit code is, where Docker shows it, and how the numbers from 0 to 255 are divided.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="start-what" data-t="What an exit code is">
+        <h3><span class="sn">1</span> What an exit code is</h3>
+        <p>A container lives as long as its <strong>main process</strong>, the one with PID 1 inside the container. When that process ends, the container stops, and the process leaves one number behind: its <strong>exit code</strong>. Docker saves the number and shows it to you.</p>
+        <figure class="dg">
+          <div class="dgr">
+            <div class="nd nd-accent sig"><span class="nd-t">Main process · PID 1</span><span class="nd-s">ends by itself, or a signal ends it</span></div>
+            <b class="ar sig-ar ad-600">→</b>
+            <div class="nd sig ad-1200"><span class="nd-t font-mono">containerd-shim</span><span class="nd-s">collects the exit status</span></div>
+            <b class="ar sig-ar ad-1800">→</b>
+            <div class="nd sig ad-2400"><span class="nd-t font-mono">dockerd</span><span class="nd-s">saves it as <code>State.ExitCode</code></span></div>
+            <b class="ar sig-ar ad-3000">→</b>
+            <div class="nd nd-good sig ad-3600"><span class="nd-t">You</span><span class="nd-s font-mono">Exited (1) 5 seconds ago</span></div>
+          </div>
+          <figcaption class="dg-cap">The code belongs to the main process only. Another process inside the container can fail without changing it.</figcaption>
+        </figure>
+        <div class="g3">
+          <div class="nd nd-good nd-left"><span class="nd-n">0</span><span class="nd-t">Success</span><span class="nd-s">The process finished without an error.</span></div>
+          <div class="nd nd-bad nd-left"><span class="nd-n">1 – 255</span><span class="nd-t">Not a success</span><span class="nd-s">Something ended it, or it reported an error. The number says which.</span></div>
+          <div class="nd nd-left"><span class="nd-n">Who?</span><span class="nd-t">Three possible authors</span><span class="nd-s">Your application, Docker, or the Linux kernel when a signal ends the process.</span></div>
+        </div>
+      </section>
+
+      <section class="sec" id="start-read" data-t="Read the exit code">
+        <h3><span class="sn">2</span> Read the exit code</h3>
+        <p>The examples use a container named <code>web</code>. Replace it with your container's name or ID.</p>
+<pre class="cmds">
+# The STATUS column shows the code in brackets
+docker container ls -a
+# Only the number
+docker container inspect -f '{{.State.ExitCode}}' web
+# Status, code, memory-kill flag and error message together
+docker container inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}' web
+# The reason is usually in the last log lines
+docker container logs --tail 50 web
+# Wait until the container stops, then print its code
+docker container wait web
+# Find every container that exited with 137
+docker container ls -a --filter exited=137
+</pre>
+        <p class="alias">Short forms <code>docker ps -a</code> <code>docker inspect</code> <code>docker logs</code> <code>docker wait</code></p>
+        <h4>What the STATUS column looks like</h4>
+        <div class="table-wrap"><table><thead><tr><th>NAMES</th><th>STATUS</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>web</td><td>Up 2 hours</td><td>Running. No exit code yet.</td></tr>
+          <tr><td>job</td><td>Exited (0) 5 minutes ago</td><td>Finished without an error.</td></tr>
+          <tr><td>api</td><td>Exited (137) 12 seconds ago</td><td>Killed. See <a href="#code-137">137</a>.</td></tr>
+          <tr><td>worker</td><td>Restarting (1) 3 seconds ago</td><td>Failed with 1, and a restart policy is starting it again.</td></tr>
+          <tr><td>broken</td><td>Created</td><td>Never started. Typical for <a href="#code-126">126</a> and <a href="#code-127">127</a>.</td></tr>
+        </tbody></table></div>
+        <h4>Right after a foreground run</h4>
+        <p><code>docker container run</code> without <code>-d</code> hands the container's code to your shell.</p>
+<pre class="cmds" data-label="Bash">
+docker container run --rm alpine:3 sh -c "exit 42"
+echo $?
+</pre>
+<pre class="cmds" data-label="PowerShell">
+docker container run --rm alpine:3 sh -c "exit 42"
+$LASTEXITCODE
+</pre>
+        <p>Both print <code>42</code>.</p>
+      </section>
+
+      <section class="sec" id="start-map" data-t="The map: 0 to 255">
+        <h3><span class="sn">3</span> The map: 0 to 255</h3>
+        <p>Three authors share the range. Knowing the author tells you where to look: in your application, in your <code>docker</code> command, or at whoever sent a signal.</p>
+        <figure class="dg">
+          <span class="dg-label">Exit codes · who sets which numbers</span>
+          <div class="band mt-3">
+            <a class="rg sig" href="#code-0" style="--c:var(--green)"><span class="rg-n">0</span><span class="rg-t">Success</span><span class="rg-s">set by the application</span></a>
+            <a class="rg sig ad-1000" href="#app" style="--c:var(--cyan)"><span class="rg-n">1 – 124</span><span class="rg-t">Application errors</span><span class="rg-s">the program chooses the number</span></a>
+            <a class="rg sig ad-2000" href="#run" style="--c:var(--purple)"><span class="rg-n">125 – 127</span><span class="rg-t">Docker could not run it</span><span class="rg-s">set by <b class="font-mono">docker run</b></span></a>
+            <a class="rg sig ad-3000" href="#signals" style="--c:var(--red)"><span class="rg-n">128 + n</span><span class="rg-t">Ended by signal n</span><span class="rg-s">137 = 128 + 9 · 143 = 128 + 15</span></a>
+            <a class="rg sig ad-4000" href="#code-255" style="--c:var(--muted)"><span class="rg-n">255</span><span class="rg-t">The upper limit</span><span class="rg-s">exec failed, or exit(-1)</span></a>
+          </div>
+        </figure>
+        <h4>The codes you will meet most</h4>
+        <div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Set by</th><th>In one line</th></tr></thead><tbody>
+          <tr><td><a href="#code-0"><code>0</code></a></td><td>Success</td><td>application</td><td>Finished without an error.</td></tr>
+          <tr><td><a href="#code-1"><code>1</code></a></td><td>General error</td><td>application</td><td>The application failed. Read the logs.</td></tr>
+          <tr><td><a href="#code-2"><code>2</code></a></td><td>Wrong usage</td><td>application, shell</td><td>Bad arguments, or a syntax error in a script.</td></tr>
+          <tr><td><a href="#code-app"><code>3–124</code></a></td><td>Application-defined</td><td>application</td><td>The meaning is in the program's documentation.</td></tr>
+          <tr><td><a href="#code-125"><code>125</code></a></td><td>Docker error</td><td>docker run</td><td>Docker could not create or start the container.</td></tr>
+          <tr><td><a href="#code-126"><code>126</code></a></td><td>Cannot execute</td><td>docker run, shell</td><td>The command exists but may not be executed.</td></tr>
+          <tr><td><a href="#code-127"><code>127</code></a></td><td>Not found</td><td>docker run, shell</td><td>The command does not exist in the image.</td></tr>
+          <tr><td><a href="#code-130"><code>130</code></a></td><td>SIGINT</td><td>signal 2</td><td>Interrupted with Ctrl+C.</td></tr>
+          <tr><td><a href="#code-134"><code>134</code></a></td><td>SIGABRT</td><td>signal 6</td><td>The program aborted itself.</td></tr>
+          <tr><td><a href="#code-137"><code>137</code></a></td><td>SIGKILL</td><td>signal 9</td><td>Killed: out of memory, <code>docker kill</code>, or a stop that took too long.</td></tr>
+          <tr><td><a href="#code-139"><code>139</code></a></td><td>SIGSEGV</td><td>signal 11</td><td>Segmentation fault in compiled code.</td></tr>
+          <tr><td><a href="#code-143"><code>143</code></a></td><td>SIGTERM</td><td>signal 15</td><td>Asked to stop, usually by <code>docker stop</code>.</td></tr>
+          <tr><td><a href="#code-255"><code>255</code></a></td><td>Upper limit</td><td>runtime, application</td><td>The file could not be executed, or the program called exit(-1).</td></tr>
+        </tbody></table></div>
+        <p>The other signal codes are in the <a href="#sig-table">signal table</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 APPLICATION ============================== -->
+  <section class="family" id="app" style="--accent-l:#0d8478" data-name="From your application">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">0 to 124</p><h2>Codes from your application</h2><p class="fam-desc">The program inside the container chose these numbers itself. Docker only passes them on.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="code-0" data-n="0" data-t="Success">
+        <h3><span class="xc">0</span> Success <span class="who">set by the application</span></h3>
+        <p>The main process finished and reported no error.</p>
+        <h4>When it is normal</h4>
+        <ul class="bul">
+          <li>A one-off job is done: a migration, a backup, a test run, a script.</li>
+          <li>You ran <code>docker container stop</code> and the application shut down cleanly. Nginx does this.</li>
+        </ul>
+        <h4>“It exited with 0, but I wanted it to keep running”</h4>
+        <p>The container stopped because its main process ended. Nothing crashed.</p>
+        <div class="table-wrap"><table><thead><tr><th>Cause</th><th>Fix</th></tr></thead><tbody>
+          <tr><td>A shell with no terminal: <code>docker container run ubuntu</code> starts <code>bash</code>, which has nothing to read and ends at once.</td><td>Add <code>-it</code> for an interactive shell.</td></tr>
+          <tr><td>The service moved to the background: <code>CMD service nginx start</code> starts Nginx as a daemon, the command returns, PID 1 is gone.</td><td>Run the service in the foreground: <code>CMD ["nginx", "-g", "daemon off;"]</code>.</td></tr>
+          <tr><td>The script reached its last line.</td><td>End the script with the long-running program: <code>exec "$@"</code>.</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-0 alpine:3 true
+# prints 0
+docker container inspect -f '{{.State.ExitCode}}' exit-0
+</pre>
+      </section>
+
+      <section class="sec" id="code-1" data-n="1" data-t="General error">
+        <h3><span class="xc">1</span> General error <span class="who">set by the application</span></h3>
+        <p>The application stopped because of an error and gave no more specific number. It is the most common failure code.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>An error that nobody handled: a Python traceback, an uncaught exception in Node.js, a failed command in a script that uses <code>set -e</code>.</li>
+          <li>Missing or wrong configuration: an environment variable, a config file, a secret.</li>
+          <li>A dependency is not reachable at start-up: the database or another service is not ready yet.</li>
+          <li>A file or folder is missing or not writable: a wrong volume mount, or the wrong user.</li>
+        </ul>
+        <h4>Check</h4>
+<pre class="cmds">
+# The error message is almost always in the last lines
+docker container logs --tail 50 web
+# The environment the container really received
+docker container inspect -f '{{json .Config.Env}}' web
+# The command it really ran
+docker container inspect -f '{{json .Config.Entrypoint}} {{json .Config.Cmd}}' web
+</pre>
+        <div class="callout"><p><b>Docker's own commands also return 1</b> when they fail: <code>docker container exec</code> on a container that is not running, <code>docker container start</code> on a broken container, <code>docker image build</code> when a step fails, or any command while Docker Engine is not running. That 1 is in your shell, not in a container's state.</p></div>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-1 alpine:3 false
+# prints 1
+docker container inspect -f '{{.State.ExitCode}}' exit-1
+</pre>
+      </section>
+
+      <section class="sec" id="code-2" data-n="2" data-t="Wrong usage">
+        <h3><span class="xc">2</span> Wrong usage <span class="who">set by the application or a shell</span></h3>
+        <p>By convention, 2 means the command was called the wrong way. The program usually prints its usage text.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>Invalid or missing arguments in <code>CMD</code>, in <code>ENTRYPOINT</code>, or after the image name.</li>
+          <li>A syntax error in a shell script, or a shell builtin used incorrectly.</li>
+          <li>A file given as an argument does not exist: <code>python app.py</code> prints <em>can't open file</em> and exits with 2.</li>
+          <li>A Go program that crashed with a <em>panic</em>. The Go runtime exits with 2.</li>
+        </ul>
+        <h4>Check</h4>
+<pre class="cmds">
+# The usage message or the syntax error
+docker container logs web
+# The exact arguments the container received
+docker container inspect -f '{{json .Config.Cmd}}' web
+</pre>
+<pre class="cmds" data-label="Reproduce it · grep without a pattern">
+docker container run --name exit-2 alpine:3 grep
+# prints 2
+docker container inspect -f '{{.State.ExitCode}}' exit-2
+</pre>
+      </section>
+
+      <section class="sec" id="code-app" data-n="3+" data-t="Application-defined">
+        <h3><span class="xc">3–124</span> Defined by the application <span class="who">set by the application</span></h3>
+        <p>The program chose this number itself. Its meaning is in the program's documentation, not in Docker's.</p>
+        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>curl</td><td><code>6</code></td><td>Could not resolve the host name</td></tr>
+          <tr><td>curl</td><td><code>7</code></td><td>Could not connect to the host</td></tr>
+          <tr><td>curl</td><td><code>22</code></td><td>The server answered with an HTTP error, when <code>--fail</code> is used</td></tr>
+          <tr><td>curl</td><td><code>28</code></td><td>The operation timed out</td></tr>
+          <tr><td>grep</td><td><code>1</code></td><td>No line matched. Not an error, but it ends a script that uses <code>set -e</code>.</td></tr>
+          <tr><td>pytest</td><td><code>5</code></td><td>No tests were collected</td></tr>
+          <tr><td>timeout (GNU)</td><td><code>124</code></td><td>The command ran out of time</td></tr>
+        </tbody></table></div>
+        <p>Your own scripts can do the same, for example <code>exit 3</code> for “configuration missing” and <code>exit 4</code> for “database unreachable”. Stay between 1 and 124, so your codes do not look like Docker's or like a signal.</p>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-42 alpine:3 sh -c "exit 42"
+# prints 42
+docker container inspect -f '{{.State.ExitCode}}' exit-42
+</pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 DOCKER RUN ============================== -->
+  <section class="family" id="run" style="--accent-l:#7c3aed" data-name="From docker run">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">125 · 126 · 127</p><h2>Codes from docker run</h2><p class="fam-desc">Three numbers are reserved for a container that could not start. Your application never ran, so its logs are empty.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="run-gates" data-t="Three checks before your app runs">
+        <h3><span class="sn">1</span> Three checks before your app runs</h3>
+        <p>Every <code>docker container run</code> passes three checks. A “no” at one of them gives its own code.</p>
+        <figure class="dg">
+          <div class="dgr">
+            <div class="dgc">
+              <div class="nd nd-accent sig"><span class="nd-t">1 · Can Docker do it?</span><span class="nd-s">flags, image, name, ports</span></div>
+              <a class="nd nd-bad" href="#code-125"><span class="nd-s mt-0!">no</span><span class="nd-n">125</span></a>
+            </div>
+            <b class="ar sig-ar ad-600">→</b>
+            <div class="dgc">
+              <div class="nd nd-accent sig ad-1200"><span class="nd-t">2 · Is the command in the image?</span><span class="nd-s">searched in <span class="font-mono">PATH</span></span></div>
+              <a class="nd nd-bad" href="#code-127"><span class="nd-s mt-0!">no</span><span class="nd-n">127</span></a>
+            </div>
+            <b class="ar sig-ar ad-1800">→</b>
+            <div class="dgc">
+              <div class="nd nd-accent sig ad-2400"><span class="nd-t">3 · May it be executed?</span><span class="nd-s">a file with execute permission</span></div>
+              <a class="nd nd-bad" href="#code-126"><span class="nd-s mt-0!">no</span><span class="nd-n">126</span></a>
+            </div>
+            <b class="ar sig-ar ad-3000">→</b>
+            <div class="nd nd-good sig ad-3600"><span class="nd-t">Your process runs</span><span class="nd-s">from here on, the exit code is its own</span></div>
+          </div>
+          <figcaption class="dg-cap">With 126 and 127 the container was created but never started: <code>docker container ls -a</code> shows it as <b>Created</b>, not Exited, and the reason is in <code>.State.Error</code>.</figcaption>
+        </figure>
+        <p>A shell uses 126 and 127 in the same way. If a script inside the container calls a missing command, the script ends with 127 and the container shows <code>Exited (127)</code>.</p>
+      </section>
+
+      <section class="sec" id="code-125" data-n="125" data-t="Docker could not run it">
+        <h3><span class="xc">125</span> Docker could not run the container <span class="who">set by docker run</span></h3>
+        <p>The problem is in the <code>docker container run</code> command or in Docker Engine. It happened before your application had a chance to start.</p>
+        <h4>Read the message that the command printed</h4>
+        <div class="table-wrap"><table><thead><tr><th>Message contains</th><th>Cause</th><th>Fix</th></tr></thead><tbody>
+          <tr><td><code>unknown flag</code></td><td>A flag is misspelled or does not exist.</td><td>Check the spelling in <code>docker container run --help</code>.</td></tr>
+          <tr><td><code>pull access denied</code>, <code>repository does not exist</code></td><td>The image name or tag is wrong, or the registry needs a login.</td><td>Check the name with <code>docker image ls</code>. Run <code>docker login</code> for private images.</td></tr>
+          <tr><td><code>container name … is already in use</code></td><td>A container with this name exists, perhaps stopped.</td><td><code>docker container rm web</code>, or pick another name.</td></tr>
+          <tr><td><code>port is already allocated</code></td><td>Another container or program uses the host port.</td><td>Publish another host port: <code>-p 8081:80</code>.</td></tr>
+          <tr><td><code>invalid mount</code>, <code>network … not found</code></td><td>A mount, network or device option points at something that does not exist.</td><td>Create it first, or correct the path or name.</td></tr>
+        </tbody></table></div>
+        <p>Usually no container is created at all. If Docker fails after creating it, as with a taken port, the container stays in status <code>Created</code>, and <code>docker container inspect</code> shows exit code <code>128</code> with the message in <code>.State.Error</code>. Remove it before you try again.</p>
+<pre class="cmds" data-label="Reproduce it · Bash">
+docker container run --no-such-flag alpine:3
+# prints 125
+echo $?
+</pre>
+<pre class="cmds" data-label="Reproduce it · PowerShell">
+docker container run --no-such-flag alpine:3
+# prints 125
+$LASTEXITCODE
+</pre>
+      </section>
+
+      <section class="sec" id="code-126" data-n="126" data-t="Command cannot be executed">
+        <h3><span class="xc">126</span> Command found, but it cannot be executed <span class="who">set by docker run or a shell</span></h3>
+        <p>The file exists in the image, but the kernel refused to run it. The message ends with <code>permission denied</code>.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>The file has no execute permission. Typical for an entrypoint script that was copied without <code>chmod +x</code>.</li>
+          <li>The path is a folder, not a file.</li>
+          <li>The container user may not run it: a <code>--user</code> without rights on the file, or a volume mounted with <code>noexec</code>.</li>
+        </ul>
+        <h4>Check</h4>
+<pre class="cmds">
+# The reason Docker saved
+docker container inspect -f '{{.State.Error}}' web
+# Permissions of the file inside the image: look for the x
+docker container run --rm --entrypoint ls myapp:1.0 -l /app/start.sh
+</pre>
+        <h4>Fix</h4>
+<pre class="code" data-label="Dockerfile · either line gives the script execute permission">
+COPY --chmod=755 start.sh /app/start.sh
+
+RUN chmod +x /app/start.sh
+</pre>
+<pre class="cmds" data-label="Reproduce it · etc/hostname is a text file with no execute permission">
+docker container run --name exit-126 alpine:3 etc/hostname
+# prints created 126
+docker container inspect -f '{{.State.Status}} {{.State.ExitCode}}' exit-126
+</pre>
+      </section>
+
+      <section class="sec" id="code-127" data-n="127" data-t="Command not found">
+        <h3><span class="xc">127</span> Command not found <span class="who">set by docker run or a shell</span></h3>
+        <p>Docker could not find the command you asked it to run inside the image. The message says <code>executable file not found in $PATH</code> or <code>no such file or directory</code>.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>A typing mistake in <code>CMD</code>, in <code>ENTRYPOINT</code>, or in the command after the image name.</li>
+          <li>The program is not installed in the image. Slim and Alpine images often have no <code>bash</code>, <code>curl</code> or <code>ping</code>.</li>
+          <li>The program is installed, but its folder is not in <code>PATH</code>.</li>
+          <li>The path is wrong: the file was copied somewhere else. Compare <code>WORKDIR</code> and <code>COPY</code> in the Dockerfile.</li>
+          <li>Inside a script: a line calls a command that does not exist. The log then shows <code>not found</code>.</li>
+        </ul>
+        <h4>Check</h4>
+<pre class="cmds">
+# What does the image try to run?
+docker image inspect -f '{{json .Config.Entrypoint}} {{json .Config.Cmd}}' myapp:1.0
+# Open a shell in the image instead, and look for the program
+docker container run --rm -it --entrypoint sh myapp:1.0
+</pre>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-127 alpine:3 nosuchcommand
+# prints created 127
+docker container inspect -f '{{.State.Status}} {{.State.ExitCode}}' exit-127
+</pre>
+        <div class="callout"><p><b>The file exists, but the log says “no such file or directory”?</b> Then the missing file is the script's interpreter, and the code is <a href="#code-255">255</a>.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 SIGNALS ============================== -->
+  <section class="family" id="signals" style="--accent-l:#be123c" data-name="From signals">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">128 + n</p><h2>Codes from signals</h2><p class="fam-desc">The process did not choose to exit. A signal from Docker, from the kernel, or from your keyboard ended it.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="sig-rule" data-t="The rule: 128 + signal number">
+        <h3><span class="sn">1</span> The rule: 128 + signal number</h3>
+        <p>A <strong>signal</strong> is a short message the kernel delivers to a process, such as “please stop” or “you used memory that is not yours”. When a signal ends the main process, the process has no chance to choose a code, so the code is built for it: <strong>128 plus the number of the signal</strong>.</p>
+        <figure class="dg" id="eq">
+          <span class="dg-label">Press a signal</span>
+          <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Signals">
+            <button type="button" class="sgb" data-sig="1" aria-pressed="false">SIGHUP</button>
+            <button type="button" class="sgb" data-sig="2" aria-pressed="false">SIGINT</button>
+            <button type="button" class="sgb" data-sig="3" aria-pressed="false">SIGQUIT</button>
+            <button type="button" class="sgb" data-sig="6" aria-pressed="false">SIGABRT</button>
+            <button type="button" class="sgb" data-sig="9" aria-pressed="true">SIGKILL</button>
+            <button type="button" class="sgb" data-sig="11" aria-pressed="false">SIGSEGV</button>
+            <button type="button" class="sgb" data-sig="13" aria-pressed="false">SIGPIPE</button>
+            <button type="button" class="sgb" data-sig="15" aria-pressed="false">SIGTERM</button>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <div class="eqb sig"><b>128</b><small>always</small></div>
+            <span class="eqo">+</span>
+            <div class="eqb eqb-accent sig ad-1200"><b id="eq-n">9</b><small id="eq-name">SIGKILL</small></div>
+            <span class="eqo">=</span>
+            <span class="sig ad-2400 rounded-xl"><a class="eqb eqb-solid" id="eq-sum" href="#code-137"><b>137</b><small>exit code</small></a></span>
+          </div>
+          <figcaption class="dg-cap text-center" id="eq-note" aria-live="polite">SIGKILL: forced kill. Press the result to open its entry.</figcaption>
+        </figure>
+        <h4 id="sig-table" class="scroll-mt-24">Signal table</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Code</th><th>Signal</th><th>No.</th><th>Sent when</th></tr></thead><tbody>
+          <tr><td><code>129</code></td><td>SIGHUP</td><td>1</td><td>The terminal closed. Some servers use it as “reload your configuration”.</td></tr>
+          <tr><td><a href="#code-130"><code>130</code></a></td><td>SIGINT</td><td>2</td><td>Ctrl+C</td></tr>
+          <tr><td><code>131</code></td><td>SIGQUIT</td><td>3</td><td>Ctrl+\. Nginx uses it for a graceful shutdown.</td></tr>
+          <tr><td><code>132</code></td><td>SIGILL</td><td>4</td><td>The CPU does not know an instruction: the binary was built for a newer or a different CPU.</td></tr>
+          <tr><td><code>133</code></td><td>SIGTRAP</td><td>5</td><td>A debugger trap or breakpoint.</td></tr>
+          <tr><td><a href="#code-134"><code>134</code></a></td><td>SIGABRT</td><td>6</td><td>The program called <code>abort()</code>.</td></tr>
+          <tr><td><code>135</code></td><td>SIGBUS</td><td>7</td><td>Bus error: an invalid memory access, for example when <code>/dev/shm</code> is full.</td></tr>
+          <tr><td><code>136</code></td><td>SIGFPE</td><td>8</td><td>Arithmetic error in compiled code, such as an integer division by zero.</td></tr>
+          <tr><td><a href="#code-137"><code>137</code></a></td><td>SIGKILL</td><td>9</td><td>Forced kill. It cannot be caught or ignored.</td></tr>
+          <tr><td><code>138</code></td><td>SIGUSR1</td><td>10</td><td>User-defined. Ends the process if the program has no handler for it.</td></tr>
+          <tr><td><a href="#code-139"><code>139</code></a></td><td>SIGSEGV</td><td>11</td><td>Segmentation fault.</td></tr>
+          <tr><td><code>140</code></td><td>SIGUSR2</td><td>12</td><td>User-defined, like SIGUSR1.</td></tr>
+          <tr><td><code>141</code></td><td>SIGPIPE</td><td>13</td><td>The process wrote to a pipe or socket whose reader is gone.</td></tr>
+          <tr><td><code>142</code></td><td>SIGALRM</td><td>14</td><td>A timer ran out.</td></tr>
+          <tr><td><a href="#code-143"><code>143</code></a></td><td>SIGTERM</td><td>15</td><td>The polite request to stop. Sent by <code>docker container stop</code>.</td></tr>
+          <tr><td><code>152</code></td><td>SIGXCPU</td><td>24</td><td>The CPU time limit (<code>ulimit -t</code>) was reached.</td></tr>
+          <tr><td><code>153</code></td><td>SIGXFSZ</td><td>25</td><td>The file size limit (<code>ulimit -f</code>) was reached.</td></tr>
+          <tr><td><code>159</code></td><td>SIGSYS</td><td>31</td><td>A forbidden system call, when a seccomp profile is set to kill the process.</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# List the signal numbers of your system
+docker container run --rm alpine:3 kill -l
+</pre>
+        <div class="callout"><p><b>The number alone is not proof.</b> A program may call <code>exit(137)</code> itself, and a shell script reports 128 + n when one of its own commands was killed. Confirm with <code>.State.OOMKilled</code>, the logs, and <code>docker system events</code>.</p></div>
+      </section>
+
+      <section class="sec" id="code-130" data-n="130" data-t="SIGINT · Ctrl+C">
+        <h3><span class="xc">130</span> SIGINT · interrupted <span class="who">signal 2</span></h3>
+        <p>Someone pressed <kbd>Ctrl</kbd> + <kbd>C</kbd> in a terminal attached to the container, or sent <code>docker container kill --signal=INT</code>.</p>
+        <ul class="bul">
+          <li>If you pressed it yourself, nothing is wrong.</li>
+          <li>In a CI pipeline, 130 usually means the job was cancelled.</li>
+          <li><strong>Ctrl+C does nothing?</strong> The main process is PID 1 and has no handler for the signal. See <a href="#sig-pid1">PID 1 ignores signals</a>. Stop the container from a second terminal with <code>docker container stop</code>.</li>
+        </ul>
+<pre class="cmds" data-label="Reproduce it">
+docker container run -d --init --name exit-130 alpine:3 sleep 1000
+docker container kill --signal=INT exit-130
+# prints 130
+docker container inspect -f '{{.State.ExitCode}}' exit-130
+</pre>
+      </section>
+
+      <section class="sec" id="code-134" data-n="134" data-t="SIGABRT · aborted">
+        <h3><span class="xc">134</span> SIGABRT · aborted <span class="who">signal 6</span></h3>
+        <p>The program stopped itself on purpose with <code>abort()</code>, because it found a state it cannot continue from.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>Node.js ran out of heap memory. The log says <code>JavaScript heap out of memory</code>.</li>
+          <li>A failed assertion, or an exception nobody caught, in C or C++ code.</li>
+          <li>The C library found damaged memory. The log says <code>double free or corruption</code>, <code>free(): invalid pointer</code> or <code>stack smashing detected</code>.</li>
+          <li>A fatal error inside a runtime. The Java VM writes an <code>hs_err_pid</code> file before it aborts.</li>
+        </ul>
+        <h4>Check and fix</h4>
+        <ul class="bul">
+          <li>The last log lines name the reason: <code>docker container logs --tail 50 web</code>.</li>
+          <li>For Node.js, give the heap more room with <code>--max-old-space-size</code>, and keep it below the container's <code>--memory</code> limit.</li>
+          <li>For native libraries, rebuild them inside the image so they match its C library.</li>
+        </ul>
+<pre class="cmds" data-label="Reproduce it · a shell sends SIGABRT to itself">
+docker container run --init --name exit-134 alpine:3 sh -c 'kill -ABRT $$'
+# prints 134
+docker container inspect -f '{{.State.ExitCode}}' exit-134
+</pre>
+      </section>
+
+      <section class="sec" id="code-137" data-n="137" data-t="SIGKILL · killed">
+        <h3><span class="xc">137</span> SIGKILL · killed <span class="who">signal 9</span></h3>
+        <p>The process was killed at once. SIGKILL cannot be caught, so the application could not clean up and could not write a last log line.</p>
+        <figure class="dg">
+          <div class="dgr">
+            <div class="nd nd-bad sig"><span class="nd-n">137</span><span class="nd-s">Exited (137)</span></div>
+            <b class="ar sig-ar ad-600">→</b>
+            <div class="nd nd-info sig ad-1200"><span class="nd-t">Was it memory?</span><span class="nd-s font-mono">.State.OOMKilled</span></div>
+            <b class="ar sig-ar ad-1800">→</b>
+            <div class="dgc flex-[2]!">
+              <div class="nd nd-left sig ad-2400"><span class="nd-t"><span class="font-mono">true</span> · out of memory</span><span class="nd-s">The kernel's OOM killer ended it. Raise the limit or fix the leak.</span></div>
+              <div class="nd nd-left sig ad-3600"><span class="nd-t"><span class="font-mono">false</span> · someone sent SIGKILL</span><span class="nd-s">docker kill · docker rm -f · docker stop after the grace period · the host or an orchestrator</span></div>
+            </div>
+          </div>
+        </figure>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li><strong>Out of memory.</strong> The container reached its <code>--memory</code> limit, or the whole host (on Docker Desktop: its virtual machine) ran out of memory.</li>
+          <li><strong>A stop that took too long.</strong> <code>docker container stop</code> sent SIGTERM, the application was still running when the grace period ended, and Docker sent SIGKILL. See <a href="#sig-stop">what docker stop does</a>.</li>
+          <li><strong>A direct kill.</strong> <code>docker container kill</code>, <code>docker container rm -f</code>, or <code>kill -9</code> on the host.</li>
+        </ul>
+        <h4>Check</h4>
+<pre class="cmds">
+# true = the kernel killed it for memory
+docker container inspect -f '{{.State.OOMKilled}}' web
+# The memory limit in bytes. 0 = no limit
+docker container inspect -f '{{.HostConfig.Memory}}' web
+# Memory in use right now, for running containers
+docker container stats --no-stream
+# kill, oom and die events of the last 30 minutes. Leave with Ctrl+C
+docker system events --since 30m --filter container=web
+</pre>
+        <h4>Fix</h4>
+        <div class="table-wrap"><table><thead><tr><th>Cause</th><th>Fix</th></tr></thead><tbody>
+          <tr><td>Out of memory</td><td>Raise the limit (<code>--memory 1g</code>) or fix the leak. Tell the runtime about the limit: <code>-XX:MaxRAMPercentage</code> for Java, <code>--max-old-space-size</code> for Node.js. On Docker Desktop, raise the memory under Settings → Resources.</td></tr>
+          <tr><td>Stop took too long</td><td>Make the application exit on SIGTERM, or allow more time: <code>docker container stop -t 30 web</code>.</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-label="Reproduce it · a direct kill">
+docker container run -d --name exit-137 alpine:3 sleep 1000
+docker container kill exit-137
+# prints 137 false
+docker container inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' exit-137
+</pre>
+<pre class="cmds" data-label="Reproduce it · out of memory with a 32 MB limit">
+docker container run --name exit-137-oom --memory 32m --memory-swap 32m alpine:3 sh -c "tail /dev/zero"
+# prints 137 true
+docker container inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' exit-137-oom
+</pre>
+        <div class="callout"><p><b><code>OOMKilled</code> can be true with another exit code.</b> It means the kernel killed <em>a</em> process in the container for memory. If that was a child process and the main process continued, the exit code is whatever the main process returned later.</p></div>
+      </section>
+
+      <section class="sec" id="code-139" data-n="139" data-t="SIGSEGV · segmentation fault">
+        <h3><span class="xc">139</span> SIGSEGV · segmentation fault <span class="who">signal 11</span></h3>
+        <p>The program tried to use memory that does not belong to it, and the kernel stopped it. This is a fault in compiled code, not in your Docker command.</p>
+        <h4>Common causes</h4>
+        <ul class="bul">
+          <li>A bug in a C or C++ program, or in a native extension of Python, Node.js, Ruby or PHP.</li>
+          <li>A binary or library built for a different C library, for example a glibc build running on Alpine, which uses musl.</li>
+          <li>Native modules copied from your machine into the image, such as a <code>node_modules</code> folder built on Windows or macOS.</li>
+          <li>An image for another CPU architecture running under emulation.</li>
+          <li>Very deep recursion that overflows the stack.</li>
+        </ul>
+        <h4>Check and fix</h4>
+<pre class="cmds">
+# Which platform was the image built for?
+docker image inspect -f '{{.Os}}/{{.Architecture}}' myapp:1.0
+# Pull the image for your own platform
+docker image pull --platform linux/amd64 myapp:1.0
+</pre>
+        <ul class="bul">
+          <li>Try the Debian-based tag instead of the Alpine one, for example <code>python:3.13-slim</code> instead of <code>python:3.13-alpine</code>.</li>
+          <li>Install dependencies inside the image (<code>RUN npm ci</code>, <code>RUN pip install</code>) and keep host folders out with <code>.dockerignore</code>.</li>
+        </ul>
+<pre class="cmds" data-label="Reproduce it · a shell sends SIGSEGV to itself">
+docker container run --init --name exit-139 alpine:3 sh -c 'kill -SEGV $$'
+# prints 139
+docker container inspect -f '{{.State.ExitCode}}' exit-139
+</pre>
+      </section>
+
+      <section class="sec" id="code-143" data-n="143" data-t="SIGTERM · terminated">
+        <h3><span class="xc">143</span> SIGTERM · terminated <span class="who">signal 15</span></h3>
+        <p>The process received the polite request to stop and ended because of it. In most cases this is a normal stop, not a crash.</p>
+        <h4>When you see it</h4>
+        <ul class="bul">
+          <li>After <code>docker container stop</code> or <code>docker compose stop</code>, when the application has no handler of its own for SIGTERM and is not PID 1, for example when it was started with <code>--init</code>.</li>
+          <li>Java applications: the JVM runs its shutdown hooks and then exits with 143.</li>
+          <li>An orchestrator replaced the container during an update, or the host is shutting down.</li>
+        </ul>
+        <p>If you did not expect it, something asked the container to stop. Look at <code>docker system events</code>. If you prefer to see 0 after a stop, handle SIGTERM in the application and exit with 0.</p>
+<pre class="cmds" data-label="Reproduce it">
+docker container run -d --init --name exit-143 alpine:3 sleep 1000
+docker container stop exit-143
+# prints 143
+docker container inspect -f '{{.State.ExitCode}}' exit-143
+</pre>
+      </section>
+
+      <section class="sec" id="sig-stop" data-t="What docker stop does">
+        <h3><span class="sn">7</span> What <code>docker container stop</code> does</h3>
+        <p>Docker sends the stop signal to PID 1, waits for the grace period, and sends SIGKILL only if the container is still running. The same stop can therefore end with three different codes.</p>
+        <figure class="dg">
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t font-mono">docker container stop</span><span class="nd-s">you, Compose, or an orchestrator</span></div>
+            <b class="ar">→</b>
+            <div class="nd nd-info sig adur-8000 ad-600"><span class="nd-t font-mono">SIGTERM</span><span class="nd-s">to PID 1: “please shut down”</span></div>
+            <b class="ar">→</b>
+            <div class="nd flex-[2]!"><span class="nd-t">Grace period</span><span class="meter"><i></i></span><span class="nd-s">10 seconds by default · set it with <span class="font-mono">-t</span></span></div>
+            <b class="ar">→</b>
+            <div class="nd nd-bad animate-kill motion-reduce:animate-none"><span class="nd-t font-mono">SIGKILL</span><span class="nd-s">only if it is still running</span></div>
+          </div>
+          <span class="dg-label mt-5">Three endings</span>
+          <div class="g3 mt-2">
+            <a class="nd nd-good nd-left" href="#code-0"><span class="nd-n">0</span><span class="nd-t">The app handles SIGTERM</span><span class="nd-s">It finishes its work and exits by itself, before the bar is full.</span></a>
+            <a class="nd nd-left" href="#code-143"><span class="nd-n">143</span><span class="nd-t">No handler, and not PID 1</span><span class="nd-s">SIGTERM ends the process at once, for example behind <span class="font-mono">--init</span>.</span></a>
+            <a class="nd nd-bad nd-left" href="#code-137"><span class="nd-n">137</span><span class="nd-t">Ignored, or too slow</span><span class="nd-s">The bar fills up, Docker sends SIGKILL.</span></a>
+          </div>
+        </figure>
+        <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Change it</th></tr></thead><tbody>
+          <tr><td>Stop signal</td><td>SIGTERM</td><td><code>STOPSIGNAL</code> in the Dockerfile, <code>--stop-signal</code> on <code>docker container run</code>, or <code>docker container stop -s</code></td></tr>
+          <tr><td>Grace period</td><td>10 seconds for Linux containers, according to Docker's documentation</td><td><code>docker container stop -t 30 web</code>, <code>--stop-timeout 30</code> on <code>docker container run</code>, or <code>stop_grace_period: 30s</code> in Compose</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>Measure the default on your own machine.</b> When this page was tested on Docker Desktop with Engine 29.10, a stop without <code>-t</code> waited about 3 seconds, not 10. If the time matters to your application, always set it yourself.</p></div>
+        <p><code>docker container kill</code> skips the waiting and sends SIGKILL at once, so it always gives 137.</p>
+      </section>
+
+      <section class="sec" id="sig-pid1" data-t="PID 1 ignores signals">
+        <h3><span class="sn">8</span> PID 1 ignores signals it does not handle</h3>
+        <p>The main process of a container has PID 1, and the kernel protects PID 1: a signal reaches it only if the program installed a handler for that signal. Without a handler, SIGTERM and SIGINT are dropped. Only SIGKILL from Docker always works.</p>
+        <p>This explains two common surprises: <code>docker container stop</code> waits the whole grace period and ends with 137, and Ctrl+C seems to do nothing.</p>
+        <h4>Three ways to fix it</h4>
+        <div class="g3">
+          <div class="nd nd-good nd-left"><span class="nd-t">1 · Handle the signal</span><span class="nd-s">Catch SIGTERM in the application, finish the open work, exit with 0. This is the best fix.</span></div>
+          <div class="nd nd-left"><span class="nd-t">2 · Add an init process</span><span class="nd-s"><span class="font-mono">--init</span>, or <span class="font-mono">init: true</span> in Compose. A tiny init becomes PID 1 and passes signals on. The app ends with 143.</span></div>
+          <div class="nd nd-left"><span class="nd-t">3 · Use the exec form</span><span class="nd-s">Write <span class="font-mono">CMD</span> as a JSON list, so your program receives the signal, not a shell in front of it.</span></div>
+        </div>
+<pre class="code" data-label="Dockerfile · shell form and exec form">
+# Shell form: Docker runs /bin/sh -c "node server.js". The shell can be PID 1 and keep the signal.
+CMD node server.js
+
+# Exec form: node is PID 1 and receives SIGTERM itself.
+CMD ["node", "server.js"]
+</pre>
+<pre class="code" data-label="entrypoint.sh · end the script with exec, so the app replaces the shell">
+#!/bin/sh
+set -e
+# preparation steps go here
+exec "$@"
+</pre>
+<pre class="cmds">
+# Which process is the main one? It is the first line.
+docker container top web
+</pre>
+        <p>Try all three endings in the <a href="#lab-stop">practice lab</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 04 LIMITS ============================== -->
+  <section class="family" id="limits" style="--accent-l:#52607a" data-name="255 and the limits">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">the top of the range</p><h2>255 and the limits</h2><p class="fam-desc">The largest code, and what happens to numbers that do not fit.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="code-255" data-n="255" data-t="Exec failed, or exit(-1)">
+        <h3><span class="xc">255</span> Exec failed, or exit(-1) <span class="who">set by the runtime or the application</span></h3>
+        <p>255 is the highest possible exit code. You meet it in two ways.</p>
+        <h4>1 · The kernel could not execute the file</h4>
+        <p>The container starts, the log shows one line that begins with <code>exec</code>, and the container exits with 255.</p>
+        <div class="table-wrap"><table><thead><tr><th>Log line</th><th>Cause</th><th>Fix</th></tr></thead><tbody>
+          <tr><td><code>exec /start.sh: no such file or directory</code><br>although the file exists</td><td>The interpreter in the script's first line does not exist in the image: <code>#!/bin/bash</code> in an Alpine image, or Windows line endings (CRLF), which turn the name into <code>/bin/sh\r</code>.</td><td>Use <code>#!/bin/sh</code>, or install bash. Save scripts with LF line endings: in Git, add <code>*.sh text eol=lf</code> to <code>.gitattributes</code>.</td></tr>
+          <tr><td><code>exec /app/server: exec format error</code></td><td>The file is not a program this CPU can run: an image built for another architecture, or a script without a <code>#!</code> first line.</td><td>Build or pull for your platform with <code>--platform linux/amd64</code>. Give scripts a first line such as <code>#!/bin/sh</code>.</td></tr>
+        </tbody></table></div>
+<pre class="code" data-label="Dockerfile · start.sh begins with #!/bin/bash, but Alpine has no bash → Exited (255)">
+FROM alpine:3
+COPY --chmod=755 start.sh /start.sh
+CMD ["/start.sh"]
+</pre>
+        <p>Some Docker versions report these two problems with exit code 1 instead. The log line is the same.</p>
+        <h4>2 · The program asked for it</h4>
+        <ul class="bul">
+          <li><code>exit(-1)</code> becomes 255, because <a href="#limit-wrap">codes wrap at 256</a>.</li>
+          <li>Some tools use 255 for a fatal error. <code>ssh</code> returns 255 when the connection itself fails.</li>
+        </ul>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-255 alpine:3 sh -c "exit 255"
+# prints 255
+docker container inspect -f '{{.State.ExitCode}}' exit-255
+</pre>
+      </section>
+
+      <section class="sec" id="limit-wrap" data-t="Codes wrap at 256">
+        <h3><span class="sn">2</span> Codes wrap at 256</h3>
+        <p>Linux keeps only one byte of the exit code. A larger number, or a negative one, is reduced to the range 0 to 255.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>The program calls</th><th>You see</th><th>Note</th></tr></thead><tbody>
+          <tr><td><code>exit(256)</code></td><td><code>0</code></td><td>It looks like success. Never use codes above 255.</td></tr>
+          <tr><td><code>exit(300)</code></td><td><code>44</code></td><td>300 − 256</td></tr>
+          <tr><td><code>exit(-1)</code></td><td><code>255</code></td><td>256 − 1</td></tr>
+          <tr><td><code>exit(-2)</code></td><td><code>254</code></td><td>256 − 2</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-label="Reproduce it">
+docker container run --name exit-300 alpine:3 sh -c "exit 300"
+# prints 44
+docker container inspect -f '{{.State.ExitCode}}' exit-300
+</pre>
+        <p>Windows containers are different. They report 32-bit Windows codes, such as <code>3221225786</code> (0xC000013A) for Ctrl+C.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 05 USE ============================== -->
+  <section class="family" id="use" style="--accent-l:#b45309" data-name="Use exit codes">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">automation</p><h2>Use exit codes</h2><p class="fam-desc">Restart policies, scripts, builds, health checks and Compose all make decisions from these numbers.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="use-restart" data-t="Restart policies">
+        <h3><span class="sn">1</span> Restart policies read the exit code</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Policy</th><th>Exit code 0</th><th>Any other code</th><th>You stopped it yourself</th></tr></thead><tbody>
+          <tr><td><code>no</code> (default)</td><td>Stays stopped</td><td>Stays stopped</td><td>Stays stopped</td></tr>
+          <tr><td><code>on-failure</code></td><td>Stays stopped</td><td><strong>Restarts</strong></td><td>Stays stopped</td></tr>
+          <tr><td><code>on-failure:5</code></td><td>Stays stopped</td><td><strong>Restarts</strong>, at most 5 times</td><td>Stays stopped</td></tr>
+          <tr><td><code>always</code></td><td><strong>Restarts</strong></td><td><strong>Restarts</strong></td><td>Stays stopped until Docker Engine restarts</td></tr>
+          <tr><td><code>unless-stopped</code></td><td><strong>Restarts</strong></td><td><strong>Restarts</strong></td><td>Stays stopped</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+docker container run -d --name worker --restart on-failure:5 myapp:1.0
+# How many times has Docker restarted it?
+docker container inspect -f '{{.RestartCount}}' worker
+</pre>
+        <p>During a restart loop the STATUS column shows <code>Restarting (1) 3 seconds ago</code>. The number in brackets is the last exit code. The 137 or 143 from your own <code>docker container stop</code> never triggers a restart.</p>
+      </section>
+
+      <section class="sec" id="use-scripts" data-t="Scripts and CI">
+        <h3><span class="sn">2</span> Scripts and CI</h3>
+        <p>Docker commands return an exit code to your shell too. It is not always the container's code.</p>
+        <div class="table-wrap"><table><thead><tr><th>Command</th><th>The code your shell receives</th></tr></thead><tbody>
+          <tr><td><code>docker container run IMAGE</code></td><td>The container's exit code, or 125, 126, 127.</td></tr>
+          <tr><td><code>docker container run -d IMAGE</code></td><td>0 as soon as the container has started. The container's own code comes later; read it with <code>inspect</code> or <code>wait</code>.</td></tr>
+          <tr><td><code>docker container start -a web</code></td><td>The container's exit code.</td></tr>
+          <tr><td><code>docker container wait web</code></td><td>0. The container's code is printed as text.</td></tr>
+          <tr><td><code>docker container exec web CMD</code></td><td>The exit code of <code>CMD</code>. 126 or 127 if it cannot run or is not found. 1 if the container is not running.</td></tr>
+          <tr><td><code>docker image build</code></td><td>1 when a step fails. The failing step's own code is in the message.</td></tr>
+        </tbody></table></div>
+<pre class="code" data-label="Bash · react to a test run">
+if docker container run --rm myapp:1.0 npm test; then
+  echo "tests passed"
+else
+  echo "tests failed with code $?"
+fi
+</pre>
+<pre class="code" data-label="PowerShell · react to a test run">
+docker container run --rm myapp:1.0 npm test
+if ($LASTEXITCODE -ne 0) { Write-Host "tests failed with code $LASTEXITCODE" }
+</pre>
+        <p>CI systems work the same way: a step fails when its command returns anything other than 0.</p>
+      </section>
+
+      <section class="sec" id="use-build" data-t="Dockerfile: RUN and HEALTHCHECK">
+        <h3><span class="sn">3</span> Dockerfile: <code>RUN</code> and <code>HEALTHCHECK</code></h3>
+        <h4>A RUN step that returns non-zero stops the build</h4>
+<pre class="code" data-label="Build output">
+ERROR: failed to build: failed to solve: process "/bin/sh -c exit 3" did not complete successfully: exit code: 3
+</pre>
+        <p>Join commands with <code>&amp;&amp;</code>, so a failure in the first one is not hidden by the second. In a pipe, only the last command's code counts.</p>
+        <h4>HEALTHCHECK has its own three codes</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>0</code></td><td>Healthy</td></tr>
+          <tr><td><code>1</code></td><td>Unhealthy</td></tr>
+          <tr><td><code>2</code></td><td>Reserved. Do not use it.</td></tr>
+        </tbody></table></div>
+<pre class="code" data-label="Dockerfile">
+HEALTHCHECK --interval=30s --timeout=3s CMD curl -f http://localhost/ || exit 1
+</pre>
+<pre class="cmds">
+# starting, healthy or unhealthy
+docker container inspect -f '{{.State.Health.Status}}' web
+</pre>
+        <p>A failed health check marks the container as unhealthy. It does not stop the container and does not change its exit code.</p>
+      </section>
+
+      <section class="sec" id="use-compose" data-t="Compose">
+        <h3><span class="sn">4</span> Compose</h3>
+<pre class="cmds">
+# Exit codes of all services, stopped ones included
+docker compose ps -a
+# Run the stack as a test: stop everything when one container exits, and return the code of the service app
+docker compose up --abort-on-container-exit --exit-code-from app
+# A one-off command returns its own code
+docker compose run --rm app npm test
+</pre>
+<pre class="code" data-label="compose.yaml · exit codes in the service definition">
+services:
+  migrate:
+    image: myapp:1.0
+    command: ["npm", "run", "migrate"]
+  app:
+    image: myapp:1.0
+    init: true                 # signals reach the app
+    stop_grace_period: 30s     # time between SIGTERM and SIGKILL
+    restart: on-failure        # restart on any code except 0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully   # start only after migrate exited with 0
+</pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 06 PRACTICE ============================== -->
+  <section class="family" id="practice" style="--accent-l:#2563eb" data-name="Troubleshoot and practice">
+    <header class="fam-head"><span class="fam-badge">06</span><div><p class="fam-kicker">hands on</p><h2>Troubleshoot and practice</h2><p class="fam-desc">One routine for every stopped container, and a lab that produces three different codes from one stop command.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="fix-steps" data-t="Five steps for any exited container">
+        <h3><span class="sn">1</span> Five steps for any exited container</h3>
+        <figure class="dg">
+          <div class="g5">
+            <div class="nd nd-left sig"><span class="nd-n">1</span><span class="nd-t">Find the code</span><span class="nd-s font-mono">docker container <span class="whitespace-nowrap">ls -a</span></span></div>
+            <div class="nd nd-left sig ad-1000"><span class="nd-n">2</span><span class="nd-t">Read the logs</span><span class="nd-s font-mono">docker container logs</span></div>
+            <div class="nd nd-left sig ad-2000"><span class="nd-n">3</span><span class="nd-t">Read the state</span><span class="nd-s font-mono">docker container inspect</span></div>
+            <div class="nd nd-left sig ad-3000"><span class="nd-n">4</span><span class="nd-t">Match the code</span><span class="nd-s">search box on this page</span></div>
+            <div class="nd nd-left sig ad-4000"><span class="nd-n">5</span><span class="nd-t">Try it by hand</span><span class="nd-s">a shell in the same image</span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+# 1 · Stopped containers and their codes
+docker container ls -a
+# 2 · The last log lines
+docker container logs --tail 50 web
+# 3 · The whole state: Status, ExitCode, OOMKilled, Error, FinishedAt
+docker container inspect -f '{{json .State}}' web
+# 5 · Open a shell in the same image and run the start command yourself
+docker container run --rm -it --entrypoint sh myapp:1.0
+</pre>
+        <h4>First thing to check, by code</h4>
+        <div class="table-wrap"><table><thead><tr><th>You see</th><th>Check first</th></tr></thead><tbody>
+          <tr><td><code>Exited (0)</code>, but it should still run</td><td>Is the main process a foreground process? See <a href="#code-0">0</a>.</td></tr>
+          <tr><td><code>Exited (1)</code> or <code>Exited (2)</code></td><td>The logs. Then the environment and the arguments.</td></tr>
+          <tr><td><code>docker run</code> returned 125</td><td>The message the command printed.</td></tr>
+          <tr><td><code>Created</code>, with 126 or 127</td><td><code>.State.Error</code>, then the spelling and permissions of the command.</td></tr>
+          <tr><td><code>Exited (137)</code></td><td><code>.State.OOMKilled</code>. If false: who stopped or killed it?</td></tr>
+          <tr><td><code>Exited (134)</code> or <code>Exited (139)</code></td><td>The logs, native libraries, the image's platform.</td></tr>
+          <tr><td><code>Exited (143)</code></td><td>Who sent the stop? Usually nothing is wrong.</td></tr>
+          <tr><td><code>Exited (255)</code></td><td>A log line that begins with <code>exec</code>: the script's first line, its line endings, the image's platform.</td></tr>
+        </tbody></table></div>
+        <p>Kubernetes reports the same numbers. <code>kubectl describe pod</code> shows them as <code>Last State: Terminated</code>, <code>Reason: OOMKilled</code>, <code>Exit Code: 137</code>. See the <a href="../k8s/k8s-commands-cheat-sheet.html">Kubernetes commands cheat sheet</a>.</p>
+      </section>
+
+      <section class="sec" id="lab-stop" data-t="Practice lab">
+        <h3><span class="sn">2</span> Practice lab · stop one app three ways</h3>
+        <p>The same program, <code>sleep</code>, and the same stop command give 137, 143 and 0. Run the steps in order in Bash or PowerShell, with Docker running. Tick each step as you go; progress is saved in this browser.</p>
+        <ol class="lab" data-lab="stop" data-title="Exit code lab">
+          <li>Start an app that has no signal handler. It is PID 1 <code>docker container run -d --name xc-stubborn alpine:3 sleep 1000</code></li>
+          <li>Stop it with a 5-second grace period and count the seconds <code>docker container stop -t 5 xc-stubborn</code></li>
+          <li>Read the code: 137, killed after the wait <code>docker container inspect -f '{{.State.ExitCode}}' xc-stubborn</code></li>
+          <li>Start the same app behind an init process <code>docker container run -d --init --name xc-init alpine:3 sleep 1000</code></li>
+          <li>Stop it. This time it returns at once <code>docker container stop -t 5 xc-init</code></li>
+          <li>Read the code: 143, ended by SIGTERM <code>docker container inspect -f '{{.State.ExitCode}}' xc-init</code></li>
+          <li>Start an app that handles SIGTERM itself <code>docker container run -d --name xc-polite alpine:3 sh -c "trap 'exit 0' TERM; while true; do sleep 1; done"</code></li>
+          <li>Stop it. It returns within about a second <code>docker container stop -t 5 xc-polite</code></li>
+          <li>Read the code: 0, a clean shutdown <code>docker container inspect -f '{{.State.ExitCode}}' xc-polite</code></li>
+          <li>Compare the three in the STATUS column <code>docker container ls -a --filter name=xc-</code></li>
+          <li>Remove the lab containers <code>docker container rm -f xc-stubborn xc-init xc-polite</code></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="lab-all" data-t="Your collection of codes">
+        <h3><span class="sn">3</span> Your collection of codes</h3>
+        <p>Every “Reproduce it” block on this page creates a container whose name starts with <code>exit-</code>. After you have run them, list the collection.</p>
+<pre class="cmds">
+docker container ls -a --filter name=exit- --format "table {{.Names}}\t{{.Status}}"
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>NAMES</th><th>STATUS</th><th>Entry</th></tr></thead><tbody>
+          <tr><td>exit-0</td><td>Exited (0) 9 minutes ago</td><td><a href="#code-0">Success</a></td></tr>
+          <tr><td>exit-1</td><td>Exited (1) 8 minutes ago</td><td><a href="#code-1">General error</a></td></tr>
+          <tr><td>exit-2</td><td>Exited (2) 8 minutes ago</td><td><a href="#code-2">Wrong usage</a></td></tr>
+          <tr><td>exit-42</td><td>Exited (42) 7 minutes ago</td><td><a href="#code-app">Application-defined</a></td></tr>
+          <tr><td>exit-126</td><td>Created</td><td><a href="#code-126">Cannot execute</a></td></tr>
+          <tr><td>exit-127</td><td>Created</td><td><a href="#code-127">Not found</a></td></tr>
+          <tr><td>exit-130</td><td>Exited (130) 5 minutes ago</td><td><a href="#code-130">SIGINT</a></td></tr>
+          <tr><td>exit-134</td><td>Exited (134) 5 minutes ago</td><td><a href="#code-134">SIGABRT</a></td></tr>
+          <tr><td>exit-137</td><td>Exited (137) 4 minutes ago</td><td><a href="#code-137">SIGKILL</a></td></tr>
+          <tr><td>exit-137-oom</td><td>Exited (137) 4 minutes ago</td><td><a href="#code-137">SIGKILL, out of memory</a></td></tr>
+          <tr><td>exit-139</td><td>Exited (139) 3 minutes ago</td><td><a href="#code-139">SIGSEGV</a></td></tr>
+          <tr><td>exit-143</td><td>Exited (143) 2 minutes ago</td><td><a href="#code-143">SIGTERM</a></td></tr>
+          <tr><td>exit-255</td><td>Exited (255) 1 minute ago</td><td><a href="#code-255">Upper limit</a></td></tr>
+          <tr><td>exit-300</td><td>Exited (44) 1 minute ago</td><td><a href="#limit-wrap">Wrapped at 256</a></td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-label="Clean up · works in PowerShell and Bash">
+# Remove every container whose name contains exit-
+docker container rm -f $(docker container ls -aq --filter name=exit-)
+</pre>
+        <p>Official references: <a href="https://docs.docker.com/engine/containers/run/#exit-status" target="_blank" rel="noopener noreferrer">docker run exit status ↗</a> · <a href="https://docs.docker.com/reference/cli/docker/container/stop/" target="_blank" rel="noopener noreferrer">docker container stop ↗</a> · <a href="https://docs.docker.com/engine/containers/start-containers-automatically/" target="_blank" rel="noopener noreferrer">restart policies ↗</a> · <a href="https://docs.docker.com/reference/dockerfile/#healthcheck" target="_blank" rel="noopener noreferrer">HEALTHCHECK ↗</a> · <a href="https://man7.org/linux/man-pages/man7/signal.7.html" target="_blank" rel="noopener noreferrer">signal(7) ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Educational quick reference for Linux containers. The codes and messages were checked on Docker Engine 29.10; wording and some codes differ between Docker versions. Signal numbers are those of Linux on x86-64 and ARM.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-search" title="Search (/)">⌕ Search</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then flags
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb');
+    if (pre.dataset.label) box.append(el('div', 'cb-label', pre.dataset.label));
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.dataset.text = line.toLowerCase();
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: files and multi-line snippets, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb');
+    const label = el('div', 'cb-label'); label.append(el('span', '', pre.dataset.label || 'Code'), copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(label, body); pre.replaceWith(box);
+  });
+
+  // ---------- practice lab: checklist with saved progress ----------
+  $$('ol.lab').forEach(ol => {
+    const key = 'docker-exit-lab-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$('li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset lab'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Lab'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' completed'; fill.style.width = (done.size / items.length * 100) + '%';
+    };
+    items.forEach((li, i) => {
+      const code = li.querySelector('code'); const cmd = code.textContent;
+      const text = el('span', 'lab-text', (i + 1) + '. ' + li.firstChild.textContent.trim());
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      li.textContent = ''; li.append(box, text, code, copyBtn(cmd, 'step ' + (i + 1)));
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    ol.prepend(head, bar); paint();
+  });
+
+  // ---------- signals: one table feeds the 128 + n diagram and the decoder ----------
+  // [name, what it means]. A signal with no text does not end a process, so it never becomes an exit code.
+  const SIG = {
+    1: ['SIGHUP', 'the terminal closed, or a reload was requested'], 2: ['SIGINT', 'interrupted with Ctrl+C'], 3: ['SIGQUIT', 'quit request'],
+    4: ['SIGILL', 'illegal CPU instruction'], 5: ['SIGTRAP', 'debugger trap'], 6: ['SIGABRT', 'the program aborted itself'],
+    7: ['SIGBUS', 'bus error, an invalid memory access'], 8: ['SIGFPE', 'arithmetic error, such as a division by zero'], 9: ['SIGKILL', 'forced kill'],
+    10: ['SIGUSR1', 'user-defined signal 1'], 11: ['SIGSEGV', 'segmentation fault'], 12: ['SIGUSR2', 'user-defined signal 2'],
+    13: ['SIGPIPE', 'wrote to a pipe that nobody reads'], 14: ['SIGALRM', 'a timer ran out'], 15: ['SIGTERM', 'polite request to stop'],
+    16: ['SIGSTKFLT', 'stack fault'], 17: ['SIGCHLD'], 18: ['SIGCONT'], 19: ['SIGSTOP'], 20: ['SIGTSTP'], 21: ['SIGTTIN'], 22: ['SIGTTOU'], 23: ['SIGURG'],
+    24: ['SIGXCPU', 'CPU time limit reached'], 25: ['SIGXFSZ', 'file size limit reached'], 26: ['SIGVTALRM', 'a virtual timer ran out'],
+    27: ['SIGPROF', 'a profiling timer ran out'], 28: ['SIGWINCH'], 29: ['SIGIO', 'input or output is possible'], 30: ['SIGPWR', 'power failure'], 31: ['SIGSYS', 'bad system call']
+  };
+
+  const eq = $('#eq');
+  if (eq) {
+    const out = $('#eq-sum');
+    const set = n => {
+      const [name, why] = SIG[n]; const sum = 128 + n; const entry = document.getElementById('code-' + sum);
+      $('#eq-n').textContent = n; $('#eq-name').textContent = name;
+      out.querySelector('b').textContent = sum; out.href = '#' + (entry ? entry.id : 'sig-table');
+      $('#eq-note').textContent = name + ': ' + why + '. ' + (entry ? 'Press the result to open its entry.' : 'It is in the signal table below.');
+      $$('[data-sig]', eq).forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.sig) === n)));
+      out.classList.remove('pop'); void out.offsetWidth; out.classList.add('pop');   // replay the pop animation
+    };
+    $$('[data-sig]', eq).forEach(b => b.addEventListener('click', () => set(Number(b.dataset.sig))));
+  }
+
+  // ---------- sidebar table of contents + code chips ----------
+  const toc = $('#sheet-toc'), chips = $('#code-chips');
+  const families = $$('.family'), secs = $$('.sec'), links = new Map();
+  families.forEach(f => {
+    toc.append(el('p', 'toc-part', f.dataset.name));
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id;
+      a.append(el('span', 'n', s.dataset.n || String(i + 1).padStart(2, '0')), el('span', 't', s.dataset.t || s.querySelector('h3').textContent));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+      if (s.dataset.n) {   // an entry for one code: also a chip under the title
+        const chip = el('a', 'chip no-underline hover:border-(--accent) hover:text-(--accent)'); chip.href = '#' + s.id;
+        chip.append(el('b', 'mr-1.5 font-mono text-(--heading)', s.dataset.n), s.dataset.t.split(' · ')[0]);
+        chips.append(chip);
+      }
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-15% 0px -75% 0px' });
+  secs.forEach(s => spy.observe(s));
+
+  // ---------- decoder: a whole number in the search box is explained directly ----------
+  const entryFor = n => {
+    const sec = document.getElementById('code-' + n);
+    if (sec) return { title: sec.dataset.t, who: $('.who', sec).textContent, text: $('p', sec).textContent, href: '#' + sec.id };
+    if (n >= 3 && n <= 124) { const s = $('#code-app'); return { title: 'Defined by the application', who: $('.who', s).textContent, text: $('p', s).textContent, href: '#code-app' }; }
+    if (n === 128) return { title: 'Docker could not start the container', who: 'set by Docker Engine', text: 'Docker saves 128 in the container state when it created the container but could not start it, for example because the host port was taken. The docker run command itself returned 125.', href: '#code-125' };
+    if (n > 128 && n <= 159) {
+      const [name, why] = SIG[n - 128];
+      if (why) return { title: name, who: '128 + ' + (n - 128), text: 'Ended by signal ' + (n - 128) + ', ' + name + ': ' + why + '.', href: '#sig-table' };
+      return { title: 'Not from a signal', who: 'set by the application', text: n + ' is 128 + ' + (n - 128) + ', but ' + name + ' does not end a process. The application most likely chose this number itself: read its logs.', href: '#code-app' };
+    }
+    if (n > 159 && n <= 192) return { title: 'Real-time signal ' + (n - 128), who: '128 + ' + (n - 128), text: 'Signal ' + (n - 128) + ' is a real-time signal, which is rare. More often the application chose this number itself: read its logs.', href: '#sig-rule' };
+    return { title: 'Defined by the application', who: 'set by the application', text: 'No standard meaning. The program chose this number itself. Its documentation and its logs explain it.', href: '#code-app' };
+  };
+  const decodeBox = $('#decode'), dcLink = $('#dc-link');
+  const decode = q => {
+    if (!/^\d{1,10}$/.test(q)) { decodeBox.hidden = true; return false; }
+    const typed = Number(q), n = typed % 256, e = entryFor(n);
+    $('#dc-code').textContent = n; $('#dc-title').textContent = e.title; $('#dc-who').textContent = e.who;
+    $('#dc-text').textContent = (typed > 255 ? 'Linux keeps one byte of the exit code, so ' + typed + ' is reported as ' + n + '. ' : '') + e.text;
+    dcLink.href = e.href; decodeBox.hidden = false; return true;
+  };
+
+  // ---------- search ----------
+  const search = $('#search'), countEl = $('#count'), empty = $('#empty');
+  secs.forEach(s => { s._text = s.textContent.toLowerCase(); });
+  function filter() {
+    const q = search.value.trim().toLowerCase(); let shown = 0;
+    const decoded = decode(q);
+    secs.forEach(s => { const hit = !q || s._text.includes(q); s.hidden = !hit; links.get(s).classList.toggle('dim', !hit); if (hit) shown++; });
+    families.forEach(f => { f.hidden = !$$('.sec', f).some(s => !s.hidden); });
+    $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    empty.hidden = shown > 0 || decoded;
+    countEl.textContent = q ? shown + ' of ' + secs.length + ' sections' : secs.length + ' sections';
+  }
+  search.addEventListener('input', filter);
+  // the decoder's link leaves the search, so the entry it points at is visible again
+  dcLink.addEventListener('click', () => { search.value = ''; filter(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); search.focus(); }
+    if (e.key === 'Escape' && document.activeElement === search) { search.value = ''; filter(); search.blur(); }
+  });
+  $('#hud-search').addEventListener('click', () => { search.focus(); search.scrollIntoView({ block: 'center' }); });
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  // a lookup can be shared as a link: docker-exit-codes.html?q=137
+  const q0 = new URLSearchParams(location.search).get('q'); if (q0) search.value = q0;
+  filter();
+})();
+</script>
+</body>
+</html>

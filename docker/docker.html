@@ -121,6 +121,7 @@
     <a class="toc-link" href="docker-commands.html"><span class="n">&gt;_</span><span class="t">Docker commands · lessons</span></a>
     <a class="toc-link" href="docker-api-postman.html"><span class="n">{}</span><span class="t">Docker Engine API with Postman</span></a>
     <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
+    <a class="toc-link" href="docker-exit-codes.html"><span class="n">$?</span><span class="t">Exit codes reference</span></a>
     <a class="toc-link" href="../linux/linux.html"><span class="n">🐧</span><span class="t">Linux</span></a>
   </nav>
   <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
@@ -167,6 +168,7 @@
     <a class="topic-link" href="docker-hands-on-training.html" style="--card-l:#087b70"><small>HANDS-ON TRAINING</small><strong>Docker: step by step</strong><span>22 practical steps with copyable commands and a student assignment.</span><em>Open practical lesson →</em></a>
     <a class="topic-link" href="docker-api-postman.html" style="--card-l:#c2410c"><small>API LESSON</small><strong>Docker Engine API with Postman</strong><span>Import the API as a Postman collection and run a container with HTTP requests.</span><em>Open API lesson →</em></a>
     <a class="topic-link" href="docker-commands-cheat-sheet.html" style="--card-l:#0877c9"><small>REFERENCE</small><strong>Commands cheat sheet</strong><span>Every image and container subcommand, plus networks, volumes, and Compose.</span><em>Open cheat sheet →</em></a>
+    <a class="topic-link" href="docker-exit-codes.html" style="--card-l:#be123c"><small>REFERENCE</small><strong>Exit codes</strong><span>What 0, 1, 125, 126, 127, 137, 143, and 255 mean, who sets each code, and what to check first.</span><em>Open reference →</em></a>
   </nav>
 </section>
 
@@ -2073,6 +2075,7 @@ docker container prune              # remove all stopped containers</code></pre>
     <tr><td><code>137</code></td><td>Killed with <code>SIGKILL</code> (128 + 9): by <code>docker kill</code>, a stop timeout, or the kernel's out-of-memory killer.</td></tr>
     <tr><td><code>143</code></td><td>Ended by <code>SIGTERM</code> (128 + 15).</td></tr>
   </tbody></table></div>
+  <p><a class="plain-next" href="docker-exit-codes.html">Every exit code explained: reference page →</a></p>
 </section>
 
 <section class="slide topic" id="container-restart" style="--accent-l:#a34432" data-title="Restart policies">
