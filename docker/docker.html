@@ -122,6 +122,7 @@
     <a class="toc-link" href="docker-api-postman.html"><span class="n">{}</span><span class="t">Docker Engine API with Postman</span></a>
     <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
     <a class="toc-link" href="docker-exit-codes.html"><span class="n">$?</span><span class="t">Exit codes reference</span></a>
+    <a class="toc-link" href="dockerfile-deep-dive.html"><span class="n">Df</span><span class="t">Dockerfile deep dive</span></a>
     <a class="toc-link" href="../linux/linux.html"><span class="n">🐧</span><span class="t">Linux</span></a>
   </nav>
   <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
@@ -169,6 +170,7 @@
     <a class="topic-link" href="docker-api-postman.html" style="--card-l:#c2410c"><small>API LESSON</small><strong>Docker Engine API with Postman</strong><span>Import the API as a Postman collection and run a container with HTTP requests.</span><em>Open API lesson →</em></a>
     <a class="topic-link" href="docker-commands-cheat-sheet.html" style="--card-l:#0877c9"><small>REFERENCE</small><strong>Commands cheat sheet</strong><span>Every image and container subcommand, plus networks, volumes, and Compose.</span><em>Open cheat sheet →</em></a>
     <a class="topic-link" href="docker-exit-codes.html" style="--card-l:#be123c"><small>REFERENCE</small><strong>Exit codes</strong><span>What 0, 1, 125, 126, 127, 137, 143, and 255 mean, who sets each code, and what to check first.</span><em>Open reference →</em></a>
+    <a class="topic-link" href="dockerfile-deep-dive.html" style="--card-l:#4655a7"><small>DEEP DIVE</small><strong>Dockerfile, line by line</strong><span>Every instruction with its options and pitfalls, layers, the build cache, multi-stage builds, secrets, tested examples, and two labs.</span><em>Open deep dive →</em></a>
   </nav>
 </section>
 
@@ -2633,7 +2635,7 @@ docker system df                                # what still uses disk space</co
     </div>
     <figcaption class="dg-cap">This topic covers steps 1 to 3 and 5. Topic 12 covers the registry.</figcaption>
   </figure>
-  <p class="slide-detail-link"><a href="docker-simulator.html#build" target="_blank" rel="noopener">Build simulator ↗</a></p>
+  <p class="slide-detail-link"><a href="docker-simulator.html#build" target="_blank" rel="noopener">Build simulator ↗</a> · <a href="dockerfile-deep-dive.html" target="_blank" rel="noopener">Dockerfile deep dive and reference ↗</a></p>
 </section>
 
 <section class="slide topic" id="dockerfile-first" style="--accent-l:#4655a7" data-title="Your first Dockerfile">
@@ -2928,6 +2930,7 @@ docker buildx build \
     <tr><td><code>docker init</code></td><td>Generate a starter Dockerfile for your project.</td></tr>
   </tbody></table></div>
   <div class="codebox"><div class="code-label">CLEAN UP</div><pre><code>docker rm -f site c1</code></pre></div>
+  <p><a class="plain-next" href="dockerfile-deep-dive.html">Every instruction in detail, with labs: Dockerfile deep dive →</a></p>
   <p class="source">References: <a href="https://docs.docker.com/reference/dockerfile/" target="_blank" rel="noopener noreferrer">Dockerfile reference</a> · <a href="https://docs.docker.com/build/building/best-practices/" target="_blank" rel="noopener noreferrer">Build best practices</a> · <a href="https://docs.docker.com/build/building/multi-stage/" target="_blank" rel="noopener noreferrer">Multi-stage builds</a> · <a href="https://docs.docker.com/build/cache/" target="_blank" rel="noopener noreferrer">Build cache</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 8</p>
 </section>
 
