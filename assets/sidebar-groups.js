@@ -43,7 +43,6 @@
     }
     return null;
   };
-  const holdsActive = (items) => items.some(el => el.matches(ACTIVE) || el.querySelector(ACTIVE));
 
   // A search box in the sidebar (or a heading the page hides, e.g. on small screens) turns collapsing off.
   const searching = (head) => { const box = head.closest(ROOTS)?.querySelector('input[type="search"]'); return !!(box && box.value.trim()); };
@@ -84,20 +83,13 @@
     btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(head, head.dataset.open === 'false', true); });
   };
 
-  // Decide the starting state once per heading: with many groups, open only the one holding the current
-  // item (or the first one); with three or fewer, open them all.
+  // Every group starts expanded; the reader collapses the ones they do not need.
   const init = (root) => {
     // A heading with nothing under it (its list is still being built, or holds groups) stays plain text.
     const heads = Array.from(root.querySelectorAll(HEAD)).filter(h => h.classList.contains('sg-head') || itemsOf(h).length);
     if (!heads.length) return;
     heads.forEach(enhance);
-    const fresh = heads.filter(h => !h.dataset.open);
-    if (fresh.length) {
-      const many = heads.length > 3;
-      let anyOpen = false;
-      fresh.forEach(h => { const open = !many || holdsActive(itemsOf(h)); h.dataset.open = String(open); anyOpen ||= open; });
-      if (many && !anyOpen && !heads.some(h => h.dataset.open === 'true')) heads[0].dataset.open = 'true';
-    }
+    heads.forEach(h => { if (!h.dataset.open) h.dataset.open = 'true'; });
     heads.forEach(h => paint(h, false));
     const act = root.querySelector(ACTIVE);
     if (act) lastGroup.set(root, headOf(act));

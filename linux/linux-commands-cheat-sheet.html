@@ -67,6 +67,11 @@
       /* SIGTERM: the process takes a moment to clean up, then exits. SIGKILL: it is gone at once. */
       @keyframes quit-term { 0%, 40% { opacity: 1; transform: none; } 56%, 88% { opacity: .15; transform: scale(.8); } 96%, 100% { opacity: 1; transform: none; } }
       @keyframes quit-kill { 0%, 10% { opacity: 1; transform: none; } 14%, 88% { opacity: .15; transform: scale(.8); } 96%, 100% { opacity: 1; transform: none; } }
+      /* a volume that is extended, and a countdown that runs out */
+      --animate-extend: extend 5s ease-in-out infinite;
+      --animate-drain: drain 6s linear infinite;
+      @keyframes extend { 0%, 20% { transform: scaleX(.55); } 55%, 90% { transform: scaleX(1); } 100% { transform: scaleX(.55); } }
+      @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
     }
     @layer components {
       .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
@@ -154,6 +159,17 @@
       .bar > i { @apply block h-full origin-left rounded-full bg-(--accent); }
       .bar.bar-bad > i { @apply bg-(--red); }
       .loop { @apply mr-1 inline-block size-3 rounded-full border-2 border-(--accent) border-t-transparent align-middle animate-spin; animation-duration: 2.4s; }
+      /* a bar that grows and shrinks (a volume being extended), and one that runs out (a countdown) */
+      .dg[data-seen] .bar.bar-extend > i { @apply animate-extend; animation-delay: calc(var(--d, 0) * 1s); }
+      .dg[data-seen] .bar.bar-drain > i { @apply animate-drain; animation-delay: 0s; }
+      /* rows that follow the width of the figure, not of the window: stacked when narrow, side by side when wide */
+      .row-c { @apply flex flex-col gap-2 @2xl:flex-row @2xl:items-stretch; }
+      .row-c > .zone { @apply flex-1; }
+      .ar-c { @apply inline-block rotate-90 text-lg leading-none font-extrabold text-(--accent) @2xl:rotate-0 animate-flow; animation-delay: calc(var(--i, 0) * 120ms); }
+      /* the note between the everyday families and the advanced ones */
+      .part-break { @apply mt-20 rounded-2xl border border-dashed border-(--line) bg-(--panel-2) p-6 sm:p-8; }
+      .part-title { @apply m-0! text-2xl leading-tight font-extrabold tracking-tight text-(--heading)! sm:text-3xl; }
+      .level { @apply ml-1 rounded-full border border-(--accent-line) px-2 py-0.5 align-middle font-mono text-[10px] font-bold tracking-wider text-(--accent) uppercase; }
     }
   </style>
 </head>
@@ -1952,6 +1968,440 @@ ls /var/run/reboot-required
         </tbody></table></div>
         <p>The method is always the same: read the exact error message, ask the system what it sees, change one thing, look again.</p>
         <p>References: <a href="https://manpages.ubuntu.com/" target="_blank" rel="noopener noreferrer">Ubuntu manual pages ↗</a> · <a href="https://www.gnu.org/software/coreutils/manual/" target="_blank" rel="noopener noreferrer">GNU coreutils manual ↗</a> · <a href="https://man7.org/linux/man-pages/" target="_blank" rel="noopener noreferrer">Linux man-pages ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== PART 2 ============================== -->
+  <div class="part-break" id="further">
+    <p class="eyebrow">Part 2 · Going further</p>
+    <p class="part-title">Advanced tools and servers</p>
+    <p>Families 00 to 07 are the commands you use every day. The next six go deeper: write scripts, find out why a machine is slow, build storage that can grow, and set up, secure and run a server. They are written for Ubuntu Server 24.04 and 26.04 LTS and say so where the two differ. Many of these commands change a system for good, so try them in a virtual machine or a throwaway cloud instance first.</p>
+  </div>
+
+  <!-- ============================== 08 SCRIPTING ============================== -->
+  <section class="family" id="script" style="--accent-l:#c2410c" data-name="Shell scripting">
+    <header class="fam-head"><span class="fam-badge">08</span><div><p class="fam-kicker">#!/bin/bash · $? · if · for · trap</p><h2>Shell scripting <span class="level">Advanced</span></h2><p class="fam-desc">A script is a file of commands that Bash runs from top to bottom. Anything you type twice is worth a script: it does the job the same way every time, and cron or systemd can run it while you sleep.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="script-run" data-t="Write and run a script">
+        <h3><span class="sn">1</span> Write and run a script</h3>
+<pre class="code" data-label="hello.sh">
+#!/bin/bash
+# The first line names the program that runs this file. Other lines with # are comments
+echo "My name is $USER"
+echo "My home directory is $HOME"
+</pre>
+<pre class="cmds">
+# Create the file
+nano hello.sh
+# Make it executable, once
+chmod +x hello.sh
+# Run it. The ./ is needed because the current directory is not in PATH
+./hello.sh
+# Run it without the execute bit
+bash hello.sh
+# Print every command before it runs: the first tool for debugging
+bash -x hello.sh
+# Check the syntax without running anything
+bash -n hello.sh
+# Install it for every user. From now on it runs from anywhere as hello.sh
+sudo mv hello.sh /usr/local/bin/
+</pre>
+        <figure class="dg">
+          <span class="dg-label">What ./hello.sh does</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">./hello.sh</span><span class="nd-s">you ask the kernel to run a file</span></div>
+            <span class="arl"><i>x bit?</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">#!/bin/bash</span><span class="nd-s">the kernel reads the first line: the <b>shebang</b></span></div>
+            <span class="arl"><i>starts</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">/bin/bash hello.sh</span><span class="nd-s">Bash runs the file line by line</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Exit code</span><span class="nd-s"><b>0</b> success, <b>1 to 255</b> failure</span></div>
+          </div>
+          <figcaption class="dg-cap"><code>Permission denied</code> means the execute bit is missing: run <code>chmod +x</code>. Without a shebang, the file is run by whatever shell you happen to be in, which is not always Bash.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="script-vars" data-t="Variables and quoting">
+        <h3><span class="sn">2</span> Variables, quoting, substitution <code>$var</code> <code>$( )</code></h3>
+<pre class="cmds">
+# Set a variable: no spaces around the = sign, no $ when you set it
+name="web-1"
+# Read it with $
+echo "Server: $name"
+# Braces show where the name ends
+echo "${name}_backup.tar.gz"
+# Keep the output of a command
+today=$(date +%F)
+echo "Backup of $today"
+# Arithmetic
+echo $((1024 * 1024))
+count=$((count + 1))
+# A default, used when the variable is empty or not set
+echo "${EDITOR:-nano}"
+# Ask for a value
+read -r -p "Your name: " person
+# Cut a value: length, without the ending, without the directory part
+file="/var/log/nginx/access.log"
+echo "${#file}"
+echo "${file%.log}"
+echo "${file##*/}"
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>You write</th><th>The shell does</th><th>With <code>name="web 1"</code></th></tr></thead><tbody>
+          <tr><td><code>"$name"</code></td><td>Puts the value in and keeps it as one word</td><td><code>web 1</code>, one argument</td></tr>
+          <tr><td><code>$name</code></td><td>Puts the value in, then splits it at the spaces</td><td><code>web</code> and <code>1</code>, two arguments</td></tr>
+          <tr><td><code>'$name'</code></td><td>Nothing. Single quotes keep every character as typed</td><td><code>$name</code></td></tr>
+          <tr><td><code>\$name</code></td><td>The backslash protects the next character only</td><td><code>$name</code></td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Variable</th><th>Holds</th></tr></thead><tbody>
+          <tr><td><code>$0</code></td><td>The name of the script</td></tr>
+          <tr><td><code>$1</code> <code>$2</code> …</td><td>The first, second, … argument given to the script</td></tr>
+          <tr><td><code>$#</code></td><td>How many arguments were given</td></tr>
+          <tr><td><code>"$@"</code></td><td>All arguments, each one kept as its own word</td></tr>
+          <tr><td><code>$?</code></td><td>The exit code of the last command</td></tr>
+          <tr><td><code>$$</code> / <code>$!</code></td><td>The PID of this shell / of the last background job</td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b>Put double quotes around every variable.</b> Without them a file name with a space becomes two arguments, and an empty variable vanishes. That is how <code>rm -rf $dir/*</code> with an empty <code>dir</code> becomes <code>rm -rf /*</code>.</p></div>
+      </section>
+
+      <section class="sec" id="script-test" data-t="Exit codes and tests">
+        <h3><span class="sn">3</span> Exit codes and tests <code>$?</code> <code>[ ]</code> <code>[[ ]]</code></h3>
+        <p>Every command ends with a number from 0 to 255. Zero means success, anything else means failure. <code>if</code>, <code>while</code>, <code>&amp;&amp;</code> and <code>||</code> all decide on that number, not on what the command printed.</p>
+        <figure class="dg @container">
+          <div class="grid gap-3 @2xl:grid-cols-2">
+            <div class="zone">
+              <span class="dg-label">exit code 0 · success</span>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div class="nd nd-good"><span class="nd-t font-mono">mkdir /srv/app</span><span class="nd-s">it worked: <b>$?</b> is 0</span></div>
+                <span class="arl"><i>&amp;&amp;</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t font-mono">echo "created"</span><span class="nd-s">runs</span></div>
+              </div>
+              <span class="nd-s">What follows <b>||</b> is skipped.</span>
+            </div>
+            <div class="zone">
+              <span class="dg-label">exit code 1 to 255 · failure</span>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div class="nd nd-bad"><span class="nd-t font-mono">mkdir /srv/app</span><span class="nd-s">it failed: <b>$?</b> is 1</span></div>
+                <span class="arl"><i>||</i><b class="ar">→</b></span>
+                <div class="nd"><span class="nd-t font-mono">echo "failed"</span><span class="nd-s">runs</span></div>
+              </div>
+              <span class="nd-s">What follows <b>&amp;&amp;</b> is skipped.</span>
+            </div>
+          </div>
+        </figure>
+<pre class="cmds">
+# The exit code of the last command
+ls /etc/hostname
+echo $?
+ls /does-not-exist
+echo $?
+# A test prints nothing. It only sets the exit code
+[ -f /etc/hostname ]
+echo $?
+# Decide on the exit code, not on the text a command prints
+systemctl is-active --quiet nginx &amp;&amp; echo "running" || echo "stopped"
+grep -q "^alice:" /etc/passwd &amp;&amp; echo "alice exists"
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Test</th><th>True when</th></tr></thead><tbody>
+          <tr><td><code>[ -f path ]</code> / <code>[ -d path ]</code></td><td>A regular file / a directory exists there</td></tr>
+          <tr><td><code>[ -e path ]</code></td><td>Something exists there, of any type</td></tr>
+          <tr><td><code>[ -r path ]</code> <code>-w</code> <code>-x</code></td><td>You may read / write / execute it</td></tr>
+          <tr><td><code>[ -s path ]</code></td><td>The file exists and is not empty</td></tr>
+          <tr><td><code>[ -z "$v" ]</code> / <code>[ -n "$v" ]</code></td><td>The text is empty / is not empty</td></tr>
+          <tr><td><code>[ "$a" = "$b" ]</code> / <code>!=</code></td><td>Two texts are equal / different</td></tr>
+          <tr><td><code>[ "$a" -eq "$b" ]</code></td><td>Two numbers are equal. Also <code>-ne</code> <code>-lt</code> <code>-le</code> <code>-gt</code> <code>-ge</code></td></tr>
+          <tr><td><code>[ ! -f path ]</code></td><td><code>!</code> turns a test around: no such file</td></tr>
+          <tr><td><code>[[ "$f" == *.log ]]</code></td><td>Bash only: the text matches a wildcard pattern</td></tr>
+          <tr><td><code>[[ -f "$f" &amp;&amp; -r "$f" ]]</code></td><td>Bash only: two tests joined with <code>&amp;&amp;</code> or <code>||</code></td></tr>
+        </tbody></table></div>
+        <p><code>[</code> is itself a command, so the spaces inside the brackets are required. In a script, <code>exit 0</code> ends it with success and <code>exit 1</code> with failure.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Exit code</th><th>Usual meaning</th></tr></thead><tbody>
+          <tr><td><code>1</code></td><td>General error</td></tr>
+          <tr><td><code>2</code></td><td>Wrong usage: bad option or missing argument</td></tr>
+          <tr><td><code>126</code></td><td>Found, but not executable</td></tr>
+          <tr><td><code>127</code></td><td>Command not found</td></tr>
+          <tr><td><code>130</code></td><td>Stopped with <kbd>Ctrl</kbd> + <kbd>C</kbd>: 128 + signal 2</td></tr>
+          <tr><td><code>137</code></td><td>Killed with SIGKILL: 128 + signal 9. Often the out-of-memory killer</td></tr>
+          <tr><td><code>143</code></td><td>Ended by SIGTERM: 128 + signal 15</td></tr>
+        </tbody></table></div>
+        <p>Containers report the same numbers. See <a href="../docker/docker-exit-codes.html">Container exit codes</a>.</p>
+      </section>
+
+      <section class="sec" id="script-flow" data-t="if, case and loops">
+        <h3><span class="sn">4</span> Decide and repeat <code>if</code> <code>case</code> <code>for</code> <code>while</code></h3>
+<pre class="code" data-label="if · run a block only when a command succeeds">
+#!/bin/bash
+# Install nginx only when it is missing
+if ! command -v nginx &gt; /dev/null; then
+    sudo apt-get install -y nginx
+elif systemctl is-active --quiet nginx; then
+    echo "nginx is installed and running"
+else
+    echo "nginx is installed but stopped"
+fi
+</pre>
+<pre class="code" data-label="for · once for each word, file or number">
+for host in web-1 web-2 db-1; do
+    ping -c 1 -W 1 "$host" &gt; /dev/null &amp;&amp; echo "$host up" || echo "$host DOWN"
+done
+
+for file in /var/log/*.log; do
+    echo "$(wc -l &lt; "$file") lines in $file"
+done
+
+for i in {1..5}; do
+    echo "attempt $i"
+done
+</pre>
+<pre class="code" data-label="while and until · as long as, or until, a command succeeds">
+# Wait until a web server answers, at most 30 tries
+tries=0
+until curl -fsS -o /dev/null http://localhost; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 30 ]; then echo "gave up"; exit 1; fi
+    sleep 2
+done
+
+# Read a file line by line
+while read -r user; do
+    echo "creating $user"
+done &lt; users.txt
+</pre>
+<pre class="code" data-label="case · one value, several answers">
+case "$1" in
+    start)   echo "starting" ;;
+    stop)    echo "stopping" ;;
+    restart) echo "restarting" ;;
+    *)       echo "usage: $0 start|stop|restart"; exit 2 ;;
+esac
+</pre>
+        <h4>The same at the prompt, on one line</h4>
+<pre class="cmds">
+# Compress every log in this directory
+for f in *.log; do gzip "$f"; done
+# Try again every 5 seconds until it works
+until ping -c 1 web-1; do sleep 5; done
+# Run a command every 2 seconds and watch the output change
+watch -n 2 df -h
+</pre>
+        <p>Every block has a closing word: <code>if</code> ends with <code>fi</code>, <code>case</code> with <code>esac</code>, and loops with <code>done</code>. In scripts use <code>apt-get</code> with <code>-y</code>, not <code>apt</code>: its options and output are kept stable for scripts, and nothing waits for an answer.</p>
+      </section>
+
+      <section class="sec" id="script-safe" data-t="Functions and safer scripts">
+        <h3><span class="sn">5</span> Functions and safer scripts <code>set -euo pipefail</code> <code>trap</code></h3>
+        <p>By default Bash carries on after an error. A script that fails at line 3 still runs line 4, with whatever half-finished state line 3 left behind. Three settings and one <code>trap</code> change that.</p>
+<pre class="code" data-label="pack.sh · a template worth copying">
+#!/usr/bin/env bash
+set -Eeuo pipefail
+trap 'echo "error on line $LINENO" &gt;&amp;2' ERR
+
+usage() { echo "usage: $0 SOURCE_DIR" &gt;&amp;2; exit 2; }
+log()   { echo "$(date +%T) $*"; }
+
+[ $# -eq 1 ] || usage
+src="$1"
+
+tmp=$(mktemp -d)              # a private temporary directory
+trap 'rm -rf "$tmp"' EXIT     # removed however the script ends
+
+log "packing $src"
+tar -czf "$tmp/backup.tar.gz" -C "$src" .
+mv "$tmp/backup.tar.gz" "./backup-$(date +%F).tar.gz"
+log "done"
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Setting</th><th>Effect</th></tr></thead><tbody>
+          <tr><td><code>set -e</code></td><td>Stop the script as soon as a command fails</td></tr>
+          <tr><td><code>set -u</code></td><td>Treat a variable that was never set as an error. Catches typing mistakes such as <code>$flie</code></td></tr>
+          <tr><td><code>set -o pipefail</code></td><td>A pipeline fails when any part of it fails, not only the last part</td></tr>
+          <tr><td><code>set -E</code></td><td>The <code>ERR</code> trap also works inside functions</td></tr>
+          <tr><td><code>set -x</code></td><td>Print each command before it runs. For debugging</td></tr>
+          <tr><td><code>trap '…' EXIT</code></td><td>Run this when the script ends, for any reason: clean up here</td></tr>
+          <tr><td><code>trap '…' INT TERM</code></td><td>Run this when <kbd>Ctrl</kbd> + <kbd>C</kbd> or <code>kill</code> arrives</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Let a program find the mistakes: missing quotes, wrong tests, typos
+sudo apt install shellcheck
+shellcheck pack.sh
+# A function also works at the prompt and in ~/.bashrc: make a directory and go into it
+mkcd() { mkdir -p "$1" &amp;&amp; cd "$1"; }
+mkcd projects/demo
+</pre>
+        <div class="callout"><p><b><code>set -e</code> has exceptions.</b> A failing command does not stop the script when it is the condition of an <code>if</code> or <code>while</code>, or when it is followed by <code>&amp;&amp;</code> or <code>||</code>. That is intended: it is how you handle an error yourself.</p></div>
+      </section>
+
+      <section class="sec" id="script-backup" data-t="A real script: dated backups">
+        <h3><span class="sn">6</span> A real script: dated backups <code>rsync</code></h3>
+        <p>One <code>rsync</code> line keeps an exact copy of a directory and, in a folder per day, the previous version of every file that changed or was deleted.</p>
+        <figure class="dg @container">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t font-mono">/srv/data/</span><span class="nd-s">the source: what you work on</span></div>
+            <span class="arl"><i>rsync -avb --delete</i><b class="ar-c">→</b></span>
+            <div class="zone">
+              <span class="dg-label">the backup disk</span>
+              <div class="nd nd-good text-left"><span class="nd-t font-mono">/backup/current</span><span class="nd-s">a mirror: the same as the source after every run</span></div>
+              <div class="nd nd-accent text-left"><span class="nd-t font-mono">/backup/incremental/2026-12-20/</span><span class="nd-s">yesterday's version of each file that today's run replaced or deleted</span></div>
+            </div>
+          </div>
+          <figcaption class="dg-cap"><code>-a</code> keeps owners, permissions and times. <code>--delete</code> removes from the mirror what is gone from the source. <code>-b</code> with <code>--backup-dir</code> saves the old version first, so nothing is lost by a wrong deletion.</figcaption>
+        </figure>
+<pre class="code" data-label="/usr/local/bin/backup.sh">
+#!/bin/bash
+# Mirror /srv/data to /backup/current. Keep replaced and deleted files by date
+set -euo pipefail
+curdate=$(date +%F)
+
+if ! command -v rsync &gt; /dev/null; then
+    apt-get install -y rsync
+fi
+
+rsync -avb --delete --backup-dir="/backup/incremental/$curdate" /srv/data/ /backup/current
+</pre>
+<pre class="cmds">
+# Make it executable and run it by hand first
+sudo chmod +x /usr/local/bin/backup.sh
+sudo /usr/local/bin/backup.sh
+# Show what a run would change, without changing anything (-n)
+sudo rsync -avbn --delete --backup-dir=/backup/incremental/test /srv/data/ /backup/current
+# Schedule it in the crontab of root
+sudo crontab -e
+# Restore one file from the mirror, or an older version from a dated folder
+sudo rsync -av /backup/current/app.conf /srv/data/app.conf
+sudo rsync -av /backup/incremental/2026-12-19/app.conf /srv/data/app.conf
+</pre>
+<pre class="code" data-label="crontab of root · every night at 02:30, with a log">
+30 2 * * * /usr/local/bin/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1
+</pre>
+        <p>The script has no <code>sudo</code> inside, because root's crontab already runs it as root. For the same job as a systemd timer, see <a href="#srv-timer">Schedule with timers</a>. A copy on the same disk does not survive that disk: see <a href="#svc-backup">Backups</a>.</p>
+      </section>
+
+      <section class="sec" id="script-xargs" data-t="Build commands from input">
+        <h3><span class="sn">7</span> Build commands from input <code>xargs</code> <code>&lt;&lt;EOF</code> <code>&lt;( )</code></h3>
+<pre class="cmds">
+# Turn lines of input into arguments. -print0 and -0 keep names with spaces whole
+find . -name "*.tmp" -print0 | xargs -0 rm -f
+# One argument per run, each command shown before it starts
+cat hosts.txt | xargs -n 1 -t ping -c 1
+# Put the argument where you need it
+cat hosts.txt | xargs -I {} ssh {} "uptime"
+# Four downloads at the same time
+cat urls.txt | xargs -n 1 -P 4 curl -fsSLO
+# Compare the output of two commands without temporary files
+diff &lt;(ls dir1) &lt;(ls dir2)
+# How long does a command take? Stop one that takes too long
+time tar -czf site.tar.gz site/
+timeout 10 curl -s https://example.com
+# Repeat every 2 seconds and mark what changed
+watch -d -n 2 "ss -tln"
+# A sequence of numbers
+seq 1 5
+</pre>
+<pre class="code" data-label="Here-document · write a whole file from a script">
+cat &gt; /tmp/motd.txt &lt;&lt;EOF
+Host:  $(hostname)
+Date:  $(date +%F)
+EOF
+
+# Quote the word EOF and nothing inside is replaced
+cat &gt; /tmp/example.sh &lt;&lt;'EOF'
+echo "Your home is $HOME"
+EOF
+
+# A file that belongs to root: send the text through sudo tee
+sudo tee /etc/motd &gt; /dev/null &lt;&lt;EOF
+Welcome to $(hostname). Changes to this server go through the team repository.
+EOF
+</pre>
+        <p>Everything between <code>&lt;&lt;EOF</code> and the line that holds only <code>EOF</code> is fed to the command as input. Any word works in place of <code>EOF</code>.</p>
+      </section>
+
+      <section class="sec" id="script-tmux" data-t="Keep a session alive">
+        <h3><span class="sn">8</span> Keep a session alive <code>tmux</code></h3>
+        <p>A shell over SSH ends when the connection drops, and takes its running command with it. <code>tmux</code> runs the shell on the server instead, so you can disconnect and come back.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Your machine</span><span class="nd-s">ssh, then <b>tmux attach</b></span></div>
+            <span class="arl"><i>ssh</i><b class="ar">→</b></span>
+            <div class="nd nd-bad"><span class="nd-t"><span class="dot dot-bad"></span>SSH connection</span><span class="nd-s">Wi-Fi drops, the laptop sleeps: gone</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>tmux session "work"</span><span class="nd-s">lives on the server and keeps running</span></div>
+            <span class="arl"><i>holds</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">apt full-upgrade<i class="cur"></i></span><span class="nd-s">your long job, untouched</span></div>
+          </div>
+          <figcaption class="dg-cap">Start long jobs and risky network changes inside tmux: upgrades, backups, <code>netplan apply</code>, firewall rules. If SSH drops, log in again and attach.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install tmux
+# Start a session with a name
+tmux new -s work
+# List the sessions on this machine
+tmux ls
+# Return to one, also after a lost connection
+tmux attach -t work
+# Short form: attach to the most recent session
+tmux a
+# End a session from outside
+tmux kill-session -t work
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Press <kbd>Ctrl</kbd> + <kbd>B</kbd>, then</th><th>Action</th></tr></thead><tbody>
+          <tr><td><kbd>D</kbd></td><td>Detach. The session keeps running</td></tr>
+          <tr><td><kbd>C</kbd></td><td>New window</td></tr>
+          <tr><td><kbd>N</kbd> / <kbd>P</kbd></td><td>Next / previous window</td></tr>
+          <tr><td><kbd>%</kbd> / <kbd>"</kbd></td><td>Split into left and right / top and bottom</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Move to the pane in that direction</td></tr>
+          <tr><td><kbd>Z</kbd></td><td>Make the current pane fill the window, and back</td></tr>
+          <tr><td><kbd>[</kbd></td><td>Scroll back with the arrow keys and <kbd>PgUp</kbd>. <kbd>Q</kbd> leaves</td></tr>
+          <tr><td><kbd>X</kbd></td><td>Close the current pane</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="script-jq" data-t="Read JSON">
+        <h3><span class="sn">9</span> Read JSON <code>jq</code></h3>
+        <p>Cloud and container tools answer in JSON. <code>jq</code> does for JSON what <code>grep</code>, <code>cut</code> and <code>awk</code> do for lines.</p>
+<pre class="cmds">
+sudo apt install jq
+# Many Linux tools can print JSON: -j for ip, -J for lsblk, -o json for journalctl
+ip -j addr | jq .
+# One field of every element. -r prints the text without quotes
+ip -j addr | jq -r '.[].ifname'
+# Only the elements where a condition holds
+ip -j addr | jq -r '.[] | select(.operstate == "UP") | .ifname'
+# Build a line from several fields
+lsblk -J | jq -r '.blockdevices[] | "\(.name) \(.size) \(.type)"'
+# Count the elements
+ip -j addr | jq length
+# The same idea with Docker and the AWS CLI
+docker inspect web | jq -r '.[0].State.Status'
+aws ec2 describe-instances | jq -r '.Reservations[].Instances[].InstanceId'
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Filter</th><th>Gives</th></tr></thead><tbody>
+          <tr><td><code>.</code></td><td>Everything, formatted and coloured</td></tr>
+          <tr><td><code>.name</code></td><td>The field <code>name</code> of an object</td></tr>
+          <tr><td><code>.[0]</code> / <code>.[]</code></td><td>The first element of a list / every element, one after the other</td></tr>
+          <tr><td><code>a | b</code></td><td>The result of <code>a</code> goes into <code>b</code>, as in the shell</td></tr>
+          <tr><td><code>select(test)</code></td><td>Keeps an element only when the test is true</td></tr>
+          <tr><td><code>length</code></td><td>The number of elements</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="script-lab" data-t="Practice lab">
+        <h3><span class="sn">10</span> Practice lab · scripting</h3>
+        <p>Run these in order. Everything happens inside <code>~/lab-script</code>, and the last step removes it. Step 3 is meant to fail, so you see the error once.</p>
+        <ol class="lab" data-lab="script" data-title="Shell scripting lab">
+          <li>Create a working directory and go into it <code>mkdir -p ~/lab-script &amp;&amp; cd ~/lab-script</code></li>
+          <li>Write a two-line script <code>printf '#!/bin/bash\necho "Hello $USER, today is $(date +%%F)"\n' &gt; hello.sh</code></li>
+          <li>Try to run it: Permission denied <code>./hello.sh</code></li>
+          <li>Make it executable <code>chmod +x hello.sh</code></li>
+          <li>Run it <code>./hello.sh</code></li>
+          <li>Read the exit code of that run <code>echo $?</code></li>
+          <li>Watch Bash run it line by line <code>bash -x hello.sh</code></li>
+          <li>Test for a file and act on the result <code>[ -f hello.sh ] &amp;&amp; echo "found" || echo "missing"</code></li>
+          <li>Create three files in a loop <code>for n in 1 2 3; do touch "file-$n.txt"; done</code></li>
+          <li>Count them with a command inside a text <code>echo "There are $(ls file-*.txt | wc -l) files"</code></li>
+          <li>Hand each name to a command with xargs <code>ls file-*.txt | xargs -n 1 echo "would remove"</code></li>
+          <li>See the exit code of a command that fails <code>ls /does-not-exist; echo "exit code: $?"</code></li>
+          <li>Leave and remove the working directory <code>cd ~ &amp;&amp; rm -r ~/lab-script</code></li>
+        </ol>
       </section>
     </div>
   </section>
