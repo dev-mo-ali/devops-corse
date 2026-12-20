@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">19 topics · 155 slides</p>
+      <p class="sb-sub">19 topics · 156 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -2328,8 +2328,51 @@ docker network rm backend</code></pre></div>
     <div class="mini"><span class="mini-label">USE IT FOR</span><h3>Back-end services</h3><p>Databases, caches, and queues that only other containers need to reach.</p></div>
   </div>
   <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 13) the same option is <code>internal: true</code> under the network.</p></div>
-  <p>An internal network is closed to the outside world, not to the Docker host itself: on a Linux host, a process on the host can still reach these containers by IP address.</p>
+  <p>An internal network is closed to the outside world, not to the Docker host itself: on a Linux host, a process on the host can still reach these containers by IP address. The gateway mode <code>isolated</code> on the next slide closes that door too.</p>
   <p class="slide-detail-link">Practise: <a href="docker-labs.html#lab-tiers" target="_blank" rel="noopener">Lab 14 · Three tiers on two networks ↗</a></p>
+</section>
+
+<section class="slide topic" id="network-gateway-modes" style="--accent-l:#24733f" data-title="Gateway modes">
+  <p class="kicker">Topic 09 · Advanced</p>
+  <h2>Gateway modes: how a bridge meets the outside</h2>
+  <p>Every bridge network has a <strong>gateway mode</strong>. It decides two things: whether Docker translates addresses (NAT) at the edge of the network, and which container ports the outside may reach. You rarely change it, because the default <code>nat</code> is right for most work. It is set per network with a driver option, once for IPv4 and once for IPv6.</p>
+  <figure class="dg">
+    <div class="g2">
+      <div class="zone">
+        <span class="zone-t">nat · the default</span>
+        <div class="nd nd-accent sig"><span class="nd-t">Container</span><span class="nd-s font-mono">172.18.0.2</span></div>
+        <span class="arv sig-ar [animation-delay:.6s]">↓</span>
+        <div class="nd nd-solid sig [animation-delay:1.2s]"><span class="nd-t">Bridge gateway</span><span class="nd-s">replaces the source address</span></div>
+        <span class="arv sig-ar [animation-delay:1.8s]">↓</span>
+        <div class="nd sig [animation-delay:2.4s]"><span class="nd-t">The outside sees the host</span><span class="nd-s font-mono">192.168.1.10</span></div>
+      </div>
+      <div class="zone">
+        <span class="zone-t">routed</span>
+        <div class="nd nd-accent sig [animation-delay:3s]"><span class="nd-t">Container</span><span class="nd-s font-mono">172.18.0.2</span></div>
+        <span class="arv sig-ar [animation-delay:3.6s]">↓</span>
+        <div class="nd nd-dash sig [animation-delay:4.2s]"><span class="nd-t">Bridge gateway</span><span class="nd-s">no NAT, the packet is only forwarded</span></div>
+        <span class="arv sig-ar [animation-delay:4.8s]">↓</span>
+        <div class="nd sig [animation-delay:5.4s]"><span class="nd-t">The outside sees the container</span><span class="nd-s font-mono">172.18.0.2</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">With <span class="font-mono">routed</span>, the other machines need a route to the container subnet through the Docker host.</figcaption>
+  </figure>
+  <div class="table-scroll"><table class="min-w-[640px]"><thead><tr><th>Mode</th><th>What Docker does</th><th>Use it when</th></tr></thead><tbody>
+    <tr><td class="whitespace-nowrap"><code>nat</code></td><td>The default. Outgoing traffic leaves with the host's address. A published port is forwarded from a host port. Unpublished ports are blocked from outside.</td><td>Almost always.</td></tr>
+    <tr><td class="whitespace-nowrap"><code>routed</code></td><td>No NAT. Containers are reached directly at their own IP address, but still only on published ports. The host port in <code>-p</code> is not used.</td><td>Your routers know the container subnet, or the network uses public IPv6 addresses.</td></tr>
+    <tr><td class="whitespace-nowrap"><code>nat-unprotected</code></td><td>NAT as in <code>nat</code>, but without the port filter: unpublished ports are also reachable by a machine that routes to the container.</td><td>Only to keep an old setup working. This was the behaviour before Docker Engine 28.</td></tr>
+    <tr><td class="whitespace-nowrap"><code>isolated</code></td><td>Allowed only together with <code>--internal</code>. The bridge gets no IP address, so the host and the containers cannot reach each other either.</td><td>The strictest internal network.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">SET AND CHECK A GATEWAY MODE</div><pre><code>docker network create -o com.docker.network.bridge.gateway_mode_ipv4=routed routed-net
+docker network inspect -f '{{json .Options}}' routed-net
+# {"com.docker.network.bridge.gateway_mode_ipv4":"routed", ...}
+
+docker network create -o com.docker.network.bridge.gateway_mode_ipv4=isolated wrong-net
+# Error response from daemon: gateway mode 'isolated' can only be used for an internal network
+
+docker network create --internal -o com.docker.network.bridge.gateway_mode_ipv4=isolated sealed-net
+docker network rm routed-net sealed-net</code></pre></div>
+  <div class="callout"><p><strong>Where to try it:</strong> the commands work everywhere, but the difference between <code>nat</code> and <code>routed</code> is visible only on a Linux host with Docker Engine. Docker Desktop runs the containers inside a virtual machine, which adds its own NAT. For IPv6, use the option <code>gateway_mode_ipv6</code> in the same way.</p></div>
 </section>
 
 <section class="slide topic" id="network-host-none" style="--accent-l:#24733f" data-title="host and none">
@@ -2443,6 +2486,7 @@ docker rm -f web</code></pre></div>
     <tr><td><code>docker network ls</code></td><td>List networks.</td></tr>
     <tr><td><code>docker network create [-d driver] &lt;name&gt;</code></td><td>Create a network. The default driver is <code>bridge</code>.</td></tr>
     <tr><td><code>docker network create --internal &lt;name&gt;</code></td><td>Create a network with no connection to the outside.</td></tr>
+    <tr><td><code>docker network create -o com.docker.network.bridge.gateway_mode_ipv4=&lt;mode&gt; &lt;name&gt;</code></td><td>Create a bridge network with the gateway mode <code>nat</code>, <code>routed</code>, <code>nat-unprotected</code>, or <code>isolated</code>.</td></tr>
     <tr><td><code>docker network inspect &lt;name&gt;</code></td><td>Show the subnet, gateway, and connected containers.</td></tr>
     <tr><td><code>docker network connect / disconnect &lt;net&gt; &lt;container&gt;</code></td><td>Attach or detach a running container.</td></tr>
     <tr><td><code>docker network rm &lt;name&gt;</code> / <code>docker network prune</code></td><td>Remove one network / all unused networks.</td></tr>
@@ -2461,10 +2505,11 @@ docker rm -f web</code></pre></div>
     <li>Create your own bridge network. You get DNS by container name and isolation from other apps.</li>
     <li><code>-p host:container</code> opens a way in from outside.</li>
     <li>An <code>--internal</code> network has no way in and no way out. Use it for back-end containers.</li>
+    <li>The gateway mode of a bridge network decides about NAT and port filtering. The default is <code>nat</code>.</li>
     <li><code>--network container:&lt;name&gt;</code> lets two containers share one network stack.</li>
     <li>Overlay networks connect containers across hosts. macvlan and ipvlan put containers on the physical network.</li>
   </ul>
-  <p class="source">References: <a href="https://docs.docker.com/engine/network/" target="_blank" rel="noopener noreferrer">Docker · Networking overview</a> · <a href="https://docs.docker.com/engine/network/drivers/" target="_blank" rel="noopener noreferrer">Network drivers</a> · <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Bridge driver</a> · <a href="https://docs.docker.com/engine/network/drivers/ipvlan/" target="_blank" rel="noopener noreferrer">IPvlan driver</a> · <a href="https://docs.docker.com/engine/network/port-publishing/" target="_blank" rel="noopener noreferrer">Port publishing</a> · <a href="https://docs.docker.com/reference/cli/docker/network/create/#internal" target="_blank" rel="noopener noreferrer">docker network create --internal</a> ·Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 13–14</p>
+  <p class="source">References: <a href="https://docs.docker.com/engine/network/" target="_blank" rel="noopener noreferrer">Docker · Networking overview</a> · <a href="https://docs.docker.com/engine/network/drivers/" target="_blank" rel="noopener noreferrer">Network drivers</a> · <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Bridge driver</a> · <a href="https://docs.docker.com/engine/network/drivers/ipvlan/" target="_blank" rel="noopener noreferrer">IPvlan driver</a> · <a href="https://docs.docker.com/engine/network/port-publishing/" target="_blank" rel="noopener noreferrer">Port publishing</a> · <a href="https://docs.docker.com/engine/network/port-publishing/#gateway-modes" target="_blank" rel="noopener noreferrer">Gateway modes</a> ·<a href="https://docs.docker.com/reference/cli/docker/network/create/#internal" target="_blank" rel="noopener noreferrer">docker network create --internal</a> ·Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 13–14</p>
 </section>
 
 <!-- ================= TOPIC 10 · STORAGE ================= -->
