@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en" data-course="docker">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Seventeen Docker labs for your own laptop: containers, images, volumes, bind mounts, networks, and web plus database applications, built by hand with docker commands only. No Dockerfile and no Docker Compose.">
+  <title>Docker Labs — Containers, Networks, Volumes</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'light'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #0877c9; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); --cyan-tint: color-mix(in oklab, var(--cyan) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every part carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .sheet code { overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .cp, .lab-reset, .lab input, #hud { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+      details.ans > * { display: block !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    @theme {
+      /* Diagram motion, same vocabulary as docker.html. Stagger with ad-<ms>; change the cycle length with adur-<ms>. */
+      --animate-signal: signal 6s ease-in-out infinite;               /* a pulse that passes from box to box */
+      --animate-signal-arrow: signal-arrow 6s ease-in-out infinite;   /* the same pulse on an arrow */
+      --animate-fill: fill 8s linear infinite;                        /* a meter that fills up, then starts again */
+      --animate-kill: kill 8s ease-in-out infinite;                   /* the kill lands when the meter is full */
+      --animate-gone: gone 8s ease-in-out infinite;                   /* a container that is removed and created again */
+      --animate-pop: pop .45s ease-out both;                          /* a value that has just changed */
+      @keyframes signal { 0%, 18%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 7% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--ring, var(--accent)) 35%, transparent); transform: scale(1.02); } }
+      @keyframes signal-arrow { 0%, 18%, 100% { opacity: .35; } 7% { opacity: 1; } }
+      @keyframes fill { 0%, 8% { width: 0; } 78%, 100% { width: 100%; } }
+      @keyframes kill { 0%, 76%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 84% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--red) 40%, transparent); transform: scale(1.04); } }
+      @keyframes gone { 0%, 30%, 70%, 100% { opacity: 1; transform: scale(1); } 42%, 58% { opacity: .12; transform: scale(.94); } }
+      @keyframes pop { from { transform: scale(.8); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code, .sheet summary code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-24 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply @container scroll-mt-6 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-7 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      /* the lab number, large, in front of each lab */
+      .xc { @apply rounded-xl bg-(--accent-l) px-3 py-1 font-mono text-2xl leading-tight font-extrabold text-white; }
+      .who { @apply rounded-full border border-(--line) bg-(--panel-2) px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-(--muted) uppercase; }
+      .alias { @apply my-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-(--muted); }
+      .sheet ul.bul { @apply my-3 list-disc space-y-1.5 pl-6 text-(--text-2); }
+      .sheet ol.num { @apply my-3 list-decimal space-y-1.5 pl-6 text-(--text-2); }
+
+      /* answers and hints stay closed until the student opens them */
+      details.ans { @apply my-3 rounded-xl border border-(--line) bg-(--panel-2); }
+      details.ans > summary { @apply cursor-pointer px-4 py-2.5 text-sm font-bold text-(--accent) select-none; }
+      details.ans > :not(summary) { @apply mx-4; }
+      details.ans > :last-child { @apply mb-4; }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+
+      /* lab steps: a checklist that remembers what is done */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-t border-(--line) px-4 py-3 text-sm leading-relaxed text-(--text-2); }
+      .lab li > input { @apply mt-1; }
+      .lab li.done .lab-text { @apply text-(--muted); }
+      .lab-cmd { @apply col-start-2 flex items-start gap-3 rounded-lg border border-[#1e293b] bg-[#0f172a] px-3 py-2 text-slate-300; }
+      .sheet .lab .lab-cmd > code { @apply min-w-0 flex-1 rounded-none bg-transparent p-0 font-mono text-[12.5px] leading-relaxed font-normal whitespace-pre-wrap text-slate-100 [overflow-wrap:anywhere]; }
+      .lab-cmd .flag { @apply text-sky-300; }
+      .lab-cmd .str { @apply text-amber-200; }
+      .lab-exp { @apply col-start-2 rounded-lg border-l-4 border-(--green) bg-(--green-tint) px-3 py-1.5 text-[13px] text-(--text-2); }
+      .lab-exp::before { content: "You should see: "; @apply font-bold text-(--green); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams: each figure is a size container, so rows fold by their own width, not the window's */
+      .dg { @apply @container my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply mb-3 block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .dgr { @apply flex flex-col gap-2 @2xl:flex-row @2xl:items-stretch; }
+      .dgc { @apply flex min-w-0 flex-1 flex-col gap-2; }
+      .g3 { @apply grid grid-cols-1 gap-3 @2xl:grid-cols-3; }
+      .nd { @apply flex min-w-0 flex-1 flex-col justify-center rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-n { @apply block font-mono text-xl leading-tight font-extrabold text-(--accent); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint) [--ring:var(--red)]; }
+      .nd-good { @apply border-(--green) bg-(--green-tint) [--ring:var(--green)]; }
+      .nd-info { @apply border-(--cyan) bg-(--cyan-tint) [--ring:var(--cyan)]; }
+      .nd-left { @apply items-start text-left; }
+      /* a Docker network: a dashed box around the containers attached to it */
+      .net { @apply flex min-w-0 flex-1 flex-col gap-2 rounded-2xl border-2 border-dashed border-(--accent-line) p-3; }
+      .net-t { @apply block font-mono text-[11px] font-bold tracking-wide text-(--accent); }
+      .dgr > .net { @apply @2xl:flex-[3]; }   /* a network holds several boxes, so it gets more of the row */
+      .ar { @apply inline-block shrink-0 rotate-90 self-center text-lg leading-none font-extrabold text-(--accent) @2xl:rotate-0; }
+      .ar-down { @apply inline-block shrink-0 self-center text-lg leading-none font-extrabold text-(--accent); }
+      .sig { @apply animate-signal motion-reduce:animate-none; }
+      .sig-ar { @apply animate-signal-arrow motion-reduce:animate-none; }
+      .gone { @apply animate-gone motion-reduce:animate-none; }
+      .pop { @apply animate-pop motion-reduce:animate-none; }
+      .meter { @apply mt-2 block h-2.5 w-full overflow-hidden rounded-full bg-(--panel-2); }
+      .meter > i { @apply block h-full w-full animate-fill rounded-full bg-(--red) motion-reduce:animate-none; }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+      .plan td:last-child { @apply font-mono text-xs whitespace-nowrap text-(--muted); }
+      .plan tr.all-done td:last-child { @apply font-bold text-(--green); }
+    }
+    /* Unlayered on purpose: course.css styles headings and list items outside a layer. */
+    .lab { @apply list-none pl-0; }
+    .lab li { @apply m-0; }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Labs navigation">
+  <div class="sb-head">
+    <div class="sb-mark">Lab</div>
+    <div style="min-width:0">
+      <p class="sb-title">Docker Labs</p>
+      <p class="sb-sub">17 labs · commands only</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="docker.html"><span aria-hidden="true">▤</span> Docker course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
+    <a class="toc-link" href="docker-exit-codes.html"><span class="n">$?</span><span class="t">Exit codes reference</span></a>
+    <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
+    <a class="toc-link" href="docker-networking-simulator.html"><span class="n">⇄</span><span class="t">Networking simulator</span></a>
+    <a class="toc-link" href="docker-storage-simulator.html"><span class="n">▣</span><span class="t">Storage simulator</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Docker · Labs</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Seventeen labs for your own laptop.</h1>
+    <p class="lead mt-5!">You build everything by hand with <code>docker</code> commands: containers, images, volumes, networks, and at the end a website with its database. There is no Dockerfile and no Docker Compose on this page. Tick each step as you finish it; your progress is saved in this browser.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" aria-label="Jump to a part">
+      <a class="chip no-underline hover:border-(--accent)" href="#setup">Start here</a>
+      <a class="chip no-underline hover:border-(--accent)" href="#containers">Containers and images</a>
+      <a class="chip no-underline hover:border-(--accent)" href="#storage">Storage</a>
+      <a class="chip no-underline hover:border-(--accent)" href="#networking">Networking</a>
+      <a class="chip no-underline hover:border-(--accent)" href="#apps">Web + database</a>
+      <a class="chip no-underline hover:border-(--accent)" href="#challenges">Challenges</a>
+    </nav>
+  </header>
+
+  <!-- ============================== 00 SETUP ============================== -->
+  <section class="family" id="setup" style="--accent-l:#475569" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">ten minutes</p><h2>Start here</h2><p class="fam-desc">Check Docker, make a working folder, and download the images once.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="setup-check" data-t="Check your laptop">
+        <h3><span class="sn">1</span> Check your laptop</h3>
+        <p>You need Docker Desktop (Windows, macOS) or Docker Engine (Linux), and it must be running. Open a terminal: <strong>PowerShell</strong> on Windows, <strong>Terminal</strong> on macOS and Linux.</p>
+        <ol class="lab" data-lab="setup" data-title="Get ready">
+          <li><span>Check that the client reaches the Docker daemon. Both a <b>Client</b> and a <b>Server</b> section must appear.</span><code>docker version</code></li>
+          <li><span>Run a first container.</span><code>docker run --rm alpine:3 echo "Docker works"</code><em><code>Docker works</code></em></li>
+          <li><span>Make one folder for all labs.</span><code>mkdir docker-labs</code></li>
+          <li><span>Go into it. Run every command on this page from this folder.</span><code>cd docker-labs</code></li>
+        </ol>
+        <h4>How the labs are written</h4>
+        <ul class="bul">
+          <li>Every command is <strong>one line</strong>, so the same command works in PowerShell, in Bash and in Zsh. Use the <b>Copy</b> button.</li>
+          <li>Each lab ends with a <strong>Clean up</strong> block. Run it before you start the next lab, because the labs reuse names and port <code>8080</code>.</li>
+          <li>Clean up uses <code>docker rm -f -v</code>: <code>-f</code> also removes a container that is still running, and <code>-v</code> also removes the volumes without a name that Docker created for it.</li>
+          <li>When a step says “open the browser”, use the address it gives, for example <code>http://localhost:8080</code>.</li>
+          <li>On Linux, add <code>sudo</code> in front of <code>docker</code> if your user is not in the <code>docker</code> group.</li>
+        </ul>
+        <div class="callout"><strong>Two errors you will meet.</strong> <code>The container name "/web" is already in use</code> and <code>port is already allocated</code> both mean that something from an earlier lab is still there. Run that lab's Clean up block, then try again.</div>
+      </section>
+
+      <section class="sec" id="setup-images" data-t="Download the images once">
+        <h3><span class="sn">2</span> Download the images once</h3>
+        <p>The labs use eleven public images from Docker Hub, about 900 MB to download and about 3.5 GB on disk. Pull them before the class, when the network is fast. Each lab also pulls what it needs by itself.</p>
+<pre class="cmds" data-label="Small images · used by most labs">
+docker pull alpine:3
+docker pull nginx:alpine
+docker pull nginx:alpine-slim
+docker pull redis:alpine
+docker pull traefik/whoami
+</pre>
+<pre class="cmds" data-label="Larger images · used by labs 11 to 17, and one case of lab 16">
+docker pull postgres:17-alpine
+docker pull adminer
+docker pull postgrest/postgrest
+docker pull mysql:8.4
+docker pull wordpress
+docker pull gitea/gitea:latest
+</pre>
+      </section>
+
+      <section class="sec" id="setup-plan" data-t="The seventeen labs">
+        <h3><span class="sn">3</span> The seventeen labs</h3>
+        <p>Do them in order the first time. Later labs use what earlier labs taught.</p>
+        <div class="table-wrap"><table class="plan"><thead><tr><th>Lab</th><th>What you build</th><th>Level · time</th><th>Done</th></tr></thead><tbody id="plan-body"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 CONTAINERS AND IMAGES ============================== -->
+  <section class="family" id="containers" style="--accent-l:#0877c9" data-name="Containers and images">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">labs 1 to 5</p><h2>Containers and images</h2><p class="fam-desc">Start, stop and inspect containers, watch Docker restart and limit them, and make an image without a Dockerfile.</p></div></header>
+    <div class="secs">
+
+      <!-- LAB 1 -->
+      <section class="sec" id="lab-lifecycle" data-n="01" data-t="One container, its whole life">
+        <h3><span class="xc">01</span> One container, its whole life <span class="who">Beginner · 15 min</span></h3>
+        <p>You take one Nginx container through every state: created, running, paused, stopped, removed. Then you run three short jobs and read how each one ended.</p>
+        <p class="alias">You practise <code>docker create</code> <code>start</code> <code>pause</code> <code>stop</code> <code>rm</code> <code>logs</code> <code>top</code> <code>exec</code> <code>inspect</code></p>
+        <figure class="dg">
+          <span class="dg-label">The states of a container</span>
+          <div class="dgr">
+            <div class="nd sig"><span class="nd-t">Created</span><span class="nd-s font-mono">docker create</span></div>
+            <b class="ar sig-ar ad-600">→</b>
+            <div class="nd nd-good sig ad-1200"><span class="nd-t">Running</span><span class="nd-s font-mono">docker start</span></div>
+            <b class="ar sig-ar ad-1800">⇄</b>
+            <div class="nd nd-info sig ad-2400"><span class="nd-t">Paused</span><span class="nd-s font-mono">docker pause · unpause</span></div>
+            <b class="ar sig-ar ad-3000">→</b>
+            <div class="nd nd-bad sig ad-3600"><span class="nd-t">Exited</span><span class="nd-s font-mono">docker stop</span></div>
+            <b class="ar sig-ar ad-4200">→</b>
+            <div class="nd sig ad-4800"><span class="nd-t">Removed</span><span class="nd-s font-mono">docker rm</span></div>
+          </div>
+          <figcaption class="dg-cap">An exited container still exists on disk, with its writable layer and its logs. Only <code>docker rm</code> deletes it. <code>docker run</code> is <code>create</code> plus <code>start</code> in one command.</figcaption>
+        </figure>
+        <ol class="lab" data-lab="lifecycle-a" data-title="Part A · one web server">
+          <li><span>Create a container, but do not start it. Host port 8080 will lead to port 80 in the container.</span><code>docker create --name first -p 8080:80 nginx:alpine</code></li>
+          <li><span>List all containers. The status is <code>Created</code> and the browser cannot reach it yet.</span><code>docker ps -a</code></li>
+          <li><span>Start it.</span><code>docker start first</code></li>
+          <li><span>Open <code>http://localhost:8080</code> in the browser.</span><em>the page “Welcome to nginx!”</em></li>
+          <li><span>Read the log. Your browser's request is the last line.</span><code>docker logs first</code></li>
+          <li><span>List the processes in the container, seen from the host. The first one is the main process.</span><code>docker top first</code><em><code>nginx: master process nginx -g daemon off;</code> and several worker processes</em></li>
+          <li><span>Run one extra command inside the running container.</span><code>docker exec first nginx -v</code><em>the Nginx version</em></li>
+          <li><span>Pause it, then reload the browser page. The page waits and does not answer: the processes are frozen, not stopped.</span><code>docker pause first</code></li>
+          <li><span>Unpause it. The waiting page loads.</span><code>docker unpause first</code></li>
+          <li><span>Stop it.</span><code>docker stop first</code></li>
+          <li><span>Read its state and its exit code.</span><code>docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' first</code><em><code>exited 0</code></em></li>
+          <li><span>Start the same container again. It is the same container, with the same log.</span><code>docker start first</code></li>
+          <li><span>Try to remove it while it runs. Docker refuses.</span><code>docker rm first</code><em><code>cannot remove container "first": container is running</code></em></li>
+          <li><span>Remove it with force: Docker kills it first, then removes it.</span><code>docker rm -f first</code></li>
+        </ol>
+        <ol class="lab" data-lab="lifecycle-b" data-title="Part B · three jobs, three endings">
+          <li><span>Run a job that succeeds. Without <code>-d</code> you see its output, and your terminal waits until it ends.</span><code>docker run --name job-ok alpine:3 echo "work done"</code></li>
+          <li><span>Run a job that fails with code 3.</span><code>docker run --name job-fail alpine:3 sh -c "echo 'something broke'; exit 3"</code></li>
+          <li><span>Start a long job in the background.</span><code>docker run -d --name job-long alpine:3 sleep 1000</code></li>
+          <li><span>Stop it, and give it 3 seconds to end by itself. Count the seconds.</span><code>docker stop -t 3 job-long</code></li>
+          <li><span>Compare the three endings in the STATUS column.</span><code>docker ps -a --filter name=job- --format "table {{.Names}}\t{{.Status}}"</code><em><code>Exited (0)</code>, <code>Exited (3)</code> and <code>Exited (137)</code></em></li>
+          <li><span>A stopped container keeps its log.</span><code>docker logs job-fail</code><em><code>something broke</code></em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>In Part A, what is the difference between a paused container and a stopped one?</li>
+          <li><code>job-long</code> ended with 137, not with 0. What happened during the 3 seconds?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>A paused container keeps its processes in memory, frozen. A stopped container has no processes at all; only its files and its settings remain.</p>
+          <p><code>docker stop</code> sent <code>SIGTERM</code>. <code>sleep</code> runs as PID 1 and has no handler for it, so nothing happened. After 3 seconds Docker sent <code>SIGKILL</code>: 128 + 9 = 137. See the <a href="docker-exit-codes.html#code-137">exit codes reference</a>.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v job-ok job-fail job-long
+</pre>
+      </section>
+
+      <!-- LAB 2 -->
+      <section class="sec" id="lab-restart" data-n="02" data-t="Restart policies">
+        <h3><span class="xc">02</span> Restart policies <span class="who">Beginner · 10 min</span></h3>
+        <p>An application can crash. A restart policy tells Docker what to do then. You watch two policies work, and you find out which stops they do <em>not</em> undo.</p>
+        <p class="alias">You practise <code>--restart</code> <code>docker kill</code> <code>docker update</code> <code>RestartCount</code></p>
+        <figure class="dg">
+          <span class="dg-label">--restart on-failure:3</span>
+          <div class="dgr">
+            <div class="nd nd-good sig adur-8000"><span class="nd-t">Running</span><span class="nd-s">the app works for 2 seconds</span></div>
+            <b class="ar sig-ar adur-8000 ad-1000">→</b>
+            <div class="nd nd-bad sig adur-8000 ad-2000"><span class="nd-t">Exited (1)</span><span class="nd-s">the app crashes</span></div>
+            <b class="ar sig-ar adur-8000 ad-3000">→</b>
+            <div class="nd nd-accent sig adur-8000 ad-4000"><span class="nd-t">Docker starts it again</span><span class="nd-s">at most 3 times, with a growing wait</span></div>
+            <b class="ar sig-ar adur-8000 ad-5000">→</b>
+            <div class="nd sig adur-8000 ad-6000"><span class="nd-t">Gives up</span><span class="nd-s">the container stays <b class="font-mono">Exited (1)</b></span></div>
+          </div>
+          <figcaption class="dg-cap">The four policies are <code>no</code> (the default), <code>on-failure[:max]</code>, <code>always</code> and <code>unless-stopped</code>.</figcaption>
+        </figure>
+        <ol class="lab" data-lab="restart" data-title="Steps">
+          <li><span>Start an app that crashes after 2 seconds. Docker may restart it 3 times.</span><code>docker run -d --name flaky --restart on-failure:3 alpine:3 sh -c "echo starting; sleep 2; exit 1"</code></li>
+          <li><span>Run this several times during the next 20 seconds. The status changes between <code>Up</code>, <code>Restarting (1)</code> and, at the end, <code>Exited (1)</code>.</span><code>docker ps -a --filter name=flaky</code></li>
+          <li><span>Ask how many times Docker restarted it.</span><code>docker inspect -f '{{.RestartCount}}' flaky</code><em><code>3</code></em></li>
+          <li><span>Read the log: one first start plus three restarts.</span><code>docker logs flaky</code><em><code>starting</code> four times</em></li>
+          <li><span>Start a web server that should always come back.</span><code>docker run -d --name steady --restart unless-stopped nginx:alpine</code></li>
+          <li><span>Simulate a crash: end the main process from inside.</span><code>docker exec steady sh -c "kill 1"</code></li>
+          <li><span>Look at it. It is up again, for a few seconds only.</span><code>docker ps -a --filter name=steady</code><em><code>Up 3 seconds</code></em></li>
+          <li><span>Now kill it from outside, with a Docker command.</span><code>docker kill steady</code></li>
+          <li><span>Look again. This time Docker did not restart it.</span><code>docker ps -a --filter name=steady</code><em><code>Exited (137)</code></em></li>
+          <li><span>Change the policy of an existing container. No need to create it again.</span><code>docker update --restart no steady</code></li>
+          <li><span>Check the new policy.</span><code>docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' steady</code><em><code>no</code></em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>Why did Docker restart <code>steady</code> after <code>kill 1</code>, but not after <code>docker kill</code>?</li>
+          <li>Which policy would you give a database on a server that reboots at night?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>A restart policy reacts when the container ends <em>by itself</em>. When you end it with <code>docker stop</code> or <code>docker kill</code>, Docker records that you wanted it stopped, and leaves it stopped.</p>
+          <p><code>unless-stopped</code> or <code>always</code>. Both start the container again when the Docker daemon starts. The difference: <code>always</code> also starts a container that you had stopped by hand before the reboot.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v flaky steady
+</pre>
+      </section>
+
+      <!-- LAB 3 -->
+      <section class="sec" id="lab-limits" data-n="03" data-t="Limit memory and CPU">
+        <h3><span class="xc">03</span> Limit memory and CPU <span class="who">Beginner · 10 min</span></h3>
+        <p>By default a container may use all the memory and all the CPU of the machine. You set limits, and you see what the kernel does when a container goes over each one.</p>
+        <p class="alias">You practise <code>--memory</code> <code>--cpus</code> <code>docker stats</code> <code>docker update</code> <code>OOMKilled</code></p>
+        <figure class="dg">
+          <span class="dg-label">Two limits, two different results</span>
+          <div class="dgr">
+            <div class="nd nd-left nd-bad animate-kill motion-reduce:animate-none"><span class="nd-t">Memory: over the limit, the process is killed</span><span class="nd-s font-mono">--memory 64m</span><span class="meter"><i></i></span><span class="nd-s">used memory grows to 64 MB → <b>OOM kill</b>, exit code 137</span></div>
+            <div class="nd nd-left nd-info sig"><span class="nd-t">CPU: at the limit, the process is slowed down</span><span class="nd-s font-mono">--cpus 0.5</span><span class="meter"><i class="w-1/2! animate-none! bg-(--cyan)!"></i></span><span class="nd-s">it never gets more than half of one core, and keeps running</span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="limits" data-title="Steps">
+          <li><span>Start a process that asks for more and more memory, with a limit of 64 MB.</span><code>docker run -d --name hungry --memory 64m alpine:3 sh -c "tail /dev/zero"</code></li>
+          <li><span>Wait about 5 seconds, then look at it.</span><code>docker ps -a --filter name=hungry</code><em><code>Exited (137)</code></em></li>
+          <li><span>Ask Docker why it ended.</span><code>docker inspect -f '{{.State.OOMKilled}} {{.State.ExitCode}}' hungry</code><em><code>true 137</code></em></li>
+          <li><span>Start a process that uses as much CPU as it can get, with no limit.</span><code>docker run -d --name burner alpine:3 sh -c "while true; do :; done"</code></li>
+          <li><span>Start the same process with half a core and 64 MB.</span><code>docker run -d --name burner-half --cpus 0.5 --memory 64m alpine:3 sh -c "while true; do :; done"</code></li>
+          <li><span>Compare them. The LIMIT column shows 64MiB for one, and the machine's whole memory for the other.</span><code>docker stats --no-stream burner burner-half</code><em>about <code>100%</code> and about <code>50%</code> in the CPU column</em></li>
+          <li><span>Lower the limit of the running container to a quarter of a core.</span><code>docker update --cpus 0.25 burner</code></li>
+          <li><span>Measure again.</span><code>docker stats --no-stream burner burner-half</code><em>about <code>25%</code> and about <code>50%</code></em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li><code>burner-half</code> was at its CPU limit the whole time. Why is it still running, when <code>hungry</code> was killed?</li>
+          <li>Run <code>docker stats</code> without <code>--no-stream</code>. What changes? Leave it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>CPU time can be handed out in smaller portions, so the kernel only makes the process wait. Memory that is in use cannot be taken back, so the kernel ends a process of the container: the out-of-memory kill.</p>
+          <p>The table refreshes every second, for all running containers, like a task manager.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v hungry burner burner-half
+</pre>
+      </section>
+
+      <!-- LAB 4 -->
+      <section class="sec" id="lab-commit" data-n="04" data-t="An image without a Dockerfile">
+        <h3><span class="xc">04</span> An image without a Dockerfile <span class="who">Beginner · 15 min</span></h3>
+        <p>You change a running container, save it as your own image with <code>docker commit</code>, and carry that image in a file, the way you would give it to a classmate on a USB stick.</p>
+        <p class="alias">You practise <code>docker diff</code> <code>commit</code> <code>history</code> <code>save</code> <code>load</code> <code>rmi</code></p>
+        <figure class="dg">
+          <span class="dg-label">From a container to an image, to a file, and back</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t font-mono">nginx:alpine</span><span class="nd-s">read-only image layers</span></div>
+            <b class="ar sig-ar adur-8000 ad-1000">→</b>
+            <div class="nd nd-accent sig adur-8000 ad-2000"><span class="nd-t">Container <span class="font-mono">draft</span></span><span class="nd-s">your change lives in its writable layer</span></div>
+            <b class="ar sig-ar adur-8000 ad-3000">→</b>
+            <div class="nd nd-good sig adur-8000 ad-4000"><span class="nd-t font-mono">mysite:v1</span><span class="nd-s"><b>commit</b> turns the writable layer into one more image layer</span></div>
+            <b class="ar sig-ar adur-8000 ad-5000">⇄</b>
+            <div class="nd nd-info sig adur-8000 ad-6000"><span class="nd-t font-mono">mysite.tar</span><span class="nd-s"><b>save</b> writes it to a file, <b>load</b> reads it back</span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="commit" data-title="Steps">
+          <li><span>Start a web server.</span><code>docker run -d --name draft -p 8080:80 nginx:alpine</code></li>
+          <li><span>Replace its home page from inside the container.</span><code>docker exec draft sh -c "echo '&lt;h1&gt;My own image&lt;/h1&gt;' > /usr/share/nginx/html/index.html"</code></li>
+          <li><span>Open <code>http://localhost:8080</code>.</span><em>your heading “My own image”</em></li>
+          <li><span>List what the container changed compared with its image. <code>C</code> means changed, <code>A</code> means added.</span><code>docker diff draft</code><em>a line <code>C /usr/share/nginx/html/index.html</code> among others</em></li>
+          <li><span>Save the container as a new image.</span><code>docker commit -m "custom home page" draft mysite:v1</code></li>
+          <li><span>Find the new image.</span><code>docker images mysite</code></li>
+          <li><span>Read its history. The top line is your layer, with your message. The lines below come from <code>nginx:alpine</code>.</span><code>docker history mysite:v1</code></li>
+          <li><span>Remove the container. The change is safe in the image.</span><code>docker rm -f draft</code></li>
+          <li><span>Start a new container from your image, and reload the browser page.</span><code>docker run -d --name site1 -p 8080:80 mysite:v1</code><em>“My own image” again</em></li>
+          <li><span>Write the image to a file in the current folder.</span><code>docker save -o mysite.tar mysite:v1</code></li>
+          <li><span>Remove the container and the image, as if you were on another laptop.</span><code>docker rm -f site1</code></li>
+          <li><span>The image is gone.</span><code>docker rmi mysite:v1</code></li>
+          <li><span>Load the image from the file.</span><code>docker load -i mysite.tar</code><em><code>Loaded image: mysite:v1</code></em></li>
+        </ol>
+        <div class="callout"><strong>Good for learning, weak for real work.</strong> Nobody can see from a committed image how it was made, and nobody can build it again. That is the reason the Dockerfile exists, in the next topic of the course.</div>
+<pre class="cmds" data-label="Clean up · then delete mysite.tar from the folder">
+docker rmi mysite:v1
+</pre>
+      </section>
+
+      <!-- LAB 5 -->
+      <section class="sec" id="lab-images" data-n="05" data-t="Layers, tags and digests">
+        <h3><span class="xc">05</span> Layers, tags and digests <span class="who">Intermediate · 15 min</span></h3>
+        <p>You look inside two images that share layers, give one image a second name, and find the one name of an image that can never change: its digest.</p>
+        <p class="alias">You practise <code>docker pull</code> <code>images</code> <code>image inspect</code> <code>tag</code> <code>rmi</code></p>
+        <figure class="dg">
+          <span class="dg-label">Two images, one set of shared layers</span>
+          <div class="dgr">
+            <div class="dgc">
+              <div class="nd nd-accent sig ad-3000"><span class="nd-t">1 more layer</span><span class="nd-s">only in <b class="font-mono">nginx:alpine</b></span></div>
+              <div class="nd nd-good sig"><span class="nd-t">7 layers</span><span class="nd-s">stored once on disk, used by both images</span></div>
+            </div>
+            <div class="dgc">
+              <div class="nd nd-left sig ad-1500"><span class="nd-t font-mono">nginx:alpine-slim</span><span class="nd-s">the 7 shared layers</span></div>
+              <div class="nd nd-left sig ad-3000"><span class="nd-t font-mono">nginx:alpine</span><span class="nd-s">the 7 shared layers + 1</span></div>
+              <div class="nd nd-left sig ad-4500"><span class="nd-t font-mono">myweb:v1</span><span class="nd-s">a second tag for the same image: no new layer, no extra space</span></div>
+            </div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="images" data-title="Steps">
+          <li><span>Pull the small Nginx image.</span><code>docker pull nginx:alpine-slim</code></li>
+          <li><span>Pull the full one. It is built on top of the small one, so Docker downloads only the layers it does not have yet.</span><code>docker pull nginx:alpine</code></li>
+          <li><span>Print the layers of the small image. Each layer is named by the SHA-256 hash of its content.</span><code>docker image inspect -f '{{json .RootFS.Layers}}' nginx:alpine-slim</code></li>
+          <li><span>Print the layers of the full image, and compare the two lists.</span><code>docker image inspect -f '{{json .RootFS.Layers}}' nginx:alpine</code><em>the same hashes in the same order, plus one more at the end</em></li>
+          <li><span>Print the digest of the image. A tag can move to a newer image tomorrow; a digest always names exactly this content.</span><code>docker image inspect -f '{{index .RepoDigests 0}}' nginx:alpine</code><em><code>nginx@sha256:</code> followed by 64 characters</em></li>
+          <li><span>Pull by digest: copy your own output of the step before after <code>docker pull</code>.</span><code>docker pull nginx@sha256:…</code><em><code>Image is up to date</code></em></li>
+          <li><span>Give the image a second name.</span><code>docker tag nginx:alpine myweb:v1</code></li>
+          <li><span>List both. They have the same IMAGE ID: one image, two tags.</span><code>docker images</code></li>
+          <li><span>Remove your tag. Docker answers <code>Untagged</code>, and <code>nginx:alpine</code> is still there.</span><code>docker rmi myweb:v1</code></li>
+          <li><span>Ask for which system this image was built.</span><code>docker image inspect -f '{{.Os}}/{{.Architecture}}' nginx:alpine</code><em><code>linux/amd64</code> on most PCs, <code>linux/arm64</code> on Apple silicon</em></li>
+          <li><span>List every platform that the tag offers on Docker Hub. Docker picked yours automatically.</span><code>docker buildx imagetools inspect nginx:alpine</code></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>You have ten images built on <code>nginx:alpine</code>. How many times are its layers stored on disk?</li>
+          <li>A production server should run exactly the image you tested. Would you write a tag or a digest in the run command?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Once. Images share layers that have the same content, on disk and during a pull.</p>
+          <p>A digest. The owner of a repository can move a tag such as <code>alpine</code> to a new image at any time.</p>
+        </details>
+        <p>Nothing to clean up: the later labs use both images.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 STORAGE ============================== -->
+  <section class="family" id="storage" style="--accent-l:#0d8478" data-name="Storage">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">labs 6 to 8</p><h2>Storage</h2><p class="fam-desc">Lose data on purpose, then keep it with a volume, share a folder of your laptop, and share one volume between two containers.</p></div></header>
+    <div class="secs">
+
+      <!-- LAB 6 -->
+      <section class="sec" id="lab-layer" data-n="06" data-t="Lose data, then keep it">
+        <h3><span class="xc">06</span> Lose data, then keep it <span class="who">Beginner · 10 min</span></h3>
+        <p>A file written inside a container lives in the container's writable layer, and it is deleted with the container. A file written into a volume stays.</p>
+        <p class="alias">You practise <code>docker volume create</code> <code>-v</code> <code>volume ls</code> <code>volume inspect</code> <code>volume rm</code></p>
+        <figure class="dg">
+          <span class="dg-label">docker rm deletes the container, never the volume</span>
+          <div class="dgr">
+            <div class="dgc gone">
+              <div class="nd nd-bad"><span class="nd-t">Container <span class="font-mono">box</span></span><span class="nd-s">writable layer: <b class="font-mono">/note.txt</b></span></div>
+              <span class="nd-s text-center">removed with the container, and created again empty</span>
+            </div>
+            <b class="ar sig-ar">→</b>
+            <div class="dgc">
+              <div class="nd nd-good sig"><span class="nd-t">Volume <span class="font-mono">notes</span></span><span class="nd-s">mounted at <b class="font-mono">/data</b> · holds <b class="font-mono">note.txt</b></span></div>
+              <span class="nd-s text-center">stays until you run <b class="font-mono">docker volume rm</b></span>
+            </div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="layer" data-title="Steps">
+          <li><span>Start a container.</span><code>docker run -d --name box alpine:3 sleep 1000</code></li>
+          <li><span>Write a file inside it.</span><code>docker exec box sh -c "echo 'important data' > /note.txt"</code></li>
+          <li><span>Docker lists the file as added to the writable layer.</span><code>docker diff box</code><em><code>A /note.txt</code></em></li>
+          <li><span>Replace the container with a new one from the same image.</span><code>docker rm -f box</code></li>
+          <li><span>Same name, same image, new container.</span><code>docker run -d --name box alpine:3 sleep 1000</code></li>
+          <li><span>Look for the file.</span><code>docker exec box sh -c "cat /note.txt"</code><em><code>No such file or directory</code></em></li>
+          <li><span>Remove this container too.</span><code>docker rm -f box</code></li>
+          <li><span>Create a volume.</span><code>docker volume create notes</code></li>
+          <li><span>Start a container with the volume mounted at <code>/data</code>.</span><code>docker run -d --name box -v notes:/data alpine:3 sleep 1000</code></li>
+          <li><span>Write the file into the volume.</span><code>docker exec box sh -c "echo 'important data' > /data/note.txt"</code></li>
+          <li><span>Remove the container.</span><code>docker rm -f box</code></li>
+          <li><span>The volume is still listed.</span><code>docker volume ls</code></li>
+          <li><span>Read the file from a completely new container. <code>--rm</code> removes that container when it ends.</span><code>docker run --rm -v notes:/data alpine:3 sh -c "cat /data/note.txt"</code><em><code>important data</code></em></li>
+          <li><span>Ask where Docker keeps the volume on the host.</span><code>docker volume inspect notes</code><em>a <code>Mountpoint</code> under <code>/var/lib/docker/volumes/</code></em></li>
+          <li><span>Mount the volume once more, then try to delete it while it is in use.</span><code>docker run -d --name box -v notes:/data alpine:3 sleep 1000</code></li>
+          <li><span>Docker protects a volume that a container uses.</span><code>docker volume rm notes</code><em><code>volume is in use</code></em></li>
+        </ol>
+        <h4>Question</h4>
+        <ul class="bul"><li>On Windows and macOS you cannot open the <code>Mountpoint</code> folder in your file manager. Where is it?</li></ul>
+        <details class="ans"><summary>Answer</summary><p>Inside the small Linux virtual machine that Docker Desktop runs. The Docker daemon and all its data live there, not in Windows or macOS.</p></details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v box
+docker volume rm notes
+</pre>
+      </section>
+
+      <!-- LAB 7 -->
+      <section class="sec" id="lab-bind" data-n="07" data-t="A live website from your own folder">
+        <h3><span class="xc">07</span> A live website from your own folder <span class="who">Beginner · 15 min</span></h3>
+        <p>A bind mount puts a folder of your laptop inside a container. You edit a page with your own editor, and Nginx in the container serves the new version at once. No image is built and no file is copied.</p>
+        <p class="alias">You practise <code>--mount type=bind</code> <code>readonly</code> <code>docker inspect</code></p>
+        <figure class="dg">
+          <span class="dg-label">One folder, visible in two places</span>
+          <div class="dgr">
+            <div class="nd nd-info sig"><span class="nd-t">Your editor</span><span class="nd-s">saves <b class="font-mono">site/index.html</b></span></div>
+            <b class="ar sig-ar ad-800">→</b>
+            <div class="nd nd-good sig ad-1600"><span class="nd-t">Folder on the laptop</span><span class="nd-s font-mono">docker-labs/site</span></div>
+            <b class="ar sig-ar ad-2400">⇄</b>
+            <div class="nd nd-accent sig ad-3200"><span class="nd-t">Container <span class="font-mono">site</span></span><span class="nd-s">the same folder at <b class="font-mono">/usr/share/nginx/html</b>, read-only</span></div>
+            <b class="ar sig-ar ad-4000">→</b>
+            <div class="nd sig ad-4800"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+          </div>
+        </figure>
+        <p>First create the page. Make the folder, then save the file below as <code>index.html</code> inside it, with any editor.</p>
+<pre class="cmds">
+mkdir site
+</pre>
+<pre class="code" data-label="site/index.html">
+&lt;!doctype html&gt;
+&lt;title&gt;My lab site&lt;/title&gt;
+&lt;h1&gt;Hello from my laptop&lt;/h1&gt;
+&lt;p&gt;Nginx in a container serves this file.&lt;/p&gt;
+</pre>
+        <ol class="lab" data-lab="bind" data-title="Steps">
+          <li><span>Start Nginx with your folder mounted over its web folder. <code>${PWD}</code> is the current folder, in PowerShell and in Bash.</span><code>docker run -d --name site -p 8080:80 --mount "type=bind,source=${PWD}/site,target=/usr/share/nginx/html,readonly" nginx:alpine</code></li>
+          <li><span>Open <code>http://localhost:8080</code>.</span><em>“Hello from my laptop”</em></li>
+          <li><span>Change the heading in your editor, save, and reload the browser page.</span><em>the new heading, with no Docker command at all</em></li>
+          <li><span>Try to change the page from inside the container.</span><code>docker exec site sh -c "echo hacked > /usr/share/nginx/html/index.html"</code><em><code>Read-only file system</code></em></li>
+          <li><span>Ask the container what is mounted.</span><code>docker inspect -f '{{range .Mounts}}{{.Type}} {{.Source}} -> {{.Destination}} rw={{.RW}}{{end}}' site</code><em><code>bind</code>, the path of your folder, and <code>rw=false</code></em></li>
+          <li><span>Remove the container.</span><code>docker rm -f site</code></li>
+          <li><span>Your file is still on the laptop. It never was in the container.</span><code>ls site</code><em><code>index.html</code></em></li>
+        </ol>
+        <h4>Go further</h4>
+        <ul class="bul">
+          <li>Run the container again without <code>,readonly</code>, repeat the “hacked” step, and open the file in your editor.</li>
+          <li>Run it with a folder name that does not exist, for example <code>source=${PWD}/nothing</code>. What does <code>--mount</code> answer?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>The container changed the file on your laptop. A bind mount works in both directions, which is the reason to add <code>readonly</code> when the container only needs to read.</p>
+          <p><code>bind source path does not exist</code>. The short form <code>-v</code> would create an empty folder instead and say nothing, which hides typing mistakes.</p>
+        </details>
+        <p>The container is already removed. Keep the <code>site</code> folder if you like.</p>
+      </section>
+
+      <!-- LAB 8 -->
+      <section class="sec" id="lab-shared" data-n="08" data-t="One volume, two containers">
+        <h3><span class="xc">08</span> One volume, two containers <span class="who">Intermediate · 10 min</span></h3>
+        <p>One container writes a page every two seconds. Another container serves that page. They do not know each other: they only share a volume.</p>
+        <p class="alias">You practise <code>-v name:path</code> <code>:ro</code> <code>docker ps --filter volume=</code></p>
+        <figure class="dg">
+          <span class="dg-label">A writer and a reader</span>
+          <div class="dgr">
+            <div class="nd nd-accent sig adur-4000"><span class="nd-t">Container <span class="font-mono">writer</span></span><span class="nd-s">writes the time to <b class="font-mono">/out/index.html</b> every 2 s</span></div>
+            <b class="ar sig-ar adur-4000 ad-600">→</b>
+            <div class="nd nd-good sig adur-4000 ad-1200"><span class="nd-t">Volume <span class="font-mono">shared</span></span><span class="nd-s font-mono">index.html</span></div>
+            <b class="ar sig-ar adur-4000 ad-1800">→</b>
+            <div class="nd nd-info sig adur-4000 ad-2400"><span class="nd-t">Container <span class="font-mono">reader</span></span><span class="nd-s">Nginx · the volume at its web folder, <b>read-only</b></span></div>
+            <b class="ar sig-ar adur-4000 ad-3000">→</b>
+            <div class="nd sig adur-4000 ad-3600"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="shared" data-title="Steps">
+          <li><span>Create the volume.</span><code>docker volume create shared</code></li>
+          <li><span>Start the writer. It mounts the volume at <code>/out</code>.</span><code>docker run -d --name writer -v shared:/out alpine:3 sh -c "while true; do date > /out/index.html; sleep 2; done"</code></li>
+          <li><span>Start the reader. It mounts the same volume at Nginx's web folder, read-only.</span><code>docker run -d --name reader -p 8080:80 -v shared:/usr/share/nginx/html:ro nginx:alpine</code></li>
+          <li><span>Open <code>http://localhost:8080</code> and reload a few times.</span><em>the date and time, a new value every 2 seconds</em></li>
+          <li><span>The reader may not write.</span><code>docker exec reader sh -c "echo test > /usr/share/nginx/html/x.txt"</code><em><code>Read-only file system</code></em></li>
+          <li><span>List the containers that use the volume.</span><code>docker ps --filter volume=shared</code><em><code>writer</code> and <code>reader</code></em></li>
+          <li><span>Stop the writer, then reload the browser page.</span><code>docker stop -t 1 writer</code><em>the page still loads, but the time no longer changes</em></li>
+        </ol>
+        <h4>Question</h4>
+        <ul class="bul"><li>The two containers use different paths, <code>/out</code> and <code>/usr/share/nginx/html</code>. Why do they still see the same file?</li></ul>
+        <details class="ans"><summary>Answer</summary><p>The path is only the place where each container mounts the volume. The volume itself is one folder on the Docker host, and both mounts lead to it.</p></details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v writer reader
+docker volume rm shared
+</pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 NETWORKING ============================== -->
+  <section class="family" id="networking" style="--accent-l:#6d4fc2" data-name="Networking">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">labs 9 and 10</p><h2>Networking</h2><p class="fam-desc">Make containers find each other by name, then put three web servers behind one load balancer.</p></div></header>
+    <div class="secs">
+
+      <!-- LAB 9 -->
+      <section class="sec" id="lab-names" data-n="09" data-t="Reach a container by its name">
+        <h3><span class="xc">09</span> Reach a container by its name <span class="who">Beginner · 15 min</span></h3>
+        <p>Container IP addresses change, so applications should use names. Docker resolves container names, but only on a network that <em>you</em> created. You see it fail on the default bridge and work on your own network.</p>
+        <p class="alias">You practise <code>docker network create</code> <code>connect</code> <code>inspect</code> <code>--network</code> <code>--network none</code></p>
+        <figure class="dg">
+          <span class="dg-label">Same two containers, two networks</span>
+          <div class="dgr">
+            <div class="net">
+              <span class="net-t">bridge · the default network</span>
+              <div class="dgr">
+                <div class="nd"><span class="nd-t">client</span><span class="nd-s font-mono">redis-cli -h cache</span></div>
+                <b class="ar text-(--red)!">✕</b>
+                <div class="nd nd-bad"><span class="nd-t font-mono">cache</span><span class="nd-s">reachable by IP address only</span></div>
+              </div>
+              <span class="nd-s">no DNS for container names</span>
+            </div>
+            <div class="net">
+              <span class="net-t">cache-net · your network</span>
+              <div class="dgr">
+                <div class="nd sig adur-4000"><span class="nd-t">client</span><span class="nd-s font-mono">redis-cli -h cache</span></div>
+                <b class="ar sig-ar adur-4000 ad-700">→</b>
+                <div class="nd nd-good sig adur-4000 ad-1400"><span class="nd-t font-mono">cache</span><span class="nd-s">answers <b class="font-mono">PONG</b></span></div>
+              </div>
+              <span class="nd-s">Docker's DNS server at <b class="font-mono">127.0.0.11</b> turns <b class="font-mono">cache</b> into its IP address</span>
+            </div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="names" data-title="Steps">
+          <li><span>Start a Redis server. With no <code>--network</code>, it joins the default network named <code>bridge</code>.</span><code>docker run -d --name cache redis:alpine</code></li>
+          <li><span>Start a second container on the same default network, and ask the server for a reply by name.</span><code>docker run --rm redis:alpine redis-cli -h cache ping</code><em><code>Could not connect to Redis at cache:6379: Name does not resolve</code></em></li>
+          <li><span>Read the server's IP address.</span><code>docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' cache</code><em>an address such as <code>172.17.0.2</code></em></li>
+          <li><span>Try again with that address in place of the name. Type your own address.</span><code>docker run --rm redis:alpine redis-cli -h 172.17.0.… ping</code><em><code>PONG</code>: the network works, only the name was missing</em></li>
+          <li><span>Create your own network.</span><code>docker network create cache-net</code></li>
+          <li><span>Attach the running server to it. A container can be on several networks.</span><code>docker network connect cache-net cache</code></li>
+          <li><span>Ask by name again, from a client on your network.</span><code>docker run --rm --network cache-net redis:alpine redis-cli -h cache ping</code><em><code>PONG</code></em></li>
+          <li><span>Store a value on the server.</span><code>docker run --rm --network cache-net redis:alpine redis-cli -h cache set course docker</code><em><code>OK</code></em></li>
+          <li><span>Read it back from another new client.</span><code>docker run --rm --network cache-net redis:alpine redis-cli -h cache get course</code><em><code>docker</code></em></li>
+          <li><span>See who answers the name question.</span><code>docker run --rm --network cache-net alpine:3 nslookup cache</code><em><code>Server: 127.0.0.11</code> and the address of <code>cache</code></em></li>
+          <li><span>List the containers on your network, with their addresses.</span><code>docker network inspect -f '{{range .Containers}}{{.Name}} {{.IPv4Address}}  {{end}}' cache-net</code></li>
+          <li><span>The server has no published port, so your laptop cannot reach it. Only containers on its networks can.</span><code>docker port cache</code><em>no output</em></li>
+          <li><span>Last, a container with no network at all. Look for <code>eth0</code> in the list.</span><code>docker run --rm --network none alpine:3 ip addr</code><em><code>lo</code> with 127.0.0.1, and no <code>eth0</code></em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>Why is a name better than the IP address you used in step 4?</li>
+          <li>Redis listens on port 6379. Did you need <code>-p 6379:6379</code> for the client containers to reach it?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Docker gives a container an address when it starts. Remove the server and create it again, and the address can be a different one. The name stays the same.</p>
+          <p>No. <code>-p</code> is only for traffic that comes from outside Docker, such as your browser. Containers on the same network reach each other on every port.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v cache
+docker network rm cache-net
+</pre>
+      </section>
+
+      <!-- LAB 10 -->
+      <section class="sec" id="lab-lb" data-n="10" data-t="Three web servers, one load balancer">
+        <h3><span class="xc">10</span> Three web servers, one load balancer <span class="who">Intermediate · 20 min</span></h3>
+        <p>Three identical web containers answer with their own name. One Nginx container stands in front and sends each request to the next server. Only that Nginx has a published port.</p>
+        <p class="alias">You practise <code>--network</code> <code>-p</code> <code>--mount type=bind</code> on one file <code>docker stop</code> <code>docker logs</code></p>
+        <figure class="dg">
+          <span class="dg-label">One door in, three servers behind it</span>
+          <div class="dgr">
+            <div class="nd sig adur-6000"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+            <b class="ar sig-ar adur-6000 ad-400">→</b>
+            <div class="net">
+              <span class="net-t">lb-net</span>
+              <div class="dgr">
+                <div class="nd nd-accent sig adur-6000 ad-800"><span class="nd-t font-mono">lb</span><span class="nd-s">Nginx · the only published port, <b class="font-mono">8080:80</b></span></div>
+                <b class="ar sig-ar adur-6000 ad-1200">→</b>
+                <div class="dgc">
+                  <div class="nd nd-good sig adur-6000 ad-1600"><span class="nd-t font-mono">web1</span><span class="nd-s">request 1, 4, 7 …</span></div>
+                  <div class="nd nd-good sig adur-6000 ad-3200"><span class="nd-t font-mono">web2</span><span class="nd-s">request 2, 5, 8 …</span></div>
+                  <div class="nd nd-good sig adur-6000 ad-4800"><span class="nd-t font-mono">web3</span><span class="nd-s">request 3, 6, 9 …</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Nginx finds <code>web1</code>, <code>web2</code> and <code>web3</code> by name, through the DNS of the network. The web servers have no published port.</figcaption>
+        </figure>
+        <p>First write the configuration of the load balancer. Make the folder, then save the file below as <code>nginx.conf</code> inside it.</p>
+<pre class="cmds">
+mkdir lb
+</pre>
+<pre class="code" data-label="lb/nginx.conf">
+worker_processes 1;
+events {}
+
+http {
+  upstream whoami {
+    server web1;
+    server web2;
+    server web3;
+  }
+
+  server {
+    listen 80;
+    location / {
+      proxy_pass http://whoami;
+      proxy_connect_timeout 2s;
+    }
+  }
+}
+</pre>
+        <ol class="lab" data-lab="lb" data-title="Steps">
+          <li><span>Create the network.</span><code>docker network create lb-net</code></li>
+          <li><span>Start the first web server. The image <code>traefik/whoami</code> answers every request with the name of its container.</span><code>docker run -d --name web1 --network lb-net traefik/whoami</code></li>
+          <li><span>Start the second.</span><code>docker run -d --name web2 --network lb-net traefik/whoami</code></li>
+          <li><span>Start the third.</span><code>docker run -d --name web3 --network lb-net traefik/whoami</code></li>
+          <li><span>Start the load balancer, with your file mounted over Nginx's own configuration file.</span><code>docker run -d --name lb --network lb-net -p 8080:80 --mount "type=bind,source=${PWD}/lb/nginx.conf,target=/etc/nginx/nginx.conf,readonly" nginx:alpine</code></li>
+          <li><span>List the four containers. Note the three CONTAINER IDs of the web servers, and that only <code>lb</code> has an arrow in the PORTS column.</span><code>docker ps --filter network=lb-net</code></li>
+          <li><span>Open <code>http://localhost:8080</code> and reload several times. Watch the first line.</span><em><code>Hostname:</code> shows the three container IDs in turn</em></li>
+          <li><span>The same test from a container on the network: six requests.</span><code>docker run --rm --network lb-net alpine:3 sh -c "for i in 1 2 3 4 5 6; do wget -qO- http://lb | grep Hostname; done"</code><em>each of the three IDs twice</em></li>
+          <li><span>Break one server.</span><code>docker stop web2</code></li>
+          <li><span>Send six requests again. Every request still gets an answer.</span><code>docker run --rm --network lb-net alpine:3 sh -c "for i in 1 2 3 4 5 6; do wget -qO- http://lb | grep Hostname; done"</code><em>only two IDs now</em></li>
+          <li><span>Read what the load balancer noticed.</span><code>docker logs lb --tail 20</code><em>a line with <code>connect() failed (111: Connection refused) while connecting to upstream</code></em></li>
+          <li><span>Repair the server. After about ten seconds Nginx uses it again.</span><code>docker start web2</code></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>You want a fourth server. Which two things must you do?</li>
+          <li>Stop all three web servers and reload the browser page. What does Nginx answer now?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Start <code>web4</code> on <code>lb-net</code>, add <code>server web4;</code> to <code>nginx.conf</code>, then make Nginx read the file again: <code>docker exec lb nginx -s reload</code>.</p>
+          <p>An error page of its own: <code>502 Bad Gateway</code>, or <code>504 Gateway Time-out</code> for the first request. The load balancer itself still runs, but it has no server left to pass the request to. Start the three servers again and the page comes back.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v lb web1 web2 web3
+docker network rm lb-net
+</pre>
+      </section>
+
+    </div>
+  </section>
+
+  <!-- ============================== 04 WEB + DATABASE ============================== -->
+  <section class="family" id="apps" style="--accent-l:#c2410c" data-name="Web + database">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">labs 11 to 15</p><h2>Web + database applications</h2><p class="fam-desc">Real applications made of several containers: a network to connect them, a volume to keep the data, one published port for the browser.</p></div></header>
+    <div class="secs">
+
+      <!-- LAB 11 -->
+      <section class="sec" id="lab-wordpress" data-n="11" data-t="WordPress and MySQL">
+        <h3><span class="xc">11</span> WordPress and MySQL <span class="who">Intermediate · 30 min</span></h3>
+        <p>The main lab. You run a real website in two containers: WordPress for the web pages and MySQL for the data. A network connects them, a volume keeps the database, and one published port lets your browser in. Then you destroy both containers and bring the site back.</p>
+        <p class="alias">You practise <code>docker network create</code> <code>docker volume create</code> <code>-e</code> <code>-p</code> <code>-v</code> <code>docker logs</code> <code>docker port</code></p>
+        <figure class="dg">
+          <span class="dg-label">Two containers, one network, one volume</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+            <b class="ar sig-ar adur-8000 ad-800">→</b>
+            <div class="net">
+              <span class="net-t">wp-net</span>
+              <div class="dgr">
+                <div class="nd nd-accent sig adur-8000 ad-1600"><span class="nd-t">Container <span class="font-mono">web</span></span><span class="nd-s">WordPress · published <b class="font-mono">8080:80</b></span></div>
+                <b class="ar sig-ar adur-8000 ad-2400">→</b>
+                <div class="nd nd-info sig adur-8000 ad-3200"><span class="nd-t">Container <span class="font-mono">db</span></span><span class="nd-s">MySQL · port 3306, <b>not</b> published</span></div>
+              </div>
+              <span class="nd-s">WordPress connects to the host name <b class="font-mono">db</b></span>
+            </div>
+            <b class="ar sig-ar adur-8000 ad-4000">→</b>
+            <div class="nd nd-good sig adur-8000 ad-4800"><span class="nd-t">Volume <span class="font-mono">db-data</span></span><span class="nd-s">mounted at <b class="font-mono">/var/lib/mysql</b> · outlives the containers</span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="wp-a" data-title="Part A · build the site">
+          <li><span>Create the network for the two containers.</span><code>docker network create wp-net</code></li>
+          <li><span>Create the volume for the database files.</span><code>docker volume create db-data</code></li>
+          <li><span>Start MySQL. The four <code>-e</code> variables tell the image to create a database named <code>wordpress</code> and a user <code>wp</code> on its first start.</span><code>docker run -d --name db --network wp-net -v db-data:/var/lib/mysql -e MYSQL_ROOT_PASSWORD=rootpass -e MYSQL_DATABASE=wordpress -e MYSQL_USER=wp -e MYSQL_PASSWORD=wppass mysql:8.4</code></li>
+          <li><span>Start WordPress. Its variables say where the database is: on the host named <code>db</code>.</span><code>docker run -d --name web --network wp-net -p 8080:80 -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD=wppass -e WORDPRESS_DB_NAME=wordpress wordpress</code></li>
+          <li><span>MySQL needs about 30 seconds for its first start. Repeat this command until the last lines say that it is ready.</span><code>docker logs db --tail 5</code><em><code>/usr/sbin/mysqld: ready for connections</code> with <code>port: 3306</code></em></li>
+          <li><span>Open <code>http://localhost:8080</code>. If you see “Error establishing a database connection”, MySQL is not ready yet: wait and reload.</span><em>the WordPress installation page</em></li>
+          <li><span>Finish the installation in the browser: choose a language, a site title, a user name and a password. Write the password down.</span></li>
+          <li><span>Log in, open <b>Posts → Add New</b>, write a post with your name in the title, and publish it. Then open the site's front page.</span><em>your post</em></li>
+        </ol>
+        <ol class="lab" data-lab="wp-b" data-title="Part B · look at how it is connected">
+          <li><span>Ask the web container for the address of <code>db</code>.</span><code>docker exec web getent hosts db</code><em>an IP address and the name <code>db</code></em></li>
+          <li><span>List the published ports of the web container.</span><code>docker port web</code><em><code>80/tcp -> 0.0.0.0:8080</code></em></li>
+          <li><span>List the published ports of the database.</span><code>docker port db</code><em>no output: your laptop cannot connect to MySQL, only containers on <code>wp-net</code> can</em></li>
+          <li><span>Read your post straight from the database.</span><code>docker exec db mysql -uwp -pwppass -e "SELECT post_title FROM wordpress.wp_posts;"</code><em>your title in the list</em></li>
+          <li><span>See where each container keeps data.</span><code>docker inspect -f '{{range .Mounts}}{{.Type}} {{.Name}} -> {{.Destination}}{{println}}{{end}}' web db</code><em><code>db-data -> /var/lib/mysql</code>, and a volume with a long random name at <code>/var/www/html</code></em></li>
+        </ol>
+        <ol class="lab" data-lab="wp-c" data-title="Part C · destroy it and bring it back">
+          <li><span>Remove both containers. Reload the browser page: the site is gone.</span><code>docker rm -f web db</code></li>
+          <li><span>The volume is still there.</span><code>docker volume ls</code><em><code>db-data</code> in the list</em></li>
+          <li><span>Start MySQL again, with exactly the command of Part A.</span><code>docker run -d --name db --network wp-net -v db-data:/var/lib/mysql -e MYSQL_ROOT_PASSWORD=rootpass -e MYSQL_DATABASE=wordpress -e MYSQL_USER=wp -e MYSQL_PASSWORD=wppass mysql:8.4</code></li>
+          <li><span>Start WordPress again.</span><code>docker run -d --name web --network wp-net -p 8080:80 -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD=wppass -e WORDPRESS_DB_NAME=wordpress wordpress</code></li>
+          <li><span>Wait a few seconds and open <code>http://localhost:8080</code>.</span><em>your site and your post, with no installation page</em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>Why does the host name <code>db</code> work inside the web container?</li>
+          <li>The database has no <code>-p</code>. Why is that better than <code>-p 3306:3306</code>?</li>
+          <li>The second start of MySQL was much faster than the first. Why?</li>
+          <li>Part B showed a volume with a random name on the <code>web</code> container. Nobody created it. Where does it come from, and what was in it?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Both containers are on <code>wp-net</code>, a network you created. On such a network Docker's DNS resolves every container name to its current address.</p>
+          <p>A port that is not published cannot be reached from the laptop or from the network around it. The website needs the database; visitors do not.</p>
+          <p>On the first start the image found an empty <code>/var/lib/mysql</code> and created the database and the user. On the second start the files were already in the volume, so it only opened them. The <code>MYSQL_…</code> variables were ignored that time.</p>
+          <p>The WordPress image declares a volume for <code>/var/www/html</code>. With no <code>-v</code> for that path, Docker creates an anonymous volume. It held the WordPress files, your uploaded pictures and your plugins. A new container gets a new anonymous volume, so those were lost. See “Go further”.</p>
+        </details>
+        <h4>Go further</h4>
+        <ul class="bul">
+          <li>Keep the uploads too: add <code>-v wp-files:/var/www/html</code> to the WordPress command, upload a picture into a post, and repeat Part C.</li>
+          <li>Run Part C with a wrong host, <code>-e WORDPRESS_DB_HOST=database</code>. Which message does the browser show?</li>
+          <li>Start a second website, <code>web2</code>, on host port <code>8081</code>, that uses the same database container.</li>
+        </ul>
+<pre class="cmds" data-label="Clean up · -v also removes the anonymous volume of the web container">
+docker rm -f -v web db
+docker volume rm db-data
+docker network rm wp-net
+</pre>
+      </section>
+
+      <!-- LAB 12 -->
+      <section class="sec" id="lab-todo" data-n="12" data-t="A to-do list: page, API and database">
+        <h3><span class="xc">12</span> A to-do list: page, API and database <span class="who">Intermediate · 30 min</span></h3>
+        <p>You build a small application of your own: a to-do list. The web page is a file that you save yourself. The tasks are rows in a PostgreSQL table. Between them stands an API container that turns the page's requests into SQL. Three containers, each with one job.</p>
+        <p class="alias">You practise <code>docker network create</code> <code>-v</code> <code>-e</code> two published ports <code>--mount type=bind</code> <code>docker exec</code> with SQL <code>docker stop</code> <code>docker start</code></p>
+        <figure class="dg">
+          <span class="dg-label">Where each request goes</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t">Browser</span><span class="nd-s">runs the page and its JavaScript</span></div>
+            <b class="ar sig-ar adur-8000 ad-800">→</b>
+            <div class="dgc @2xl:flex-[3]">
+              <div class="nd nd-accent sig adur-8000 ad-1600"><span class="nd-t">Container <span class="font-mono">todo-web</span></span><span class="nd-s">Nginx · hands out <b class="font-mono">index.html</b> from your folder · published <b class="font-mono">8080:80</b></span></div>
+              <div class="net">
+                <span class="net-t">todo-net</span>
+                <div class="dgr">
+                  <div class="nd nd-good sig adur-8000 ad-3200"><span class="nd-t">Container <span class="font-mono">todo-api</span></span><span class="nd-s">PostgREST · HTTP in, SQL out · published <b class="font-mono">3000:3000</b></span></div>
+                  <b class="ar sig-ar adur-8000 ad-4000">→</b>
+                  <div class="nd nd-info sig adur-8000 ad-4800"><span class="nd-t">Container <span class="font-mono">todo-db</span></span><span class="nd-s">PostgreSQL · table <b class="font-mono">todos</b> · no published port</span></div>
+                </div>
+              </div>
+            </div>
+            <b class="ar sig-ar adur-8000 ad-5600">→</b>
+            <div class="nd nd-good sig adur-8000 ad-6400"><span class="nd-t">Volume <span class="font-mono">todo-data</span></span><span class="nd-s">the tasks, kept when the containers are gone</span></div>
+          </div>
+          <figcaption class="dg-cap">The browser loads the page once from <code>todo-web</code>. After that it sends every task to <code>todo-api</code>. The two never talk to each other.</figcaption>
+        </figure>
+        <p>First save the web page. Make the folder, then save the file below as <code>index.html</code> inside it. Read the script part: it has three short pieces, one to send a change, one to draw the list, one for the form.</p>
+<pre class="cmds">
+mkdir todo
+</pre>
+<pre class="code" data-label="todo/index.html">
+&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;My to-do list&lt;/title&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"&gt;&lt;/script&gt;
+&lt;body class="bg-slate-100 p-6"&gt;
+&lt;main class="mx-auto max-w-md rounded-2xl bg-white p-6 shadow"&gt;
+  &lt;h1 class="text-2xl font-bold"&gt;My to-do list&lt;/h1&gt;
+  &lt;form id="form" class="mt-4 flex gap-2"&gt;
+    &lt;input id="task" required placeholder="What must be done?" class="flex-1 rounded-lg border border-slate-300 px-3 py-2"&gt;
+    &lt;button class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white"&gt;Add&lt;/button&gt;
+  &lt;/form&gt;
+  &lt;ul id="list" class="mt-4 divide-y divide-slate-200"&gt;&lt;/ul&gt;
+  &lt;p id="error" class="mt-4 font-semibold text-red-600"&gt;&lt;/p&gt;
+&lt;/main&gt;
+&lt;script&gt;
+  // The page runs in your browser, so it calls the API through the port that the api container publishes.
+  const api = 'http://localhost:3000/todos';
+  const $ = id =&gt; document.getElementById(id);
+
+  // Send one request to the API, then draw the list again.
+  async function send(method, query, body) {
+    await fetch(api + query, { method, headers: { 'Content-Type': 'application/json' }, body: body &amp;&amp; JSON.stringify(body) });
+    show();
+  }
+
+  async function show() {
+    try {
+      const todos = await (await fetch(api + '?order=id')).json();
+      const rows = todos.map(todo =&gt; {
+        const row = document.createElement('li'), box = document.createElement('input'), text = document.createElement('span'), del = document.createElement('button');
+        row.className = 'flex items-center gap-3 py-2';
+        box.type = 'checkbox'; box.checked = todo.done;
+        box.onchange = () =&gt; send('PATCH', '?id=eq.' + todo.id, { done: box.checked });
+        text.textContent = todo.task; text.className = todo.done ? 'flex-1 text-slate-400 line-through' : 'flex-1';
+        del.textContent = '✕'; del.title = 'Delete';
+        del.onclick = () =&gt; send('DELETE', '?id=eq.' + todo.id);
+        row.append(box, text, del);
+        return row;
+      });
+      $('list').replaceChildren(...rows);
+      $('error').textContent = '';
+    } catch {
+      $('error').textContent = 'No answer from the API. Are the containers todo-api and todo-db running?';
+    }
+  }
+
+  $('form').onsubmit = event =&gt; {
+    event.preventDefault();
+    send('POST', '', { task: $('task').value });
+    $('task').value = '';
+  };
+
+  show();
+  setInterval(show, 3000);   // look for changes every 3 seconds
+&lt;/script&gt;
+</pre>
+        <ol class="lab" data-lab="todo-a" data-title="Part A · database, then API, then page">
+          <li><span>Create the network for the API and the database.</span><code>docker network create todo-net</code></li>
+          <li><span>Start PostgreSQL with a volume for its data.</span><code>docker run -d --name todo-db --network todo-net -v todo-data:/var/lib/postgresql/data -e POSTGRES_PASSWORD=secret postgres:17-alpine</code></li>
+          <li><span>Wait until the database is ready.</span><code>docker logs todo-db --tail 3</code><em><code>database system is ready to accept connections</code></em></li>
+          <li><span>Create the table for the tasks: a number, a text, and a yes/no field.</span><code>docker exec todo-db psql -U postgres -c "CREATE TABLE todos (id serial PRIMARY KEY, task text NOT NULL, done boolean NOT NULL DEFAULT false);"</code><em><code>CREATE TABLE</code></em></li>
+          <li><span>Add a first task with SQL.</span><code>docker exec todo-db psql -U postgres -c "INSERT INTO todos (task) VALUES ('Learn Docker networks');"</code><em><code>INSERT 0 1</code></em></li>
+          <li><span>Start the API. One variable tells it where the database is, with user, password, host name and port. The other says which database user does the work.</span><code>docker run -d --name todo-api --network todo-net -p 3000:3000 -e PGRST_DB_URI=postgres://postgres:secret@todo-db:5432/postgres -e PGRST_DB_ANON_ROLE=postgres postgrest/postgrest</code></li>
+          <li><span>Open <code>http://localhost:3000/todos</code> in the browser. The API answers with the table as JSON.</span><em><code>[{"id":1,"task":"Learn Docker networks","done":false}]</code></em></li>
+          <li><span>Start the web server with your folder. It gets no <code>--network</code> option.</span><code>docker run -d --name todo-web -p 8080:80 --mount "type=bind,source=${PWD}/todo,target=/usr/share/nginx/html,readonly" nginx:alpine</code></li>
+          <li><span>Open <code>http://localhost:8080</code>.</span><em>your to-do list with the task “Learn Docker networks”</em></li>
+          <li><span>Add three tasks of your own, tick one as done, and delete one with ✕.</span></li>
+        </ol>
+        <ol class="lab" data-lab="todo-b" data-title="Part B · the same data, seen from the database">
+          <li><span>Read the table. Every action in the browser changed a row here.</span><code>docker exec todo-db psql -U postgres -c "SELECT * FROM todos ORDER BY id;"</code><em>your tasks, with <code>t</code> in the column <code>done</code> for the ticked one</em></li>
+          <li><span>Keep the browser page visible and add a task with SQL. The page asks the API for changes every 3 seconds.</span><code>docker exec todo-db psql -U postgres -c "INSERT INTO todos (task) VALUES ('Added with SQL');"</code><em>the new task appears on the page by itself</em></li>
+          <li><span>Mark every task as done with one SQL command, and watch the page.</span><code>docker exec todo-db psql -U postgres -c "UPDATE todos SET done = true;"</code><em>all tasks ticked and crossed out</em></li>
+          <li><span>See which container is on which network, and which ports are published.</span><code>docker ps --filter name=todo- --format "table {{.Names}}\t{{.Networks}}\t{{.Ports}}"</code><em><code>todo-web</code> on <code>bridge</code>, the other two on <code>todo-net</code>, and no arrow in the PORTS column of <code>todo-db</code></em></li>
+        </ol>
+        <ol class="lab" data-lab="todo-c" data-title="Part C · break it, then bring it back">
+          <li><span>Stop the database and watch the page for a few seconds.</span><code>docker stop todo-db</code><em>a red message under the list: “No answer from the API…”</em></li>
+          <li><span>Start it again. The message disappears and nothing is lost.</span><code>docker start todo-db</code></li>
+          <li><span>Now remove all three containers.</span><code>docker rm -f todo-web todo-api todo-db</code></li>
+          <li><span>Start a new database container on the old volume. You do not create the table again.</span><code>docker run -d --name todo-db --network todo-net -v todo-data:/var/lib/postgresql/data -e POSTGRES_PASSWORD=secret postgres:17-alpine</code></li>
+          <li><span>Start a new API container.</span><code>docker run -d --name todo-api --network todo-net -p 3000:3000 -e PGRST_DB_URI=postgres://postgres:secret@todo-db:5432/postgres -e PGRST_DB_ANON_ROLE=postgres postgrest/postgrest</code></li>
+          <li><span>Start a new web container.</span><code>docker run -d --name todo-web -p 8080:80 --mount "type=bind,source=${PWD}/todo,target=/usr/share/nginx/html,readonly" nginx:alpine</code></li>
+          <li><span>Reload <code>http://localhost:8080</code>.</span><em>all your tasks are back</em></li>
+        </ol>
+        <div class="callout"><strong>A shortcut for the laptop only.</strong> The API works as the database superuser <code>postgres</code>, and it asks nobody for a password. Everybody who can reach port 3000 can change every task. A real application gives the API its own database user with few rights, and makes people log in.</div>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li><code>todo-web</code> is not on <code>todo-net</code>, and it cannot reach the API or the database. How does the page still show the tasks?</li>
+          <li>Why must <code>todo-api</code> and <code>todo-db</code> be on the same network?</li>
+          <li>In Part C you removed three containers. Which single command would have destroyed the tasks for good?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Nginx only hands the file <code>index.html</code> to the browser. The JavaScript in it runs in the browser, on your laptop, and calls <code>http://localhost:3000</code>: the published port of <code>todo-api</code>. The web container takes no part in that.</p>
+          <p>The API connects to the host name <code>todo-db</code>. Docker resolves that name only for containers on the same network that you created. It is also the reason the database needs no published port.</p>
+          <p><code>docker volume rm todo-data</code>. The containers hold no data: the page is in your folder, and the tasks are in the volume.</p>
+        </details>
+        <h4>Go further</h4>
+        <ul class="bul">
+          <li>Open <code>http://localhost:3000/todos?done=eq.false</code>. What does the API return now?</li>
+          <li>Start a second web container, <code>todo-web2</code>, from the same folder on host port <code>8081</code>. Open both pages side by side and add a task in one of them.</li>
+          <li>Create a second table with <code>docker exec</code>, for example <code>notes</code>, and open <code>http://localhost:3000/notes</code>. Then run <code>docker restart todo-api</code> and reload.</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>Only the tasks that are not done. The API turns the part after <code>?</code> into a <code>WHERE</code> condition.</p>
+          <p>The task appears in the other page within 3 seconds. Both pages are only views; the one list is in the database. This is how several web servers can serve the same application.</p>
+          <p>First an error, <code>Could not find the table</code>: the API reads the list of tables once, when it starts. After the restart it knows the new table and answers <code>[]</code>.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v todo-web todo-api todo-db
+docker volume rm todo-data
+docker network rm todo-net
+</pre>
+      </section>
+
+      <!-- LAB 13 -->
+      <section class="sec" id="lab-adminer" data-n="13" data-t="PostgreSQL with an admin page">
+        <h3><span class="xc">13</span> PostgreSQL with an admin page <span class="who">Intermediate · 20 min</span></h3>
+        <p>A database server in one container and a web page to manage it in another. You reach the same database in three ways: from inside its own container, from a second container, and from your browser.</p>
+        <p class="alias">You practise <code>-e</code> <code>-v</code> <code>docker exec</code> <code>--rm</code> client containers <code>-p</code> with different ports</p>
+        <figure class="dg">
+          <span class="dg-label">Three ways to the same database</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+            <b class="ar sig-ar adur-8000 ad-800">→</b>
+            <div class="net">
+              <span class="net-t">data-net</span>
+              <div class="dgr">
+                <div class="dgc">
+                  <div class="nd nd-accent sig adur-8000 ad-1600"><span class="nd-t">Container <span class="font-mono">adminer</span></span><span class="nd-s">web page · published <b class="font-mono">8080:8080</b></span></div>
+                  <div class="nd sig adur-8000 ad-4000"><span class="nd-t">A client container</span><span class="nd-s font-mono">psql -h pg</span></div>
+                </div>
+                <b class="ar sig-ar adur-8000 ad-2400">→</b>
+                <div class="nd nd-info sig adur-8000 ad-3200"><span class="nd-t">Container <span class="font-mono">pg</span></span><span class="nd-s">PostgreSQL · port 5432, not published · <b class="font-mono">docker exec</b> goes straight in</span></div>
+              </div>
+            </div>
+            <b class="ar sig-ar adur-8000 ad-4800">→</b>
+            <div class="nd nd-good sig adur-8000 ad-5600"><span class="nd-t">Volume <span class="font-mono">pg-data</span></span><span class="nd-s font-mono">/var/lib/postgresql/data</span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="adminer" data-title="Steps">
+          <li><span>Create the network.</span><code>docker network create data-net</code></li>
+          <li><span>Start PostgreSQL. This time you do not create the volume first: <code>-v pg-data:…</code> creates it when it does not exist.</span><code>docker run -d --name pg --network data-net -v pg-data:/var/lib/postgresql/data -e POSTGRES_PASSWORD=secret postgres:17-alpine</code></li>
+          <li><span>Start Adminer, a database admin tool that is one web page.</span><code>docker run -d --name adminer --network data-net -p 8080:8080 adminer</code></li>
+          <li><span>Wait until the database is ready.</span><code>docker logs pg --tail 3</code><em><code>database system is ready to accept connections</code></em></li>
+          <li><span>Way 1, from inside the database container: create a table.</span><code>docker exec pg psql -U postgres -c "CREATE TABLE students (id serial PRIMARY KEY, name text);"</code><em><code>CREATE TABLE</code></em></li>
+          <li><span>Add two rows. Use your own names if you like.</span><code>docker exec pg psql -U postgres -c "INSERT INTO students (name) VALUES ('Amina'), ('Omar');"</code><em><code>INSERT 0 2</code></em></li>
+          <li><span>Way 2, from a second container over the network. It uses the host name <code>pg</code> and needs the password.</span><code>docker run --rm --network data-net -e PGPASSWORD=secret postgres:17-alpine psql -h pg -U postgres -c "SELECT * FROM students;"</code><em>a table with your two rows</em></li>
+          <li><span>Way 3, the browser: open <code>http://localhost:8080</code>. Log in with System <b>PostgreSQL</b>, Server <b>pg</b>, Username <b>postgres</b>, Password <b>secret</b>, and leave Database empty.</span><em>the Adminer page with the database <code>postgres</code></em></li>
+          <li><span>In Adminer, open the table <b>students</b>, choose <b>New item</b>, and add a third student.</span></li>
+          <li><span>Check from the terminal that the row from the browser arrived.</span><code>docker exec pg psql -U postgres -c "SELECT * FROM students;"</code><em>three rows</em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>In the Adminer login you typed <code>pg</code> as the server. Why not <code>localhost</code>?</li>
+          <li>Way 1 asked for no password, Way 2 needed one. Why?</li>
+          <li>The Adminer command has <code>-p 8080:8080</code>. Which number would you change to open it at <code>http://localhost:9000</code>?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>The login form is filled in by you, but the connection is made by the Adminer container. Inside that container, <code>localhost</code> is the Adminer container itself, and it has no database.</p>
+          <p>Way 1 connects inside the database container, through a local socket that the image trusts. Way 2 arrives over the network, like any other client.</p>
+          <p>The first: <code>-p 9000:8080</code>. The left number is the port on your laptop, the right one is the port the application listens on in the container.</p>
+        </details>
+        <p><strong>Keep everything running</strong> if you go on to lab 15 now: it backs up this database. Otherwise clean up.</p>
+<pre class="cmds" data-label="Clean up · skip this if you continue with lab 15">
+docker rm -f -v adminer pg
+docker volume rm pg-data
+docker network rm data-net
+</pre>
+      </section>
+
+      <!-- LAB 14 -->
+      <section class="sec" id="lab-tiers" data-n="14" data-t="Three tiers on two networks">
+        <h3><span class="xc">14</span> Three tiers on two networks <span class="who">Advanced · 25 min</span></h3>
+        <p>One network for everything is simple, but then every container can reach every other. Here a proxy faces the browser, an application stands in the middle, and a database sits at the back, on a network that has no way out. The proxy cannot even find the database.</p>
+        <p class="alias">You practise two networks <code>--internal</code> <code>docker network connect</code> <code>docker network inspect</code> <code>ping</code> tests</p>
+        <figure class="dg">
+          <span class="dg-label">Each container reaches only its neighbour</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+            <b class="ar sig-ar adur-8000 ad-800">→</b>
+            <div class="net">
+              <span class="net-t">frontend</span>
+              <div class="nd nd-accent sig adur-8000 ad-1600"><span class="nd-t">Container <span class="font-mono">proxy</span></span><span class="nd-s">Nginx · published <b class="font-mono">8080:80</b></span></div>
+              <span class="nd-s">can reach the internet</span>
+            </div>
+            <b class="ar sig-ar adur-8000 ad-2400">→</b>
+            <div class="nd nd-good sig adur-8000 ad-3200"><span class="nd-t">Container <span class="font-mono">app</span></span><span class="nd-s">Adminer · attached to <b>both</b> networks</span></div>
+            <b class="ar sig-ar adur-8000 ad-4000">→</b>
+            <div class="net">
+              <span class="net-t">backend · --internal</span>
+              <div class="nd nd-info sig adur-8000 ad-4800"><span class="nd-t">Container <span class="font-mono">db</span></span><span class="nd-s">PostgreSQL · no published port</span></div>
+              <span class="nd-s">no route to the outside</span>
+            </div>
+          </div>
+          <figcaption class="dg-cap"><code>proxy</code> and <code>db</code> share no network, so neither can reach the other, by name or by address.</figcaption>
+        </figure>
+        <p>First write the configuration of the proxy. Make the folder, then save the file below as <code>default.conf</code> inside it. Adminer listens on port 8080 in its container.</p>
+<pre class="cmds">
+mkdir proxy
+</pre>
+<pre class="code" data-label="proxy/default.conf">
+server {
+  listen 80;
+  location / {
+    proxy_pass http://app:8080;
+    proxy_set_header Host $http_host;
+  }
+}
+</pre>
+        <ol class="lab" data-lab="tiers-a" data-title="Part A · build it from the back to the front">
+          <li><span>Create the front network.</span><code>docker network create frontend</code></li>
+          <li><span>Create the back network. <code>--internal</code> means: no connection to anything outside this network.</span><code>docker network create --internal backend</code></li>
+          <li><span>Start the database on the back network.</span><code>docker run -d --name db --network backend -e POSTGRES_PASSWORD=secret postgres:17-alpine</code></li>
+          <li><span>Start the application on the back network.</span><code>docker run -d --name app --network backend adminer</code></li>
+          <li><span>Attach the application to the front network as well.</span><code>docker network connect frontend app</code></li>
+          <li><span>Start the proxy on the front network, with your folder mounted as its configuration folder.</span><code>docker run -d --name proxy --network frontend -p 8080:80 --mount "type=bind,source=${PWD}/proxy,target=/etc/nginx/conf.d,readonly" nginx:alpine</code></li>
+          <li><span>Open <code>http://localhost:8080</code> and log in: System <b>PostgreSQL</b>, Server <b>db</b>, Username <b>postgres</b>, Password <b>secret</b>.</span><em>Adminer, connected to the database: the request crossed all three containers</em></li>
+        </ol>
+        <ol class="lab" data-lab="tiers-b" data-title="Part B · prove the isolation">
+          <li><span>The application has one address on each network.</span><code>docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{$net.IPAddress}}  {{end}}' app</code><em><code>backend</code> and <code>frontend</code>, each with an address</em></li>
+          <li><span>List the members of the front network.</span><code>docker network inspect -f '{{range .Containers}}{{.Name}}  {{end}}' frontend</code><em><code>app</code> and <code>proxy</code></em></li>
+          <li><span>List the members of the back network.</span><code>docker network inspect -f '{{range .Containers}}{{.Name}}  {{end}}' backend</code><em><code>app</code> and <code>db</code></em></li>
+          <li><span>From the proxy, reach the application.</span><code>docker exec proxy ping -c 2 app</code><em><code>0% packet loss</code></em></li>
+          <li><span>From the proxy, try to reach the database.</span><code>docker exec proxy ping -c 2 db</code><em><code>ping: bad address 'db'</code></em></li>
+          <li><span>From the application, the database is known.</span><code>docker exec app getent hosts db</code><em>the address of <code>db</code> on the back network</em></li>
+          <li><span>From the proxy, reach the internet.</span><code>docker exec proxy ping -c 2 1.1.1.1</code><em><code>0% packet loss</code></em></li>
+          <li><span>From the database, try to reach the internet.</span><code>docker exec db ping -c 2 -W 2 1.1.1.1</code><em><code>Network unreachable</code></em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>An attacker takes control of the proxy container. What stands between the attacker and the database?</li>
+          <li>Why did you start the database first and the proxy last?</li>
+          <li>The database cannot reach the internet. Name one advantage and one thing that becomes harder.</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>The network. The proxy has no interface on <code>backend</code>, so it has no route to the database and cannot resolve its name. The attacker would first have to take over <code>app</code> as well.</p>
+          <p>Each container needs the one behind it. Nginx in particular looks up the name <code>app</code> once, when it starts. If the lookup fails, it stops with <code>host not found in upstream</code>.</p>
+          <p>Advantage: stolen data cannot be sent out from the database container, and nothing can be downloaded into it. Harder: anything that needs the internet from inside, such as installing an extension, no longer works.</p>
+        </details>
+<pre class="cmds" data-label="Clean up">
+docker rm -f -v proxy app db
+docker network rm frontend backend
+</pre>
+      </section>
+
+      <!-- LAB 15 -->
+      <section class="sec" id="lab-backup" data-n="15" data-t="Back up and restore a volume">
+        <h3><span class="xc">15</span> Back up and restore a volume <span class="who">Advanced · 15 min</span></h3>
+        <p>A volume survives its container, but not a broken disk or a wrong <code>docker volume rm</code>. You copy the database volume of lab 13 into one archive file on your laptop, delete the volume, and bring the data back from the file.</p>
+        <p class="alias">You practise a helper container with two mounts <code>:ro</code> <code>tar</code> <code>docker volume rm</code> <code>docker volume create</code></p>
+        <div class="callout"><strong>You need lab 13 running</strong>, with the containers <code>pg</code> and <code>adminer</code> and your rows in the table <code>students</code>. If you cleaned it up, repeat its steps 1 to 6 first.</div>
+        <figure class="dg">
+          <span class="dg-label">A helper container sees the volume and your folder at the same time</span>
+          <div class="dgr">
+            <div class="nd nd-good sig adur-8000"><span class="nd-t">Volume <span class="font-mono">pg-data</span></span><span class="nd-s">mounted at <b class="font-mono">/data</b>, read-only</span></div>
+            <b class="ar sig-ar adur-8000 ad-1300">⇄</b>
+            <div class="nd nd-accent sig adur-8000 ad-2600"><span class="nd-t">Helper container · <span class="font-mono">alpine</span></span><span class="nd-s"><b class="font-mono">tar czf</b> packs, <b class="font-mono">tar xzf</b> unpacks · removed when done</span></div>
+            <b class="ar sig-ar adur-8000 ad-3900">⇄</b>
+            <div class="nd nd-info sig adur-8000 ad-5200"><span class="nd-t">Folder on the laptop</span><span class="nd-s">mounted at <b class="font-mono">/backup</b> · receives <b class="font-mono">pg-data.tar.gz</b></span></div>
+          </div>
+        </figure>
+        <ol class="lab" data-lab="backup" data-title="Steps">
+          <li><span>Stop the database, so that its files do not change during the copy.</span><code>docker stop pg</code></li>
+          <li><span>Back up: a helper container packs the whole volume into one file in your current folder.</span><code>docker run --rm -v pg-data:/data:ro --mount "type=bind,source=${PWD},target=/backup" alpine:3 sh -c "tar czf /backup/pg-data.tar.gz -C /data ."</code></li>
+          <li><span>The archive is on your laptop.</span><code>ls</code><em><code>pg-data.tar.gz</code>, a few megabytes</em></li>
+          <li><span>Now the accident. Remove the database container.</span><code>docker rm pg</code></li>
+          <li><span>And delete its volume. The data is gone from Docker.</span><code>docker volume rm pg-data</code></li>
+          <li><span>Restore: create a new, empty volume.</span><code>docker volume create pg-data</code></li>
+          <li><span>A helper container unpacks the archive into it.</span><code>docker run --rm -v pg-data:/data --mount "type=bind,source=${PWD},target=/backup" alpine:3 sh -c "tar xzf /backup/pg-data.tar.gz -C /data"</code></li>
+          <li><span>Start a new database container on the restored volume.</span><code>docker run -d --name pg --network data-net -v pg-data:/var/lib/postgresql/data -e POSTGRES_PASSWORD=secret postgres:17-alpine</code></li>
+          <li><span>Wait a few seconds, then ask for your rows.</span><code>docker exec pg psql -U postgres -c "SELECT * FROM students;"</code><em>all your students are back</em></li>
+        </ol>
+        <h4>Questions</h4>
+        <ul class="bul">
+          <li>Why does the backup command mount the volume with <code>:ro</code>?</li>
+          <li>The helper container used the image <code>alpine:3</code>, not <code>postgres</code>. Why is that enough?</li>
+        </ul>
+        <details class="ans"><summary>Answers</summary>
+          <p>A backup must only read. With <code>:ro</code> a typing mistake in the command cannot damage the data it is supposed to protect.</p>
+          <p>For this copy the volume is only a folder with files, and <code>tar</code> is all that is needed. A database also has its own backup tool, <code>pg_dump</code>, which works while the database runs.</p>
+        </details>
+<pre class="cmds" data-label="Clean up · labs 13 and 15 · then delete pg-data.tar.gz from the folder">
+docker rm -f -v adminer pg
+docker volume rm pg-data
+docker network rm data-net
+</pre>
+      </section>
+
+    </div>
+  </section>
+
+  <!-- ============================== 05 CHALLENGES ============================== -->
+  <section class="family" id="challenges" style="--accent-l:#be123c" data-name="Challenges">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">labs 16 and 17</p><h2>Challenges</h2><p class="fam-desc">No step-by-step list here. You find the fault, or you write every command yourself.</p></div></header>
+    <div class="secs">
+
+      <!-- LAB 16 -->
+      <section class="sec" id="lab-fix" data-n="16" data-t="Fix six broken setups">
+        <h3><span class="xc">16</span> Fix six broken setups <span class="who">Intermediate · 30 min</span></h3>
+        <p>Each case starts with a command that somebody typed, and a complaint. Run the command, see the problem yourself, find the cause, and write a command that works. Open the hint only when you are stuck.</p>
+        <figure class="dg">
+          <span class="dg-label">Ask these four questions, in this order</span>
+          <div class="dgr">
+            <div class="nd nd-left sig adur-8000"><span class="nd-t">1 · Is it running?</span><span class="nd-s font-mono">docker ps -a</span><span class="nd-s">status and exit code</span></div>
+            <b class="ar sig-ar adur-8000 ad-1000">→</b>
+            <div class="nd nd-left sig adur-8000 ad-2000"><span class="nd-t">2 · What did it say?</span><span class="nd-s font-mono">docker logs NAME</span><span class="nd-s">the reason is often the last line</span></div>
+            <b class="ar sig-ar adur-8000 ad-3000">→</b>
+            <div class="nd nd-left sig adur-8000 ad-4000"><span class="nd-t">3 · How was it started?</span><span class="nd-s font-mono">docker inspect NAME</span><span class="nd-s">ports, networks, mounts, variables</span></div>
+            <b class="ar sig-ar adur-8000 ad-5000">→</b>
+            <div class="nd nd-left sig adur-8000 ad-6000"><span class="nd-t">4 · What does it see?</span><span class="nd-s font-mono">docker exec NAME …</span><span class="nd-s">files and names, from the inside</span></div>
+          </div>
+        </figure>
+
+        <h4>Case 1 · “The browser shows nothing at localhost:8085”</h4>
+<pre class="cmds">
+docker run -d --name fix1 -p 8085:8080 nginx:alpine
+</pre>
+        <details class="ans"><summary>Hint</summary><p>The container runs. Compare <code>docker port fix1</code> with the port on which Nginx listens.</p></details>
+        <details class="ans"><summary>Solution</summary><p>Nginx listens on port 80 in the container, and the command publishes container port 8080, where nothing listens. Remove the container and use <code>-p 8085:80</code>.</p></details>
+
+        <h4>Case 2 · “My database stops right after it starts”</h4>
+<pre class="cmds">
+docker run -d --name fix2 mysql:8.4
+</pre>
+        <details class="ans"><summary>Hint</summary><p><code>docker ps -a</code> shows <code>Exited (1)</code>. The container explains itself in <code>docker logs fix2</code>.</p></details>
+        <details class="ans"><summary>Solution</summary><p>The log says <code>Database is uninitialized and password option is not specified</code>. The image needs a root password on its first start: add <code>-e MYSQL_ROOT_PASSWORD=…</code>.</p></details>
+
+        <h4>Case 3 · “The client cannot find the cache”</h4>
+<pre class="cmds">
+docker network create net-a
+docker network create net-b
+docker run -d --name fix3-cache --network net-a redis:alpine
+docker run --rm --network net-b redis:alpine redis-cli -h fix3-cache ping
+</pre>
+        <details class="ans"><summary>Hint</summary><p>The message is <code>Name does not resolve</code>. On which network is each of the two containers?</p></details>
+        <details class="ans"><summary>Solution</summary><p>The server is on <code>net-a</code> and the client on <code>net-b</code>. Names resolve only between containers on the same network. Either run the client with <code>--network net-a</code>, or attach the server to the second network: <code>docker network connect net-b fix3-cache</code>.</p></details>
+
+        <h4>Case 4 · “The second web server does not start”</h4>
+<pre class="cmds">
+docker run -d --name fix4a -p 8087:80 nginx:alpine
+docker run -d --name fix4b -p 8087:80 nginx:alpine
+</pre>
+        <details class="ans"><summary>Hint</summary><p>Read the end of the error message. Then look at the status of <code>fix4b</code> in <code>docker ps -a</code>.</p></details>
+        <details class="ans"><summary>Solution</summary><p><code>port is already allocated</code>: a host port can belong to one container only. <code>fix4b</code> was created but never started. Remove it and choose another host port, for example <code>-p 8088:80</code>. The container port can be 80 in both.</p></details>
+
+        <h4>Case 5 · “My container does not stay up”</h4>
+<pre class="cmds">
+docker run -d --name fix5 alpine:3
+</pre>
+        <details class="ans"><summary>Hint</summary><p>It is <code>Exited (0)</code>: nothing failed. Which program does the image start? <code>docker inspect -f '{{json .Config.Cmd}}' fix5</code></p></details>
+        <details class="ans"><summary>Solution</summary><p>The image starts <code>/bin/sh</code>. With <code>-d</code> the shell has no terminal and nothing to read, so it ends at once, and the container ends with its main process. Give it something that keeps running, <code>docker run -d --name fix5 alpine:3 sleep 1000</code>, or run the shell interactively with <code>-it</code> instead of <code>-d</code>.</p></details>
+
+        <h4>Case 6 · “Nginx answers 403 Forbidden”</h4>
+<pre class="cmds">
+mkdir empty
+docker run -d --name fix6 -p 8086:80 --mount "type=bind,source=${PWD}/empty,target=/usr/share/nginx/html" nginx:alpine
+</pre>
+        <details class="ans"><summary>Hint</summary><p>Look at the web folder from the inside: <code>docker exec fix6 ls -la usr/share/nginx/html</code>. Where did Nginx's welcome page go?</p></details>
+        <details class="ans"><summary>Solution</summary><p>A bind mount <em>covers</em> the folder of the image with the folder of the host. The host folder is empty, so Nginx has no <code>index.html</code> to serve. Put an <code>index.html</code> into <code>empty</code> and reload: no restart is needed.</p></details>
+
+<pre class="cmds" data-label="Clean up · errors for things you already removed are fine">
+docker rm -f -v fix1 fix2 fix3-cache fix4a fix4b fix5 fix6
+docker network rm net-a net-b
+</pre>
+      </section>
+
+      <!-- LAB 17 -->
+      <section class="sec" id="lab-final" data-n="17" data-t="Final project: your own Git server">
+        <h3><span class="xc">17</span> Final project: your own Git server <span class="who">Advanced · 45 min</span></h3>
+        <p>You get a description, not commands. Deploy <a href="https://hub.docker.com/r/gitea/gitea" target="_blank" rel="noopener noreferrer">Gitea ↗</a>, a small Git hosting service like GitHub, with a PostgreSQL database. Everything you need was in labs 1 to 15, plus one new skill: reading the page of an image on Docker Hub to find its variables, its port and its data folder.</p>
+        <figure class="dg">
+          <span class="dg-label">What you have to build</span>
+          <div class="dgr">
+            <div class="nd sig adur-8000"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:3000</span></div>
+            <b class="ar sig-ar adur-8000 ad-800">→</b>
+            <div class="net">
+              <span class="net-t">a network of yours</span>
+              <div class="dgr">
+                <div class="dgc">
+                  <div class="nd nd-accent sig adur-8000 ad-1600"><span class="nd-t">Gitea</span><span class="nd-s font-mono">gitea/gitea</span></div>
+                  <div class="nd nd-good sig adur-8000 ad-4800"><span class="nd-t">Volume</span><span class="nd-s">repositories and settings</span></div>
+                </div>
+                <b class="ar sig-ar adur-8000 ad-2400">→</b>
+                <div class="dgc">
+                  <div class="nd nd-info sig adur-8000 ad-3200"><span class="nd-t">PostgreSQL</span><span class="nd-s font-mono">postgres:17-alpine</span></div>
+                  <div class="nd nd-good sig adur-8000 ad-5600"><span class="nd-t">Volume</span><span class="nd-s">database files</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </figure>
+        <h4>Requirements</h4>
+        <ol class="num">
+          <li>Two containers, <code>git</code> and <code>git-db</code>, on a network that you create.</li>
+          <li>PostgreSQL has a database, a user and a password of your choice, set with variables. It has <strong>no</strong> published port.</li>
+          <li>Gitea is reachable at <code>http://localhost:3000</code> and finds the database by its container name.</li>
+          <li>The data of both containers is in named volumes.</li>
+          <li>Both containers come back by themselves after a crash or a restart of Docker.</li>
+          <li>The database may use at most 256 MB of memory, Gitea at most 512 MB.</li>
+        </ol>
+        <p>Gitea reads its database settings from five variables: <code>GITEA__database__DB_TYPE</code> (the value is <code>postgres</code>), <code>GITEA__database__HOST</code> (name and port, such as <code>somehost:5432</code>), <code>GITEA__database__NAME</code>, <code>GITEA__database__USER</code> and <code>GITEA__database__PASSWD</code>. It listens on port 3000 and keeps its data in <code>/data</code>.</p>
+        <ol class="lab" data-lab="final" data-title="Acceptance test · tick what you can prove">
+          <li><span>Both containers are <code>Up</code>, and only <code>git</code> has an arrow in the PORTS column.</span><code>docker ps</code></li>
+          <li><span>The browser shows Gitea's installation page at <code>http://localhost:3000</code>, with the database fields already filled in. Press <b>Install Gitea</b>, then register a user.</span></li>
+          <li><span>Create a repository named <code>docker-labs</code> in Gitea, with a README file.</span></li>
+          <li><span>The database has no published port.</span><code>docker port git-db</code><em>no output</em></li>
+          <li><span>The restart policies and the memory limits are set.</span><code>docker inspect -f '{{.Name}} restart={{.HostConfig.RestartPolicy.Name}} memory={{.HostConfig.Memory}}' git git-db</code><em><code>memory=536870912</code> for <code>git</code> and <code>memory=268435456</code> for <code>git-db</code>, and no <code>restart=no</code></em></li>
+          <li><span>The hard test: remove both containers and create them again with your two commands. Log in.</span><code>docker rm -f git git-db</code><em>after the new start, your user and your repository are still there</em></li>
+        </ol>
+        <details class="ans"><summary>Hint · the order of work</summary>
+          <p>Network first, then the database, then Gitea. On Docker Hub, the page of the <code>postgres</code> image lists the variables <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code> and <code>POSTGRES_DB</code>. If Gitea shows an error, read <code>docker logs git</code>.</p>
+        </details>
+        <details class="ans"><summary>One possible solution</summary>
+<pre class="cmds">
+docker network create git-net
+docker run -d --name git-db --network git-net -v git-db-data:/var/lib/postgresql/data -e POSTGRES_USER=gitea -e POSTGRES_PASSWORD=gitea -e POSTGRES_DB=gitea --restart unless-stopped --memory 256m postgres:17-alpine
+docker run -d --name git --network git-net -p 3000:3000 -v git-data:/data -e GITEA__database__DB_TYPE=postgres -e GITEA__database__HOST=git-db:5432 -e GITEA__database__NAME=gitea -e GITEA__database__USER=gitea -e GITEA__database__PASSWD=gitea --restart unless-stopped --memory 512m gitea/gitea:latest
+</pre>
+        </details>
+<pre class="cmds" data-label="Clean up · use your own volume and network names">
+docker rm -f -v git git-db
+docker volume rm git-data git-db-data
+docker network rm git-net
+</pre>
+        <h4>What comes next</h4>
+        <p>You typed long commands in this lab, in the right order, and you had to keep them somewhere to run them again. Two tools of the course remove that work: a <a href="dockerfile-deep-dive.html">Dockerfile</a> describes how an image is built, and <a href="docker.html">Docker Compose</a> describes all containers, networks and volumes of an application in one file.</p>
+      </section>
+
+      <section class="sec" id="reset" data-i="↺" data-t="Remove everything from the labs">
+        <h3><span class="sn">↺</span> Remove everything from the labs</h3>
+        <p>When you have finished all labs, these commands remove what they may have left behind. A message such as <code>No such container</code> only means that the item was already gone.</p>
+        <div class="callout warn"><strong>Read the names first.</strong> The labs use short names such as <code>web</code>, <code>db</code> and <code>app</code>. If you have containers or volumes of your own with one of these names, take that name out of the command before you run it.</div>
+<pre class="cmds" data-label="Containers, volumes and networks of all labs">
+docker rm -f -v first job-ok job-fail job-long flaky steady hungry burner burner-half draft site1 box site writer reader cache lb web1 web2 web3 web db todo-web todo-api todo-db adminer pg proxy app git git-db
+docker rm -f -v fix1 fix2 fix3-cache fix4a fix4b fix5 fix6
+docker volume rm notes shared db-data todo-data pg-data git-data git-db-data
+docker network rm cache-net lb-net wp-net todo-net data-net frontend backend net-a net-b git-net
+</pre>
+<pre class="cmds" data-label="Optional · the images, to free disk space">
+docker rmi mysite:v1 nginx:alpine-slim redis:alpine traefik/whoami postgres:17-alpine postgrest/postgrest adminer mysql:8.4 wordpress gitea/gitea:latest
+</pre>
+        <p>Check what is left with <code>docker ps -a</code>, <code>docker volume ls</code>, <code>docker network ls</code> and <code>docker system df</code>. Volumes with a long random name are anonymous volumes, for example from lab 11, Part C. <code>docker volume prune</code> removes all of them that no container uses, also those from outside these labs.</p>
+      </section>
+
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Lab sheet for the <a href="docker.html">Docker course</a>. The commands were run on Docker Engine 29.10 with Docker Desktop on Windows, in PowerShell and in Git Bash. Image versions on Docker Hub change, so version numbers and sizes in your output can differ.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-plan" title="List of labs">☷ Labs</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then flags
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb');
+    if (pre.dataset.label) box.append(el('div', 'cb-label', pre.dataset.label));
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: files and output, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb');
+    const label = el('div', 'cb-label'); label.append(el('span', '', pre.dataset.label || 'Code'));
+    if (!pre.hasAttribute('data-nocopy')) label.append(copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(label, body); pre.replaceWith(box);
+  });
+
+  // ---------- lab steps: <li><span>what to do</span><code>command</code><em>what you should see</em></li> ----------
+  const progress = new Map();   // lab section -> list of functions that return [done, total]
+  const repaint = [];
+  $$('ol.lab').forEach(ol => {
+    const key = 'docker-labs-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$(':scope > li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Steps'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' done'; fill.style.width = (done.size / items.length * 100) + '%';
+      paintPlan();
+    };
+    items.forEach((li, i) => {
+      const text = li.querySelector(':scope > span'), code = li.querySelector(':scope > code'), exp = li.querySelector(':scope > em');
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      text.className = 'lab-text'; text.prepend(el('b', 'mr-1 font-mono text-(--accent)', (i + 1) + '.'));
+      li.textContent = ''; li.append(box, text);
+      if (code) {
+        const cmd = code.textContent, row = el('div', 'lab-cmd'), c = el('code'); c.innerHTML = hl(cmd);
+        row.append(c); if (!cmd.includes('…')) row.append(copyBtn(cmd, 'step ' + (i + 1)));
+        li.append(row);
+      }
+      if (exp) { const e = el('div', 'lab-exp'); e.append(...exp.childNodes); li.append(e); }
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    const sec = ol.closest('.sec');
+    if (!progress.has(sec)) progress.set(sec, []);
+    progress.get(sec).push(() => [done.size, items.length]);
+    ol.prepend(head, bar); repaint.push(paint);
+  });
+
+  // ---------- the list of labs, with progress ----------
+  const planRows = new Map();
+  function paintPlan() {
+    planRows.forEach((row, sec) => {
+      const parts = progress.get(sec) || []; let d = 0, t = 0;
+      parts.forEach(f => { const [a, b] = f(); d += a; t += b; });
+      row.lastChild.textContent = t ? (d === t ? '✓ done' : d + ' / ' + t) : '—';
+      row.classList.toggle('all-done', t > 0 && d === t);
+    });
+  }
+  $$('.sec[data-n]').forEach(sec => {
+    const tr = el('tr'); const a = el('a', '', sec.dataset.t); a.href = '#' + sec.id;
+    const n = el('td'); n.append(el('b', 'font-mono', sec.dataset.n));
+    const t = el('td'); t.append(a);
+    tr.append(n, t, el('td', '', $('.who', sec).textContent), el('td'));
+    $('#plan-body').append(tr); planRows.set(sec, tr);
+  });
+  repaint.forEach(f => f());
+
+  // ---------- sidebar table of contents ----------
+  const toc = $('#sheet-toc'), links = new Map();
+  $$('.family').forEach(f => {
+    toc.append(el('p', 'toc-part', f.dataset.name));
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id;
+      a.append(el('span', 'n', s.dataset.n || s.dataset.i || String(i + 1)), el('span', 't', s.dataset.t));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-15% 0px -75% 0px' });
+  links.forEach((a, s) => spy.observe(s));
+
+  $('#hud-plan').addEventListener('click', () => $('#setup-plan').scrollIntoView());
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+})();
+</script>
+<script src="../assets/sidebar-groups.js" defer></script>
+</body>
+</html>

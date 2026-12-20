@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Linux commands cheat sheet sorted by task: files and directories, viewing and searching text, pipes and redirection, permissions and users, processes and services, disks and archives, networking and SSH, packages and system information, with copyable examples, animated diagrams and three practice labs.">
+  <meta name="description" content="Linux commands cheat sheet sorted by task: files, text, permissions, processes, disks, networking and packages, then shell scripting, performance and tracing, LVM and server storage, and setting up, securing and running an Ubuntu server, with copyable examples, animated diagrams and seven practice labs.">
   <title>Linux Commands — Cheat Sheet</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <script>
@@ -92,7 +92,10 @@
       /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
       pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
       .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
-      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400 uppercase; }
+      /* no uppercase here: most labels are file paths, and paths are case-sensitive */
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400; }
+      /* a label that is one long file path may break anywhere, so the Copy button stays in view on a phone */
+      .cb-label, .cb-label > span { @apply min-w-0 [overflow-wrap:anywhere]; }
       .cb-body { @apply py-2; }
       .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono; }
       .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
@@ -207,7 +210,7 @@
   <header class="pt-14 sm:pt-20">
     <p class="eyebrow">Linux · Reference</p>
     <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Linux commands, sorted by task.</h1>
-    <p class="lead mt-5!">Each section starts from what you want to do, such as find a file, free disk space or stop a process, then gives the command with the options people use most, for example <code>ls -lah</code> and <code>df -h</code>. Examples are written for Ubuntu and Bash. Where another distribution differs, the section says so.</p>
+    <p class="lead mt-5!">Each section starts from what you want to do, such as find a file, free disk space or stop a process, then gives the command with the options people use most, for example <code>ls -lah</code> and <code>df -h</code>. Examples are written for Ubuntu and Bash. Where another distribution differs, the section says so. The first eight families are the everyday commands. <a href="#further">Part 2</a> goes on to scripting, performance, and setting up, securing and running a server.</p>
     <nav class="mt-6 flex flex-wrap gap-2" id="family-chips" aria-label="Command families"></nav>
   </header>
 
@@ -1088,7 +1091,7 @@ sudo visudo
           <div class="nd nd-good text-left"><span class="nd-t">sudo</span><span class="nd-s">One command with root rights, your own password, every use logged. On Ubuntu the root account has no password, so this is the normal way.</span></div>
           <div class="nd text-left"><span class="nd-t">su</span><span class="nd-s">Become another user until you type <b>exit</b>. Needs that user's password, or use <b>sudo su - alice</b>.</span></div>
         </div>
-        <p>On Ubuntu, a user may use <code>sudo</code> when they are a member of the <code>sudo</code> group. On RHEL, Fedora and Amazon Linux the group is called <code>wheel</code>.</p>
+        <p>On Ubuntu, a user may use <code>sudo</code> when they are a member of the <code>sudo</code> group. On RHEL, Fedora and Amazon Linux the group is called <code>wheel</code>. To allow a user one command only, see <a href="#sec-sudo">sudo rules</a>.</p>
       </section>
 
       <section class="sec" id="perm-users" data-t="Users and groups">
@@ -1263,7 +1266,7 @@ nohup ./long-task.sh &gt; task.log 2&gt;&amp;1 &amp;
 # Wait until every background job has finished
 wait
 </pre>
-        <p>Jobs belong to one shell. When that shell closes, they receive SIGHUP and normally end, unless they were started with <code>nohup</code>. For long work over SSH, a terminal multiplexer such as <code>tmux</code> keeps the whole session alive: <code>tmux new -s work</code>, detach with <kbd>Ctrl</kbd> + <kbd>B</kbd> then <kbd>D</kbd>, return with <code>tmux attach -t work</code>.</p>
+        <p>Jobs belong to one shell. When that shell closes, they receive SIGHUP and normally end, unless they were started with <code>nohup</code>. For long work over SSH, a terminal multiplexer such as <code>tmux</code> keeps the whole session alive: <code>tmux new -s work</code>, detach with <kbd>Ctrl</kbd> + <kbd>B</kbd> then <kbd>D</kbd>, return with <code>tmux attach -t work</code>. More under <a href="#script-tmux">Keep a session alive</a>.</p>
       </section>
 
       <section class="sec" id="proc-systemctl" data-t="Services">
@@ -1312,7 +1315,7 @@ systemctl cat nginx
 # After you edit or add a unit file
 sudo systemctl daemon-reload
 </pre>
-        <p>The SSH server is the service <code>ssh</code> on Ubuntu and Debian, and <code>sshd</code> on RHEL, Fedora and Amazon Linux. Unit files installed by packages are in <code>/usr/lib/systemd/system</code>. Your own go in <code>/etc/systemd/system</code>.</p>
+        <p>The SSH server is the service <code>ssh</code> on Ubuntu and Debian, and <code>sshd</code> on RHEL, Fedora and Amazon Linux. Unit files installed by packages are in <code>/usr/lib/systemd/system</code>. Your own go in <code>/etc/systemd/system</code>: see <a href="#srv-unit">Write a service</a>.</p>
       </section>
 
       <section class="sec" id="proc-logs" data-t="Logs">
@@ -1391,6 +1394,7 @@ systemctl list-timers
 0 2 * * * /usr/local/bin/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1
 </pre>
         <div class="callout"><p><b>cron runs with a minimal environment.</b> Its <code>PATH</code> is short and your <code>~/.bashrc</code> is not loaded, so use full paths for commands and files, and redirect the output to a log you can read. <code>crontab -r</code> removes your whole schedule without asking.</p></div>
+        <p>A systemd timer does the same job, keeps the output in the journal and catches up on a run that was missed: see <a href="#srv-timer">Schedule with timers</a>.</p>
       </section>
 
       <section class="sec" id="proc-lab" data-t="Practice lab">
@@ -1487,6 +1491,7 @@ UUID=3f1c2b8e-9a4d-4c1e-8f6a-1b2c3d4e5f60  /mnt/data    ext4  defaults,nofail  0
 sudo mkfs.ext4 /dev/sdb1
 </pre>
         <div class="callout warn"><p><b><code>mkfs</code> erases everything on the device.</b> Check the device name with <code>lsblk</code> first. In <code>/etc/fstab</code>, use the UUID and not a name such as <code>/dev/sdb1</code>, because names can change between boots. <code>nofail</code> lets the machine boot when the disk is missing.</p></div>
+        <p>To partition a new disk, pool disks with LVM or grow a cloud volume, see <a href="#vol-part">Server storage</a>.</p>
       </section>
 
       <section class="sec" id="disk-tar" data-t="Archives">
@@ -1735,7 +1740,7 @@ Host web
     Port 22
     IdentityFile ~/.ssh/id_ed25519
 </pre>
-        <p>SSH refuses keys that other users can read. If you see <code>UNPROTECTED PRIVATE KEY FILE</code>, run <code>chmod 600</code> on the key (or <code>chmod 400</code> for a <code>.pem</code> file) and <code>chmod 700 ~/.ssh</code>.</p>
+        <p>SSH refuses keys that other users can read. If you see <code>UNPROTECTED PRIVATE KEY FILE</code>, run <code>chmod 600</code> on the key (or <code>chmod 400</code> for a <code>.pem</code> file) and <code>chmod 700 ~/.ssh</code>. To close root and password logins on a server, and to reach a private machine through a bastion, see <a href="#sec-ssh">Harden SSH</a>.</p>
       </section>
 
       <section class="sec" id="net-scp" data-t="Copy between machines">
@@ -1785,7 +1790,7 @@ sudo ufw delete 3
 sudo ufw disable
 </pre>
         <div class="callout warn"><p><b>Allow SSH before you enable the firewall</b> on a remote machine, or you lock yourself out. Once enabled, <code>ufw</code> blocks every incoming connection that no rule allows. In the cloud there is a second firewall in front of the machine, such as an AWS security group, and both must allow the port.</p></div>
-        <p><code>ufw</code> is the Ubuntu front end. RHEL, Fedora and Amazon Linux use <code>firewall-cmd</code>. Both write rules for the same kernel firewall.</p>
+        <p><code>ufw</code> is the Ubuntu front end. RHEL, Fedora and Amazon Linux use <code>firewall-cmd</code>. Both write rules for the same kernel firewall. For rate limits, rule order and the way Docker bypasses ufw, see <a href="#sec-fw">Firewall in depth</a>.</p>
       </section>
     </div>
   </section>
@@ -1965,6 +1970,14 @@ ls /var/run/reboot-required
           <tr><td>SSH login fails</td><td><code>ssh -v</code> on your side, <code>sudo journalctl -u ssh -n 30</code> on the server</td><td><a href="#net-ssh">Remote login</a></td></tr>
           <tr><td>A process hangs</td><td><code>pgrep -a name</code>, <code>kill PID</code>, wait, then <code>kill -9 PID</code></td><td><a href="#proc-kill">Stop processes</a></td></tr>
           <tr><td>What changed recently?</td><td><code>last</code>, <code>journalctl --since "1 hour ago"</code>, <code>tail /var/log/dpkg.log</code></td><td><a href="#proc-logs">Logs</a></td></tr>
+          <tr><td>Slow, and you cannot tell why</td><td><code>vmstat 1</code>, <code>mpstat -P ALL 1</code>, <code>iostat -xz 1</code></td><td><a href="#perf-60s">The first 60 seconds</a></td></tr>
+          <tr><td>A process vanished, or a container exited with 137</td><td><code>sudo dmesg -T | grep -i "out of memory"</code></td><td><a href="#perf-mem">Memory, swap, OOM killer</a></td></tr>
+          <tr><td>The disk is full, but <code>du</code> finds nothing</td><td><code>sudo lsof +L1</code></td><td><a href="#perf-io">Disk activity</a></td></tr>
+          <tr><td><code>Too many open files</code></td><td><code>ulimit -n</code>, <code>cat /proc/PID/limits</code></td><td><a href="#perf-files">Open files and limits</a></td></tr>
+          <tr><td>A program fails with no useful message</td><td><code>strace -f -e trace=file,network command</code></td><td><a href="#perf-strace">Trace a process</a></td></tr>
+          <tr><td>A port is open on the machine but closed from outside</td><td><code>sudo tcpdump -i any -n port 443</code>, then the cloud firewall and <code>sudo ufw status</code></td><td><a href="#perf-net">Capture the network</a></td></tr>
+          <tr><td><code>502 Bad Gateway</code></td><td><code>systemctl status</code> of the application, <code>sudo tail /var/log/nginx/error.log</code></td><td><a href="#svc-nginx">Web server</a></td></tr>
+          <tr><td>The machine does not boot</td><td>GRUB menu: previous kernel, or <code>fsck.mode=force</code></td><td><a href="#perf-boot">Boot and rescue</a></td></tr>
         </tbody></table></div>
         <p>The method is always the same: read the exact error message, ask the system what it sees, change one thing, look again.</p>
         <p>References: <a href="https://manpages.ubuntu.com/" target="_blank" rel="noopener noreferrer">Ubuntu manual pages ↗</a> · <a href="https://www.gnu.org/software/coreutils/manual/" target="_blank" rel="noopener noreferrer">GNU coreutils manual ↗</a> · <a href="https://man7.org/linux/man-pages/" target="_blank" rel="noopener noreferrer">Linux man-pages ↗</a></p>
@@ -1976,7 +1989,8 @@ ls /var/run/reboot-required
   <div class="part-break" id="further">
     <p class="eyebrow">Part 2 · Going further</p>
     <p class="part-title">Advanced tools and servers</p>
-    <p>Families 00 to 07 are the commands you use every day. The next six go deeper: write scripts, find out why a machine is slow, build storage that can grow, and set up, secure and run a server. They are written for Ubuntu Server 24.04 and 26.04 LTS and say so where the two differ. Many of these commands change a system for good, so try them in a virtual machine or a throwaway cloud instance first.</p>
+    <p>Families 00 to 07 are the commands you use every day. The next six go deeper: write scripts, find out why a machine is slow, build storage that can grow, and set up, secure and run a server. They are written for Ubuntu Server 24.04 and 26.04 LTS and say so where the two differ. Many of these commands change a system for good, so try them in a virtual machine or a throwaway cloud instance first: <a href="#svc-lxd">Multipass</a> gives you one in a minute. A word in angle brackets, such as <code>&lt;ID&gt;</code> or <code>&lt;TOKEN&gt;</code>, stands for a value of your own: the command does not run until you replace it.</p>
+    <p class="text-sm!">Sources: the <a href="https://documentation.ubuntu.com/server/" target="_blank" rel="noopener noreferrer">Ubuntu Server documentation ↗</a> and the <a href="https://documentation.ubuntu.com/release-notes/26.04/" target="_blank" rel="noopener noreferrer">Ubuntu 26.04 release notes ↗</a>, <i>Mastering Ubuntu Server</i>, fifth edition, by Ken VanDine and Jay LaCroix (Packt, 2026), and <i>The Ultimate Ubuntu Handbook</i> by Ken VanDine (Packt, 2025).</p>
   </div>
 
   <!-- ============================== 08 SCRIPTING ============================== -->
@@ -2406,6 +2420,2032 @@ aws ec2 describe-instances | jq -r '.Reservations[].Instances[].InstanceId'
     </div>
   </section>
 
+  <!-- ============================== 09 PERFORMANCE ============================== -->
+  <section class="family" id="perf" style="--accent-l:#4338ca" data-name="Performance and tracing">
+    <header class="fam-head"><span class="fam-badge">09</span><div><p class="fam-kicker">vmstat · iostat · strace · lsof · tcpdump</p><h2>Performance and tracing <span class="level">Advanced</span></h2><p class="fam-desc">"The server is slow" is not a diagnosis. These tools show which of CPU, memory, disk or network is the limit, which process is responsible, and what that process is asking the kernel to do.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="perf-60s" data-t="The first 60 seconds">
+        <h3><span class="sn">1</span> The first 60 seconds</h3>
+        <p>Ten commands, in this order, tell you which resource to look at before you form a theory. Each one that ends in <code>1</code> prints a new line every second until you press <kbd>Ctrl</kbd> + <kbd>C</kbd>.</p>
+        <figure class="dg @container">
+          <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+            <div class="nd text-left"><i class="scan of4" style="--k:0"></i><span class="nd-t">CPU</span><span class="nd-s">Are all cores busy? Which process uses them?</span><span class="nd-s font-mono">mpstat · pidstat · top</span></div>
+            <div class="nd text-left"><i class="scan of4" style="--k:1"></i><span class="nd-t">Memory</span><span class="nd-s">Is any left? Is the machine swapping?</span><span class="nd-s font-mono">free · vmstat</span></div>
+            <div class="nd text-left"><i class="scan of4" style="--k:2"></i><span class="nd-t">Disk</span><span class="nd-s">Do requests wait for the disk?</span><span class="nd-s font-mono">iostat · iotop</span></div>
+            <div class="nd text-left"><i class="scan of4" style="--k:3"></i><span class="nd-t">Network</span><span class="nd-s">How much traffic? Are packets sent twice?</span><span class="nd-s font-mono">sar -n DEV · ss</span></div>
+          </div>
+          <figcaption class="dg-cap">Ask the same three questions of each resource: how busy is it, is work waiting for it, and does it report errors? The first resource with a clear "yes" is where to dig.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install sysstat
+# 1 · Load averages: is it getting better or worse over 1, 5 and 15 minutes?
+uptime
+# 2 · The last kernel messages: out-of-memory kills, disk errors, dropped packets
+sudo dmesg -T | tail
+# 3 · The whole machine, one line per second
+vmstat 1
+# 4 · Every core on its own. One core at 100% points at a single-threaded program
+mpstat -P ALL 1
+# 5 · CPU use per process, as it changes
+pidstat 1
+# 6 · Every disk: requests, waiting time, how busy
+iostat -xz 1
+# 7 · Memory in megabytes. Read the "available" column
+free -m
+# 8 · Network traffic per interface
+sar -n DEV 1
+# 9 · TCP: new connections and retransmitted packets per second
+sar -n TCP,ETCP 1
+# 10 · The overview, to confirm what you found
+top
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Column of <code>vmstat</code></th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>r</code></td><td>Processes running or waiting for a CPU. More than the number of cores means the CPU is the limit</td></tr>
+          <tr><td><code>b</code></td><td>Processes blocked, waiting for the disk or the network</td></tr>
+          <tr><td><code>si</code> / <code>so</code></td><td>Memory read back from swap / written to swap per second. Not zero for long means too little memory</td></tr>
+          <tr><td><code>us</code> / <code>sy</code></td><td>CPU time spent in programs / in the kernel</td></tr>
+          <tr><td><code>id</code></td><td>CPU time spent idle</td></tr>
+          <tr><td><code>wa</code></td><td>CPU idle because it waits for the disk. High means the disk is the limit</td></tr>
+          <tr><td><code>st</code></td><td>Time taken away by the host of a virtual machine</td></tr>
+        </tbody></table></div>
+        <p><code>mpstat</code>, <code>pidstat</code>, <code>iostat</code> and <code>sar</code> come from the <code>sysstat</code> package. The first line that <code>vmstat</code> and <code>iostat</code> print is the average since boot, so read from the second line on. The checklist is Brendan Gregg's <a href="https://www.brendangregg.com/blog/2015-12-03/linux-perf-60s-video.html" target="_blank" rel="noopener noreferrer">Linux Performance Analysis in 60 seconds ↗</a>.</p>
+      </section>
+
+      <section class="sec" id="perf-cpu" data-t="CPU and priority">
+        <h3><span class="sn">2</span> CPU and priority <code>nice</code> <code>renice</code> <code>pidstat</code></h3>
+        <figure class="dg">
+          <span class="dg-label">The nice value: who gets the CPU when everyone wants it</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <div class="nd nd-accent text-left"><span class="nd-t font-mono">-20</span><span class="nd-s">highest priority. Only root may go below 0</span><span class="bar"><i style="width:95%"></i></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">0</span><span class="nd-s">the default for every new process</span><span class="bar"><i style="width:50%"></i></span></div>
+            <div class="nd text-left"><span class="nd-t font-mono">19</span><span class="nd-s">lowest priority: runs when nothing else needs the CPU</span><span class="bar"><i style="width:8%"></i></span></div>
+          </div>
+          <figcaption class="dg-cap">A high number is "nice" to the others. The value matters only when the CPU is fully used; on an idle machine a process with nice 19 runs at full speed.</figcaption>
+        </figure>
+<pre class="cmds">
+# Priority (PRI) and nice value (NI) of your processes
+ps -l
+# Every process with its nice value, biggest CPU user first
+ps -eo pid,ni,pcpu,comm --sort=-pcpu | head
+# Start a heavy job with low priority
+nice -n 10 tar -czf backup.tar.gz /srv/data
+# Change a process that is already running
+renice -n 10 -p 1234
+# A higher priority (a negative value) needs root
+sudo renice -n -5 -p 1234
+sudo nice -n -10 ./important-job.sh
+# Every process of one user
+sudo renice -n 5 -u alice
+# CPU use per process each second, then per thread of one process
+pidstat 1
+pidstat -t -p 1234 1
+# Keep a process on cores 0 and 1
+taskset -cp 0,1 1234
+# A hard limit instead of a priority: half a core and 500 MB for one command
+sudo systemd-run --scope -p CPUQuota=50% -p MemoryMax=500M ./import.sh
+</pre>
+        <p>You may make your own processes nicer, but only root can make any process less nice. <code>nice</code> shares a busy CPU fairly. A limit set with <code>systemd-run</code> holds even when the CPU is idle, and is enforced by a <a href="#perf-ns">cgroup</a>.</p>
+      </section>
+
+      <section class="sec" id="perf-mem" data-t="Memory, swap, OOM killer">
+        <h3><span class="sn">3</span> Memory, swap and the OOM killer <code>swapon</code> <code>sysctl</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd text-left"><span class="nd-t">RAM</span><span class="nd-s flex justify-between"><span>7.6G of 8G</span><span>95%</span></span><span class="bar bar-bad"><i style="width:95%"></i></span><span class="nd-s">fast. When it is full, pages that were not used lately move to swap</span></div>
+            <span class="arl"><i>full</i><b class="ar">→</b></span>
+            <div class="nd text-left"><span class="nd-t">Swap</span><span class="nd-s flex justify-between"><span>3.9G of 4G</span><span>98%</span></span><span class="bar bar-bad"><i style="width:98%"></i></span><span class="nd-s">space on disk, far slower than RAM</span></div>
+            <span class="arl"><i>full</i><b class="ar">→</b></span>
+            <div class="nd nd-bad"><span class="nd-t">OOM killer</span><b class="proc proc-kill">PID 1234</b><span class="nd-s">the kernel ends the process with the highest score, usually the biggest</span></div>
+          </div>
+          <figcaption class="dg-cap">A process that vanishes with no error of its own, or a container that exits with code 137, was often killed for memory. The kernel log says so.</figcaption>
+        </figure>
+<pre class="cmds">
+# The ten biggest memory users. RSS is the memory a process really holds, in kilobytes
+ps -eo pid,user,rss,comm --sort=-rss | head -n 11
+# One process in detail: memory held, and how much of it sits in swap
+grep -E "VmRSS|VmSwap" /proc/1234/status
+# Memory per service and per container, live
+systemd-cgtop -m
+# Did the kernel kill something because memory ran out?
+sudo dmesg -T | grep -i "out of memory"
+journalctl -k -g "oom|out of memory"
+# Which swap is active, and how full is it?
+swapon --show
+free -h
+</pre>
+        <h4>Add a swap file</h4>
+<pre class="cmds">
+# 1 · Reserve 4 GB and let only root read it
+sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+# 2 · Format it as swap
+sudo mkswap /swapfile
+# 3 · Add the line below to /etc/fstab, then switch on everything listed there
+sudo nano /etc/fstab
+sudo swapon -a
+swapon --show
+# How early does the kernel swap? The default is 60, a lower value swaps later
+cat /proc/sys/vm/swappiness
+sudo sysctl vm.swappiness=30
+</pre>
+<pre class="code" data-label="/etc/fstab · one more line">
+/swapfile  none  swap  sw  0  0
+</pre>
+        <p>A value set with <code>sysctl</code> is lost at the next boot. To keep it, write <code>vm.swappiness = 30</code> into <code>/etc/sysctl.d/99-swappiness.conf</code>. See <a href="#perf-kernel">Kernel settings</a>.</p>
+        <div class="callout"><p><b>Swap is a safety net, not extra memory.</b> A machine that swaps all the time, with <code>si</code> and <code>so</code> in <code>vmstat</code> never at zero, needs more RAM or fewer programs. Kubernetes nodes normally run without swap: the kubelet does not start while swap is on unless it is configured to accept it.</p></div>
+      </section>
+
+      <section class="sec" id="perf-io" data-t="Disk activity">
+        <h3><span class="sn">4</span> Disk activity <code>iostat</code> <code>iotop</code> <code>smartctl</code></h3>
+<pre class="cmds">
+# Per disk, every second: requests, waiting time, how busy
+iostat -xz 1
+# Per process: who reads and writes right now? -o hides the idle ones
+sudo apt install iotop-c
+sudo iotop -o
+# The same from sysstat, without another package
+pidstat -d 1
+# A quick write test: a 1 GB file in this directory, written past the cache. Remove it afterwards
+dd if=/dev/zero of=./ddtest bs=1M count=1024 oflag=direct status=progress
+rm ./ddtest
+# Is the disk itself healthy? The short verdict, then every detail
+sudo apt install smartmontools
+sudo smartctl -H /dev/sda
+sudo smartctl -a /dev/sda
+# Hand unused blocks back to an SSD or a cloud disk
+sudo fstrim -av
+</pre>
+        <p>If <code>iotop</code> warns that <code>task_delayacct</code> is 0, switch the accounting it needs on with <code>sudo sysctl kernel.task_delayacct=1</code>.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Column of <code>iostat -x</code></th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>r/s</code> / <code>w/s</code></td><td>Read / write requests per second</td></tr>
+          <tr><td><code>rkB/s</code> / <code>wkB/s</code></td><td>Kilobytes read / written per second</td></tr>
+          <tr><td><code>r_await</code> / <code>w_await</code></td><td>Milliseconds a request takes, waiting included. An SSD answers in about a millisecond, a spinning disk in 5 to 20</td></tr>
+          <tr><td><code>aqu-sz</code></td><td>Average number of requests in the queue. Above 1 means requests wait</td></tr>
+          <tr><td><code>%util</code></td><td>Share of time the disk was busy. Near 100% on a single disk means it is the limit</td></tr>
+        </tbody></table></div>
+        <h4>The disk is full, but <code>du</code> finds nothing</h4>
+<pre class="cmds">
+# Files that were deleted while a process still has them open. Their space is not free yet
+sudo lsof +L1
+</pre>
+        <p>Removing a file only removes its name. The data stays until the last process that has it open closes it, which is why deleting a huge log does not free the disk while the service keeps writing to it. Restart or reload that service and the space returns. To empty a log that is in use, truncate it instead of removing it: <code>sudo truncate -s 0 /var/log/myapp/app.log</code>.</p>
+        <div class="callout warn"><p><b><code>dd</code> writes wherever <code>of=</code> points, without asking.</b> A file name is harmless. A device name such as <code>of=/dev/sda</code> overwrites the disk.</p></div>
+      </section>
+
+      <section class="sec" id="perf-files" data-t="Open files and limits">
+        <h3><span class="sn">5</span> Open files and limits <code>lsof</code> <code>ulimit</code></h3>
+<pre class="cmds">
+# Which process has this file open?
+sudo lsof /var/log/syslog
+# Everything one process has open: files, sockets, libraries
+sudo lsof -p 1234
+# Everything a user has open, and everything below a directory
+sudo lsof -u alice
+sudo lsof +D /var/log
+# umount says "target is busy": who is using the filesystem?
+sudo lsof +f -- /mnt/data
+sudo fuser -vm /mnt/data
+# Who listens on port 443, and every connection of one process
+sudo lsof -i :443
+sudo lsof -a -p 1234 -i
+# The open files of a process, straight from the kernel
+sudo ls -l /proc/1234/fd
+# The limits of this shell: all of them, then open files only
+ulimit -a
+ulimit -n
+# Raise the open-files limit for this shell and everything it starts
+ulimit -n 4096
+# The limits of a running process
+cat /proc/1234/limits
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Where the limit is set</th><th>Applies to</th></tr></thead><tbody>
+          <tr><td><code>ulimit -n 4096</code></td><td>This shell and what it starts, until it closes</td></tr>
+          <tr><td><code>/etc/security/limits.d/*.conf</code></td><td>Login sessions of users. A line looks like <code>alice soft nofile 65536</code></td></tr>
+          <tr><td><code>LimitNOFILE=65536</code> in the unit</td><td>One systemd service. Services do not read <code>limits.conf</code></td></tr>
+        </tbody></table></div>
+        <p><code>Too many open files</code> means a process reached its <code>nofile</code> limit. For a service, raise it with <code>sudo systemctl edit name</code> and a <code>LimitNOFILE=</code> line. See <a href="#srv-unit">Write a service</a>.</p>
+      </section>
+
+      <section class="sec" id="perf-strace" data-t="Trace a process">
+        <h3><span class="sn">6</span> Trace a process <code>strace</code> <code>perf</code></h3>
+        <p>A program cannot open a file or send a packet on its own. It asks the kernel with a system call. <code>strace</code> prints every one of those requests with the answer, which shows what a program really does when its own error message does not.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Program</span><span class="nd-s">has no direct access to disks or the network</span></div>
+            <span class="arl"><i>system call</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t">Kernel</span><span class="nd-s">checks permissions, does the work, returns a result or an error</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t">Files · network · devices</span><span class="nd-s">openat, read, write, connect, execve</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>ENOENT</b> no such file or directory</span>
+            <span class="chip"><b>EACCES</b> permission denied</span>
+            <span class="chip"><b>ECONNREFUSED</b> nothing listens on that port</span>
+            <span class="chip"><b>ETIMEDOUT</b> no answer at all</span>
+            <span class="chip"><b>EADDRINUSE</b> the port is taken</span>
+          </div>
+          <figcaption class="dg-cap">Each line of strace output is one call: its name, its arguments, <code>=</code> and the result. A result of <code>-1</code> is followed by one of these error names.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install strace
+# Run a command and print every system call
+strace ls /tmp
+# Only calls that deal with files: which ones does it look for, and which are missing?
+strace -e trace=file cat /etc/hostname
+# Only network calls
+strace -e trace=network curl -s -o /dev/null https://example.com
+# Follow child processes too and write everything to a file
+strace -f -o trace.log ./deploy.sh
+# Attach to a running process. Ctrl + C detaches and the process carries on
+sudo strace -p 1234
+# With the time of day and the time spent in each call
+sudo strace -tt -T -p 1234
+# A summary instead: which calls, how often, how much time
+strace -c ls -R /etc &gt; /dev/null
+</pre>
+        <h4>Lighter tools for a busy machine</h4>
+<pre class="cmds">
+# Where does the CPU time go, by function, live? Ubuntu 26.04: linux-perf. 24.04: linux-tools-generic
+sudo apt install linux-perf
+sudo perf top
+# Every program that is started on the machine, as it happens
+sudo apt install bpfcc-tools
+sudo execsnoop-bpfcc
+# Every file that is opened, and by which process
+sudo opensnoop-bpfcc
+</pre>
+        <p><code>strace</code> stops the process at every call, which can make it many times slower. That is fine for a test and risky on a busy database. <code>perf</code> and the eBPF tools observe from inside the kernel and cost far less.</p>
+      </section>
+
+      <section class="sec" id="perf-kernel" data-t="Kernel settings and modules">
+        <h3><span class="sn">7</span> Kernel settings and modules <code>sysctl</code> <code>modprobe</code> <code>dmesg</code></h3>
+<pre class="cmds">
+# Read one kernel setting, or page through all of them
+sysctl net.ipv4.ip_forward
+sysctl -a | less
+# Change it now. The change is lost at the next boot
+sudo sysctl -w net.ipv4.ip_forward=1
+# Keep it: one small file per topic, then load every file
+echo "net.ipv4.ip_forward = 1" | sudo tee /etc/sysctl.d/99-forward.conf
+sudo sysctl --system
+# The same value as a file
+cat /proc/sys/net/ipv4/ip_forward
+
+# Loaded modules (drivers), details of one, load and unload one
+lsmod
+modinfo overlay
+sudo modprobe overlay
+sudo modprobe -r overlay
+# Load a module at every boot
+echo "overlay" | sudo tee /etc/modules-load.d/overlay.conf
+
+# Kernel messages: follow them live, or show only errors and warnings
+sudo dmesg -Tw
+sudo dmesg -T --level=err,warn
+# The kernels that are installed, and the one that is running
+dpkg --list | grep linux-image
+uname -r
+# The hardware the kernel sees
+lspci
+lsusb
+sudo lshw -short
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Controls</th></tr></thead><tbody>
+          <tr><td><code>net.ipv4.ip_forward</code></td><td>Pass packets from one interface to another. Routers, Docker hosts and Kubernetes nodes need 1</td></tr>
+          <tr><td><code>vm.swappiness</code></td><td>How early memory is moved to swap</td></tr>
+          <tr><td><code>vm.max_map_count</code></td><td>Memory areas per process. Search engines such as Elasticsearch ask for 262144</td></tr>
+          <tr><td><code>fs.file-max</code></td><td>Open files on the whole machine</td></tr>
+          <tr><td><code>fs.inotify.max_user_watches</code></td><td>Files a user may watch for changes. Editors and build tools run out of them</td></tr>
+          <tr><td><code>net.core.somaxconn</code></td><td>Connections that may wait for a busy server to accept them</td></tr>
+        </tbody></table></div>
+        <p><code>/proc</code> and <code>/sys</code> are not stored on a disk. They are a view into the running kernel: <code>/proc/1234/</code> describes process 1234, and <code>/proc/sys/</code> holds every <code>sysctl</code> value as a file. On Ubuntu, reading <code>dmesg</code> needs <code>sudo</code>.</p>
+      </section>
+
+      <section class="sec" id="perf-net" data-t="Capture and probe the network">
+        <h3><span class="sn">8</span> Capture and probe the network <code>tcpdump</code> <code>mtr</code> <code>nmap</code></h3>
+        <p>When a connection fails, the first question is whether the packet reaches the machine at all. <code>tcpdump</code> shows packets as they arrive at the interface, before the host firewall looks at them.</p>
+        <figure class="dg @container">
+          <div class="grid gap-3 @2xl:grid-cols-2">
+            <div class="zone">
+              <span class="dg-label">tcpdump shows the packet, the client gets no answer</span>
+              <div class="nd nd-accent text-left"><span class="nd-t">It arrived</span><span class="nd-s">The network and the cloud firewall are fine. Look on this machine: the host firewall, or no service listening on that port.</span></div>
+              <span class="nd-s font-mono">sudo ufw status · sudo ss -tlnp</span>
+            </div>
+            <div class="zone">
+              <span class="dg-label">tcpdump shows nothing</span>
+              <div class="nd nd-bad text-left"><span class="nd-t">It never arrived</span><span class="nd-s">The packet was lost before this machine: a cloud firewall or security group, a route, or the wrong address.</span></div>
+              <span class="nd-s font-mono">security group · route table · DNS</span>
+            </div>
+          </div>
+        </figure>
+<pre class="cmds">
+# Capture on every interface, with numbers instead of names. Ctrl + C stops
+sudo tcpdump -i any -n
+# Only one port, only one host, or both
+sudo tcpdump -i any -n port 443
+sudo tcpdump -i any -n host 203.0.113.10
+sudo tcpdump -i any -n "host 203.0.113.10 and port 22"
+# DNS questions and answers
+sudo tcpdump -i any -n port 53
+# Only connection attempts: is anything arriving at all?
+sudo tcpdump -i any -n "tcp[tcpflags] &amp; tcp-syn != 0"
+# Show the content as text, stop after 20 packets
+sudo tcpdump -i any -n -A -c 20 port 80
+# Save to a file for Wireshark, and read it back
+sudo tcpdump -i any -n -w capture.pcap port 443
+tcpdump -n -r capture.pcap
+
+# ping and traceroute in one live view: loss and delay at every hop
+sudo apt install mtr-tiny
+mtr example.com
+# The same as a report of 20 rounds, to paste into a ticket
+mtr -rwc 20 example.com
+# Which ports answer on a host?
+sudo apt install nmap
+nmap 203.0.113.10
+nmap -p 22,80,443 203.0.113.10
+# Also ask each open port which software and version it runs
+nmap -sV -p 1-1000 203.0.113.10
+# Measure the speed between two machines: a server on one, a client on the other
+iperf3 -s
+iperf3 -c 203.0.113.10
+# Sockets by state, and errors and drops of one interface
+ss -s
+ip -s link show eth0
+# Listen on a port by hand to test a firewall, then connect from another machine
+nc -l 8080
+nc -v 203.0.113.10 8080
+</pre>
+        <div class="callout warn"><p><b>Capture and scan only what you are allowed to.</b> A port scan of someone else's machine can break the law and your provider's rules. A capture holds everything that was not encrypted, passwords included, so treat the file as a secret.</p></div>
+      </section>
+
+      <section class="sec" id="perf-ns" data-t="Namespaces and cgroups">
+        <h3><span class="sn">9</span> Namespaces and cgroups <code>lsns</code> <code>nsenter</code> <code>systemd-cgls</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd text-left"><span class="nd-t">Namespaces</span><span class="nd-s">what a process can <b>see</b>: its own process list, network interfaces, mounts and host name</span></div>
+            <span class="arl"><b>+</b></span>
+            <div class="nd text-left"><span class="nd-t">cgroups</span><span class="nd-s">how much it may <b>use</b>: CPU, memory, disk activity, number of processes</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent text-left"><span class="nd-t">A container</span><span class="nd-s">an ordinary process on the host with both applied. There is no other machine inside</span></div>
+          </div>
+          <figcaption class="dg-cap">That is why every container shows up in <code>ps aux</code> on the host, and why these host commands work on containers. The lessons <a href="linux-processes-lesson.html">Processes &amp; isolation</a> and <a href="linux-networking.html">Network namespaces</a> build both by hand.</figcaption>
+        </figure>
+<pre class="cmds">
+# Every namespace on the machine and the process that holds it
+sudo lsns
+# Network namespaces only
+sudo lsns -t net
+# The namespaces of one process
+sudo ls -l /proc/1234/ns
+# The PID of a container's main process on the host
+docker inspect -f '{{.State.Pid}}' web
+# Run a host command inside that process's network namespace
+sudo nsenter -t 1234 -n ip -br addr
+sudo nsenter -t 1234 -n ss -tlnp
+# Enter all of its namespaces: a shell inside the container without docker exec
+sudo nsenter -t 1234 -a
+# Start a shell in new namespaces of its own. Inside, ps shows only that shell
+sudo unshare --pid --fork --mount-proc bash
+
+# The cgroup tree: which process belongs to which service or container
+systemd-cgls
+# CPU, memory and disk use per cgroup, live
+systemd-cgtop
+# The cgroup of one process, and the memory limit of a service
+cat /proc/1234/cgroup
+cat /sys/fs/cgroup/system.slice/nginx.service/memory.max
+</pre>
+        <p><code>nsenter -n</code> is the way to debug a minimal container image that has no <code>ip</code>, <code>ss</code> or <code>curl</code> inside: the tools come from the host, only the network view comes from the container. Ubuntu 26.04 supports cgroup version 2 only, a single tree under <code>/sys/fs/cgroup</code>.</p>
+      </section>
+
+      <section class="sec" id="perf-boot" data-t="Boot and rescue">
+        <h3><span class="sn">10</span> Boot and rescue <code>systemd-analyze</code> <code>journalctl -b</code></h3>
+<pre class="cmds">
+# How long did the boot take, and which units were the slowest?
+systemd-analyze
+systemd-analyze blame | head
+systemd-analyze critical-chain
+# Which state does the machine boot into?
+systemctl get-default
+# Text mode, the normal state of a server. graphical.target starts a desktop
+sudo systemctl set-default multi-user.target
+# What does a unit need, and what needs it?
+systemctl list-dependencies nginx
+systemctl list-dependencies --reverse nginx
+# Every boot the journal remembers
+journalctl --list-boots
+# Errors of the boot before this one: why did it fail or restart?
+journalctl -b -1 -p err
+journalctl -k -b -1
+# After you change /etc/default/grub
+sudo update-grub
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>The machine does not come up</th><th>What to do</th></tr></thead><tbody>
+          <tr><td>A new kernel fails</td><td>Open the GRUB menu at power-on (<kbd>Esc</kbd>, or <kbd>Shift</kbd> on older BIOS machines), choose <b>Advanced options for Ubuntu</b> and start the previous kernel. Ubuntu keeps it installed for this</td></tr>
+          <tr><td>The root filesystem needs a check</td><td>In GRUB press <kbd>E</kbd>, add <code>fsck.mode=force</code> to the end of the line that starts with <code>linux</code>, start with <kbd>Ctrl</kbd> + <kbd>X</kbd></td></tr>
+          <tr><td>A wrong line in <code>/etc/fstab</code></td><td>Start the recovery entry from the same menu, open the root shell, run <code>mount -o remount,rw /</code> and repair the file</td></tr>
+          <tr><td>Nothing starts at all</td><td>Boot an Ubuntu USB stick, choose <b>Try Ubuntu</b>, and read the disk from there as shown below</td></tr>
+        </tbody></table></div>
+        <h4>Read a broken system from a USB stick</h4>
+<pre class="cmds">
+# Find the disk of the broken system
+lsblk -f
+# If it uses LVM, switch its volumes on first
+sudo vgchange -ay
+# Mount it read-only, so nothing on it changes
+sudo mkdir -p /mnt/broken
+sudo mount -o ro,noload /dev/mapper/ubuntu--vg-ubuntu--lv /mnt/broken
+# The boots recorded in the journal on that disk. -0 is its last boot, -1 the one before
+journalctl -D /mnt/broken/var/log/journal --list-boots
+journalctl -D /mnt/broken/var/log/journal -b -0 -p err
+# Copy data to safety, then let go of the disk
+sudo rsync -av /mnt/broken/srv/data/ /media/ubuntu/usb-disk/data/
+sudo umount /mnt/broken
+</pre>
+        <p>Without LVM, mount the partition itself, for example <code>/dev/sda2</code>. <code>noload</code> stops ext4 from replaying its journal, so even a damaged filesystem is left exactly as it was.</p>
+      </section>
+
+      <section class="sec" id="perf-lab" data-t="Practice lab">
+        <h3><span class="sn">11</span> Practice lab · performance</h3>
+        <p><code>yes</code> prints the letter y for ever and keeps one CPU core fully busy, a safe thing to measure. <code>$!</code> is the PID of the last background job, so run the steps in one terminal and in order. Step 8 needs <code>sudo apt install strace</code>.</p>
+        <ol class="lab" data-lab="perf" data-title="Performance and tracing lab">
+          <li>Start a process that keeps one core busy <code>yes &gt; /dev/null &amp;</code></li>
+          <li>Find it at the top of the list <code>ps -eo pid,ni,pcpu,comm --sort=-pcpu | head -n 5</code></li>
+          <li>Watch the CPU columns for five seconds <code>vmstat 1 5</code></li>
+          <li>Give it the lowest priority <code>renice -n 19 -p $!</code></li>
+          <li>Confirm the new nice value <code>ps -o pid,ni,comm -p $!</code></li>
+          <li>See which files it has open <code>ls -l /proc/$!/fd</code></li>
+          <li>Read its limits <code>cat /proc/$!/limits</code></li>
+          <li>Count its system calls for two seconds <code>sudo timeout 2 strace -c -p $!</code></li>
+          <li>Stop it <code>kill $!</code></li>
+          <li>Check the open-files limit of your shell <code>ulimit -n</code></li>
+          <li>Read a kernel setting <code>sysctl vm.swappiness</code></li>
+          <li>List the namespaces of your shell <code>ls -l /proc/$$/ns</code></li>
+          <li>See how long the last boot took <code>systemd-analyze</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 10 SERVER STORAGE ============================== -->
+  <section class="family" id="volumes" style="--accent-l:#92400e" data-name="Server storage">
+    <header class="fam-head"><span class="fam-badge">10</span><div><p class="fam-kicker">fdisk · LVM · growpart · cryptsetup · fsck</p><h2>Server storage <span class="level">Server</span></h2><p class="fam-desc">The data on a server outgrows its first disk. Partition and format a new disk, pool disks with LVM so a volume can grow while it is in use, encrypt what could be carried away, and repair a filesystem that reports errors.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="vol-part" data-t="Partition a disk">
+        <h3><span class="sn">1</span> Partition a disk <code>fdisk</code> <code>parted</code></h3>
+<pre class="cmds">
+# Which disk is the new one? Look before and after you attach it
+lsblk
+sudo fdisk -l
+# Watch the kernel notice a disk as it is attached. Ctrl + C stops
+sudo dmesg --follow
+# Partition with questions and answers. Name the disk, not a partition
+sudo fdisk /dev/sdb
+# The same without questions: a GPT table and one partition that fills the disk
+sudo parted -s /dev/sdb mklabel gpt mkpart primary ext4 0% 100%
+# Make the kernel read the new table, then look
+sudo partprobe /dev/sdb
+lsblk -f /dev/sdb
+# Format with a label, then mount
+sudo mkfs.ext4 -L data /dev/sdb1
+sudo mkdir -p /mnt/data
+sudo mount /dev/sdb1 /mnt/data
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key in <code>fdisk</code></th><th>Action</th></tr></thead><tbody>
+          <tr><td><kbd>m</kbd></td><td>Show the menu</td></tr>
+          <tr><td><kbd>p</kbd></td><td>Print the partition table as it would be written</td></tr>
+          <tr><td><kbd>g</kbd> / <kbd>o</kbd></td><td>Start a new, empty GPT table / MBR table</td></tr>
+          <tr><td><kbd>n</kbd></td><td>New partition. <kbd>Enter</kbd> accepts each default. For a size, answer the last question with <code>+50G</code></td></tr>
+          <tr><td><kbd>d</kbd></td><td>Delete a partition</td></tr>
+          <tr><td><kbd>w</kbd></td><td>Write the table to the disk and quit</td></tr>
+          <tr><td><kbd>q</kbd></td><td>Quit without writing anything</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Device name</th><th>Kind of disk</th><th>First partition</th></tr></thead><tbody>
+          <tr><td><code>/dev/sda</code>, <code>/dev/sdb</code></td><td>SATA, SAS and USB disks</td><td><code>/dev/sda1</code></td></tr>
+          <tr><td><code>/dev/nvme0n1</code></td><td>NVMe disks, and EBS volumes on current AWS instances</td><td><code>/dev/nvme0n1p1</code></td></tr>
+          <tr><td><code>/dev/vda</code></td><td>Disks of KVM virtual machines</td><td><code>/dev/vda1</code></td></tr>
+          <tr><td><code>/dev/xvda</code></td><td>Disks of Xen virtual machines, such as older AWS instances</td><td><code>/dev/xvda1</code></td></tr>
+        </tbody></table></div>
+        <h4>After every change to <code>/etc/fstab</code></h4>
+<pre class="cmds">
+# 1 · Check the file  2 · let systemd read it again  3 · mount what it lists
+sudo findmnt --verify
+sudo systemctl daemon-reload
+sudo mount -a
+</pre>
+        <p>Use GPT for new disks. The older MBR table stops at 2 TB and four primary partitions. For the <code>/etc/fstab</code> line itself, see <a href="#disk-mount">Disks and mounts</a>.</p>
+        <div class="callout warn"><p><b><code>fdisk</code> changes nothing until you press <kbd>w</kbd>. After <kbd>w</kbd> and <code>mkfs</code>, what was on the disk is gone.</b> Device names can change between boots, so run <code>lsblk</code> right before and check the size and the mount points of the disk you are about to use.</p></div>
+      </section>
+
+      <section class="sec" id="vol-lvm" data-t="LVM: volumes that grow">
+        <h3><span class="sn">2</span> LVM: volumes that grow <code>pvcreate</code> <code>vgcreate</code> <code>lvcreate</code></h3>
+        <p>A partition is fixed to one disk and hard to enlarge. LVM puts a layer in between: disks go into a pool, and volumes are cut from the pool. A volume can grow while it is mounted, and across several disks.</p>
+        <figure class="dg @container">
+          <div class="row-c">
+            <div class="zone">
+              <span class="dg-label">1 · physical volumes</span>
+              <div class="nd"><span class="nd-t font-mono">/dev/sdb</span><span class="nd-s">100 GB</span></div>
+              <div class="nd"><span class="nd-t font-mono">/dev/sdc</span><span class="nd-s">100 GB</span></div>
+              <span class="nd-s font-mono">pvcreate</span>
+            </div>
+            <span class="arl"><b class="ar-c">→</b></span>
+            <div class="zone">
+              <span class="dg-label">2 · volume group</span>
+              <div class="nd nd-accent"><span class="nd-t font-mono">vg-data</span><span class="nd-s">one pool of 200 GB</span></div>
+              <span class="nd-s font-mono">vgcreate · vgextend</span>
+            </div>
+            <span class="arl"><b class="ar-c">→</b></span>
+            <div class="zone">
+              <span class="dg-label">3 · logical volumes</span>
+              <div class="nd text-left"><span class="nd-t font-mono">web</span><span class="nd-s">20 GB, grows on demand</span><span class="bar bar-extend"><i style="width:70%"></i></span></div>
+              <div class="nd text-left"><span class="nd-t font-mono">db</span><span class="nd-s">50 GB</span><span class="bar"><i style="width:50%"></i></span></div>
+              <span class="nd-s font-mono">lvcreate · lvextend</span>
+            </div>
+          </div>
+          <figcaption class="dg-cap">Each logical volume appears as <code>/dev/vg-data/web</code> and is formatted and mounted like a partition. What is not given out yet stays free in the group, for growth and for snapshots.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install lvm2
+# 1 · Mark whole disks for LVM. They need no partition table
+sudo pvcreate /dev/sdb /dev/sdc
+# 2 · Create the pool from the first disk
+sudo vgcreate vg-data /dev/sdb
+# 3 · Cut a 20 GB volume named web from the pool
+sudo lvcreate -n web -L 20G vg-data
+# 4 · Format and mount it like any partition
+sudo mkfs.ext4 /dev/vg-data/web
+sudo mkdir -p /srv/web
+sudo mount /dev/vg-data/web /srv/web
+# Each layer in one line per item, then one group in full
+sudo pvs
+sudo vgs
+sudo lvs
+sudo vgdisplay vg-data
+</pre>
+        <h4>Grow a volume while it is in use</h4>
+<pre class="cmds">
+# Add the second disk to the pool
+sudo vgextend vg-data /dev/sdc
+# Grow the volume by 10 GB, and the filesystem with it (-r)
+sudo lvextend -r -L +10G /dev/vg-data/web
+# Or give it all the free space in the group
+sudo lvextend -r -l +100%FREE /dev/vg-data/web
+# What -r does for you, as two steps on ext4
+sudo lvextend -L +10G /dev/vg-data/web
+sudo resize2fs /dev/vg-data/web
+# XFS is grown by its mount point
+sudo xfs_growfs /srv/web
+df -h /srv/web
+</pre>
+        <h4>Snapshot: a way back before a risky change</h4>
+<pre class="cmds">
+# Freeze the state of web. The snapshot can take up to 5 GB of changes
+sudo lvcreate -s -n web-before-upgrade -L 5G vg-data/web
+# How full is it? Read the Data% column
+sudo lvs
+# It went wrong: roll the volume back to the snapshot
+sudo umount /srv/web
+sudo lvconvert --merge vg-data/web-before-upgrade
+sudo mount /dev/vg-data/web /srv/web
+# It went well: drop the snapshot
+sudo lvremove vg-data/web-before-upgrade
+</pre>
+        <h4>Take it apart again</h4>
+<pre class="cmds">
+sudo umount /srv/web
+sudo lvremove vg-data/web
+sudo vgremove vg-data
+sudo pvremove /dev/sdb /dev/sdc
+</pre>
+        <p>The Ubuntu Server installer uses LVM by default and often leaves part of the group unused. If <code>df -h /</code> shows less than the disk holds, check <code>sudo vgs</code> and give the rest to the root volume: <code>sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv</code>. LVM names are stable, so <code>/dev/vg-data/web</code> can be used directly in <code>/etc/fstab</code>.</p>
+        <div class="callout warn"><p><b>A snapshot is not a backup.</b> It lives on the same disks as the volume. A snapshot that fills up becomes useless, so remove it once the change has proved itself. Growing is safe while mounted. Shrinking is not: ext4 must be unmounted for it, and XFS cannot shrink at all.</p></div>
+      </section>
+
+      <section class="sec" id="vol-cloud" data-t="Grow a cloud disk">
+        <h3><span class="sn">3</span> Grow a cloud disk <code>growpart</code> <code>resize2fs</code></h3>
+        <p>Making a volume larger in the cloud console changes only the disk. The partition and the filesystem on it keep their old size until you grow them too.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-good text-left"><span class="nd-t">1 · Disk</span><span class="nd-s">50 GB, enlarged in the console</span><span class="bar"><i style="width:100%"></i></span></div>
+            <span class="arl"><i>growpart</i><b class="ar">→</b></span>
+            <div class="nd text-left"><span class="nd-t">2 · Partition</span><span class="nd-s">still 30 GB until it is grown</span><span class="bar bar-extend"><i style="width:100%"></i></span></div>
+            <span class="arl"><i>resize2fs</i><b class="ar">→</b></span>
+            <div class="nd text-left"><span class="nd-t">3 · Filesystem</span><span class="nd-s">what <b>df -h</b> shows: grows last</span><span class="bar bar-extend" style="--d:1"><i style="width:100%"></i></span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+# 1 · Enlarge the volume at the provider, then check that the kernel sees the new size
+lsblk
+# 2 · Grow partition 1 to the end of the disk. There is a space before the number
+sudo growpart /dev/nvme0n1 1
+# 3 · Grow the filesystem: ext4 by device, XFS by mount point
+sudo resize2fs /dev/nvme0n1p1
+sudo xfs_growfs /
+# The result
+df -h /
+</pre>
+        <p>All three steps work on a mounted, busy root filesystem, with no restart. <code>growpart</code> comes from the package <code>cloud-guest-utils</code>, which cloud images already have. Which filesystem is it? <code>df -hT /</code> shows the type.</p>
+      </section>
+
+      <section class="sec" id="vol-luks" data-t="Encrypt a disk">
+        <h3><span class="sn">4</span> Encrypt a disk <code>cryptsetup</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-bad"><span class="nd-t font-mono">/dev/sdb</span><span class="nd-s">what is stored: unreadable without the passphrase</span></div>
+            <span class="arl"><i>cryptsetup open</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t font-mono">/dev/mapper/backup_drive</span><span class="nd-s">the readable view. It exists only while the disk is unlocked</span></div>
+            <span class="arl"><i>mount</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono">/media/backup_drive</span><span class="nd-s">files, as on any other disk</span></div>
+          </div>
+          <figcaption class="dg-cap">LUKS encrypts the whole device below the filesystem. A stolen or discarded disk shows only noise.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install cryptsetup
+# Encrypt the device. Type YES in capital letters, then choose a passphrase
+sudo cryptsetup luksFormat /dev/sdb
+# Unlock it under a name of your choice
+sudo cryptsetup open --type luks /dev/sdb backup_drive
+# The first time only: put a filesystem on the unlocked device
+sudo mkfs.ext4 -L backup_drive /dev/mapper/backup_drive
+# Mount and use it
+sudo mkdir -p /media/backup_drive
+sudo mount /dev/mapper/backup_drive /media/backup_drive
+# Finished: unmount, then lock
+sudo umount /media/backup_drive
+sudo cryptsetup close backup_drive
+# Is a device encrypted, and which key slots are in use?
+sudo cryptsetup luksDump /dev/sdb
+# Add a second passphrase, or change one
+sudo cryptsetup luksAddKey /dev/sdb
+sudo cryptsetup luksChangeKey /dev/sdb
+# Save the header to another place. A damaged header locks the disk for good
+sudo cryptsetup luksHeaderBackup /dev/sdb --header-backup-file sdb-luks-header.img
+</pre>
+        <p>To unlock a disk at boot, list it in <code>/etc/crypttab</code>. Encrypting the system disk itself is an option of the Ubuntu installer and cannot simply be added later.</p>
+        <div class="callout warn"><p><b><code>luksFormat</code> erases the device, and there is no reset for a lost passphrase.</b> Keep the passphrase and the header backup somewhere other than the disk they protect.</p></div>
+      </section>
+
+      <section class="sec" id="vol-fsck" data-t="Check and repair">
+        <h3><span class="sn">5</span> Check and repair <code>fsck</code> <code>tune2fs</code></h3>
+<pre class="cmds">
+# Unmount first. Never check a filesystem that is mounted
+sudo umount /dev/sdb1
+sudo fsck /dev/sdb1
+# Look only and change nothing, or answer yes to every repair
+sudo fsck -n /dev/sdb1
+sudo fsck -y /dev/sdb1
+# XFS has its own repair tool
+sudo xfs_repair /dev/sdb1
+# ext4: state, last check and number of mounts since
+sudo tune2fs -l /dev/sdb1 | grep -iE "state|last checked|mount count"
+# ext4 keeps 5% of the space for root. On a large data disk 1% is enough
+sudo tune2fs -m 1 /dev/sdb1
+# Kernel messages about read and write errors
+sudo dmesg -T | grep -iE "i/o error|ext4-fs error|xfs"
+# Is the disk itself failing?
+sudo smartctl -H /dev/sda
+</pre>
+        <p>A filesystem that suddenly becomes read-only was remounted by the kernel after an error, to stop further damage. Read <code>dmesg</code>, copy what matters, then check it. The root filesystem cannot be unmounted while the system runs: force a check at the next start with <code>fsck.mode=force</code>, as described under <a href="#perf-boot">Boot and rescue</a>.</p>
+        <div class="callout warn"><p><b>A repair can discard data it cannot make sense of.</b> When the files matter and there is no backup, copy the whole disk first, then repair.</p></div>
+      </section>
+
+      <section class="sec" id="vol-raid" data-t="Software RAID">
+        <h3><span class="sn">6</span> Software RAID <code>mdadm</code></h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Level</th><th>Disks</th><th>Survives</th><th>Use</th></tr></thead><tbody>
+          <tr><td>RAID 0</td><td>2 or more</td><td>Nothing: one failed disk loses everything</td><td>Speed for data you can rebuild</td></tr>
+          <tr><td>RAID 1</td><td>2</td><td>One disk</td><td>A mirror: the usual choice for a system disk</td></tr>
+          <tr><td>RAID 5</td><td>3 or more</td><td>One disk</td><td>More usable space than a mirror</td></tr>
+          <tr><td>RAID 6</td><td>4 or more</td><td>Two disks</td><td>Large arrays, where a rebuild takes long</td></tr>
+          <tr><td>RAID 10</td><td>4 or more</td><td>One disk of each pair</td><td>Databases: fast and mirrored</td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+sudo apt install mdadm
+# Build a mirror from two empty disks
+sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+# The state of every array. [UU] is healthy, [U_] has lost a disk
+cat /proc/mdstat
+sudo mdadm --detail /dev/md0
+# Record the array so that it is put together at boot
+sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+sudo update-initramfs -u
+# Replace a failed disk: mark it, take it out, add the new one
+sudo mdadm /dev/md0 --fail /dev/sdc --remove /dev/sdc
+sudo mdadm /dev/md0 --add /dev/sdd
+# Watch the rebuild
+watch cat /proc/mdstat
+</pre>
+        <p>The array <code>/dev/md0</code> is then formatted and mounted like a single disk, or used as a physical volume for <a href="#vol-lvm">LVM</a>.</p>
+        <div class="callout"><p><b>RAID is not a backup.</b> It keeps a server running when a disk dies. It copies a deleted file, a bad update or ransomware to every disk at once. You still need <a href="#svc-backup">backups</a>.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 11 SERVER SETUP ============================== -->
+  <section class="family" id="server" style="--accent-l:#0369a1" data-name="Server setup">
+    <header class="fam-head"><span class="fam-badge">11</span><div><p class="fam-kicker">netplan · chage · unattended-upgrades · systemd units</p><h2>Server setup <span class="level">Server</span></h2><p class="fam-desc">A server is a machine nobody sits in front of. It needs a name, a fixed address, the right time, accounts for the people who manage it, updates that install themselves, and services that start on their own and come back after a crash.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="srv-first" data-t="First hour on a new server">
+        <h3><span class="sn">1</span> First hour on a new server</h3>
+        <p>A machine with a public address is probed by strangers within minutes of its first boot. Do these steps before you install anything else.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t">1 · Update</span><span class="nd-s">install every pending fix</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t">2 · Your own account</span><span class="nd-s">a named admin with an SSH key</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t">3 · Lock SSH</span><span class="nd-s">no root login, no passwords</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t">4 · Firewall</span><span class="nd-s">only the ports you serve</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan" style="--k:4"></i><span class="nd-t">5 · Stay patched</span><span class="nd-s">automatic security updates</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>then</b> host name and time zone</span>
+            <span class="chip">ban repeated login failures</span>
+            <span class="chip">a backup that you have restored once</span>
+          </div>
+        </figure>
+<pre class="cmds">
+# 1 · Install every pending update. Restart if the file in the second line exists
+sudo apt update &amp;&amp; sudo apt full-upgrade -y
+cat /var/run/reboot-required
+sudo reboot
+# 2 · An admin account of your own. Do not share root or the default user
+sudo adduser alice
+sudo usermod -aG sudo alice
+# From your own machine: install your public key, then test the login in a NEW terminal
+ssh-copy-id alice@203.0.113.10
+ssh alice@203.0.113.10
+# 3 · Lock SSH: see the security family below. 4 · Firewall: allow SSH first, then switch it on
+sudo ufw allow OpenSSH
+sudo ufw enable
+# What listens on the network? Remove the software you do not need
+sudo ss -tulpn
+# 5 · Are automatic security updates on?
+systemctl status unattended-upgrades
+# Give it a name and a time zone
+sudo hostnamectl set-hostname web-1
+sudo timedatectl set-timezone Europe/Berlin
+</pre>
+        <p>The details are in <a href="#sec-ssh">Harden SSH</a>, <a href="#sec-fw">Firewall in depth</a>, <a href="#srv-updates">Updates and patching</a> and <a href="#svc-backup">Backups</a>.</p>
+        <div class="callout warn"><p><b>Keep your first session open.</b> After every change to users, <code>sudo</code>, SSH or the firewall, open a second terminal and prove that you can still log in and still use <code>sudo</code>. Close the first session only then.</p></div>
+      </section>
+
+      <section class="sec" id="srv-2604" data-t="Ubuntu 26.04: what changed">
+        <h3><span class="sn">2</span> Ubuntu 26.04: what changed</h3>
+        <p>Guides written for older releases still mostly work. These are the differences that change a command or a package name.</p>
+        <div class="table-wrap"><table><thead><tr><th>Area</th><th>Ubuntu 24.04 LTS</th><th>Ubuntu 26.04 LTS</th></tr></thead><tbody>
+          <tr><td>Code name</td><td><code>noble</code></td><td><code>resolute</code>. It appears in <code>/etc/apt/sources.list.d/ubuntu.sources</code></td></tr>
+          <tr><td>Kernel</td><td>6.8</td><td>7.0</td></tr>
+          <tr><td><code>sudo</code></td><td>The original sudo</td><td><code>sudo-rs</code>, a rewrite in Rust. Same commands, same <code>/etc/sudoers</code>. The original is still packaged as <code>sudo.ws</code></td></tr>
+          <tr><td><code>ls</code>, <code>cat</code>, <code>sort</code> …</td><td>GNU coreutils</td><td>Rust coreutils with the same everyday options. The GNU versions stay under a <code>gnu</code> prefix, such as <code>gnuls</code>, and <code>cp</code>, <code>mv</code> and <code>rm</code> are still the GNU ones</td></tr>
+          <tr><td>Time sync</td><td><code>systemd-timesyncd</code></td><td><code>chrony</code>. Check it with <code>chronyc tracking</code></td></tr>
+          <tr><td>Login records</td><td><code>last</code>, <code>lastb</code>, <code>lastlog</code></td><td><code>last</code> comes from the package <code>wtmpdb</code>, <code>lastlog</code> became <code>lastlog2</code>, and <code>lastb</code> is gone</td></tr>
+          <tr><td>APT</td><td>2.7</td><td>3.x: <code>apt-key</code> is removed. New: <code>apt history-list</code>, <code>apt why</code></td></tr>
+          <tr><td>systemd</td><td>255</td><td>259. Only cgroup version 2 is supported</td></tr>
+          <tr><td>OpenSSH</td><td>9.6</td><td>10.2. DSA keys no longer work: use <code>ed25519</code></td></tr>
+          <tr><td><code>perf</code></td><td><code>linux-tools-generic</code></td><td><code>linux-perf</code></td></tr>
+          <tr><td>DHCP server</td><td><code>isc-dhcp-server</code></td><td>Kea: <code>kea-dhcp4-server</code>, configured in JSON</td></tr>
+          <tr><td>Boot image</td><td><code>initramfs-tools</code></td><td><code>dracut</code>. <code>update-initramfs -u</code> still works</td></tr>
+          <tr><td>Server software</td><td>nginx 1.24, PostgreSQL 16, MariaDB 10.11, PHP 8.3</td><td>nginx 1.28, PostgreSQL 18, MariaDB 11.8, PHP 8.5. Some package names carry the version: <code>php8.5-fpm</code></td></tr>
+        </tbody></table></div>
+<pre class="cmds">
+# Which release is this machine?
+lsb_release -ds
+# Which implementation is behind a command?
+ls --version | head -n 1
+sudo --version | head -n 1
+# What did apt do lately? Details of one entry, and take it back
+apt history-list
+apt history-info &lt;ID&gt;
+sudo apt history-undo &lt;ID&gt;
+# Why is a package installed?
+apt why libssl3t64
+</pre>
+      </section>
+
+      <section class="sec" id="srv-net" data-t="Name, address and DNS">
+        <h3><span class="sn">3</span> Name, address and DNS <code>netplan</code> <code>resolvectl</code></h3>
+        <p>A server needs an address that does not change. On Ubuntu Server the network is described in a YAML file, and <code>netplan</code> turns it into settings for <code>systemd-networkd</code>.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">/etc/netplan/*.yaml</span><span class="nd-s">what you want: address, gateway, DNS</span></div>
+            <span class="arl"><i>netplan try</i><b class="ar">→</b></span>
+            <div class="nd nd-accent text-left"><span class="nd-t">On trial for 120 s</span><span class="bar bar-drain"><i style="width:100%"></i></span><span class="nd-s">press <b>Enter</b> to keep it. No answer and the old settings return</span></div>
+            <span class="arl"><i>kept</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono"><span class="dot"></span>enp5s0</span><span class="nd-s">192.168.1.30/24, set by systemd-networkd</span></div>
+          </div>
+          <figcaption class="dg-cap">A mistake in a network file cuts off the SSH session you are typing in. <code>netplan try</code> undoes the change by itself when you cannot confirm it.</figcaption>
+        </figure>
+<pre class="cmds">
+# Addresses, routes and DNS servers of every interface in one view
+netplan status
+# The files, and the settings they add up to
+ls /etc/netplan/
+sudo netplan get
+# Keep a copy, then edit. The file name differs from machine to machine
+sudo cp /etc/netplan/50-cloud-init.yaml ~/50-cloud-init.yaml.bak
+sudo nano /etc/netplan/50-cloud-init.yaml
+# Apply with a safety net, then for good
+sudo netplan try
+sudo netplan apply
+# Which DNS servers are really in use? /etc/resolv.conf only shows 127.0.0.53
+resolvectl status
+# Look up a name through the system resolver, and empty its cache
+resolvectl query example.com
+sudo resolvectl flush-caches
+# Set the host name, then give it a line in /etc/hosts
+sudo hostnamectl set-hostname web-1
+sudo nano /etc/hosts
+</pre>
+<pre class="code" data-label="/etc/netplan/50-cloud-init.yaml · a fixed address">
+network:
+  version: 2
+  ethernets:
+    enp5s0:
+      dhcp4: false
+      addresses: [192.168.1.30/24]
+      routes:
+        - to: default
+          via: 192.168.1.1
+      nameservers:
+        addresses: [192.168.1.1, 1.1.1.1]
+</pre>
+<pre class="code" data-label="/etc/hosts · names this machine knows without DNS">
+127.0.0.1     localhost
+127.0.1.1     web-1.example.com web-1
+192.168.1.40  db-1.example.com db-1
+</pre>
+        <p>YAML uses spaces and never tabs, and the indentation is the structure. <code>hostnamectl</code> does not touch <code>/etc/hosts</code>: without a line for the new name, every <code>sudo</code> prints <code>unable to resolve host</code>. Names are looked up in the order given in <code>/etc/nsswitch.conf</code>, normally <code>/etc/hosts</code> first and DNS second. On a cloud instance, leave the address to DHCP: the provider assigns it, and it stays the same for the life of the instance.</p>
+        <div class="callout warn"><p><b>Do not edit <code>/etc/resolv.conf</code>.</b> It is written by <code>systemd-resolved</code> and your change disappears. Set DNS servers in the <code>nameservers</code> block of the netplan file.</p></div>
+      </section>
+
+      <section class="sec" id="srv-time" data-t="Clock and time sync">
+        <h3><span class="sn">4</span> Clock and time sync <code>timedatectl</code> <code>chronyc</code></h3>
+<pre class="cmds">
+# Local time, time zone, and whether the clock is synchronised
+timedatectl
+# Ubuntu 25.10 and later use chrony. How far off is the clock, and which servers does it follow?
+chronyc tracking
+chronyc sources
+systemctl status chrony
+# Ubuntu 24.04 and earlier use systemd-timesyncd
+timedatectl timesync-status
+systemctl status systemd-timesyncd
+# Change the time zone. Servers are often kept on UTC
+sudo timedatectl set-timezone UTC
+</pre>
+        <p>A wrong clock breaks more than log timestamps. TLS certificates look expired or not yet valid, cloud API calls are rejected, and the logs of two servers can no longer be compared. In <code>chronyc sources</code>, the line that starts with <code>^*</code> is the server currently followed.</p>
+      </section>
+
+      <section class="sec" id="srv-users" data-t="Accounts and password rules">
+        <h3><span class="sn">5</span> Accounts and password rules <code>useradd</code> <code>chage</code> <code>gpasswd</code></h3>
+        <figure class="dg">
+          <span class="dg-label">One line of /etc/passwd</span>
+          <span class="dg-line">alice:x:1001:1001:Alice Smith:/home/alice:/bin/bash</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div class="nd nd-accent"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">alice</span><span class="nd-s">login name</span></div>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">x</span><span class="nd-s">the password hash is kept in <b>/etc/shadow</b></span></div>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">1001:1001</span><span class="nd-s">user ID and primary group ID. 0 is root, people start at 1000</span></div>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">/bin/bash</span><span class="nd-s">login shell. <b>/usr/sbin/nologin</b> means no login at all</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>Alice Smith</b> full name, a free comment</span>
+            <span class="chip"><b>/home/alice</b> home directory</span>
+          </div>
+        </figure>
+<pre class="cmds">
+# The low-level tool that scripts use: home directory, shell, extra groups
+sudo useradd -m -s /bin/bash -G sudo,devs bob
+sudo passwd bob
+# An account for a service: no home directory, no login
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin appsvc
+# Rename a user, then move the home directory to match
+sudo usermod -l robert bob
+sudo usermod -d /home/robert -m robert
+# Groups: create, add a member, remove a member, delete
+sudo groupadd devs
+sudo gpasswd -a alice devs
+sudo gpasswd -d alice devs
+sudo groupdel devs
+# Look up an account or a group the way the system does
+getent passwd alice
+getent group sudo
+
+# The state of a password: L locked, P usable, NP none
+sudo passwd -S alice
+# Password ageing: show it, demand a new password at the next login, expire it every 90 days
+sudo chage -l alice
+sudo chage -d 0 alice
+sudo chage -M 90 alice
+# The whole account ends on a date. Useful for a contractor
+sudo chage -E 2027-06-30 alice
+# Recent logins. On Ubuntu 26.04 the command comes from the package wtmpdb
+last -n 10
+# Failed logins, from the journal
+sudo journalctl -u ssh -g "failed|invalid user" --since today
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>File</th><th>Sets</th></tr></thead><tbody>
+          <tr><td><code>/etc/skel/</code></td><td>Files that are copied into every new home directory</td></tr>
+          <tr><td><code>/etc/login.defs</code></td><td>Defaults for new accounts: <code>PASS_MAX_DAYS</code>, <code>PASS_MIN_DAYS</code>, <code>PASS_WARN_AGE</code>, <code>HOME_MODE</code></td></tr>
+          <tr><td><code>/etc/security/pwquality.conf</code></td><td>What a good password is: <code>minlen = 12</code>. Needs the package <code>libpam-pwquality</code></td></tr>
+          <tr><td><code>/etc/security/pwhistory.conf</code></td><td>How many old passwords are refused: <code>remember = 10</code></td></tr>
+          <tr><td><code>/etc/shadow</code></td><td>The hashes and the ageing values that <code>chage</code> changes. Readable by root only</td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b>A locked password does not stop a login with an SSH key.</b> <code>passwd -l</code> only disables the password. To shut an account completely, let it expire: <code>sudo chage -E 0 alice</code>. Undo it with <code>sudo chage -E -1 alice</code>.</p></div>
+        <p>Removing a user leaves their files behind, owned by a bare number. Decide first what happens to the home directory: <code>sudo deluser --remove-home alice</code> deletes it, <code>sudo deluser alice</code> keeps it.</p>
+      </section>
+
+      <section class="sec" id="srv-updates" data-t="Updates and patching">
+        <h3><span class="sn">6</span> Updates and patching <code>unattended-upgrades</code> <code>apt-mark</code> <code>pro</code></h3>
+<pre class="cmds">
+# What is waiting, and which of it fixes security problems?
+sudo apt update
+apt list --upgradable
+apt list --upgradable 2&gt;/dev/null | grep -i security
+# upgrade never removes a package. full-upgrade may, to complete an update: read its list first
+sudo apt upgrade
+sudo apt full-upgrade
+# Which services still run old code and need a restart?
+sudo needrestart
+# Keep a package at its version, release it, list what is held
+sudo apt-mark hold nginx
+sudo apt-mark unhold nginx
+apt-mark showhold
+# The versions on offer, and install one of them exactly
+apt-cache madison nginx
+sudo apt install nginx=&lt;version&gt;
+# What depends on a package? Read this before you remove it
+apt rdepends --installed tmux
+
+# Automatic security updates: is the service on, what would it do, what did it do?
+systemctl status unattended-upgrades
+sudo unattended-upgrade --dry-run --debug
+sudo tail /var/log/unattended-upgrades/unattended-upgrades.log
+# Switch them on or off with one question
+sudo dpkg-reconfigure -plow unattended-upgrades
+
+# Ubuntu Pro: is this machine attached, and which packages have no security cover?
+pro status
+pro security-status
+sudo pro attach &lt;TOKEN&gt;
+# Move to the next LTS release. One release at a time, and back up first
+sudo do-release-upgrade
+</pre>
+<pre class="code" data-label="/etc/apt/apt.conf.d/20auto-upgrades · on when both are 1">
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+</pre>
+<pre class="code" data-label="/etc/apt/apt.conf.d/50unattended-upgrades · the lines people change">
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:30";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+</pre>
+        <p>By default only security updates install themselves, and the machine never restarts on its own. A new kernel is used only after a restart: the file <code>/var/run/reboot-required</code> appears when one is due. Ubuntu Pro adds Livepatch, which fixes serious kernel problems in the running kernel so the restart can wait for a quiet hour.</p>
+        <div class="callout"><p><b>Do not remove the old kernel until the new one has started cleanly.</b> If a new kernel fails, the previous one is your way back from the <a href="#perf-boot">GRUB menu</a>.</p></div>
+      </section>
+
+      <section class="sec" id="srv-repos" data-t="Repositories and snaps">
+        <h3><span class="sn">7</span> Repositories and snaps <code>add-apt-repository</code> <code>snap</code></h3>
+<pre class="cmds">
+# Where do packages come from? Ubuntu 24.04 and later keep the list in this file
+cat /etc/apt/sources.list.d/ubuntu.sources
+# Add a personal package archive (PPA), and remove it again
+sudo add-apt-repository ppa:&lt;owner&gt;/&lt;name&gt;
+sudo add-apt-repository --remove ppa:&lt;owner&gt;/&lt;name&gt;
+# Which package would bring a file that is not installed yet?
+sudo apt install apt-file
+sudo apt-file update
+apt-file find bin/dig
+# Reinstall a package whose files were damaged, and clear old downloads
+sudo apt reinstall nginx
+sudo apt autoclean
+
+# Snaps: search, read the details, install, list
+snap find nmap
+snap info lxd
+sudo snap install lxd
+snap list
+# Update every snap now, go back one version, remove
+sudo snap refresh
+sudo snap revert lxd
+sudo snap remove lxd
+# Follow another channel. Hold back automatic updates for a day
+sudo snap refresh --channel=latest/candidate lxd
+sudo snap refresh --hold=24h lxd
+# The services inside a snap, and their log
+snap services
+sudo snap logs lxd
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>In <code>ubuntu.sources</code></th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>Suites: resolute</code></td><td>The packages as they were on release day</td></tr>
+          <tr><td><code>resolute-updates</code></td><td>Bug fixes released since then</td></tr>
+          <tr><td><code>resolute-security</code></td><td>Security fixes</td></tr>
+          <tr><td><code>Components: main</code></td><td>Free software that Canonical supports</td></tr>
+          <tr><td><code>restricted</code></td><td>Supported, but not free software: mostly drivers</td></tr>
+          <tr><td><code>universe</code> / <code>multiverse</code></td><td>Maintained by the community / not free and not supported</td></tr>
+        </tbody></table></div>
+        <p>An apt package shares its libraries with the system and is updated by <code>apt</code>. A snap carries its own libraries, updates itself several times a day, and runs confined. A program can exist as both: <code>which nmap</code> shows <code>/usr/bin/nmap</code> for apt and <code>/snap/bin/nmap</code> for snap.</p>
+        <div class="callout warn"><p><b>Adding a repository means trusting its owner with root on your machine.</b> Every package from it runs its install scripts as root. Prefer the Ubuntu archive, and remove repositories you no longer use.</p></div>
+      </section>
+
+      <section class="sec" id="srv-unit" data-t="Write a service">
+        <h3><span class="sn">8</span> Write a service <code>systemctl edit</code> <code>systemd-analyze</code></h3>
+        <p>A program started by hand ends when you log out and stays dead after a crash. A unit file hands it to systemd: started at boot, run as its own user, restarted when it fails, with its output in the journal.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t font-mono">myapp.service</span><span class="nd-s">what to run, as which user, after what</span></div>
+            <span class="arl"><i>enable --now</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>active (running)</span><span class="nd-s">systemd watches the main process</span></div>
+            <span class="arl"><i>crash</i><b class="ar">→</b></span>
+            <div class="nd nd-bad"><span class="nd-t"><span class="dot dot-bad"></span>failed</span><span class="nd-s">the process ended with an error</span></div>
+            <span class="arl"><i>5 s</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t"><span class="loop"></span>Restart=on-failure</span><span class="nd-s">started again, every time</span></div>
+          </div>
+          <figcaption class="dg-cap">Everything the program prints goes to the journal: <code>journalctl -u myapp</code>. A clean stop with <code>systemctl stop</code> is not a failure and does not trigger a restart.</figcaption>
+        </figure>
+<pre class="code" data-label="/etc/systemd/system/myapp.service">
+[Unit]
+Description=My web application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=appsvc
+Group=appsvc
+WorkingDirectory=/opt/myapp
+EnvironmentFile=/etc/myapp/env
+ExecStart=/opt/myapp/bin/server --port 8080
+Restart=on-failure
+RestartSec=5
+
+# The service sees less of the system than a normal process
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/myapp
+
+[Install]
+WantedBy=multi-user.target
+</pre>
+<pre class="cmds">
+# Create the file, then make systemd read it
+sudo nano /etc/systemd/system/myapp.service
+sudo systemctl daemon-reload
+# Start it now and at every boot
+sudo systemctl enable --now myapp
+systemctl status myapp
+# Follow what it prints
+journalctl -u myapp -f
+# Look for mistakes in a unit file
+systemd-analyze verify /etc/systemd/system/myapp.service
+# Why did it stop? The exit code and the result of the last run
+systemctl show myapp -p ExecMainStatus -p Result
+
+# Change a packaged service without touching its file. This opens an override file
+sudo systemctl edit nginx
+# The unit with every override, and single settings
+systemctl cat nginx
+systemctl show nginx -p Restart -p LimitNOFILE
+# Throw your overrides away
+sudo systemctl revert nginx
+# Make sure a unit can never be started, by hand or by another unit, and allow it again
+sudo systemctl mask apache2
+sudo systemctl unmask apache2
+# How exposed is a service? From 0, locked down, to 10
+systemd-analyze security myapp
+</pre>
+<pre class="code" data-label="/etc/systemd/system/nginx.service.d/override.conf · written by systemctl edit">
+[Service]
+LimitNOFILE=65536
+Restart=on-failure
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Line</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>ExecStart=</code></td><td>The command, with its full path. It must stay in the foreground</td></tr>
+          <tr><td><code>User=</code> / <code>Group=</code></td><td>Run as this account, not as root</td></tr>
+          <tr><td><code>Environment=</code> / <code>EnvironmentFile=</code></td><td>Variables for the program, written here or read from a file</td></tr>
+          <tr><td><code>Restart=</code></td><td><code>no</code>, <code>on-failure</code> or <code>always</code></td></tr>
+          <tr><td><code>Type=</code></td><td><code>simple</code> for a program that keeps running, <code>oneshot</code> for a job that ends</td></tr>
+          <tr><td><code>After=</code></td><td>Start order only. It does not start the other unit</td></tr>
+          <tr><td><code>Wants=</code> / <code>Requires=</code></td><td>Also start that unit. With <code>Requires</code>, fail when it fails</td></tr>
+          <tr><td><code>WantedBy=multi-user.target</code></td><td>What <code>enable</code> hooks the unit into: the normal boot of a server</td></tr>
+        </tbody></table></div>
+        <p>Edits to files under <code>/usr/lib/systemd/system</code> are overwritten by the next package update. Overrides made with <code>systemctl edit</code> are kept.</p>
+      </section>
+
+      <section class="sec" id="srv-timer" data-t="Schedule with timers">
+        <h3><span class="sn">9</span> Schedule with timers <code>systemctl list-timers</code></h3>
+        <p>A timer is the systemd way to run a job on a schedule. It takes two small files: a service that says what to run, and a timer with the same name that says when.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd nd-accent"><span class="nd-t font-mono"><span class="loop"></span>backup.timer</span><span class="nd-s">wakes up at 02:30, and after a boot if a run was missed</span></div>
+            <span class="arl"><i>starts</i><b class="ar">→</b></span>
+            <div class="nd"><span class="nd-t font-mono">backup.service</span><span class="nd-s">runs the script once, then ends</span></div>
+            <span class="arl"><i>output</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t">Journal</span><span class="nd-s">what it printed, and whether it succeeded</span></div>
+          </div>
+        </figure>
+<pre class="code" data-label="/etc/systemd/system/backup.service · what to run">
+[Unit]
+Description=Nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup.sh
+</pre>
+<pre class="code" data-label="/etc/systemd/system/backup.timer · when to run it">
+[Unit]
+Description=Run the backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
+</pre>
+<pre class="cmds">
+sudo systemctl daemon-reload
+# Enable the timer, not the service
+sudo systemctl enable --now backup.timer
+# Every timer: when it runs next, and when it last ran
+systemctl list-timers
+# Run the job now, without waiting for the time
+sudo systemctl start backup.service
+# Its output and result
+journalctl -u backup.service -n 30
+# Test a schedule before you rely on it
+systemd-analyze calendar "Mon..Fri *-*-* 09:00"
+systemd-analyze calendar weekly
+# Run a command once, 30 minutes from now
+sudo systemd-run --on-active=30m /usr/local/bin/cleanup.sh
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th><code>OnCalendar=</code></th><th>Runs</th></tr></thead><tbody>
+          <tr><td><code>hourly</code> / <code>daily</code> / <code>weekly</code></td><td>On the hour / at midnight / Monday at midnight</td></tr>
+          <tr><td><code>*-*-* 02:30:00</code></td><td>Every day at 02:30</td></tr>
+          <tr><td><code>Mon..Fri 09:00</code></td><td>At 09:00, Monday to Friday</td></tr>
+          <tr><td><code>*:0/15</code></td><td>Every 15 minutes</td></tr>
+          <tr><td><code>*-*-01 00:00:00</code></td><td>At midnight on the first day of every month</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th></th><th>cron</th><th>systemd timer</th></tr></thead><tbody>
+          <tr><td>The machine was off at the time</td><td>The run is skipped</td><td>With <code>Persistent=true</code> it runs at the next boot</td></tr>
+          <tr><td>The output</td><td>Lost, unless you redirect it</td><td>In the journal, with the exit code</td></tr>
+          <tr><td>The last run is still going</td><td>A second copy starts</td><td>No second copy</td></tr>
+          <tr><td>Setting up</td><td>One line</td><td>Two files</td></tr>
+        </tbody></table></div>
+        <p>For a schedule that depends on the last run and not on the clock, use <code>OnBootSec=5min</code> with <code>OnUnitActiveSec=1h</code> in place of <code>OnCalendar</code>. For cron itself, see <a href="#proc-cron">Schedule</a>.</p>
+      </section>
+
+      <section class="sec" id="srv-logs" data-t="Keep logs under control">
+        <h3><span class="sn">10</span> Keep logs under control <code>logrotate</code> <code>journalctl</code> <code>logger</code></h3>
+<pre class="cmds">
+# Which rotation rules exist?
+ls /etc/logrotate.d/
+# Show what would be rotated and change nothing
+sudo logrotate -d /etc/logrotate.conf
+# Rotate one rule file now
+sudo logrotate -f /etc/logrotate.d/myapp
+# Read and search logs that were rotated and compressed
+zcat /var/log/syslog.2.gz | less
+zgrep -i "error" /var/log/syslog.*.gz
+
+# The journal: its size now, shrink it to 500 MB, or to the last two weeks
+journalctl --disk-usage
+sudo journalctl --vacuum-size=500M
+sudo journalctl --vacuum-time=2weeks
+# Write a line to the system log from a script, then find it by its tag
+logger -t backup "nightly backup finished"
+journalctl -t backup -n 5
+# Search without grep: lines of one unit that match a pattern
+journalctl -u nginx -g "timeout|refused" --since yesterday
+# All messages of one program, of one PID, of one user ID
+journalctl _COMM=sshd -n 20
+journalctl _PID=1234
+journalctl _UID=1000 --since today
+# Structured output, ready for jq
+journalctl -u ssh -n 5 -o json-pretty
+</pre>
+<pre class="code" data-label="/etc/logrotate.d/myapp">
+/var/log/myapp/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 appsvc adm
+    postrotate
+        systemctl reload myapp &gt; /dev/null 2&gt;&amp;1 || true
+    endscript
+}
+</pre>
+<pre class="code" data-label="/etc/systemd/journald.conf.d/size.conf · then: sudo systemctl restart systemd-journald">
+[Journal]
+SystemMaxUse=500M
+MaxRetentionSec=1month
+</pre>
+        <p>The rule above keeps 14 daily files, compresses all but the newest, and tells the application to open a fresh file. <code>logrotate</code> itself runs once a day from a systemd timer. A program that writes its own log file and has no rotation rule will fill the disk sooner or later.</p>
+      </section>
+
+      <section class="sec" id="srv-lab" data-t="Practice lab">
+        <h3><span class="sn">11</span> Practice lab · a service of your own</h3>
+        <p>Use a virtual machine or a cloud instance with Ubuntu Server, not a container: the lab needs systemd. You create a service account and a small service that runs as that account, look at it, and remove both again.</p>
+        <ol class="lab" data-lab="server" data-title="Server setup lab">
+          <li>Refresh the package lists <code>sudo apt update</code></li>
+          <li>See which updates are waiting <code>apt list --upgradable</code></li>
+          <li>Create an account for the service <code>sudo useradd --system --no-create-home --shell /usr/sbin/nologin labsvc</code></li>
+          <li>Read its line of the account list <code>getent passwd labsvc</code></li>
+          <li>Write a three-line unit file <code>printf '[Service]\nUser=labsvc\nExecStart=/usr/bin/sleep infinity\n' | sudo tee /etc/systemd/system/lab.service</code></li>
+          <li>Make systemd read it <code>sudo systemctl daemon-reload</code></li>
+          <li>Start the service <code>sudo systemctl start lab</code></li>
+          <li>Check its state and main PID <code>systemctl status lab --no-pager</code></li>
+          <li>See the process run as labsvc <code>ps -o user,pid,cmd -C sleep</code></li>
+          <li>Find it in the cgroup of the service <code>systemd-cgls -u lab.service --no-pager</code></li>
+          <li>Read its exposure score <code>systemd-analyze security lab --no-pager | tail -n 1</code></li>
+          <li>See which ports this machine listens on <code>sudo ss -tulpn</code></li>
+          <li>List the timers and their next runs <code>systemctl list-timers --no-pager</code></li>
+          <li>Stop the service and remove the unit file <code>sudo systemctl stop lab &amp;&amp; sudo rm /etc/systemd/system/lab.service &amp;&amp; sudo systemctl daemon-reload</code></li>
+          <li>Remove the account <code>sudo userdel labsvc</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 12 SERVER SECURITY ============================== -->
+  <section class="family" id="security" style="--accent-l:#b91c1c" data-name="Server security">
+    <header class="fam-head"><span class="fam-badge">12</span><div><p class="fam-kicker">visudo · setfacl · sshd_config · fail2ban · ufw · aa-status</p><h2>Server security <span class="level">Server</span></h2><p class="fam-desc">Security on a server is mostly subtraction: fewer people with root, fewer ways to log in, fewer open ports, fewer rights for each service. Each section here removes one thing an attacker could use.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="sec-sudo" data-t="sudo rules">
+        <h3><span class="sn">1</span> sudo rules <code>visudo</code></h3>
+        <p>Membership of the <code>sudo</code> group gives a user everything. A rule in the sudoers files can give much less: one command, as one user.</p>
+        <figure class="dg">
+          <span class="dg-label">One sudoers rule</span>
+          <span class="dg-line">charlie  ALL=(root)  /usr/bin/systemctl restart nginx</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div class="nd nd-accent"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">charlie</span><span class="nd-s">who: a user, or a group written as <b>%devs</b></span></div>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">ALL</span><span class="nd-s">on which machine. Almost always ALL</span></div>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">(root)</span><span class="nd-s">as which user the command runs</span></div>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">/usr/bin/systemctl restart nginx</span><span class="nd-s">which command: full path, exact arguments</span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+# Edit the main file. visudo checks the syntax before it saves
+sudo visudo
+# Better: one small file per purpose
+sudo visudo -f /etc/sudoers.d/deploy
+# Check every sudoers file for mistakes
+sudo visudo -c
+# What may I run with sudo? What may another user run?
+sudo -l
+sudo -l -U charlie
+# Who used sudo today, and for what?
+sudo journalctl _COMM=sudo --since today
+</pre>
+<pre class="code" data-label="/etc/sudoers.d/deploy">
+# The Ubuntu default, from /etc/sudoers: members of the group sudo may do everything
+%sudo    ALL=(ALL:ALL) ALL
+
+# charlie may restart one service and reboot the machine, nothing else
+charlie  ALL=(root) /usr/bin/systemctl restart nginx, /usr/sbin/reboot
+
+# The deploy account restarts the application without a password, for scripts
+deploy   ALL=(root) NOPASSWD: /usr/bin/systemctl restart myapp
+</pre>
+        <div class="callout warn"><p><b>Some commands are a root shell in disguise.</b> An editor, <code>less</code>, <code>find</code>, <code>apt</code> or <code>mount</code> run with <code>sudo</code> can each start a shell or replace any file, so allowing one of them allows everything. Allow exact commands with exact arguments, always with the full path.</p></div>
+        <p>A syntax error in a sudoers file stops <code>sudo</code> for everyone, which is why you edit with <code>visudo</code> and never with a plain editor. Keep a root shell open in another terminal while you test a new rule.</p>
+      </section>
+
+      <section class="sec" id="sec-acl" data-t="ACLs, attributes, capabilities">
+        <h3><span class="sn">2</span> Beyond owner and group <code>setfacl</code> <code>chattr</code> <code>setcap</code></h3>
+        <p>A file has one owner and one group. When a second user or a second group needs access, an access control list (ACL) adds entries without changing either.</p>
+<pre class="cmds">
+sudo apt install acl
+# Give one more user read and write access
+setfacl -m u:bob:rw report.txt
+# Give a group access to a directory and everything in it
+setfacl -R -m g:devs:rwX /srv/project
+# A default entry: new files in the directory get it too
+setfacl -d -m g:devs:rwX /srv/project
+# Read the list. A + after the permissions in ls -l says that there is one
+getfacl report.txt
+ls -l report.txt
+# Remove one entry, or the whole list
+setfacl -x u:bob report.txt
+setfacl -b report.txt
+
+# Make a file unchangeable, for root too, until the flag is taken off
+sudo chattr +i important.conf
+lsattr important.conf
+sudo chattr -i important.conf
+# Only allow adding to the end: for a log that must not be rewritten
+sudo chattr +a audit.log
+
+# Capabilities: one piece of root's power for one program
+sudo setcap cap_net_bind_service=+ep /usr/local/bin/myapp
+getcap /usr/local/bin/myapp
+# Every program that carries a capability
+getcap -r /usr 2&gt;/dev/null
+# Every setuid program: each one runs as its owner, usually root, whoever starts it
+sudo find / -xdev -perm -4000 -type f 2&gt;/dev/null
+</pre>
+        <p><code>cap_net_bind_service</code> lets a program listen on a port below 1024 without running as root. <code>rm</code> says <code>Operation not permitted</code> although you are root? Look at <code>lsattr</code>: the file is probably immutable.</p>
+      </section>
+
+      <section class="sec" id="sec-ssh" data-t="Harden SSH">
+        <h3><span class="sn">3</span> Harden SSH <code>sshd_config.d</code> <code>sshd -t</code> <code>ssh-agent</code></h3>
+        <p>Port 22 is the door that every scanner on the internet tries. Three settings remove what they are looking for: a root login, a guessable password, and accounts that were never meant to log in remotely.</p>
+        <figure class="dg">
+          <span class="dg-label">What sshd asks before it gives a shell</span>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">AllowGroups</span><span class="nd-s">is this user in a group that may log in?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">PermitRootLogin no</span><span class="nd-s">root is refused, whatever it offers</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">PasswordAuthentication no</span><span class="nd-s">no password is asked for, so none can be guessed</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan of4" style="--k:3"></i><span class="nd-t"><span class="dot"></span>Key matches</span><span class="nd-s">a shell, as that user</span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+# One small file per decision, in the directory that sshd reads first
+echo "PermitRootLogin no" | sudo tee /etc/ssh/sshd_config.d/10-no-root.conf
+echo "PasswordAuthentication no" | sudo tee /etc/ssh/sshd_config.d/10-no-passwords.conf
+# Only members of these groups may log in
+sudo groupadd sshusers
+sudo usermod -aG sshusers alice
+echo "AllowGroups sudo sshusers" | sudo tee /etc/ssh/sshd_config.d/10-allow-groups.conf
+# Check the syntax. No output means no mistake
+sudo sshd -t
+# Apply. Sessions that are open stay open
+sudo systemctl restart ssh
+# The settings sshd really uses, after every file is read
+sudo sshd -T | grep -iE "^(permitrootlogin|passwordauthentication|allowgroups|port) "
+# Who is trying to get in?
+sudo journalctl -u ssh -g "failed|invalid user" --since today
+</pre>
+        <p>For each setting, <code>sshd</code> uses the <b>first</b> value it reads, and the files in <code>sshd_config.d</code> are read in alphabetical order before the main file. Cloud images ship a file such as <code>50-cloud-init.conf</code> there, so a name that starts with <code>10-</code> makes sure your value wins. Always confirm with <code>sshd -T</code>.</p>
+        <h4>Another port</h4>
+<pre class="cmds">
+echo "Port 2222" | sudo tee /etc/ssh/sshd_config.d/10-port.conf
+sudo ufw allow 2222/tcp
+sudo sshd -t
+# Ubuntu 24.04 and later open the port through ssh.socket: rebuild it, then restart it
+sudo systemctl daemon-reload
+sudo systemctl restart ssh.socket
+# Confirm the new port before you close this session
+sudo ss -tlnp | grep -E ":(22|2222) "
+</pre>
+        <p>A different port only keeps the automated scanners out of your log. Anyone who scans the machine finds it in seconds. Keys and <code>AllowGroups</code> are the protection.</p>
+        <h4>On your own machine</h4>
+<pre class="cmds">
+# Type the passphrase of your key once per session
+eval "$(ssh-agent)"
+ssh-add ~/.ssh/id_ed25519
+ssh-add -l
+# Change the passphrase of a key
+ssh-keygen -p -f ~/.ssh/id_ed25519
+# Reach a private server through a bastion host
+ssh -J alice@bastion.example.com alice@10.0.1.25
+# A server was rebuilt and its host key changed: forget the old one
+ssh-keygen -R 203.0.113.10
+# The fingerprint of a key, to compare with what a server or GitHub shows
+ssh-keygen -lf ~/.ssh/id_ed25519.pub
+# On a new server: fetch your public keys from your GitHub account
+ssh-import-id-gh &lt;github-user&gt;
+</pre>
+<pre class="code" data-label="~/.ssh/config · a private server behind a bastion: ssh db-1">
+Host bastion
+    HostName 203.0.113.10
+    User alice
+
+Host db-1
+    HostName 10.0.1.25
+    User alice
+    ProxyJump bastion
+</pre>
+        <div class="callout warn"><p><b>Prove that the key login works before you switch passwords off.</b> Keep your session open, run <code>sshd -t</code>, restart, and log in from a second terminal. A mistake here can only be repaired from the console of the machine.</p></div>
+      </section>
+
+      <section class="sec" id="sec-f2b" data-t="Ban repeated failures">
+        <h3><span class="sn">4</span> Ban repeated failures <code>fail2ban</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t">A bot</span><span class="nd-s">tries password after password from 198.51.100.7</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t">The log</span><span class="nd-s">sshd records every failure with the address</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:2"></i><span class="nd-t">fail2ban</span><span class="nd-s">counts failures per address: <b>maxretry</b> within <b>findtime</b></span></div>
+            <span class="arl"><i>ban</i><b class="ar">→</b></span>
+            <div class="nd nd-bad"><i class="scan of4" style="--k:3"></i><span class="nd-t"><span class="dot dot-bad"></span>Firewall rule</span><span class="nd-s">that address is dropped for <b>bantime</b></span></div>
+          </div>
+        </figure>
+<pre class="cmds">
+sudo apt install fail2ban
+# Your settings go into jail.local. Updates replace jail.conf
+sudo nano /etc/fail2ban/jail.local
+sudo systemctl restart fail2ban
+# Which jails are active?
+sudo fail2ban-client status
+# One jail: failures counted so far, addresses banned right now
+sudo fail2ban-client status sshd
+# Let an address back in, or ban one by hand
+sudo fail2ban-client set sshd unbanip 198.51.100.7
+sudo fail2ban-client set sshd banip 198.51.100.7
+# What has it done?
+sudo journalctl -u fail2ban --since today
+sudo tail /var/log/fail2ban.log
+</pre>
+<pre class="code" data-label="/etc/fail2ban/jail.local">
+[DEFAULT]
+# Never ban these: this machine and your own network
+ignoreip = 127.0.0.1/8 ::1 192.168.1.0/24
+bantime  = 10m
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+</pre>
+        <p>Put your own address into <code>ignoreip</code>, or a few typing mistakes lock you out of your own server for <code>bantime</code>. Enable a jail only for software that is installed: a jail whose log file does not exist can keep fail2ban from starting. With key-only logins a bot cannot get in anyway. fail2ban then mainly keeps the log readable.</p>
+      </section>
+
+      <section class="sec" id="sec-fw" data-t="Firewall in depth">
+        <h3><span class="sn">5</span> Firewall in depth <code>ufw</code> <code>nft</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Internet</span><span class="nd-s">anyone, anywhere</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of3" style="--k:0"></i><span class="nd-t">Cloud firewall</span><span class="nd-s">a security group, outside the machine</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan of3" style="--k:1"></i><span class="nd-t">Host firewall</span><span class="nd-s">ufw rules, enforced by the kernel</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan of3" style="--k:2"></i><span class="nd-t"><span class="dot"></span>Service</span><span class="nd-s">nginx, listening on port 443</span></div>
+          </div>
+          <figcaption class="dg-cap">A packet has to pass every layer. When a port seems closed, check all three in this order: the security group, <code>sudo ufw status</code>, then <code>sudo ss -tlnp</code>.</figcaption>
+        </figure>
+<pre class="cmds">
+# The policy: refuse what comes in, allow what goes out
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+# Slow down guessing: refuse an address after 6 connections in 30 seconds
+sudo ufw limit OpenSSH
+# Profiles that packages install, and what one of them opens
+sudo ufw app list
+sudo ufw app info "Nginx Full"
+sudo ufw allow "Nginx Full"
+# One address may reach one port. One address may reach everything
+sudo ufw allow from 203.0.113.50 to any port 5432 proto tcp
+sudo ufw allow from 203.0.113.50
+# Rules are read from the top: put a deny before the allow it should beat
+sudo ufw insert 1 deny from 198.51.100.7
+# See what a rule would do without adding it
+sudo ufw --dry-run allow http
+# Log blocked packets, then watch them
+sudo ufw logging on
+sudo journalctl -k -g "ufw block" -f
+# Remove a rule by repeating it after the word delete
+sudo ufw delete allow 80/tcp
+# Remove every rule and switch the firewall off
+sudo ufw reset
+# What the kernel really enforces, with the rules of ufw and Docker together
+sudo nft list ruleset | less
+sudo iptables -L -n -v
+sudo iptables -t nat -L -n -v
+</pre>
+        <div class="callout warn"><p><b>Ports published by Docker are not filtered by ufw.</b> Docker writes its own forwarding rules, and a packet for a published port is passed to the container before ufw's rules are asked. <code>docker run -p 8080:80</code> is open to the world even when ufw allows only SSH. Publish on the machine itself with <code>-p 127.0.0.1:8080:80</code>, or close the port in the cloud firewall.</p></div>
+        <h4>Route between two networks</h4>
+<pre class="cmds">
+# Let the machine pass packets from one interface to another, now and after a restart
+echo "net.ipv4.ip_forward = 1" | sudo tee /etc/sysctl.d/99-forward.conf
+sudo sysctl --system
+# Hide a private network behind this machine's own address (NAT)
+sudo iptables -t nat -A POSTROUTING -s 192.168.0.0/24 -o eth0 -j MASQUERADE
+</pre>
+        <p><code>ufw</code>, <code>iptables</code> and Docker all write rules for the same packet filter in the kernel. A rule typed with <code>iptables</code> is gone after a restart, so a real gateway keeps it in <code>/etc/ufw/before.rules</code>. On RHEL, Fedora and Amazon Linux the front end is <code>firewall-cmd</code>.</p>
+      </section>
+
+      <section class="sec" id="sec-audit" data-t="AppArmor and audit">
+        <h3><span class="sn">6</span> AppArmor and audit <code>aa-status</code> <code>lynis</code> <code>auditctl</code></h3>
+        <p>AppArmor gives a program a list of the files and rights it may use. The kernel refuses everything else, even when the program runs as root. Docker and snap both rely on it.</p>
+<pre class="cmds">
+# Is AppArmor on, and which programs does it confine?
+sudo aa-status
+# What did it refuse today?
+sudo journalctl -k -g "apparmor.*denied" --since today
+# Log instead of refuse for one profile while you find out what it needs, then enforce again
+sudo apt install apparmor-utils
+sudo aa-complain /etc/apparmor.d/&lt;profile&gt;
+sudo aa-enforce /etc/apparmor.d/&lt;profile&gt;
+# Load a profile again after you changed it
+sudo apparmor_parser -r /etc/apparmor.d/&lt;profile&gt;
+
+# Who is logged in, and from which address?
+w -i
+# Files in /etc that changed during the last day
+sudo find /etc -type f -mtime -1
+# Packages installed or upgraded lately
+grep -E " install | upgrade " /var/log/dpkg.log | tail -n 20
+# Do the installed files still match their packages?
+sudo dpkg --verify
+# A full check of the machine with a score and a to-do list
+sudo apt install lynis
+sudo lynis audit system
+# Record every change to one file, then search the record
+sudo apt install auditd
+sudo auditctl -w /etc/ssh/sshd_config -p wa -k sshd-config
+sudo ausearch -k sshd-config
+</pre>
+        <p><code>Permission denied</code> for root, on a file whose permissions look right, is often AppArmor: look in the kernel log for a line with <code>apparmor="DENIED"</code>. For checklists to audit against, see the <a href="https://www.cisecurity.org/cis-benchmarks" target="_blank" rel="noopener noreferrer">CIS Benchmarks ↗</a> and the <a href="https://documentation.ubuntu.com/server/" target="_blank" rel="noopener noreferrer">Ubuntu Server documentation ↗</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 13 SERVER SERVICES ============================== -->
+  <section class="family" id="services" style="--accent-l:#047857" data-name="Server services">
+    <header class="fam-head"><span class="fam-badge">13</span><div><p class="fam-kicker">nginx · certbot · mariadb · nfs · lxc · restic</p><h2>Server services <span class="level">Server</span></h2><p class="fam-desc">What a server is for: answering web requests, holding a database, sharing files, giving out names and addresses, hosting other machines. Each section installs one service, shows its configuration file, and gives the commands to test and reload it.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="svc-nginx" data-t="Web server: NGINX">
+        <h3><span class="sn">1</span> Web server <code>nginx</code></h3>
+        <p>NGINX does two jobs. It serves files from a directory, and it stands in front of an application as a reverse proxy: it takes the connections from the internet and passes each request on to a program that listens only on the machine itself.</p>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><span class="nd-t">Browser</span><span class="nd-s">https://app.example.com</span></div>
+            <span class="arl"><i>:443</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><span class="nd-t"><span class="dot"></span>nginx</span><span class="nd-s">the only door from outside: TLS, logs, static files</span></div>
+            <span class="arl"><i>proxy_pass</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><span class="nd-t font-mono">127.0.0.1:3000</span><span class="nd-s">your application. Not reachable from the network</span></div>
+          </div>
+          <figcaption class="dg-cap"><code>502 Bad Gateway</code> means nginx is fine and the application behind it did not answer: check that service and its port, not nginx.</figcaption>
+        </figure>
+<pre class="cmds">
+sudo apt install nginx
+# Is it running, and does it answer?
+systemctl status nginx
+curl -I http://localhost
+# A site of your own: write the file, then link it into sites-enabled
+sudo nano /etc/nginx/sites-available/example.com
+sudo ln -s /etc/nginx/sites-available/example.com /etc/nginx/sites-enabled/
+# Switch the default site off
+sudo rm /etc/nginx/sites-enabled/default
+# Check every configuration file, then apply without dropping a connection
+sudo nginx -t
+sudo systemctl reload nginx
+# The whole configuration as nginx reads it, every included file
+sudo nginx -T | less
+# Requests as they arrive, and the last errors
+sudo tail -f /var/log/nginx/access.log
+sudo tail -n 50 /var/log/nginx/error.log
+# The addresses that send the most requests, and how often each status code was returned
+awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head
+awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c | sort -rn
+</pre>
+<pre class="code" data-label="/etc/nginx/sites-available/example.com · serve files">
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com www.example.com;
+
+    root /var/www/example.com;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+</pre>
+<pre class="code" data-label="/etc/nginx/sites-available/app.example.com · reverse proxy">
+server {
+    listen 80;
+    listen [::]:80;
+    server_name app.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>You see</th><th>Usual cause</th></tr></thead><tbody>
+          <tr><td>The default page, or another site</td><td>No <code>server_name</code> matches the name in the request. Or the block has no <code>listen [::]:80;</code> line and the request came over IPv6, as requests to <code>localhost</code> usually do</td></tr>
+          <tr><td><code>403 Forbidden</code></td><td>The user <code>www-data</code> cannot read the files, or the directory has no index file</td></tr>
+          <tr><td><code>404 Not Found</code></td><td><code>root</code> points to the wrong directory</td></tr>
+          <tr><td><code>502 Bad Gateway</code></td><td>The application behind <code>proxy_pass</code> is stopped or listens on another port</td></tr>
+          <tr><td><code>504 Gateway Timeout</code></td><td>The application is running but took too long to answer</td></tr>
+        </tbody></table></div>
+        <p>Always run <code>nginx -t</code> before a reload. With a mistake in a file, <code>reload</code> keeps the old configuration running, but <code>restart</code> stops the server and cannot start it again.</p>
+      </section>
+
+      <section class="sec" id="svc-apache" data-t="Web server: Apache">
+        <h3><span class="sn">2</span> Apache <code>a2ensite</code> <code>apachectl</code></h3>
+<pre class="cmds">
+sudo apt install apache2
+# Switch a site on, and the default site off
+sudo a2ensite example.com.conf
+sudo a2dissite 000-default.conf
+# Switch modules on
+sudo a2enmod ssl rewrite headers
+# Check the configuration, then apply it
+sudo apachectl configtest
+sudo systemctl reload apache2
+# The modules that are loaded, and which site answers for which name
+apache2ctl -M
+apache2ctl -S
+</pre>
+<pre class="code" data-label="/etc/apache2/sites-available/example.com.conf">
+&lt;VirtualHost *:80&gt;
+    ServerName example.com
+    ServerAlias www.example.com
+    DocumentRoot /var/www/example.com
+    ErrorLog ${APACHE_LOG_DIR}/example.com.error.log
+    CustomLog ${APACHE_LOG_DIR}/example.com.access.log combined
+&lt;/VirtualHost&gt;
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Task</th><th>Apache</th><th>NGINX</th></tr></thead><tbody>
+          <tr><td>Package and service</td><td><code>apache2</code></td><td><code>nginx</code></td></tr>
+          <tr><td>Site files</td><td><code>/etc/apache2/sites-available/*.conf</code></td><td><code>/etc/nginx/sites-available/*</code></td></tr>
+          <tr><td>Switch a site on</td><td><code>a2ensite name.conf</code></td><td><code>ln -s</code> into <code>sites-enabled</code></td></tr>
+          <tr><td>Switch a site off</td><td><code>a2dissite name.conf</code></td><td><code>rm</code> the link in <code>sites-enabled</code></td></tr>
+          <tr><td>Check the configuration</td><td><code>apachectl configtest</code></td><td><code>nginx -t</code></td></tr>
+          <tr><td>Logs</td><td><code>/var/log/apache2/</code></td><td><code>/var/log/nginx/</code></td></tr>
+          <tr><td>Runs as</td><td><code>www-data</code></td><td><code>www-data</code></td></tr>
+        </tbody></table></div>
+        <p>Both want ports 80 and 443, so only one of them can run on a machine at a time. The second one fails with <code>Address already in use</code>. <code>a2ensite</code> does the same as the NGINX <code>ln -s</code>: it makes a link in <code>sites-enabled</code>.</p>
+      </section>
+
+      <section class="sec" id="svc-tls" data-t="TLS certificates">
+        <h3><span class="sn">3</span> TLS certificates <code>certbot</code> <code>openssl</code></h3>
+        <figure class="dg">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">certbot</span><span class="nd-s">asks Let's Encrypt for a certificate for example.com</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t">Challenge</span><span class="nd-s">prove it: serve this file on port 80 of that name</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:2"></i><span class="nd-t">Certificate</span><span class="nd-s">valid for 90 days, written to /etc/letsencrypt</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan of4" style="--k:3"></i><span class="nd-t"><span class="loop"></span>Renewal</span><span class="nd-s">a timer renews it long before it runs out</span></div>
+          </div>
+          <figcaption class="dg-cap">The name must already point to this server in DNS, and port 80 must be open from the internet, or the challenge fails.</figcaption>
+        </figure>
+<pre class="cmds">
+# A free certificate from Let's Encrypt, installed into the nginx configuration
+sudo snap install --classic certbot
+sudo certbot --nginx -d example.com -d www.example.com
+# The certificates on this machine and when they expire
+sudo certbot certificates
+# Renewal happens by itself. Prove that it will work
+sudo certbot renew --dry-run
+
+# The certificate a server presents: for whom, from whom, valid until when
+openssl s_client -connect example.com:443 -servername example.com &lt; /dev/null 2&gt;/dev/null | openssl x509 -noout -subject -issuer -dates
+# The same check with curl
+curl -vI https://example.com 2&gt;&amp;1 | grep -E "subject:|issuer:|expire date:"
+# Read a certificate file
+openssl x509 -in cert.pem -noout -subject -dates
+openssl x509 -in cert.pem -noout -text | less
+# Do a certificate and a private key belong together? Both lines must print the same value
+openssl x509 -in cert.pem -noout -pubkey | sha256sum
+openssl pkey -in key.pem -pubout | sha256sum
+# A self-signed certificate for a test, valid for one year
+sudo openssl req -x509 -noenc -days 365 -newkey rsa:3072 -subj "/CN=test.local" -keyout /etc/ssl/private/test.key -out /etc/ssl/certs/test.crt
+# A key and a signing request to send to a certificate authority
+openssl req -new -newkey rsa:3072 -noenc -keyout server.key -out server.csr
+</pre>
+<pre class="code" data-label="What certbot adds to the nginx site, in short">
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name example.com;
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    root /var/www/example.com;
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com;
+    return 301 https://$host$request_uri;
+}
+</pre>
+        <p>Use <code>certbot --apache</code> for Apache. certbot is also in the Ubuntu archive: <code>sudo apt install certbot python3-certbot-nginx</code>. A self-signed certificate encrypts the connection but makes every browser show a warning, because nobody the browser trusts has confirmed the name. Keep private keys readable by root only.</p>
+      </section>
+
+      <section class="sec" id="svc-db" data-t="Databases">
+        <h3><span class="sn">4</span> Databases <code>mariadb</code> <code>psql</code></h3>
+        <h4>MariaDB</h4>
+<pre class="cmds">
+sudo apt install mariadb-server
+systemctl status mariadb
+# Open the database shell as its root user. No password: your sudo is the proof
+sudo mariadb
+# Log in as a database user. -p asks for the password
+mariadb -u appuser -p shop
+# Run one statement from the shell
+sudo mariadb -e "SHOW DATABASES;"
+# Save one database to a file, and load it again
+sudo mariadb-dump --databases shop &gt; shop.sql
+sudo mariadb &lt; shop.sql
+# Every database, compressed, with the date in the name
+sudo mariadb-dump --all-databases | gzip &gt; "all-$(date +%F).sql.gz"
+# Can other machines reach it? 127.0.0.1:3306 means this machine only
+sudo ss -tlnp | grep 3306
+</pre>
+<pre class="code" data-label="Inside the mariadb shell · every statement ends with ;">
+CREATE DATABASE shop;
+CREATE USER 'appuser'@'localhost' IDENTIFIED BY 'a-long-password';
+GRANT ALL PRIVILEGES ON shop.* TO 'appuser'@'localhost';
+
+-- read-only access for one other server
+CREATE USER 'report'@'192.168.1.50' IDENTIFIED BY 'another-password';
+GRANT SELECT ON shop.* TO 'report'@'192.168.1.50';
+
+SHOW GRANTS FOR 'appuser'@'localhost';
+SHOW DATABASES;
+USE shop;
+SHOW TABLES;
+DROP USER 'report'@'192.168.1.50';
+EXIT;
+</pre>
+        <h4>PostgreSQL</h4>
+<pre class="cmds">
+sudo apt install postgresql
+# The database superuser is the system user postgres
+sudo -u postgres psql
+# Create a user with a password, and a database that it owns
+sudo -u postgres createuser --pwprompt appuser
+sudo -u postgres createdb -O appuser shop
+# Log in as that user over the network port
+psql -h localhost -U appuser shop
+# Save one database to a file, and load it again
+sudo -u postgres pg_dump shop &gt; shop.sql
+sudo -u postgres psql shop &lt; shop.sql
+# The versions that are installed, their ports and data directories
+pg_lsclusters
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>In <code>psql</code></th><th>Shows</th></tr></thead><tbody>
+          <tr><td><code>\l</code></td><td>Every database</td></tr>
+          <tr><td><code>\c shop</code></td><td>Connect to another database</td></tr>
+          <tr><td><code>\dt</code></td><td>The tables of this database</td></tr>
+          <tr><td><code>\d orders</code></td><td>The columns of one table</td></tr>
+          <tr><td><code>\du</code></td><td>The users (roles)</td></tr>
+          <tr><td><code>\q</code></td><td>Quit</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th></th><th>MariaDB</th><th>PostgreSQL</th></tr></thead><tbody>
+          <tr><td>Listens on</td><td>Port 3306, <code>bind-address</code> in <code>/etc/mysql/mariadb.conf.d/50-server.cnf</code></td><td>Port 5432, <code>listen_addresses</code> in <code>/etc/postgresql/18/main/postgresql.conf</code></td></tr>
+          <tr><td>Who may connect</td><td>The host part of the user: <code>'appuser'@'192.168.1.50'</code></td><td>The file <code>pg_hba.conf</code> in the same directory</td></tr>
+          <tr><td>Data</td><td><code>/var/lib/mysql</code></td><td><code>/var/lib/postgresql/18/main</code></td></tr>
+        </tbody></table></div>
+        <div class="callout warn"><p><b>A database does not belong on the internet.</b> Both listen on the machine itself after installation. When another server needs access, open the port for that one address only (<code>sudo ufw allow from 192.168.1.50 to any port 3306 proto tcp</code>) and create the user for that address. A user at <code>'%'</code> may connect from anywhere. Do not type a password after <code>-p</code>: it ends up in the shell history.</p></div>
+        <p>On Ubuntu the commands are <code>mariadb</code> and <code>mariadb-dump</code>. Older guides call them <code>mysql</code> and <code>mysqldump</code>. Copying the files under <code>/var/lib</code> while the database runs gives a broken backup: always dump.</p>
+      </section>
+
+      <section class="sec" id="svc-share" data-t="Share files: NFS and Samba">
+        <h3><span class="sn">5</span> Share files <code>exportfs</code> <code>mount</code> <code>smbclient</code></h3>
+        <div class="cards grid gap-3 sm:grid-cols-2">
+          <div class="nd nd-accent text-left"><span class="nd-t">NFS</span><span class="nd-s">Between Linux and Unix machines. Access is given to addresses, and file owners are compared by user ID, so the IDs must be the same on both sides.</span></div>
+          <div class="nd text-left"><span class="nd-t">Samba</span><span class="nd-s">For Windows, macOS and Linux together. Access is given to users with a password. On Windows the share is <b>\\fileserver\Documents</b>.</span></div>
+        </div>
+        <h4>NFS</h4>
+<pre class="cmds">
+# On the server
+sudo apt install nfs-kernel-server
+sudo mkdir -p /exports/documents
+sudo nano /etc/exports
+# Apply /etc/exports without interrupting clients, then show what is shared
+sudo exportfs -ra
+sudo exportfs -v
+
+# On a client: what does the server offer? Then mount it
+sudo apt install nfs-common
+showmount -e fileserver
+sudo mkdir -p /mnt/documents
+sudo mount fileserver:/exports/documents /mnt/documents
+</pre>
+<pre class="code" data-label="/etc/exports on the server · directory, who may connect, options">
+/exports/documents  192.168.1.0/24(ro,no_subtree_check)
+/exports/backup     192.168.1.0/24(rw,no_subtree_check)
+</pre>
+<pre class="code" data-label="/etc/fstab on the client · mount at boot, once the network is up">
+fileserver:/exports/documents  /mnt/documents  nfs  defaults,_netdev,nofail  0  0
+</pre>
+        <h4>Samba</h4>
+<pre class="cmds">
+sudo apt install samba
+sudo nano /etc/samba/smb.conf
+# Check the file for mistakes, then apply
+testparm
+sudo systemctl restart smbd
+# Samba keeps its own passwords: give one to an existing Linux user
+sudo smbpasswd -a alice
+# From Linux: list the shares of a server, then mount one
+sudo apt install smbclient cifs-utils
+smbclient -L //fileserver -U alice
+sudo mount -t cifs //fileserver/Documents /mnt/documents -o username=alice
+</pre>
+<pre class="code" data-label="/etc/samba/smb.conf · one share, added at the end">
+[Documents]
+    path = /share/documents
+    valid users = @staff
+    writable = yes
+    create mask = 0664
+    directory mask = 0775
+</pre>
+        <p>Use <code>exportfs -ra</code> after a change, not a restart of the NFS server, which would interrupt everyone who is connected. Leave <code>no_root_squash</code> out of your exports: it lets root on any client act as root on the shared files. The Linux permissions of the directory still apply under both systems, so the users need access there too.</p>
+      </section>
+
+      <section class="sec" id="svc-dns" data-t="DNS and DHCP servers">
+        <h3><span class="sn">6</span> DNS and DHCP servers <code>named</code> <code>kea</code></h3>
+        <p>On a network of your own, a DHCP server hands each machine an address, and a DNS server gives those addresses names. In a cloud network the provider runs both for you.</p>
+<pre class="cmds">
+# A DNS server with BIND
+sudo apt install bind9 bind9-dnsutils
+sudo nano /etc/bind/named.conf.local
+# Check the configuration, then one zone file. No output from the first means no mistake
+sudo named-checkconf
+sudo named-checkzone local.lan /etc/bind/db.local.lan
+sudo systemctl restart named
+# Ask this server directly
+dig @127.0.0.1 web01.local.lan
+# Load changed zones without a restart, and empty the cache
+sudo rndc reload
+sudo rndc flush
+
+# A DHCP server. Ubuntu 26.04 uses Kea
+sudo apt install kea-dhcp4-server
+sudo nano /etc/kea/kea-dhcp4.conf
+# Check the file, apply, and watch requests arrive
+sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf
+sudo systemctl restart kea-dhcp4-server
+sudo journalctl -u kea-dhcp4-server -f
+</pre>
+<pre class="code" data-label="/etc/bind/named.conf.local · declare the zone">
+zone "local.lan" IN {
+    type master;
+    file "/etc/bind/db.local.lan";
+};
+</pre>
+<pre class="code" data-label="/etc/bind/db.local.lan · the zone file">
+$TTL 1D
+@      IN  SOA    ns1.local.lan. hostmaster.local.lan. (
+                  2026122001 ; serial: raise it with every change
+                  8H         ; refresh
+                  4H         ; retry
+                  4W         ; expire
+                  1D )       ; minimum
+@      IN  NS     ns1.local.lan.
+ns1    IN  A      192.168.1.5
+web01  IN  A      192.168.1.20
+www    IN  CNAME  web01
+</pre>
+<pre class="code" data-label="/etc/kea/kea-dhcp4.conf · one network, one pool">
+{ "Dhcp4": {
+    "interfaces-config": { "interfaces": [ "enp5s0" ] },
+    "valid-lifetime": 86400,
+    "subnet4": [ {
+        "id": 1,
+        "subnet": "192.168.1.0/24",
+        "pools": [ { "pool": "192.168.1.100 - 192.168.1.240" } ],
+        "option-data": [
+            { "name": "routers", "data": "192.168.1.1" },
+            { "name": "domain-name-servers", "data": "192.168.1.5" }
+        ]
+    } ]
+} }
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Record</th><th>Maps</th></tr></thead><tbody>
+          <tr><td><code>A</code> / <code>AAAA</code></td><td>A name to an IPv4 / IPv6 address</td></tr>
+          <tr><td><code>CNAME</code></td><td>A name to another name</td></tr>
+          <tr><td><code>MX</code></td><td>A domain to its mail server</td></tr>
+          <tr><td><code>NS</code></td><td>A domain to its name servers</td></tr>
+          <tr><td><code>TXT</code></td><td>A name to free text: used to prove ownership</td></tr>
+          <tr><td><code>PTR</code></td><td>An address back to a name</td></tr>
+        </tbody></table></div>
+        <p>BIND ignores a changed zone file until its serial number is higher than before. A DHCP server needs a fixed address of its own, and its pool must not overlap the addresses you assign by hand. Kea reads strict JSON: one missing comma and it does not start, so run the check first.</p>
+      </section>
+
+      <section class="sec" id="svc-lxd" data-t="Virtual machines and containers">
+        <h3><span class="sn">7</span> Virtual machines and system containers <code>multipass</code> <code>lxc</code></h3>
+        <div class="cards grid gap-3 sm:grid-cols-3">
+          <div class="nd text-left"><span class="nd-t">Docker container</span><span class="nd-s">One application and what it needs. Shares the kernel of the host. Starts in a second.</span></div>
+          <div class="nd nd-accent text-left"><span class="nd-t">LXD system container</span><span class="nd-s">A whole Ubuntu with systemd, users and SSH. Shares the kernel of the host.</span></div>
+          <div class="nd text-left"><span class="nd-t">Virtual machine</span><span class="nd-s">A whole computer with a kernel of its own. The strongest separation, the most memory.</span></div>
+        </div>
+<pre class="cmds">
+# Multipass: a fresh Ubuntu Server VM on your own computer in a minute. Good for the labs on this page
+sudo snap install multipass
+multipass launch --name lab --cpus 2 --memory 2G --disk 10G
+multipass shell lab
+multipass list
+# Stop it, delete it, and free the disk space
+multipass stop lab
+multipass delete lab
+multipass purge
+
+# LXD: containers and VMs on a server. Can this machine run VMs?
+sudo apt install cpu-checker
+kvm-ok
+sudo snap install lxd
+sudo lxd init --auto
+# A system container, and a virtual machine
+lxc launch ubuntu:26.04 web1
+lxc launch ubuntu:26.04 vm1 --vm
+lxc list
+# A shell inside, or a single command
+lxc exec web1 -- bash
+lxc exec web1 -- apt update
+# Copy a file in, and one out
+lxc file push app.conf web1/etc/app.conf
+lxc file pull web1/etc/hostname .
+# Snapshot before a change, look at it, go back
+lxc snapshot web1 before-upgrade
+lxc info web1
+lxc restore web1 before-upgrade
+# Limit memory and CPUs
+lxc config set web1 limits.memory 1GiB
+lxc config set web1 limits.cpu 2
+# Copy, stop, start, delete
+lxc copy web1 web2
+lxc stop web1
+lxc start web1
+lxc delete web1 --force
+</pre>
+        <p>Multipass also runs on Windows and macOS, where it is installed with the installer from its website instead of <code>snap</code>. The command is <code>lxc</code> although the product is LXD. For application containers, see the <a href="../docker/docker-commands-cheat-sheet.html">Docker commands cheat sheet</a>.</p>
+      </section>
+
+      <section class="sec" id="svc-backup" data-t="Backups">
+        <h3><span class="sn">8</span> Backups <code>rsync</code> <code>restic</code></h3>
+        <figure class="dg">
+          <span class="dg-label">The 3-2-1 rule</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3">
+            <div class="nd text-left"><i class="scan of3" style="--k:0"></i><span class="nd-t font-mono">3</span><span class="nd-s">copies of everything you cannot rebuild: the original and two backups</span></div>
+            <div class="nd text-left"><i class="scan of3" style="--k:1"></i><span class="nd-t font-mono">2</span><span class="nd-s">kinds of storage, so one fault cannot take both: a second disk and object storage</span></div>
+            <div class="nd nd-good text-left"><i class="scan of3" style="--k:2"></i><span class="nd-t font-mono">1</span><span class="nd-s">copy in another place, safe from fire, theft and a deleted cloud account</span></div>
+          </div>
+          <figcaption class="dg-cap">Back up what cannot be made again: databases as dumps, uploaded files, the data under <code>/srv</code>, <code>/var/www</code> and <code>/var/lib</code>, and <code>/etc</code>. The operating system itself can be reinstalled.</figcaption>
+        </figure>
+<pre class="cmds">
+# Mirror a directory to another machine over SSH
+rsync -a --delete /srv/data/ backup@backup-1:/backups/web-1/data/
+# A dated copy that shares unchanged files with yesterday's: each one looks complete and costs only the changes
+rsync -a --delete --link-dest=/backup/2026-12-19 /srv/data/ /backup/2026-12-20/
+# Leave things out
+rsync -a --exclude="*.tmp" --exclude="cache/" /srv/data/ /backup/current/
+# The configuration of the whole machine in one dated file
+sudo tar -czf "/backup/etc-$(date +%F).tar.gz" /etc
+# Databases are dumped, never copied while they run
+sudo mariadb-dump --all-databases | gzip &gt; "/backup/db-$(date +%F).sql.gz"
+
+# restic: encrypted snapshots that store every piece of data only once
+sudo apt install restic
+restic -r /backup/restic init
+restic -r /backup/restic backup /srv/data
+restic -r /backup/restic snapshots
+# Get everything back from the newest snapshot, into another directory
+restic -r /backup/restic restore latest --target /tmp/restore
+# Keep 7 daily, 4 weekly and 6 monthly snapshots and delete the rest
+restic -r /backup/restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+# Is the repository intact?
+restic -r /backup/restic check
+# Record every change to /etc with git
+sudo apt install etckeeper
+sudo etckeeper vcs log --oneline
+</pre>
+        <p>The repository of <code>restic</code> can also be an S3 bucket or another server over SFTP, which gives you the copy in another place. For a script that keeps dated copies with plain <code>rsync</code>, see <a href="#script-backup">A real script</a>.</p>
+        <div class="callout warn"><p><b>A backup that has never been restored is a hope, not a backup.</b> Restore one file every month to a different directory and compare it. Without the <code>restic</code> password the repository cannot be read by anyone, you included.</p></div>
+      </section>
+
+      <section class="sec" id="svc-lab" data-t="Practice lab">
+        <h3><span class="sn">9</span> Practice lab · a web server</h3>
+        <p>Use a virtual machine with Ubuntu Server. You install NGINX, replace its start page, watch a request arrive in the log, and remove the server again.</p>
+        <ol class="lab" data-lab="web" data-title="Web server lab">
+          <li>Install the web server <code>sudo apt install -y nginx</code></li>
+          <li>Confirm that the service runs <code>systemctl is-active nginx</code></li>
+          <li>See which process listens on port 80 <code>sudo ss -tlnp | grep ":80 "</code></li>
+          <li>Ask for the headers of the start page <code>curl -I http://localhost</code></li>
+          <li>Replace the start page <code>echo "&lt;h1&gt;Hello from $(hostname)&lt;/h1&gt;" | sudo tee /var/www/html/index.html</code></li>
+          <li>Fetch the new page <code>curl http://localhost</code></li>
+          <li>Check the configuration files <code>sudo nginx -t</code></li>
+          <li>Apply the configuration without dropping connections <code>sudo systemctl reload nginx</code></li>
+          <li>Ask for a page that does not exist and print only the status code <code>curl -s -o /dev/null -w "%{http_code}\n" http://localhost/missing</code></li>
+          <li>Find your requests in the access log <code>sudo tail -n 3 /var/log/nginx/access.log</code></li>
+          <li>Count the answers by status code <code>awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c</code></li>
+          <li>Read the last lines the service wrote to the journal <code>journalctl -u nginx -n 5 --no-pager</code></li>
+          <li>Remove the web server and what it brought along <code>sudo apt purge -y nginx nginx-common &amp;&amp; sudo apt autoremove -y</code></li>
+        </ol>
+      </section>
+    </div>
+  </section>
+
   <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
     Educational quick reference. Commands are written for Ubuntu LTS releases and Bash; outputs are illustrative. Other distributions use other package managers and some different service names. Read what a remove, overwrite or format command will act on before you run it.
   </footer>
@@ -2532,6 +4572,7 @@ aws ec2 describe-instances | jq -r '.Reservations[].Instances[].InstanceId'
     secs.forEach(s => { const hit = !q || s._text.includes(q); s.hidden = !hit; links.get(s).classList.toggle('dim', !hit); if (hit) shown++; });
     families.forEach(f => { const any = $$('.sec', f).some(s => !s.hidden); f.hidden = !any; });
     $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    $$('.part-break').forEach(p => { p.hidden = !!q; });
     empty.hidden = shown > 0;
     countEl.textContent = q ? shown + ' of ' + secs.length + ' sections' : secs.length + ' sections';
   }

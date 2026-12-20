@@ -1,20 +1,137 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scroll-smooth motion-reduce:scroll-auto">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7fafc">
-  <meta name="description" content="Compare local, self-managed, edge, managed cloud, and enterprise Kubernetes setup options.">
+  <meta name="description" content="A detailed comparison of every common way to set up Kubernetes: minikube, kind, k3d, kubeadm, Kubespray, Cluster API, Talos, RKE2, k0s, k3s, MicroK8s, EKS, GKE, AKS, OpenShift and Rancher. Requirements, commands, prices and who does which part of the work.">
   <title>Kubernetes Setup Options</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style type="text/tailwindcss">
     @theme {
       --font-sans: "DM Sans", sans-serif;
       --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      /* Diagram motion. Stagger with ad-<ms>; change the cycle length with adur-<ms>. */
+      --animate-signal: signal 10s ease-in-out infinite;   /* a pulse that passes from box to box */
+      --animate-drop: drop 2.4s ease-in infinite;          /* a dot running down a connector */
+      --animate-run: run 2.4s linear infinite;             /* a dot running along a connector */
+      --animate-fill: fill 15s linear infinite;            /* the progress line of the kubeadm steps */
+      /* "build" = a part that appears at its step and stays until the cycle restarts (5 steps, 3s each) */
+      --animate-build-1: build-1 15s ease-out infinite;
+      --animate-build-2: build-2 15s ease-out infinite;
+      --animate-build-3: build-3 15s ease-out infinite;
+      --animate-build-4: build-4 15s ease-out infinite;
+      --animate-build-5: build-5 15s ease-out infinite;
+
+      @keyframes signal { 0%, 16%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 7% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--pulse, #2563eb) 32%, transparent); transform: scale(1.03); } }
+      @keyframes drop { 0% { transform: translateY(-2px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(var(--fall, 18px)); opacity: 0; } }
+      @keyframes run { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+      @keyframes fill { 0% { width: 0; } 80%, 100% { width: 100%; } }
+      @keyframes build-1 { 0% { opacity: var(--dim, .22); } 4%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-2 { 0%, 20% { opacity: var(--dim, .22); } 24%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-3 { 0%, 40% { opacity: var(--dim, .22); } 44%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-4 { 0%, 60% { opacity: var(--dim, .22); } 64%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-5 { 0%, 80% { opacity: var(--dim, .22); } 84%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    @layer components {
+      main :not(pre) > code { @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[.84em] font-medium text-slate-800; overflow-wrap: anywhere; }
+      .jump { @apply rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600 transition hover:border-blue-300 hover:text-blue-700; }
+
+      /* sections */
+      .sec { @apply scroll-mt-20; }
+      .sec-head { @apply mb-5 flex items-start gap-4; }
+      .sec-num { @apply grid size-11 shrink-0 place-items-center rounded-xl font-display text-base font-bold; }
+      .sec-title { @apply font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl; }
+      .sec-sub { @apply mt-1 text-sm text-slate-500; }
+      .lead { @apply max-w-3xl leading-7 text-slate-600; }
+      .sub-title { @apply mt-10 font-display text-xl font-bold text-slate-950; }
+      .sub-lead { @apply mt-2 max-w-3xl text-sm leading-6 text-slate-600; }
+      .kicker { @apply text-xs font-bold tracking-[0.16em] text-blue-700 uppercase; }
+
+      /* cards, lists, code */
+      .panel { @apply rounded-2xl border border-slate-200 bg-white; }
+      .tool { @apply flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5; }
+      .tool h3, .tool h4 { @apply font-bold text-slate-900; }
+      .tool p { @apply mt-2 text-sm leading-6 text-slate-600; }
+      .facts { @apply mt-3 space-y-1.5 text-sm leading-6 text-slate-600; }
+      .facts li { @apply relative pl-4; }
+      .facts li::before { content: ""; @apply absolute top-[.62em] left-0 size-1.5 rounded-full bg-slate-300; }
+      .cmd { @apply mt-3 overflow-x-auto rounded-xl bg-slate-900 px-4 py-3 font-mono text-[12.5px] leading-6 text-slate-100; }
+      .cmd .c { @apply text-slate-400; }
+      .note { @apply rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-950; }
+      .warn { @apply rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950; }
+      .src { @apply font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900; }
+
+      /* comparison tables: the first column stays in view while the rest scrolls sideways */
+      .tbl-wrap { @apply overflow-x-auto rounded-2xl border border-slate-200 bg-white; }
+      .tbl-wrap::before { content: "Swipe sideways for more columns →"; @apply sticky left-0 block w-fit px-3 pt-3 pb-1 text-xs font-semibold text-slate-400 sm:hidden; }
+      .cmp { @apply w-full text-left text-sm leading-6; }
+      .cmp thead { @apply bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase; }
+      .cmp th, .cmp td { @apply px-3 py-3 align-top sm:px-4; }
+      .cmp td { @apply text-slate-600; }
+      .cmp tbody tr + tr { @apply border-t border-slate-100; }
+      .cmp tbody th { @apply sticky left-0 z-10 bg-white font-semibold text-slate-900; }
+      .cmp thead th:first-child { @apply sticky left-0 z-10 bg-slate-50; }
+      .cmp code { overflow-wrap: break-word; }
+      .cmp .hint { @apply mt-0.5 block text-xs font-normal text-slate-500; }
+
+      /* category colours, used the same way everywhere on the page */
+      .cat { @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap; }
+      .cat-local { @apply bg-blue-100 text-blue-800; }
+      .cat-self { @apply bg-violet-100 text-violet-800; }
+      .cat-edge { @apply bg-teal-100 text-teal-800; }
+      .cat-cloud { @apply bg-amber-100 text-amber-900; }
+      .cat-ent { @apply bg-rose-100 text-rose-800; }
+
+      /* diagram 1: who does the work */
+      .colhead { @apply rounded-xl bg-slate-900 px-2 py-2.5 text-center font-display text-sm leading-5 font-bold text-white motion-safe:animate-signal; }
+      .colhead span { @apply mt-0.5 block font-sans text-[11px] leading-4 font-medium text-slate-300; }
+      .role { @apply block rounded-lg border px-2 py-2 text-center text-xs font-bold motion-safe:animate-signal; }
+      .role.you { @apply border-amber-300 bg-amber-100 text-amber-950 [--pulse:#d97706]; }
+      .role.tool { @apply border-blue-300 bg-blue-100 text-blue-950 [--pulse:#2563eb]; }
+      .role.prov { @apply border-emerald-300 bg-emerald-100 text-emerald-950 [--pulse:#059669]; }
+      .role.shared { @apply border-dashed border-violet-400 bg-violet-100 text-violet-950 [--pulse:#7c3aed]; }
+      .role.na { @apply border-slate-200 bg-slate-100 text-slate-500 [--pulse:#64748b]; }
+      .who :is(th, td):nth-child(2) :is(.colhead, .role) { animation-delay: 0ms; }
+      .who :is(th, td):nth-child(3) :is(.colhead, .role) { animation-delay: 2000ms; }
+      .who :is(th, td):nth-child(4) :is(.colhead, .role) { animation-delay: 4000ms; }
+      .who :is(th, td):nth-child(5) :is(.colhead, .role) { animation-delay: 6000ms; }
+      .who :is(th, td):nth-child(6) :is(.colhead, .role) { animation-delay: 8000ms; }
+      .who tbody th { @apply sticky left-0 z-10 bg-white pr-2 text-left text-sm leading-5 font-semibold text-slate-900; }
+      .who tbody th span { @apply block text-xs font-normal text-slate-500; }
+
+      /* diagram 2: decision path */
+      .branch { @apply relative flex min-w-0 flex-col rounded-2xl border bg-white p-4; }
+      .branch-head { @apply block rounded-xl px-3 py-2 text-center font-display font-bold motion-safe:animate-signal; }
+      .ask { @apply rounded-xl bg-slate-50 p-3; }
+      .ask > p:first-child { @apply text-xs leading-5 font-semibold text-slate-500; }
+      .ask > p:last-child { @apply mt-1.5 flex flex-wrap items-center gap-1.5; }
+      .pick { @apply rounded-lg px-2.5 py-1 text-sm font-bold transition hover:brightness-95; }
+
+      /* component diagram */
+      .cbox { @apply relative min-w-0 rounded-lg border border-slate-300 bg-white px-1 py-2 text-center font-mono text-[11px] leading-4 font-semibold text-slate-800; overflow-wrap: anywhere; }
+      .cbox > span:not(.cnum) { @apply mt-0.5 block font-sans text-[11px] leading-4 font-normal text-slate-500; overflow-wrap: normal; }
+      .cnum { @apply absolute -top-2 -right-2 z-10 grid size-5 place-items-center rounded-full bg-slate-900 font-sans text-[10px] leading-none font-bold text-white; }
+      .snum { @apply mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white; }
+      .cat-cp { @apply bg-indigo-100 text-indigo-800; }
+      .cat-node { @apply bg-sky-100 text-sky-800; }
+      .cat-net { @apply bg-teal-100 text-teal-800; }
+      .cat-addon { @apply bg-slate-200 text-slate-700; }
+
+      /* small boxes inside the other diagrams */
+      .lbl { @apply text-[11px] font-bold tracking-wide uppercase; }
+      .nodebox { @apply min-w-0 rounded-lg border border-slate-300 bg-white px-1.5 py-2 text-center text-[11px] leading-4 font-semibold text-slate-700; }
+      .chip { @apply inline-block rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700; }
+      .pod { @apply inline-block size-2 rounded-full bg-emerald-500; }
     }
   </style>
 </head>
@@ -25,97 +142,1045 @@
       <a href="../index.html" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">All courses</a>
     </div>
   </header>
+
+  <nav aria-label="On this page" class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-2.5 text-sm font-semibold whitespace-nowrap sm:px-8">
+      <a class="jump" href="#parts">Components</a>
+      <a class="jump" href="#who">Who does the work</a>
+      <a class="jump" href="#decide">Pick a path</a>
+      <a class="jump" href="#local">1 · Local</a>
+      <a class="jump" href="#self-managed">2 · Self-managed</a>
+      <a class="jump" href="#edge">3 · Lightweight</a>
+      <a class="jump" href="#cloud">4 · Managed cloud</a>
+      <a class="jump" href="#enterprise">5 · Enterprise</a>
+      <a class="jump" href="#head-to-head">Head to head</a>
+      <a class="jump" href="#stack">Components by setup</a>
+      <a class="jump" href="#all">All options</a>
+      <a class="jump" href="#sources">Sources</a>
+    </div>
+  </nav>
+
   <main class="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
-    <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">Kubernetes · Setup guide</p>
+    <p class="kicker">Kubernetes · Setup guide</p>
     <h1 class="mt-3 max-w-4xl font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">Choose a way to set up Kubernetes</h1>
-    <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">There is no single way to set up Kubernetes. The right tool depends on whether you are testing locally, running lightweight edge or IoT nodes, bootstrapping a cluster on raw VMs or bare metal, or handing control-plane operations to a cloud provider.</p>
+    <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">There is no single way to set up Kubernetes. Every option on this page gives you the same core Kubernetes API, so <code>kubectl</code> and your YAML work everywhere. What changes is where the cluster runs, how much of it you install yourself, and who keeps it healthy afterwards.</p>
+    <div class="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
+      <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">Checked against the official docs · December 2026</span>
+      <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600">Newest Kubernetes: v1.38</span>
+      <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600">5 groups, from laptop to enterprise</span>
+    </div>
 
-    <div class="mt-12 space-y-12">
-      <section aria-labelledby="local-title">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="local-title" class="font-display text-2xl font-bold text-slate-950">1. Local development &amp; testing</h2><p class="text-sm text-slate-500">For laptops, quick experiments, and CI pipelines</p></div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">minikube</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs a single-node or multi-node cluster locally inside a VM, container, or on bare metal, with add-ons such as Ingress, a dashboard, and metrics.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">kind (Kubernetes in Docker)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs Kubernetes nodes as Docker containers. It is quick to start and widely used in CI/CD and upstream Kubernetes testing.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k3d</h3><p class="mt-2 text-sm leading-6 text-slate-600">Runs k3s inside Docker containers to create fast local, multi-node clusters.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Docker Desktop</h3><p class="mt-2 text-sm leading-6 text-slate-600">Includes an optional single-node Kubernetes cluster on macOS and Windows.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Rancher Desktop</h3><p class="mt-2 text-sm leading-6 text-slate-600">A desktop app with local Kubernetes (k3s or upstream) and container management through nerdctl or dockerd.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Podman Desktop / crc</h3><p class="mt-2 text-sm leading-6 text-slate-600">Podman Desktop and OpenShift Local (crc) suit Podman-centric or Red Hat OpenShift workflows.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">MicroK8s</h3><p class="mt-2 text-sm leading-6 text-slate-600">Canonical's lightweight single-node or multi-node distribution installs easily via snap on Linux and supports macOS/Windows VMs.</p></article>
-        </div>
-      </section>
+    <div class="mt-8 grid gap-4 lg:grid-cols-3">
+      <p class="note lg:col-span-2"><strong>One Kubernetes, many installers.</strong> Kubernetes v1.38.0 came out on 16 December 2026. The project maintains the three newest minor versions (1.38, 1.37, 1.36) and each one gets about a year of patches. Every tool below installs one of those versions. Clouds follow a little later: on the day this page was checked, Amazon EKS listed 1.37, 1.36 and 1.35 under standard support.</p>
+      <p class="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-600"><strong class="text-slate-900">How to use this page.</strong> Read the first three diagrams. Then open the group that matches where your cluster will run, and use its comparison table to choose.</p>
+    </div>
 
-      <section aria-labelledby="self-managed-title">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="self-managed-title" class="font-display text-2xl font-bold text-slate-950">2. Self-managed cluster bootstrappers</h2><p class="text-sm text-slate-500">For VMs and bare metal when you want control over cluster components</p></div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">kubeadm</h3><p class="mt-2 text-sm leading-6 text-slate-600">The official upstream CLI for initializing control-plane nodes and joining workers. First install a container runtime (containerd or CRI-O) and a CNI network plugin (such as Calico, Cilium, or Flannel).</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Kubespray</h3><p class="mt-2 text-sm leading-6 text-slate-600">Ansible-based automation for deploying Kubernetes clusters across bare metal, VMs, and major cloud providers.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Cluster API (CAPI)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Declarative Kubernetes APIs for provisioning, upgrading, and managing cluster infrastructure and machines across cloud and on-premises providers.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Talos Linux</h3><p class="mt-2 text-sm leading-6 text-slate-600">An immutable, API-driven Linux OS built for Kubernetes. Nodes have no SSH or shell and are managed declaratively with talosctl.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">RKE / RKE2</h3><p class="mt-2 text-sm leading-6 text-slate-600">SUSE/Rancher's Kubernetes deployment engines. RKE2 is a hardened distribution aimed at enterprise and regulated environments.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k0s</h3><p class="mt-2 text-sm leading-6 text-slate-600">Mirantis's zero-dependency, single-binary distribution for simple installation on Linux hosts or VMs.</p></article>
-        </div>
-      </section>
+    <div class="mt-14 space-y-20">
 
-      <section aria-labelledby="edge-title">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="edge-title" class="font-display text-2xl font-bold text-slate-950">3. Lightweight &amp; edge distributions</h2><p class="text-sm text-slate-500">For constrained hardware, IoT, edge nodes, or simpler operations</p></div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k3s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A streamlined, single-binary Kubernetes distribution with embedded SQLite or external databases such as MariaDB, MySQL, or PostgreSQL, plus lightweight defaults.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">MicroK8s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A compact distribution with modular add-ons that can be enabled as needed.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">k0s</h3><p class="mt-2 text-sm leading-6 text-slate-600">A minimal-footprint distribution that is easy to embed or deploy across edge and bare-metal nodes.</p></article>
-        </div>
-      </section>
+      <!-- ───────────── Components of a cluster ───────────── -->
+      <section id="parts" class="sec" aria-labelledby="parts-title">
+        <p class="kicker">Start here</p>
+        <h2 id="parts-title" class="sec-title mt-2">The components every cluster has</h2>
+        <p class="lead mt-3">Whatever installs it, a Kubernetes cluster is the same set of programs. The <strong>control plane</strong> decides what should run. The <strong>nodes</strong> run it. A <strong>pod network</strong> and a few <strong>add-ons</strong> connect everything. Knowing these parts is what makes the rest of this page readable, because every setup tool is just a different way to install them.</p>
 
-      <section aria-labelledby="cloud-title">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="cloud-title" class="font-display text-2xl font-bold text-slate-950">4. Managed cloud Kubernetes</h2><p class="text-sm text-slate-500">For provider-operated control planes and managed node options</p></div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Amazon EKS</h3><p class="mt-2 text-sm leading-6 text-slate-600">AWS managed Kubernetes, with options including EC2 managed node groups, Fargate pods, and EKS Auto Mode.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Google Kubernetes Engine (GKE)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Google Cloud's managed service, available in Autopilot and Standard modes.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Azure Kubernetes Service (AKS)</h3><p class="mt-2 text-sm leading-6 text-slate-600">Microsoft Azure's managed Kubernetes offering.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2 lg:col-span-3"><h3 class="font-bold text-slate-900">Other managed providers</h3><p class="mt-2 text-sm leading-6 text-slate-600">DigitalOcean Kubernetes (DOKS), Linode LKE, Civo, and Vultr offer managed clusters. Alibaba Cloud ACK, Tencent TKE, and Huawei CCE are major options in APAC regions.</p></article>
-        </div>
-      </section>
+        <figure class="panel mt-6 p-4 sm:p-6" aria-label="The components of a cluster and what each does when you run kubectl apply">
+          <p class="font-display text-lg font-bold text-slate-950">What happens when you run <code>kubectl apply</code></p>
+          <div class="mt-5 grid gap-4 lg:grid-cols-[130px_1fr_1.25fr]">
+            <!-- you -->
+            <div class="flex items-center lg:block">
+              <div class="relative w-full rounded-xl border-2 border-slate-300 bg-white p-3 text-center motion-safe:animate-signal adur-12000 [--pulse:#475569]">
+                <span class="cnum">1</span>
+                <p class="lbl text-slate-500">You</p>
+                <p class="mt-1 font-mono text-sm font-semibold text-slate-900">kubectl</p>
+                <p class="mt-1 text-[11px] leading-4 text-slate-500">sends your YAML over HTTPS</p>
+              </div>
+            </div>
+            <!-- control plane -->
+            <div class="min-w-0 rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-3">
+              <p class="lbl text-indigo-800">Control plane</p>
+              <div class="relative mt-2 rounded-xl border border-indigo-300 bg-white p-3 text-center motion-safe:animate-signal adur-12000 [--pulse:#4f46e5]">
+                <span class="cnum">1</span>
+                <p class="font-mono text-sm font-bold text-indigo-950">kube-apiserver</p>
+                <p class="mt-0.5 text-[11px] leading-4 text-slate-500">the only door: every component talks to it, and only it talks to etcd</p>
+              </div>
+              <div class="mt-2 grid grid-cols-3 gap-2">
+                <div class="cbox motion-safe:animate-signal adur-12000 ad-2000 [--pulse:#4f46e5]"><span class="cnum">2</span>etcd<span>the cluster's database</span></div>
+                <div class="cbox motion-safe:animate-signal adur-12000 ad-4000 [--pulse:#4f46e5]"><span class="cnum">3</span>kube-controller-manager<span>makes reality match the YAML</span></div>
+                <div class="cbox motion-safe:animate-signal adur-12000 ad-6000 [--pulse:#4f46e5]"><span class="cnum">4</span>kube-scheduler<span>picks a node for each Pod</span></div>
+              </div>
+              <div class="cbox mt-2 border-dashed">cloud-controller-manager<span>optional: talks to the cloud for load balancers and nodes</span></div>
+            </div>
+            <!-- nodes -->
+            <div class="min-w-0 rounded-2xl border-2 border-sky-200 bg-sky-50 p-3">
+              <p class="lbl text-sky-800">Nodes <span class="font-medium tracking-normal normal-case">· the same three programs on every one</span></p>
+              <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                <div class="min-w-0 rounded-xl border border-sky-300 bg-white p-2">
+                  <p class="text-[11px] font-bold text-slate-500">node 1</p>
+                  <div class="mt-1 grid gap-1.5">
+                    <div class="cbox motion-safe:animate-signal adur-12000 ad-8000 [--pulse:#0284c7]"><span class="cnum">5</span>kubelet<span>starts the Pods it is given</span></div>
+                    <div class="cbox motion-safe:animate-signal adur-12000 ad-8000 [--pulse:#0284c7]"><span class="cnum">5</span>container runtime<span>containerd or CRI-O</span></div>
+                    <div class="cbox motion-safe:animate-signal adur-12000 ad-10000 [--pulse:#0d9488]"><span class="cnum">6</span>kube-proxy<span>Service traffic rules</span></div>
+                  </div>
+                  <div class="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-600"><span class="pod motion-safe:animate-build-5 [animation-duration:12s]"></span><span class="pod motion-safe:animate-build-5 [animation-duration:12s]"></span>Pods</div>
+                </div>
+                <div class="min-w-0 rounded-xl border border-sky-300 bg-white p-2">
+                  <p class="text-[11px] font-bold text-slate-500">node 2</p>
+                  <div class="mt-1 grid gap-1.5">
+                    <div class="cbox">kubelet<span>starts the Pods it is given</span></div>
+                    <div class="cbox">container runtime<span>containerd or CRI-O</span></div>
+                    <div class="cbox motion-safe:animate-signal adur-12000 ad-10000 [--pulse:#0d9488]"><span class="cnum">6</span>kube-proxy<span>Service traffic rules</span></div>
+                  </div>
+                  <div class="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-600"><span class="pod"></span><span class="pod"></span><span class="pod"></span>Pods</div>
+                </div>
+              </div>
+              <div class="relative mt-2 rounded-xl border-2 border-dashed border-teal-300 bg-teal-50 px-3 py-2 text-center text-xs font-bold text-teal-900 motion-safe:animate-signal adur-12000 ad-10000 [--pulse:#0d9488]"><span class="cnum">6</span>Pod network (CNI plugin): gives each Pod an IP address and connects the nodes</div>
+            </div>
+          </div>
+          <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p class="lbl text-slate-500">Add-ons <span class="font-medium tracking-normal normal-case">· run as Pods on the nodes</span></p>
+            <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip bg-white">CoreDNS · names for Services</span><span class="chip bg-white">ingress controller · HTTP from outside</span><span class="chip bg-white">storage driver (CSI) · volumes</span><span class="chip bg-white">metrics-server · kubectl top</span></div>
+          </div>
 
-      <section aria-labelledby="enterprise-title">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-2"><h2 id="enterprise-title" class="font-display text-2xl font-bold text-slate-950">5. Enterprise &amp; opinionated platforms</h2><p class="text-sm text-slate-500">For platform engineering, multi-tenancy, and integrated tooling</p></div>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">Red Hat OpenShift</h3><p class="mt-2 text-sm leading-6 text-slate-600">An enterprise Kubernetes platform with security defaults, integrated CI/CD and registry ecosystems, operators, and developer consoles.</p></article>
-          <article class="rounded-2xl border border-slate-200 bg-white p-5"><h3 class="font-bold text-slate-900">VMware Tanzu / SUSE Rancher Prime</h3><p class="mt-2 text-sm leading-6 text-slate-600">Enterprise distributions and platforms for managing multiple clusters.</p></article>
-        </div>
-      </section>
+          <ol class="mt-5 grid gap-x-6 gap-y-3 text-sm leading-6 text-slate-600 sm:grid-cols-2 lg:grid-cols-3">
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 [--pulse:#475569]">1</span><span><strong class="text-slate-900">kubectl</strong> sends the Deployment to the <strong class="text-slate-900">API server</strong>, which checks who you are and whether the YAML is valid.</span></li>
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 ad-2000 [--pulse:#4f46e5]">2</span><span>The API server saves it in <strong class="text-slate-900">etcd</strong>. From now on that is the desired state.</span></li>
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 ad-4000 [--pulse:#4f46e5]">3</span><span>The <strong class="text-slate-900">controller manager</strong> sees a Deployment with no Pods and creates the Pod objects.</span></li>
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 ad-6000 [--pulse:#4f46e5]">4</span><span>The <strong class="text-slate-900">scheduler</strong> sees Pods with no node and assigns each one to a suitable node.</span></li>
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 ad-8000 [--pulse:#0284c7]">5</span><span>The <strong class="text-slate-900">kubelet</strong> on that node sees its new Pod and asks the <strong class="text-slate-900">container runtime</strong> to pull the image and start the containers.</span></li>
+            <li class="flex gap-3"><span class="snum motion-safe:animate-signal adur-12000 ad-10000 [--pulse:#0d9488]">6</span><span>The <strong class="text-slate-900">CNI plugin</strong> gives the Pod an IP address, and <strong class="text-slate-900">kube-proxy</strong> updates the rules so Services can reach it.</span></li>
+          </ol>
+        </figure>
 
-      <section id="minikube-vs-kubeadm" aria-labelledby="minikube-kubeadm-title">
-        <p class="text-xs font-bold tracking-[0.16em] text-blue-700 uppercase">Choosing a setup tool</p>
-        <h2 id="minikube-kubeadm-title" class="mt-2 font-display text-2xl font-bold text-slate-950">minikube vs kubeadm</h2>
-        <p class="mt-3 max-w-3xl leading-7 text-slate-600">Both create Kubernetes clusters, but they serve different starting points. Use minikube to get a local environment running quickly; use kubeadm to learn how to bootstrap and operate a cluster on machines you prepare.</p>
-        <div class="mt-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table class="w-full min-w-[650px] text-left text-sm leading-6">
-            <thead class="bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase"><tr><th scope="col" class="px-5 py-3">Aspect</th><th scope="col" class="px-5 py-3">minikube</th><th scope="col" class="px-5 py-3">kubeadm</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Best for</th><td class="px-5 py-4 text-slate-600">Local learning, application development, and testing.</td><td class="px-5 py-4 text-slate-600">Learning cluster administration and bootstrapping self-managed clusters.</td></tr>
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Where it runs</th><td class="px-5 py-4 text-slate-600">A local machine using a supported container, VM, or bare-metal driver.</td><td class="px-5 py-4 text-slate-600">Machines you provision, such as Linux VMs or physical servers.</td></tr>
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Setup</th><td class="px-5 py-4 text-slate-600">A driver and <code>minikube start</code> get a local cluster running.</td><td class="px-5 py-4 text-slate-600">Prepare nodes, install the runtime and tools, run <code>kubeadm init</code>, install a pod network, and use <code>kubeadm join</code> for additional nodes.</td></tr>
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Nodes</th><td class="px-5 py-4 text-slate-600">One by default; supports local multi-node clusters.</td><td class="px-5 py-4 text-slate-600">Supports multiple control-plane and worker nodes on prepared machines.</td></tr>
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Control &amp; operations</th><td class="px-5 py-4 text-slate-600">Convenient local lifecycle commands and optional add-ons.</td><td class="px-5 py-4 text-slate-600">More configuration and operational responsibility; machine provisioning and optional add-ons are outside kubeadm's scope.</td></tr>
-              <tr><th scope="row" class="px-5 py-4 font-semibold">Production</th><td class="px-5 py-4 text-slate-600">Designed for local development and experimentation.</td><td class="px-5 py-4 text-slate-600">Can bootstrap production clusters, with additional planning for availability, security, backups, networking, and maintenance.</td></tr>
+        <h3 class="sub-title">What each component does, and what breaks without it</h3>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[900px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-48">Component</th><th scope="col">Runs on</th><th scope="col">Its job</th><th scope="col">If it stops</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">kube-apiserver</th><td><span class="cat cat-cp">Control plane</span></td><td>Exposes the Kubernetes HTTP API. Every other component, and <code>kubectl</code>, works through it.</td><td><code>kubectl</code> stops answering and nothing can change. Containers that already run keep running.</td></tr>
+              <tr><th scope="row">etcd</th><td><span class="cat cat-cp">Control plane</span></td><td>A consistent, highly available key-value store that holds all API server data: every object in the cluster.</td><td>The API server cannot read or save state. Lose it without a backup and the cluster is gone.</td></tr>
+              <tr><th scope="row">kube-scheduler</th><td><span class="cat cat-cp">Control plane</span></td><td>Looks for Pods that have no node yet and assigns each one to a suitable node.</td><td>New Pods stay <code>Pending</code>. Running Pods are not affected.</td></tr>
+              <tr><th scope="row">kube-controller-manager</th><td><span class="cat cat-cp">Control plane</span></td><td>Runs the controllers: loops that notice when nodes go down, create Pods for Jobs and Deployments, and link Services to Pods.</td><td>Nothing heals itself. Crashed Pods are not replaced and rollouts do not move.</td></tr>
+              <tr><th scope="row">cloud-controller-manager<span class="hint">optional</span></th><td><span class="cat cat-cp">Control plane</span></td><td>Connects the cluster to the cloud provider, for example to create a cloud load balancer for a Service.</td><td>No new cloud load balancers. Not present at all on bare metal or a laptop.</td></tr>
+              <tr><th scope="row">kubelet</th><td><span class="cat cat-node">Every node</span></td><td>Makes sure the Pods assigned to its node are running, including their containers, and reports back.</td><td>The node turns <code>NotReady</code>. After a wait, its Pods are replaced on other nodes.</td></tr>
+              <tr><th scope="row">Container runtime</th><td><span class="cat cat-node">Every node</span></td><td>The software that actually runs containers: containerd or CRI-O. The kubelet drives it through the CRI interface.</td><td>The kubelet cannot start containers, so the node is useless.</td></tr>
+              <tr><th scope="row">kube-proxy<span class="hint">optional</span></th><td><span class="cat cat-node">Every node</span></td><td>Maintains network rules on the node so that a Service address reaches its Pods. Some network plugins, such as Cilium, do this themselves and replace it.</td><td>Services on that node point at old Pods or nowhere.</td></tr>
+              <tr><th scope="row">CNI plugin<span class="hint">the pod network</span></th><td><span class="cat cat-net">Every node</span></td><td>Implements the Kubernetes network model: an IP address per Pod and a path between Pods on different nodes. Flannel, Calico and Cilium are examples.</td><td>Without one, nodes stay <code>NotReady</code> and Pods hang in <code>ContainerCreating</code>.</td></tr>
+              <tr><th scope="row">CoreDNS</th><td><span class="cat cat-addon">Add-on</span></td><td>Cluster-wide DNS, so a Pod can reach a Service by name instead of by IP address.</td><td>Lookups such as <code>my-service.default</code> fail. IP addresses still work.</td></tr>
+              <tr><th scope="row">Ingress controller</th><td><span class="cat cat-addon">Add-on</span></td><td>Reads Ingress or Gateway objects and routes HTTP traffic from outside the cluster to Services.</td><td>Ingress objects exist but do nothing.</td></tr>
+              <tr><th scope="row">Storage driver<span class="hint">CSI</span></th><td><span class="cat cat-addon">Add-on</span></td><td>Creates a volume when a Pod asks for storage through a PersistentVolumeClaim.</td><td>Claims stay <code>Pending</code> and Pods that need them cannot start.</td></tr>
+              <tr><th scope="row">metrics-server</th><td><span class="cat cat-addon">Add-on</span></td><td>Collects CPU and memory use from the kubelets.</td><td><code>kubectl top</code> and automatic scaling stop working.</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="mt-5 grid gap-4 sm:grid-cols-2">
-          <p class="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-950"><strong>Choose minikube</strong> to practice Kubernetes workloads on your laptop and get started quickly.</p>
-          <p class="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Choose kubeadm</strong> to practice building a cluster on VMs and understand its components and operations.</p>
+
+        <h3 class="sub-title">Same components, four ways to package them</h3>
+        <p class="sub-lead">This is the main thing that differs between setup tools. It also explains why <code>kubectl get pods -n kube-system</code> shows a different list on every kind of cluster.</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="tool"><h4>As static Pods</h4><p>The kubelet starts the control-plane components from files in <code>/etc/kubernetes/manifests</code>. You can see them as Pods.</p><p class="mt-auto pt-3 text-xs font-semibold text-slate-500">kubeadm · minikube · kind · RKE2 · Talos</p></div>
+          <div class="tool"><h4>Inside one binary</h4><p>One program contains or supervises all of them. There are no control-plane Pods to list.</p><p class="mt-auto pt-3 text-xs font-semibold text-slate-500">k3s · k3d · k0s</p></div>
+          <div class="tool"><h4>As system services</h4><p>Each component is a binary run by systemd on dedicated machines. This is the traditional, by-hand layout.</p><p class="mt-auto pt-3 text-xs font-semibold text-slate-500">hand-built clusters · MicroK8s, inside its snap</p></div>
+          <div class="tool"><h4>Hidden by a provider</h4><p>The control plane runs in the provider's account. You only see the node parts: the network plugin, kube-proxy and CoreDNS.</p><p class="mt-auto pt-3 text-xs font-semibold text-slate-500">EKS · GKE · AKS</p></div>
         </div>
-        <p class="mt-4 text-sm text-slate-500">Read more: <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://minikube.sigs.k8s.io/docs/start/">minikube documentation</a> · <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://kubernetes.io/docs/reference/setup-tools/kubeadm/">kubeadm documentation</a> · <a class="font-semibold text-blue-700 underline underline-offset-2" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/">Creating a cluster with kubeadm</a></p>
+
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div class="tool">
+            <h4>Find the components yourself</h4>
+            <p>On a kubeadm cluster, or inside a minikube or kind node:</p>
+<pre class="cmd"><code><span class="c"># control plane and add-ons, as Pods</span>
+kubectl get pods -n kube-system -o wide
+<span class="c"># the static Pod files behind them</span>
+ls /etc/kubernetes/manifests
+<span class="c"># the two node programs that are not Pods</span>
+systemctl status kubelet containerd
+<span class="c"># the containers the runtime is running</span>
+sudo crictl ps
+<span class="c"># health of the API server and etcd</span>
+kubectl get --raw='/readyz?verbose'</code></pre>
+          </div>
+          <div class="tool">
+            <h4>Three rules that explain the design</h4>
+            <ul class="facts">
+              <li><strong>Everything goes through the API server.</strong> Components never talk to each other directly, and only the API server reads and writes etcd.</li>
+              <li><strong>Components watch, then act.</strong> Nobody "sends" a Pod to a node. The scheduler writes a node name on the Pod, and the kubelet on that node notices.</li>
+              <li><strong>The control plane does not run your apps.</strong> By default a kubeadm cluster keeps your Pods off control-plane nodes. Small distributions such as k3s let one machine do both.</li>
+            </ul>
+            <p class="note mt-4">Which exact program fills each role depends on the setup tool. The table <a class="src" href="#stack">Which component does each setup use?</a> lists them.</p>
+          </div>
+        </div>
       </section>
 
-      <section aria-labelledby="comparison-title" class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <!-- ───────────── Who does the work ───────────── -->
+      <section id="who" class="sec" aria-labelledby="who-title">
+        <p class="kicker">Then</p>
+        <h2 id="who-title" class="sec-title mt-2">The real choice: who does the work?</h2>
+        <p class="lead mt-3">Every cluster needs the parts above, plus machines to run them on. Setup tools differ in which parts they install for you and which they leave to you. Each column below is one family of tools.</p>
+
+        <figure class="panel mt-6 p-4 sm:p-6">
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-slate-600">
+            <span class="flex items-center gap-2"><span class="size-3 rounded border border-amber-300 bg-amber-100"></span>You do it by hand</span>
+            <span class="flex items-center gap-2"><span class="size-3 rounded border border-blue-300 bg-blue-100"></span>The tool automates it on your machines</span>
+            <span class="flex items-center gap-2"><span class="size-3 rounded border border-emerald-300 bg-emerald-100"></span>The cloud provider runs it</span>
+            <span class="flex items-center gap-2"><span class="size-3 rounded border border-dashed border-violet-400 bg-violet-100"></span>Shared between you and the provider</span>
+          </div>
+          <p class="mt-3 text-xs font-semibold text-slate-400 sm:hidden">Swipe sideways to compare all five columns →</p>
+          <div class="mt-4 overflow-x-auto pb-1">
+            <table class="who w-full min-w-[640px] table-fixed border-separate border-spacing-x-2 border-spacing-y-1.5">
+              <caption class="sr-only">Who is responsible for each part of a cluster, for five families of setup tools</caption>
+              <colgroup><col class="w-[120px] sm:w-[22%]"><col><col><col><col><col></colgroup>
+              <thead>
+                <tr>
+                  <td></td>
+                  <th scope="col"><div class="colhead">Local tool<span>minikube · kind · k3d</span></div></th>
+                  <th scope="col"><div class="colhead">kubeadm<span>upstream bootstrap</span></div></th>
+                  <th scope="col"><div class="colhead">All-in-one distribution<span>k3s · k0s · RKE2 · MicroK8s</span></div></th>
+                  <th scope="col"><div class="colhead">Managed, node pools<span>EKS · GKE · AKS</span></div></th>
+                  <th scope="col"><div class="colhead">Managed, automatic nodes<span>Autopilot · Auto Mode · Automatic</span></div></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Your applications<span>Deployments, Services, config</span></th><td><span class="role you">You</span></td><td><span class="role you">You</span></td><td><span class="role you">You</span></td><td><span class="role you">You</span></td><td><span class="role you">You</span></td></tr>
+                <tr><th scope="row">Add-ons<span>ingress, storage, load balancer</span></th><td><span class="role tool">Tool</span></td><td><span class="role you">You</span></td><td><span class="role tool">Tool</span></td><td><span class="role shared">Shared</span></td><td><span class="role shared">Shared</span></td></tr>
+                <tr><th scope="row">Day-2 operations<span>upgrades, backups, certificates</span></th><td><span class="role na">Not needed</span></td><td><span class="role you">You</span></td><td><span class="role you">You</span></td><td><span class="role shared">Shared</span></td><td><span class="role prov">Provider</span></td></tr>
+                <tr><th scope="row">Pod network<span>the CNI plugin</span></th><td><span class="role tool">Tool</span></td><td><span class="role you">You</span></td><td><span class="role tool">Tool</span></td><td><span class="role prov">Provider</span></td><td><span class="role prov">Provider</span></td></tr>
+                <tr><th scope="row">Control plane<span>API server, etcd, scheduler</span></th><td><span class="role tool">Tool</span></td><td><span class="role tool">Tool</span></td><td><span class="role tool">Tool</span></td><td><span class="role prov">Provider</span></td><td><span class="role prov">Provider</span></td></tr>
+                <tr><th scope="row">Node software<span>container runtime, kubelet</span></th><td><span class="role tool">Tool</span></td><td><span class="role you">You</span></td><td><span class="role tool">Tool</span></td><td><span class="role prov">Provider</span></td><td><span class="role prov">Provider</span></td></tr>
+                <tr><th scope="row">Machines and OS<span>VMs, servers, patching</span></th><td><span class="role tool">Tool</span></td><td><span class="role you">You</span></td><td><span class="role you">You</span></td><td><span class="role shared">Shared</span></td><td><span class="role prov">Provider</span></td></tr>
+                <tr class="text-center text-xs font-semibold text-slate-500"><th scope="row" class="pt-2">Left to you</th><td class="pt-2">1 of 7</td><td class="pt-2">6 of 7</td><td class="pt-2">3 of 7</td><td class="pt-2">1, plus 3 shared</td><td class="pt-2">1, plus 1 shared</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption class="mt-4 text-sm leading-6 text-slate-500">The pulse moves from the tools that run on your own machines to the most hands-off service in the cloud.</figcaption>
+        </figure>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+          <div class="tool"><h3>kubeadm leaves the most to you</h3><p><code>kubeadm init</code> builds the control plane, but the machines, the runtime, the pod network, the add-ons and every upgrade are yours. That is exactly why it teaches the most.</p></div>
+          <div class="tool"><h3>Distributions bundle the middle</h3><p>k3s, k0s, RKE2 and MicroK8s ship the runtime, the network and most add-ons in one package. The machines and the day-2 work are still yours, but there is far less to assemble.</p></div>
+          <div class="tool"><h3>Managed services move the bottom</h3><p>The provider runs the control plane, and in the automatic modes the nodes as well. You pay for that with an hourly fee and with less control over the internals.</p></div>
+        </div>
+
+        <details class="panel mt-4 p-5 text-sm leading-6 text-slate-600">
+          <summary class="cursor-pointer font-semibold text-slate-900">How to read the cells that are not obvious</summary>
+          <ul class="facts">
+            <li><strong>Local tool, day-2: not needed.</strong> A local cluster is disposable. You delete it and create a new one instead of upgrading it.</li>
+            <li><strong>Local tool, add-ons.</strong> minikube has an add-on catalogue and k3d inherits what k3s bundles. kind is the exception: you apply ingress and other add-ons yourself.</li>
+            <li><strong>kubeadm, control plane: tool.</strong> kubeadm generates the certificates and starts the control-plane components. Keeping them healthy afterwards is the day-2 row, and that is yours.</li>
+            <li><strong>Managed, machines: shared.</strong> You choose the machine type and how many. The provider creates the VMs and supplies the node image.</li>
+            <li><strong>Managed, day-2: shared.</strong> The provider upgrades and backs up the control plane. You decide when, and with node pools you roll the nodes.</li>
+            <li><strong>Managed, add-ons: shared.</strong> The provider offers managed add-ons such as load balancers, storage drivers and DNS. You choose and configure them.</li>
+            <li><strong>Automatic nodes.</strong> The provider also sizes, patches and replaces the nodes. You still choose when version upgrades may happen.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- ───────────── Decision path ───────────── -->
+      <section id="decide" class="sec" aria-labelledby="decide-title">
+        <p class="kicker">Decide</p>
+        <h2 id="decide-title" class="sec-title mt-2">Pick a path in two questions</h2>
+        <p class="lead mt-3">First: where will the cluster run? Second: what do you need from it? Each answer links to the section that covers it.</p>
+
+        <figure class="panel mt-6 p-4 sm:p-6" aria-label="Decision path: where the cluster runs, then what you need from it">
+          <div class="mx-auto w-fit rounded-2xl bg-slate-900 px-5 py-3 text-center font-display font-bold text-white">Where will the cluster run?</div>
+          <div class="relative mx-auto h-5 w-0.5 bg-slate-300" aria-hidden="true"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-blue-600 motion-safe:animate-drop"></span></div>
+          <div class="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:pt-5">
+            <span class="absolute top-0 right-[calc(12.5%-6px)] left-[calc(12.5%-6px)] hidden h-0.5 bg-slate-300 lg:block" aria-hidden="true"></span>
+
+            <div class="branch border-blue-200">
+              <span class="absolute -top-5 left-1/2 hidden h-5 w-0.5 -translate-x-1/2 bg-slate-300 lg:block" aria-hidden="true"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-blue-600 motion-safe:animate-drop ad-600"></span></span>
+              <a href="#local" class="branch-head adur-8000 bg-blue-100 text-blue-900 [--pulse:#2563eb]">On my laptop</a>
+              <ul class="mt-3 space-y-2">
+                <li class="ask"><p>It should just work, with add-ons and a dashboard</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#local" class="pick cat-local">minikube</a></p></li>
+                <li class="ask"><p>Fast multi-node clusters, also in CI pipelines</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#local-trio" class="pick cat-local">kind</a><a href="#local-trio" class="pick cat-local">k3d</a></p></li>
+                <li class="ask"><p>I already use a container desktop app</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#local" class="pick cat-local">Docker Desktop</a><a href="#local" class="pick cat-local">Rancher Desktop</a></p></li>
+              </ul>
+            </div>
+
+            <div class="branch border-violet-200">
+              <span class="absolute -top-5 left-1/2 hidden h-5 w-0.5 -translate-x-1/2 bg-slate-300 lg:block" aria-hidden="true"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-violet-600 motion-safe:animate-drop ad-900"></span></span>
+              <a href="#self-managed" class="branch-head adur-8000 ad-2000 bg-violet-100 text-violet-900 [--pulse:#7c3aed]">On my own VMs or servers</a>
+              <ul class="mt-3 space-y-2">
+                <li class="ask"><p>I want to learn how the parts fit together</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#kubeadm" class="pick cat-self">kubeadm</a></p></li>
+                <li class="ask"><p>Small machines, edge sites, a quick install</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#edge" class="pick cat-edge">k3s</a><a href="#edge" class="pick cat-edge">k0s</a><a href="#edge" class="pick cat-edge">MicroK8s</a></p></li>
+                <li class="ask"><p>Hardened nodes or compliance rules</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#self-managed" class="pick cat-self">RKE2</a><a href="#self-managed" class="pick cat-self">Talos Linux</a></p></li>
+                <li class="ask"><p>Many clusters, described as code</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#self-managed" class="pick cat-self">Cluster API</a><a href="#self-managed" class="pick cat-self">Kubespray</a></p></li>
+              </ul>
+            </div>
+
+            <div class="branch border-amber-200">
+              <span class="absolute -top-5 left-1/2 hidden h-5 w-0.5 -translate-x-1/2 bg-slate-300 lg:block" aria-hidden="true"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-amber-600 motion-safe:animate-drop ad-1200"></span></span>
+              <a href="#cloud" class="branch-head adur-8000 ad-4000 bg-amber-100 text-amber-950 [--pulse:#d97706]">In a public cloud</a>
+              <ul class="mt-3 space-y-2">
+                <li class="ask"><p>We are on AWS, Google Cloud or Azure</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#cloud" class="pick cat-cloud">EKS</a><a href="#cloud" class="pick cat-cloud">GKE</a><a href="#cloud" class="pick cat-cloud">AKS</a></p></li>
+                <li class="ask"><p>I do not want to manage nodes at all</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#cloud" class="pick cat-cloud">Autopilot</a><a href="#cloud" class="pick cat-cloud">Auto Mode</a><a href="#cloud" class="pick cat-cloud">Automatic</a></p></li>
+                <li class="ask"><p>Small budget, simple setup</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#cloud-others" class="pick cat-cloud">DOKS</a><a href="#cloud-others" class="pick cat-cloud">LKE</a><a href="#cloud-others" class="pick cat-cloud">Civo</a></p></li>
+              </ul>
+            </div>
+
+            <div class="branch border-rose-200">
+              <span class="absolute -top-5 left-1/2 hidden h-5 w-0.5 -translate-x-1/2 bg-slate-300 lg:block" aria-hidden="true"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-rose-600 motion-safe:animate-drop ad-1500"></span></span>
+              <a href="#enterprise" class="branch-head adur-8000 ad-6000 bg-rose-100 text-rose-900 [--pulse:#e11d48]">Across a whole company</a>
+              <ul class="mt-3 space-y-2">
+                <li class="ask"><p>A complete developer platform with support</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#enterprise" class="pick cat-ent">OpenShift</a></p></li>
+                <li class="ask"><p>One console for many clusters, anywhere</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#enterprise" class="pick cat-ent">Rancher Prime</a></p></li>
+                <li class="ask"><p>We already run VMware vSphere</p><p><span class="text-slate-400" aria-hidden="true">→</span><a href="#enterprise" class="pick cat-ent">VKS</a></p></li>
+              </ul>
+            </div>
+          </div>
+        </figure>
+      </section>
+
+      <!-- ───────────── 1. Local ───────────── -->
+      <section id="local" class="sec" aria-labelledby="local-title">
+        <div class="sec-head"><span class="sec-num bg-blue-100 text-blue-800">1</span><div><h2 id="local-title" class="sec-title">Local development &amp; testing</h2><p class="sec-sub">For laptops, quick experiments, and CI pipelines</p></div></div>
+        <p class="lead">Use these to learn <code>kubectl</code>, test manifests and run throwaway clusters in CI. They are built to be deleted and recreated, not kept alive. The main difference between them is what a "node" is: a virtual machine, or a container that pretends to be a machine.</p>
+
+        <figure class="panel mt-6 p-4 sm:p-6" aria-label="Where the nodes live in minikube, kind and k3d">
+          <p class="font-display text-lg font-bold text-slate-950">Where do the nodes live?</p>
+          <div class="mt-4 grid gap-4 lg:grid-cols-3">
+            <div class="min-w-0 rounded-2xl border-2 border-dashed border-slate-300 p-3">
+              <p class="lbl text-slate-500">Your laptop · minikube</p>
+              <div class="mt-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                <p class="lbl text-blue-800">Driver: a VM or a container</p>
+                <p class="mt-0.5 text-[11px] leading-4 text-blue-900/80">Docker, Hyper-V, KVM, VFkit, QEMU, VirtualBox…</p>
+                <div class="nodebox mt-2 motion-safe:animate-signal adur-6000">
+                  node "minikube"<br><span class="font-normal text-slate-500">control plane + kubelet + runtime</span>
+                  <div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span><span class="pod"></span><span class="pod"></span></div>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1"><span class="chip">ingress</span><span class="chip">dashboard</span><span class="chip">add-ons…</span></div>
+              </div>
+              <p class="mt-2 text-xs leading-5 text-slate-500">One node per VM or container. Add nodes with <code class="whitespace-nowrap">--nodes</code>.</p>
+            </div>
+            <div class="min-w-0 rounded-2xl border-2 border-dashed border-slate-300 p-3">
+              <p class="lbl text-slate-500">Your laptop · kind</p>
+              <div class="mt-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+                <p class="lbl text-sky-800">Docker, Podman or nerdctl</p>
+                <p class="mt-0.5 text-[11px] leading-4 text-sky-900/80">Every node is one container. kubeadm runs inside it.</p>
+                <div class="mt-2 grid grid-cols-3 gap-1.5">
+                  <div class="nodebox motion-safe:animate-signal adur-6000">control-plane<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                  <div class="nodebox motion-safe:animate-signal adur-6000 ad-1500">worker<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                  <div class="nodebox motion-safe:animate-signal adur-6000 ad-3000">worker<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                </div>
+              </div>
+              <p class="mt-2 text-xs leading-5 text-slate-500">Pods are containers inside the node container. Upstream Kubernetes, nothing added.</p>
+            </div>
+            <div class="min-w-0 rounded-2xl border-2 border-dashed border-slate-300 p-3">
+              <p class="lbl text-slate-500">Your laptop · k3d</p>
+              <div class="mt-2 rounded-xl border border-teal-200 bg-teal-50 p-3">
+                <p class="lbl text-teal-800">Docker</p>
+                <p class="mt-0.5 text-[11px] leading-4 text-teal-900/80">Every node is one container that runs the k3s binary.</p>
+                <div class="nodebox mt-2 border-teal-300 py-1 motion-safe:animate-signal adur-6000 [--pulse:#0d9488]">serverlb <span class="font-normal text-slate-500">· load balancer</span></div>
+                <div class="mt-1.5 grid grid-cols-3 gap-1.5">
+                  <div class="nodebox motion-safe:animate-signal adur-6000 ad-1500 [--pulse:#0d9488]">server-0<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                  <div class="nodebox motion-safe:animate-signal adur-6000 ad-3000 [--pulse:#0d9488]">agent-0<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                  <div class="nodebox motion-safe:animate-signal adur-6000 ad-3000 [--pulse:#0d9488]">agent-1<div class="mt-1.5 flex justify-center gap-1"><span class="pod"></span><span class="pod"></span></div></div>
+                </div>
+              </div>
+              <p class="mt-2 text-xs leading-5 text-slate-500">k3s names: a server is a control-plane node, an agent is a worker.</p>
+            </div>
+          </div>
+        </figure>
+
+        <h3 class="sub-title">All local options compared</h3>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[1080px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-36">Tool</th><th scope="col">How it runs nodes</th><th scope="col">Kubernetes inside</th><th scope="col">More than one node</th><th scope="col">You need</th><th scope="col">Stands out for</th><th scope="col">Keep in mind</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">minikube</th><td>One VM or container per node, through a driver. Preferred drivers: Docker or KVM on Linux, Docker or VFkit on macOS, Hyper-V or Docker on Windows.</td><td>Upstream, set up with kubeadm</td><td>Yes: <code class="whitespace-nowrap">--nodes 2</code></td><td>2 CPUs, 2 GB free memory, 20 GB free disk, internet</td><td>Add-on catalogue, built-in dashboard, runs on every OS</td><td>A VM driver uses more memory than a container driver.</td></tr>
+              <tr><th scope="row">kind<span class="hint">Kubernetes in Docker</span></th><td>Each node is a Docker, Podman or nerdctl container</td><td>Upstream, set up with kubeadm inside each node</td><td>Yes, including several control-plane nodes, declared in YAML</td><td>Docker, Podman or nerdctl</td><td>Built to test Kubernetes itself. The usual choice for CI.</td><td>No add-on catalogue. Host ports are mapped when the cluster is created.</td></tr>
+              <tr><th scope="row">k3d</th><td>Each node is a Docker container running k3s</td><td>k3s</td><td>Yes: <code class="whitespace-nowrap">--servers 3 --agents 2</code></td><td>Docker 20.10.5 or newer, and kubectl</td><td>Small and quick. Ingress, load balancer and storage come with k3s. Built-in image registry.</td><td>A community project, not an official SUSE product. You see k3s defaults, not a kubeadm layout.</td></tr>
+              <tr><th scope="row">Docker Desktop</th><td>Built in. kubeadm mode makes one node; kind mode makes several.</td><td>Upstream</td><td>Only in kind mode</td><td>Docker Desktop on macOS, Windows or Linux</td><td>One switch in Settings → Kubernetes. In kubeadm mode the cluster sees the images you build.</td><td>kubeadm mode fixes the version. Nothing upgrades by itself: you press <em>Reset cluster</em>.</td></tr>
+              <tr><th scope="row">Rancher Desktop</th><td>A VM that runs k3s (WSL on Windows)</td><td>k3s, version chosen from a menu</td><td>No, single node</td><td>8 GB memory and 4 CPUs recommended</td><td>Pick any Kubernetes version. Choose dockerd (docker CLI) or containerd (nerdctl).</td><td>Linux needs KVM access; Windows needs WSL.</td></tr>
+              <tr><th scope="row">Podman Desktop</th><td>Ships no cluster of its own. It creates and manages kind, minikube, Lima or OpenShift Local.</td><td>Depends on the choice</td><td>Depends on the choice</td><td>Podman</td><td>A Docker-free desktop with Kubernetes screens</td><td>You still pick one of the tools in this table.</td></tr>
+              <tr><th scope="row">OpenShift Local<span class="hint">crc</span></th><td>One VM</td><td>OpenShift, or MicroShift as a lighter preset</td><td>No, single node</td><td>4 physical cores, 10.5 GB free memory, 35 GB disk. MicroShift preset: 2 cores, 4 GB.</td><td>The real OpenShift console and Operators on a laptop</td><td>Heavy. Not for Windows Home. Ubuntu and Debian hosts are not supported.</td></tr>
+              <tr><th scope="row">MicroK8s</th><td>A snap package on Linux; a VM on macOS and Windows</td><td>Canonical's distribution</td><td>Yes: <code>microk8s add-node</code></td><td>Runs in as little as 540 MB. 4 GB memory and 20 GB disk recommended.</td><td>The same tool from a workstation to a small production cluster</td><td>Snap-based, so it is most at home on Ubuntu.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-title">First cluster with the three most used tools</h3>
+        <div class="mt-4 grid gap-4 lg:grid-cols-3">
+          <article class="tool">
+            <h4>minikube</h4>
+            <p>The friendliest start. Extra features are switched on as add-ons instead of installed by hand.</p>
+<pre class="cmd"><code>minikube start
+minikube start --nodes 2 -p demo
+minikube addons list
+minikube addons enable ingress
+minikube dashboard</code></pre>
+            <ul class="facts"><li>Any container or VM manager works: Docker, QEMU, Hyper-V, KVM, Parallels, Podman, VirtualBox or VMware.</li><li><code>minikube service &lt;name&gt;</code> opens a Service in your browser.</li></ul>
+          </article>
+          <article class="tool">
+            <h4>kind</h4>
+            <p>The cluster shape is a small YAML file, which makes it easy to keep in a repository and reuse in CI.</p>
+<pre class="cmd"><code><span class="c"># cluster.yaml</span>
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+- role: worker
+- role: worker</code></pre>
+<pre class="cmd"><code>kind create cluster \
+  --config cluster.yaml
+kind load docker-image my-app:1.0</code></pre>
+            <ul class="facts"><li>Add more <code>control-plane</code> roles to practise a highly available control plane.</li><li>Expose ports with <code>extraPortMappings</code> in the same file.</li><li>Give your image a real tag such as <code>1.0</code>. With <code>:latest</code>, Kubernetes tries to pull it from a registry every time.</li></ul>
+          </article>
+          <article class="tool">
+            <h4>k3d</h4>
+            <p>A wrapper that runs k3s in Docker. Good when you want several nodes and a working ingress in one command.</p>
+<pre class="cmd"><code>k3d cluster create mycluster
+k3d cluster create multi \
+  --servers 3 --agents 2
+k3d cluster create dev \
+  --registry-create dev-registry</code></pre>
+            <ul class="facts"><li>Use 1, 3 or 5 servers. For several servers, 2 cores and 4 GiB of RAM are recommended.</li><li><code class="whitespace-nowrap">--registry-create</code> starts a local image registry next to the cluster.</li></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- ───────────── 2. Self-managed ───────────── -->
+      <section id="self-managed" class="sec" aria-labelledby="self-managed-title">
+        <div class="sec-head"><span class="sec-num bg-violet-100 text-violet-800">2</span><div><h2 id="self-managed-title" class="sec-title">Self-managed cluster bootstrappers</h2><p class="sec-sub">For VMs and bare metal when you want control over cluster components</p></div></div>
+        <p class="lead">Use these when the machines are yours: VMs in any cloud, a home lab, or servers in a data centre. You control every component, and you own every upgrade, backup and security patch.</p>
+
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[1080px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-36">Tool</th><th scope="col">What it is</th><th scope="col">How you drive it</th><th scope="col">Smallest node</th><th scope="col">Runtime and network</th><th scope="col">Choose it when</th><th scope="col">Keep in mind</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">kubeadm</th><td>The official upstream tool that turns prepared Linux machines into a cluster</td><td><code>kubeadm init</code> on the first node, <code>kubeadm join</code> on the others</td><td>2 GB RAM per machine; 2 CPUs on control-plane nodes</td><td>You install both: containerd or CRI-O, then a CNI plugin of your choice</td><td>You want to understand the internals, or build your own automation</td><td>It does not create machines, install a pod network, or provide a load balancer.</td></tr>
+              <tr><th scope="row">Kubespray</th><td>Ansible playbooks that prepare the hosts and then bootstrap with kubeadm</td><td>An inventory file and <code>ansible-playbook … cluster.yml</code></td><td>Control plane 2 GB, worker 1 GB of memory</td><td>containerd, and Calico by default. Cilium, Flannel and others can be selected.</td><td>You know Ansible and want repeatable, highly available clusters on many Linux distributions</td><td>It needs a machine with Ansible and SSH access to every node.</td></tr>
+              <tr><th scope="row">Cluster API<span class="hint">CAPI</span></th><td>A Kubernetes project that creates, upgrades and deletes whole clusters through Kubernetes-style objects</td><td>YAML objects such as <code>Cluster</code> and <code>MachineDeployment</code>, plus the <code>clusterctl</code> CLI</td><td>Depends on the infrastructure provider</td><td>Set by the providers you pick. kubeadm is the default bootstrap provider.</td><td>You run many clusters and want them declared as code</td><td>You need a management cluster first, and one infrastructure provider per platform.</td></tr>
+              <tr><th scope="row">Talos Linux</th><td>A minimal, immutable Linux that exists only to run Kubernetes</td><td><code>talosctl</code> talks to an API. There is no SSH, no shell and no package manager.</td><td>Control plane: 2 GiB, 2 cores, 10 GiB disk. Worker: 1 GiB, 1 core, 10 GiB.</td><td>Part of the OS image</td><td>You want the smallest attack surface and nodes that are all identical</td><td>You cannot log in to a node to debug it. Everything goes through the API.</td></tr>
+              <tr><th scope="row">RKE2</th><td>SUSE Rancher's distribution with a focus on security and compliance</td><td>An install script, a config file and a systemd service</td><td>4 GB RAM and 2 CPUs (8 GB and 4 CPUs recommended)</td><td>containerd is embedded. Canal by default; Cilium, Calico and Flannel are bundled.</td><td>You must meet the CIS Kubernetes Benchmark or FIPS 140-2</td><td>Heavier than k3s. Its predecessor RKE1 is end of life.</td></tr>
+              <tr><th scope="row">k0s</th><td>One binary with no host dependencies except the Linux kernel</td><td><code>k0s install controller</code>, or <code>k0sctl</code> for a whole cluster at once</td><td>Controller: 1 vCPU, 1 GB. Worker: 1 vCPU, 0.5 GB.</td><td>containerd is bundled. kube-router by default; Calico is built in.</td><td>You want a simple install that keeps the control plane apart from workloads</td><td>Changing the network provider later means redeploying the cluster.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-2">
+          <article class="tool">
+            <h3>Kubespray</h3>
+            <p>Good when the same cluster must be rebuilt on different machines. It deploys to AWS, Google Cloud, Azure, OpenStack, vSphere or bare metal from one inventory.</p>
+<pre class="cmd"><code>git clone https://github.com/kubernetes-sigs/kubespray.git
+cd kubespray &amp;&amp; pip install -r requirements.txt
+cp -rfp inventory/sample inventory/mycluster
+<span class="c"># list your hosts in inventory/mycluster/inventory.ini</span>
+ansible-playbook -i inventory/mycluster/inventory.ini \
+  --become --become-user=root cluster.yml</code></pre>
+          </article>
+          <article class="tool">
+            <h3>Cluster API</h3>
+            <p>A <em>management cluster</em> runs Cluster API and its providers. It then creates <em>workload clusters</em> the way a Deployment creates Pods.</p>
+<pre class="cmd"><code><span class="c"># a management cluster</span>
+kind create cluster
+<span class="c"># Cluster API and one infrastructure provider</span>
+clusterctl init --infrastructure docker
+<span class="c"># describe a workload cluster and apply it</span>
+clusterctl generate cluster demo --flavor development \
+  --kubernetes-version &lt;version&gt; \
+  --control-plane-machine-count 3 \
+  --worker-machine-count 3 | kubectl apply -f -
+clusterctl get kubeconfig demo &gt; demo.kubeconfig</code></pre>
+          </article>
+          <article class="tool">
+            <h3>Talos Linux</h3>
+            <p>Fewer than 50 binaries, no package manager, nothing to log in to. A node is configured by one YAML file that you push over the API.</p>
+<pre class="cmd"><code>talosctl gen config my-cluster https://&lt;cp-ip&gt;:6443
+talosctl apply-config --insecure -n &lt;node-ip&gt; \
+  --file controlplane.yaml
+talosctl bootstrap -n &lt;cp-ip&gt; -e &lt;cp-ip&gt; \
+  --talosconfig ./talosconfig    <span class="c"># once, on one node</span>
+talosctl kubeconfig -n &lt;cp-ip&gt; -e &lt;cp-ip&gt; \
+  --talosconfig ./talosconfig</code></pre>
+          </article>
+          <article class="tool">
+            <h3>RKE2 <span class="font-normal text-slate-500">and the end of RKE1</span></h3>
+            <p>RKE2 takes its ease of use from k3s and stays close to upstream Kubernetes. Control-plane components run as static pods under the kubelet, and there is no Docker dependency.</p>
+<pre class="cmd"><code>curl -sfL https://get.rke2.io | sudo sh -
+sudo systemctl enable --now rke2-server.service
+<span class="c"># kubeconfig: /etc/rancher/rke2/rke2.yaml</span></code></pre>
+            <p class="warn mt-3"><strong>RKE1 is end of life.</strong> The original Docker-based RKE got its last release line (1.8), general support ended on 31 July 2025, and the repository is archived. SUSE recommends RKE2.</p>
+          </article>
+        </div>
+
+        <!-- kubeadm in depth -->
+        <div id="kubeadm" class="sec mt-12 rounded-3xl border border-violet-200 bg-violet-50/60 p-5 sm:p-8">
+          <p class="kicker text-violet-700">Deep dive</p>
+          <h3 class="mt-2 font-display text-2xl font-bold text-slate-950">kubeadm, step by step</h3>
+          <p class="sub-lead">kubeadm is the tool the other bootstrappers build on, and the one the CKA exam expects you to use. Learn its five steps once and every other installer becomes easier to read.</p>
+
+          <figure class="panel mt-6 p-4 sm:p-6" aria-label="The five steps of a kubeadm install and the cluster they build">
+            <div class="relative">
+              <div class="absolute top-[18px] right-[10%] left-[10%] h-1 rounded-full bg-slate-200 max-md:invisible" aria-hidden="true"><div class="h-full w-full rounded-full bg-blue-500 motion-safe:animate-fill"></div></div>
+              <ol class="relative grid gap-4 md:grid-cols-5">
+                <li class="flex gap-3 md:flex-col md:items-center md:text-center">
+                  <span class="relative block size-10 shrink-0" aria-hidden="true"><span class="absolute inset-0 grid place-items-center rounded-full bg-slate-200 font-display font-bold text-slate-600">1</span><span class="absolute inset-0 grid place-items-center rounded-full bg-blue-600 font-display font-bold text-white [--dim:0] motion-safe:animate-build-1">1</span></span>
+                  <div><p class="text-sm font-bold text-slate-900">Prepare every machine</p><p class="mt-1 text-xs leading-5 text-slate-600">Swap off, a container runtime, then <code>kubeadm</code>, <code>kubelet</code> and <code>kubectl</code>.</p></div>
+                </li>
+                <li class="flex gap-3 md:flex-col md:items-center md:text-center">
+                  <span class="relative block size-10 shrink-0" aria-hidden="true"><span class="absolute inset-0 grid place-items-center rounded-full bg-slate-200 font-display font-bold text-slate-600">2</span><span class="absolute inset-0 grid place-items-center rounded-full bg-blue-600 font-display font-bold text-white [--dim:0] motion-safe:animate-build-2">2</span></span>
+                  <div><p class="text-sm font-bold text-slate-900">kubeadm init</p><p class="mt-1 text-xs leading-5 text-slate-600">On the first node: certificates, etcd and the control-plane components.</p></div>
+                </li>
+                <li class="flex gap-3 md:flex-col md:items-center md:text-center">
+                  <span class="relative block size-10 shrink-0" aria-hidden="true"><span class="absolute inset-0 grid place-items-center rounded-full bg-slate-200 font-display font-bold text-slate-600">3</span><span class="absolute inset-0 grid place-items-center rounded-full bg-blue-600 font-display font-bold text-white [--dim:0] motion-safe:animate-build-3">3</span></span>
+                  <div><p class="text-sm font-bold text-slate-900">Set up kubectl</p><p class="mt-1 text-xs leading-5 text-slate-600">Copy <code>admin.conf</code> to <code>~/.kube/config</code>.</p></div>
+                </li>
+                <li class="flex gap-3 md:flex-col md:items-center md:text-center">
+                  <span class="relative block size-10 shrink-0" aria-hidden="true"><span class="absolute inset-0 grid place-items-center rounded-full bg-slate-200 font-display font-bold text-slate-600">4</span><span class="absolute inset-0 grid place-items-center rounded-full bg-blue-600 font-display font-bold text-white [--dim:0] motion-safe:animate-build-4">4</span></span>
+                  <div><p class="text-sm font-bold text-slate-900">Install a pod network</p><p class="mt-1 text-xs leading-5 text-slate-600">One CNI plugin per cluster. CoreDNS waits until it is there.</p></div>
+                </li>
+                <li class="flex gap-3 md:flex-col md:items-center md:text-center">
+                  <span class="relative block size-10 shrink-0" aria-hidden="true"><span class="absolute inset-0 grid place-items-center rounded-full bg-slate-200 font-display font-bold text-slate-600">5</span><span class="absolute inset-0 grid place-items-center rounded-full bg-blue-600 font-display font-bold text-white [--dim:0] motion-safe:animate-build-5">5</span></span>
+                  <div><p class="text-sm font-bold text-slate-900">kubeadm join</p><p class="mt-1 text-xs leading-5 text-slate-600">On each worker, with the token that <code>init</code> printed.</p></div>
+                </li>
+              </ol>
+            </div>
+
+            <p class="lbl mt-7 text-slate-500">The cluster so far</p>
+            <div class="mt-2 grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
+              <div class="min-w-0 rounded-xl border-2 border-violet-200 bg-violet-50 p-3 motion-safe:animate-build-1">
+                <p class="text-sm font-bold text-violet-950">Control-plane node</p>
+                <div class="mt-2 flex flex-wrap gap-1"><span class="chip">containerd</span><span class="chip">kubelet</span><span class="chip">kubeadm</span></div>
+                <div class="mt-2 flex flex-wrap gap-1 motion-safe:animate-build-2"><span class="chip bg-violet-200 text-violet-950">etcd</span><span class="chip bg-violet-200 text-violet-950">kube-apiserver</span><span class="chip bg-violet-200 text-violet-950">kube-scheduler</span><span class="chip bg-violet-200 text-violet-950">kube-controller-manager</span></div>
+                <p class="mt-2 text-xs font-semibold text-slate-700 motion-safe:animate-build-3"><span class="chip bg-slate-800 text-white">kubectl</span> can reach the API server on port 6443</p>
+              </div>
+              <div class="min-w-0 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 motion-safe:animate-build-1">
+                <p class="text-sm font-bold text-slate-900">Worker 1</p>
+                <div class="mt-2 flex flex-wrap gap-1"><span class="chip">containerd</span><span class="chip">kubelet</span></div>
+                <p class="mt-2 text-xs font-bold text-emerald-700 motion-safe:animate-build-5">joined · Ready</p>
+              </div>
+              <div class="min-w-0 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 motion-safe:animate-build-1">
+                <p class="text-sm font-bold text-slate-900">Worker 2</p>
+                <div class="mt-2 flex flex-wrap gap-1"><span class="chip">containerd</span><span class="chip">kubelet</span></div>
+                <p class="mt-2 text-xs font-bold text-emerald-700 motion-safe:animate-build-5">joined · Ready</p>
+              </div>
+            </div>
+            <div class="mt-3 rounded-xl border-2 border-dashed border-teal-300 bg-teal-50 px-3 py-2 text-center text-xs font-bold text-teal-900 motion-safe:animate-build-4">Pod network (CNI): one flat network across all nodes, so every Pod can reach every other Pod</div>
+          </figure>
+
+          <div class="mt-5 grid gap-4 lg:grid-cols-2">
+            <div class="tool">
+              <h4>The commands</h4>
+<pre class="cmd"><code><span class="c"># 1. every machine: swap off, then</span>
+<span class="c">#    containerd, kubeadm, kubelet</span>
+sudo swapoff -a
+
+<span class="c"># 2. first control-plane node</span>
+<span class="c">#    (Flannel expects this range)</span>
+sudo kubeadm init --pod-network-cidr=10.244.0.0/16
+
+<span class="c"># 3. let kubectl reach the cluster</span>
+mkdir -p $HOME/.kube
+sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+<span class="c"># 4. one pod network per cluster</span>
+kubectl apply -f &lt;cni-manifest.yaml&gt;
+
+<span class="c"># 5. each worker: the join command</span>
+<span class="c">#    that init printed</span>
+sudo kubeadm join &lt;control-plane-host&gt;:6443 \
+  --token &lt;token&gt; \
+  --discovery-token-ca-cert-hash sha256:&lt;hash&gt;</code></pre>
+            </div>
+            <div class="tool">
+              <h4>Before you begin</h4>
+              <ul class="facts">
+                <li>A supported Linux host: Debian-based, Red Hat-based, or any other with the binaries installed by hand.</li>
+                <li>2 GB or more of RAM per machine, and 2 CPUs or more on control-plane machines.</li>
+                <li>Full network connectivity between all machines, on a public or private network.</li>
+                <li>A unique hostname, MAC address and <code>product_uuid</code> on every node.</li>
+                <li>Swap disabled, or the kubelet configured to tolerate it. By default the kubelet refuses to start when it finds swap.</li>
+                <li>A container runtime that speaks CRI: containerd or CRI-O. Docker Engine needs the extra <code>cri-dockerd</code> service.</li>
+                <li>The ports in the table below open between the machines, plus any ports your CNI plugin needs.</li>
+              </ul>
+              <h4 class="mt-5">What each package does</h4>
+              <ul class="facts">
+                <li><code>kubeadm</code> bootstraps the cluster.</li>
+                <li><code>kubelet</code> runs on every machine and starts Pods and containers.</li>
+                <li><code>kubectl</code> is the command line that talks to the cluster.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h4 class="mt-8 font-display text-lg font-bold text-slate-950">Ports that must be open</h4>
+          <div class="tbl-wrap mt-3">
+            <table class="cmp min-w-[640px]">
+              <thead><tr><th scope="col" class="w-28 sm:w-36">Node</th><th scope="col">Port (inbound)</th><th scope="col">Purpose</th><th scope="col">Used by</th></tr></thead>
+              <tbody>
+                <tr><th scope="row" rowspan="5">Control plane</th><td>TCP 6443</td><td>Kubernetes API server</td><td>Everything</td></tr>
+                <tr><td>TCP 2379–2380</td><td>etcd server client API</td><td>kube-apiserver, etcd</td></tr>
+                <tr><td>TCP 10250</td><td>Kubelet API</td><td>The node itself, control plane</td></tr>
+                <tr><td>TCP 10259</td><td>kube-scheduler</td><td>The node itself</td></tr>
+                <tr><td>TCP 10257</td><td>kube-controller-manager</td><td>The node itself</td></tr>
+                <tr><th scope="row" rowspan="3">Worker</th><td>TCP 10250</td><td>Kubelet API</td><td>The node itself, control plane</td></tr>
+                <tr><td>TCP 10256</td><td>kube-proxy</td><td>The node itself, load balancers</td></tr>
+                <tr><td>TCP and UDP 30000–32767</td><td>NodePort Services (default range)</td><td>Everything</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h4 class="mt-8 font-display text-lg font-bold text-slate-950">Making the control plane highly available</h4>
+          <p class="sub-lead">One control-plane node means one copy of etcd. If that node dies, the cluster may lose its data. kubeadm supports two layouts with three or more control-plane nodes behind a load balancer.</p>
+          <figure class="mt-4 grid gap-4 lg:grid-cols-2" aria-label="Stacked etcd compared with external etcd">
+            <div class="panel min-w-0 p-4">
+              <p class="font-bold text-slate-900">Stacked etcd <span class="cat cat-self ml-1">3 machines</span></p>
+              <div class="mx-auto mt-3 w-fit rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">Load balancer :6443</div>
+              <div class="mx-auto h-3 w-0.5 bg-slate-300" aria-hidden="true"></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="nodebox">API server<br>scheduler<br>controllers<div class="mt-1.5 rounded bg-violet-200 py-0.5 text-violet-950 motion-safe:animate-signal adur-6000 [--pulse:#7c3aed]">etcd</div></div>
+                <div class="nodebox">API server<br>scheduler<br>controllers<div class="mt-1.5 rounded bg-violet-200 py-0.5 text-violet-950 motion-safe:animate-signal adur-6000 ad-2000 [--pulse:#7c3aed]">etcd</div></div>
+                <div class="nodebox">API server<br>scheduler<br>controllers<div class="mt-1.5 rounded bg-violet-200 py-0.5 text-violet-950 motion-safe:animate-signal adur-6000 ad-4000 [--pulse:#7c3aed]">etcd</div></div>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-slate-600">etcd lives on the control-plane nodes. Simpler to set up and to manage. The cost: losing one node loses an API server and an etcd member together.</p>
+            </div>
+            <div class="panel min-w-0 p-4">
+              <p class="font-bold text-slate-900">External etcd <span class="cat cat-self ml-1">6 machines</span></p>
+              <div class="mx-auto mt-3 w-fit rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">Load balancer :6443</div>
+              <div class="mx-auto h-3 w-0.5 bg-slate-300" aria-hidden="true"></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="nodebox">API server<br>scheduler<br>controllers</div>
+                <div class="nodebox">API server<br>scheduler<br>controllers</div>
+                <div class="nodebox">API server<br>scheduler<br>controllers</div>
+              </div>
+              <div class="mx-auto h-3 w-0.5 bg-slate-300" aria-hidden="true"></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="nodebox border-violet-300 bg-violet-100 text-violet-950 motion-safe:animate-signal adur-6000 [--pulse:#7c3aed]">etcd</div>
+                <div class="nodebox border-violet-300 bg-violet-100 text-violet-950 motion-safe:animate-signal adur-6000 ad-2000 [--pulse:#7c3aed]">etcd</div>
+                <div class="nodebox border-violet-300 bg-violet-100 text-violet-950 motion-safe:animate-signal adur-6000 ad-4000 [--pulse:#7c3aed]">etcd</div>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-slate-600">etcd runs on its own three hosts. A failure hurts less, because an API server and an etcd member never go down together. The cost: twice as many machines.</p>
+            </div>
+          </figure>
+
+          <h4 class="mt-8 font-display text-lg font-bold text-slate-950">What kubeadm leaves for later</h4>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="tool"><h4>Certificates expire</h4><p>Client certificates last 1 year, the CA 10 years. <code>kubeadm upgrade</code> renews them; check with <code>kubeadm certs check-expiration</code>.</p></div>
+            <div class="tool"><h4>Join tokens expire</h4><p>A token is valid for 24 hours. Make a new one with <code>kubeadm token create --print-join-command</code>.</p></div>
+            <div class="tool"><h4>Upgrades go one step</h4><p><code>kubeadm upgrade</code> moves one minor version at a time. A kubelet may be up to three minor versions older than kubeadm.</p></div>
+            <div class="tool"><h4>Plan HA on day one</h4><p>A single control-plane cluster created without <code>--control-plane-endpoint</code> cannot be turned into an HA cluster later.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 3. Lightweight & edge ───────────── -->
+      <section id="edge" class="sec" aria-labelledby="edge-title">
+        <div class="sec-head"><span class="sec-num bg-teal-100 text-teal-800">3</span><div><h2 id="edge-title" class="sec-title">Lightweight &amp; edge distributions</h2><p class="sec-sub">For constrained hardware, IoT, edge nodes, or simpler operations</p></div></div>
+        <p class="lead">These are complete, conformant Kubernetes distributions packed into one binary or one package. They trade some flexibility for a much shorter install, and they fit on hardware where a kubeadm cluster would be a tight squeeze.</p>
+
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[900px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Aspect</th><th scope="col">k3s</th><th scope="col">k0s</th><th scope="col">MicroK8s</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Packaging</th><td>One binary of less than 100 MB</td><td>One binary, no host dependencies except the kernel</td><td>A snap package</td></tr>
+              <tr><th scope="row">Smallest control-plane node</th><td>Server: 2 cores, 2 GB</td><td>Controller: 1 vCPU, 1 GB</td><td>Runs in as little as 540 MB; 4 GB recommended</td></tr>
+              <tr><th scope="row">Smallest worker</th><td>Agent: 1 core, 512 MB</td><td>Worker: 1 vCPU, 0.5 GB</td><td>The same package on every node</td></tr>
+              <tr><th scope="row">Default datastore</th><td>SQLite, for a single server</td><td>etcd for several nodes, SQLite for a single node</td><td>dqlite</td></tr>
+              <tr><th scope="row">High availability</th><td>Embedded etcd on 3 servers, or an external MySQL, MariaDB, PostgreSQL or etcd</td><td>etcd on several controllers; MySQL and PostgreSQL also supported</td><td>Switches on by itself once the cluster has 3 nodes</td></tr>
+              <tr><th scope="row">Default pod network</th><td>Flannel</td><td>kube-router; Calico is built in as an alternative</td><td>Calico</td></tr>
+              <tr><th scope="row">Included extras</th><td>Traefik ingress, ServiceLB load balancer, local-path storage, CoreDNS, metrics-server</td><td>Kept minimal: you add ingress and storage yourself</td><td>Add-ons on demand: <code>microk8s enable dns</code>, <code>hostpath-storage</code>, and more</td></tr>
+              <tr><th scope="row">Control plane and workloads</th><td>A server also runs workloads by default</td><td>Kept apart by default; add <code class="whitespace-nowrap">--enable-worker</code> to combine them</td><td>Every node can run workloads</td></tr>
+              <tr><th scope="row">CPU architectures</th><td>x86_64, armhf, arm64</td><td>x86_64, arm64, armv7</td><td>x86_64, arm64, and also POWER and IBM Z</td></tr>
+              <tr><th scope="row">Install</th><td><code>curl -sfL https://get.k3s.io | sh -</code></td><td><code>k0s install controller --single</code> then <code>k0s start</code></td><td><code>snap install microk8s --classic</code></td></tr>
+              <tr><th scope="row">Add a node</th><td>Run the installer with <code>K3S_URL</code> and <code>K3S_TOKEN</code></td><td>List all hosts in one file and run <code>k0sctl apply</code></td><td><code>microk8s add-node</code>, then the printed <code>microk8s join</code></td></tr>
+              <tr><th scope="row">Behind it</th><td>SUSE; a CNCF project since 2020</td><td>Mirantis; a CNCF project since 2025</td><td>Canonical</td></tr>
+              <tr><th scope="row">Best fit</th><td>Edge sites, Raspberry Pi, small VMs, home labs</td><td>Clusters where controllers must stay clean of workloads</td><td>Ubuntu users who want one tool from workstation to cluster</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-5 grid gap-4 lg:grid-cols-3">
+          <article class="tool">
+            <h3>k3s</h3>
+            <p>"Lightweight Kubernetes. Easy to install, half the memory, all in a binary of less than 100 MB."</p>
+<pre class="cmd"><code><span class="c"># first server</span>
+curl -sfL https://get.k3s.io | sh -
+sudo k3s kubectl get nodes
+sudo cat /var/lib/rancher/k3s/server/node-token
+
+<span class="c"># every agent</span>
+curl -sfL https://get.k3s.io | \
+  K3S_URL=https://myserver:6443 \
+  K3S_TOKEN=mynodetoken sh -</code></pre>
+            <ul class="facts"><li>Open TCP 6443 from agents to servers, and UDP 8472 between nodes for Flannel.</li></ul>
+          </article>
+          <article class="tool">
+            <h3>k0s</h3>
+            <p>"The zero friction Kubernetes." Controllers are isolated from workloads by default, and Konnectivity carries traffic from the API server to the workers.</p>
+<pre class="cmd"><code>curl --proto '=https' --tlsv1.2 -sSf \
+  https://get.k0s.sh | sudo sh
+sudo k0s install controller --single
+sudo k0s start
+sudo k0s kubectl get nodes</code></pre>
+            <ul class="facts"><li><code class="whitespace-nowrap">--single</code> makes a one-node cluster that cannot be extended. Use <code class="whitespace-nowrap">--enable-worker</code> if you plan to add nodes.</li></ul>
+          </article>
+          <article class="tool">
+            <h3>MicroK8s</h3>
+            <p>Starts bare and grows by add-ons. With three or more nodes, the dqlite datastore is replicated and a new leader is elected within about 5 seconds of a failure.</p>
+<pre class="cmd"><code>sudo snap install microk8s --classic
+microk8s status --wait-ready
+microk8s enable dns
+microk8s enable hostpath-storage
+microk8s kubectl get nodes</code></pre>
+          </article>
+        </div>
+
+        <p class="note mt-5"><strong>Why a k3s cluster looks different inside.</strong> In a kubeadm cluster, <code>kubectl get pods -n kube-system</code> shows etcd, the API server, the scheduler and the controller manager as Pods. In k3s those components run inside the single <code>k3s</code> process, so you only see the bundled extras such as CoreDNS and Traefik. The API you use is the same.</p>
+      </section>
+
+      <!-- ───────────── 4. Managed cloud ───────────── -->
+      <section id="cloud" class="sec" aria-labelledby="cloud-title">
+        <div class="sec-head"><span class="sec-num bg-amber-100 text-amber-900">4</span><div><h2 id="cloud-title" class="sec-title">Managed cloud Kubernetes</h2><p class="sec-sub">For provider-operated control planes and managed node options</p></div></div>
+        <p class="lead">The provider runs the control plane for you: the API server, etcd, its backups and its upgrades. You get an API endpoint, pay a small hourly fee per cluster, and pay for the worker machines on top. This is the usual choice for production in the cloud.</p>
+
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[940px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Aspect</th><th scope="col">Amazon EKS</th><th scope="col">Google GKE</th><th scope="col">Azure AKS</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Cluster fee</th><td>$0.10 per cluster per hour</td><td>$0.10 per cluster per hour</td><td>Free tier: $0. Standard tier: $0.10 per cluster per hour.</td></tr>
+              <tr><th scope="row">Free option</th><td>None for the control plane</td><td>$74.40 of credit each month per billing account. It pays for one Autopilot or one zonal Standard cluster.</td><td>The Free tier: no uptime guarantee, recommended for fewer than 10 nodes</td></tr>
+              <tr><th scope="row">Staying on an old version</th><td>Extended support: $0.60 per cluster per hour. A version gets 14 months of standard support, then 12 more months of extended.</td><td>Extended support: $0.50 extra, $0.60 in total. A minor release can stay supported for up to 24 months.</td><td>Long-term support (Premium tier): $0.60 per cluster per hour, for 24 months</td></tr>
+              <tr><th scope="row">Control-plane uptime promise</th><td>99.95% (99.99% with a Provisioned Control Plane)</td><td>99.95% for regional and Autopilot clusters; 99.5% for zonal clusters</td><td>Standard tier: 99.95% with availability zones, 99.9% without. Free tier: none.</td></tr>
+              <tr><th scope="row">Automatic nodes</th><td><strong>EKS Auto Mode</strong>: EKS manages the nodes too. A fee per instance comes on top of the EC2 price. <strong>Fargate</strong> runs Pods without EC2 instances to manage.</td><td><strong>Autopilot</strong>: Google manages the nodes. You pay for what your Pods request: CPU, memory and storage. Recommended by Google for most workloads.</td><td><strong>AKS Automatic</strong>: Azure handles node management, scaling, security and preconfigured settings.</td></tr>
+              <tr><th scope="row">Node pools you manage</th><td>Managed node groups or self-managed nodes: EC2 instances in your account</td><td>Standard mode: you configure node pools and pay for the Compute Engine VMs</td><td>AKS Standard: you create and manage node pools</td></tr>
+              <tr><th scope="row">On your own hardware</th><td>EKS Anywhere (you operate it) and EKS Hybrid Nodes (your servers join a cloud cluster)</td><td>Google Distributed Cloud: GKE-based software on your bare-metal servers</td><td>AKS Hybrid and Edge: AKS on Azure Local, bare metal or Windows Server</td></tr>
+              <tr><th scope="row">First cluster</th><td><code>eksctl create cluster --name demo --region us-east-1</code></td><td><code>gcloud container clusters create-auto demo --location us-central1</code></td><td><code>az aks create -g demo-rg -n demo --node-count 2 --generate-ssh-keys</code></td></tr>
+              <tr><th scope="row">Connect kubectl</th><td><code>aws eks update-kubeconfig --name demo --region us-east-1</code></td><td><code>gcloud container clusters get-credentials demo --location us-central1</code></td><td><code>az aks get-credentials -g demo-rg -n demo</code></td></tr>
+              <tr><th scope="row">Pick it when</th><td>Your other workloads, IAM and networking are on AWS</td><td>You are on Google Cloud, or want the most hands-off cluster</td><td>You are on Azure and use Microsoft Entra ID</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">US list prices, checked in December 2026. They change, so confirm them on each provider's pricing page before you plan a budget.</p>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+          <div class="tool"><h3>What $0.10 an hour means</h3><p>About <strong>$73 a month</strong> per cluster (730 hours), before any worker node. Google's $74.40 credit is exactly 744 hours × $0.10: one cluster for a 31-day month.</p></div>
+          <div class="tool border-amber-200 bg-amber-50"><h3>The old-version trap</h3><p class="text-amber-950">A cluster left on a version that has run out of standard support moves to extended support. The control plane then costs <strong>six times more</strong>: about $438 a month instead of $73.</p></div>
+          <div class="tool"><h3>Managed is not hands-free</h3><p>You still choose node sizes, schedule upgrades, set up access control and network policy, and watch the bill. The provider keeps the control plane alive; the workloads are yours.</p></div>
+        </div>
+
+        <h3 id="cloud-others" class="sub-title scroll-mt-20">Smaller and regional providers</h3>
+        <p class="sub-lead">These are simpler and often cheaper for learning and small projects, because the control plane costs nothing.</p>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[640px]">
+            <thead><tr><th scope="col" class="w-32 sm:w-48">Service</th><th scope="col">Control plane</th><th scope="col">Good to know</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">DigitalOcean Kubernetes<span class="hint">DOKS</span></th><td>Free. A highly available control plane costs $40 a month.</td><td>Nodes start at $12 a month each.</td></tr>
+              <tr><th scope="row">Akamai / Linode Kubernetes Engine<span class="hint">LKE</span></th><td>Free. High availability is a paid upgrade.</td><td>Runs on Akamai's cloud, formerly Linode.</td></tr>
+              <tr><th scope="row">Civo Kubernetes</th><td>Free</td><td>Advertises a cluster in about 90 seconds.</td></tr>
+              <tr><th scope="row">Vultr Kubernetes Engine</th><td colspan="2">Another small-cloud managed service in the same style.</td></tr>
+              <tr><th scope="row">Alibaba ACK · Tencent TKE · Huawei CCE</th><td colspan="2">The major managed services in Asia-Pacific regions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ───────────── 5. Enterprise ───────────── -->
+      <section id="enterprise" class="sec" aria-labelledby="enterprise-title">
+        <div class="sec-head"><span class="sec-num bg-rose-100 text-rose-800">5</span><div><h2 id="enterprise-title" class="sec-title">Enterprise &amp; opinionated platforms</h2><p class="sec-sub">For platform engineering, multi-tenancy, and integrated tooling</p></div></div>
+        <p class="lead">These products wrap Kubernetes with the pieces a large organisation would otherwise assemble itself: a web console, user and project management, CI/CD and GitOps, security policy, and a vendor to call when something breaks.</p>
+
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[940px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Platform</th><th scope="col">Kubernetes underneath</th><th scope="col">Where it runs</th><th scope="col">What it adds</th><th scope="col">Open-source sibling</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Red Hat OpenShift</th><td>Red Hat's own distribution, on an immutable OS that the cluster updates itself</td><td>Self-managed on your infrastructure, or as a cloud service: ROSA on AWS, ARO on Azure, OpenShift Dedicated, OpenShift on IBM Cloud</td><td>One console, Operators, OpenShift Pipelines and GitOps, service mesh, serverless</td><td>OKD</td></tr>
+              <tr><th scope="row">SUSE Rancher Prime</th><td>RKE2 and K3s that it provisions, or any cluster you import, including EKS, AKS and GKE</td><td>Data centre, cloud and edge</td><td>One console for many clusters, 24/7 support with an SLA, backported security fixes</td><td>Rancher</td></tr>
+              <tr><th scope="row">VMware vSphere Kubernetes Service<span class="hint">VKS</span></th><td>The Kubernetes runtime built into VMware Cloud Foundation</td><td>VMware Cloud Foundation only</td><td>Clusters requested from the vSphere Supervisor, 24 months of support per minor release</td><td>None</td></tr>
+              <tr><th scope="row">Mirantis Kubernetes Engine</th><td>k0s</td><td>Your servers or cloud VMs</td><td>FIPS 140-3 validated and STIG-hardened; ships with k0rdent to manage several clusters</td><td>k0s</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+          <article class="tool">
+            <h3>Red Hat OpenShift</h3>
+            <p>An application platform "with Kubernetes at its core". OpenShift 5 is the current major release.</p>
+            <ul class="facts">
+              <li><strong>Self-managed editions:</strong> OpenShift Kubernetes Engine (the runtime only), OpenShift Container Platform (the full platform), OpenShift Platform Plus (adds multi-cluster security and management).</li>
+              <li><strong>OKD</strong> is the community distribution: "a very opinionated deployment of Kubernetes" with many Operators preinstalled.</li>
+              <li><strong>Try it:</strong> OpenShift Local runs a single-node cluster on a laptop with 4 cores and 10.5 GB of free memory.</li>
+            </ul>
+          </article>
+          <article class="tool">
+            <h3>SUSE Rancher Prime</h3>
+            <p>"Provision and manage any CNCF-certified Kubernetes distribution across core, cloud and edge from a single console."</p>
+            <ul class="facts">
+              <li><strong>Rancher</strong> is fully open source with community support. <strong>Rancher Prime</strong> is the same code with SUSE's support contract behind it.</li>
+              <li>It does not replace your clusters. It sits above them and manages RKE2, K3s, EKS, AKS, GKE and imported clusters together.</li>
+              <li>SUSE sells matching storage (based on Longhorn), security, virtualization and observability products.</li>
+            </ul>
+          </article>
+          <article class="tool">
+            <h3>VMware: from Tanzu to VKS</h3>
+            <p>The names changed after Broadcom bought VMware, so older tutorials can confuse.</p>
+            <ul class="facts">
+              <li><strong>vSphere Kubernetes Service (VKS)</strong> is the Kubernetes runtime inside VMware Cloud Foundation. Its clusters were formerly called TKG (Tanzu Kubernetes Grid) clusters.</li>
+              <li><strong>Tanzu</strong> now names VMware's application platform, Tanzu Platform, not the Kubernetes runtime.</li>
+              <li>VKS comes with a VMware Cloud Foundation subscription. It is not sold separately.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- ───────────── Head to head ───────────── -->
+      <section id="head-to-head" class="sec" aria-labelledby="h2h-title">
+        <p class="kicker">Choosing a setup tool</p>
+        <h2 id="h2h-title" class="sec-title mt-2">Head-to-head comparisons</h2>
+        <p class="lead mt-3">The three questions students ask most: which local tool, minikube or kubeadm, and kubeadm or k3s.</p>
+
+        <h3 id="local-trio" class="sub-title scroll-mt-20">minikube vs kind vs k3d</h3>
+        <p class="sub-lead">All three give you a cluster on a laptop in minutes. They differ in what a node is and in how much comes preinstalled.</p>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[860px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Aspect</th><th scope="col">minikube</th><th scope="col">kind</th><th scope="col">k3d</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A node is</th><td>A VM or a container, depending on the driver</td><td>A container</td><td>A container</td></tr>
+              <tr><th scope="row">Kubernetes inside</th><td>Upstream</td><td>Upstream</td><td>k3s</td></tr>
+              <tr><th scope="row">Start</th><td><code>minikube start</code></td><td><code>kind create cluster</code></td><td><code>k3d cluster create</code></td></tr>
+              <tr><th scope="row">More workers</th><td><code class="whitespace-nowrap">--nodes 3</code></td><td>More <code>worker</code> roles in the YAML file</td><td><code class="whitespace-nowrap">--agents 2</code></td></tr>
+              <tr><th scope="row">Several control planes</th><td><code class="whitespace-nowrap">--ha</code></td><td>More <code>control-plane</code> roles in the YAML file</td><td><code class="whitespace-nowrap">--servers 3</code></td></tr>
+              <tr><th scope="row">Ingress, storage, extras</th><td>Switch on add-ons: <code>minikube addons enable ingress</code></td><td>None included: you apply the manifests</td><td>Included with k3s: Traefik, ServiceLB, local storage</td></tr>
+              <tr><th scope="row">Use an image you built</th><td><code>minikube image load my-app:1.0</code></td><td><code>kind load docker-image my-app:1.0</code></td><td><code>k3d image import my-app:1.0</code></td></tr>
+              <tr><th scope="row">Reach a Service from your browser</th><td><code>minikube service &lt;name&gt;</code> or <code>minikube tunnel</code></td><td><code>extraPortMappings</code> at creation, or <code>kubectl port-forward</code></td><td><code>-p "8080:80@loadbalancer"</code> at creation</td></tr>
+              <tr><th scope="row">Best for</th><td>First steps and trying features one at a time</td><td>CI pipelines and tests against plain upstream Kubernetes</td><td>Quick multi-node clusters with ingress ready</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="minikube-vs-kubeadm" class="scroll-mt-20">
+          <h3 id="minikube-kubeadm-title" class="sub-title">minikube vs kubeadm</h3>
+          <p class="sub-lead">Both create Kubernetes clusters, but they serve different starting points. Use minikube to get a local environment running quickly; use kubeadm to learn how to bootstrap and operate a cluster on machines you prepare.</p>
+          <div class="tbl-wrap mt-4">
+            <table class="cmp min-w-[700px]">
+              <thead><tr><th scope="col" class="w-28 sm:w-40">Aspect</th><th scope="col">minikube</th><th scope="col">kubeadm</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Best for</th><td>Local learning, application development, and testing.</td><td>Learning cluster administration and bootstrapping self-managed clusters.</td></tr>
+                <tr><th scope="row">Where it runs</th><td>A local machine using a supported container, VM, or bare-metal driver.</td><td>Machines you provision, such as Linux VMs or physical servers.</td></tr>
+                <tr><th scope="row">Setup</th><td>A driver and <code>minikube start</code> get a local cluster running.</td><td>Prepare nodes, install the runtime and tools, run <code>kubeadm init</code>, install a pod network, and use <code>kubeadm join</code> for additional nodes.</td></tr>
+                <tr><th scope="row">You need</th><td>2 CPUs, 2 GB of free memory and 20 GB of free disk on one computer.</td><td>2 GB of RAM per machine and 2 CPUs on each control-plane machine. A realistic lab uses three VMs.</td></tr>
+                <tr><th scope="row">Pod network</th><td>Installed for you.</td><td>You choose and install a CNI plugin. Until then, CoreDNS does not start.</td></tr>
+                <tr><th scope="row">Nodes</th><td>One by default; supports local multi-node clusters.</td><td>Supports multiple control-plane and worker nodes on prepared machines.</td></tr>
+                <tr><th scope="row">Control &amp; operations</th><td>Convenient local lifecycle commands and optional add-ons.</td><td>More configuration and operational responsibility; machine provisioning and optional add-ons are outside kubeadm's scope.</td></tr>
+                <tr><th scope="row">Upgrades</th><td>Delete the cluster and start a newer version.</td><td><code>kubeadm upgrade</code> on each control-plane node, one minor version at a time, then the kubelets.</td></tr>
+                <tr><th scope="row">Production</th><td>Designed for local development and experimentation.</td><td>Can bootstrap production clusters, with additional planning for availability, security, backups, networking, and maintenance.</td></tr>
+                <tr><th scope="row">How they relate</th><td colspan="2">minikube uses kubeadm inside its node. It automates on one laptop the steps you would do by hand on several machines.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <p class="note"><strong>Choose minikube</strong> to practice Kubernetes workloads on your laptop and get started quickly.</p>
+            <p class="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Choose kubeadm</strong> to practice building a cluster on VMs and understand its components and operations.</p>
+          </div>
+          <p class="mt-4 text-sm text-slate-500">Read more: <a class="src" href="https://minikube.sigs.k8s.io/docs/start/">minikube documentation</a> · <a class="src" href="https://kubernetes.io/docs/reference/setup-tools/kubeadm/">kubeadm documentation</a> · <a class="src" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/">Creating a cluster with kubeadm</a></p>
+        </div>
+
+        <h3 class="sub-title">kubeadm vs k3s</h3>
+        <p class="sub-lead">Both put Kubernetes on machines you own. kubeadm gives you the upstream parts to assemble; k3s gives you one process with the choices already made.</p>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[700px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Aspect</th><th scope="col">kubeadm</th><th scope="col">k3s</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">What you install</th><td>A container runtime, kubelet, kubeadm and kubectl, then a CNI plugin. Each one separately.</td><td>One script that downloads one binary.</td></tr>
+              <tr><th scope="row">Control plane runs as</th><td>Static Pods that the kubelet starts.</td><td>Parts of the single <code>k3s</code> server process.</td></tr>
+              <tr><th scope="row">Datastore</th><td>etcd.</td><td>SQLite by default; embedded etcd or an external SQL database for several servers.</td></tr>
+              <tr><th scope="row">Pod network</th><td>None until you install one.</td><td>Flannel, ready at first boot.</td></tr>
+              <tr><th scope="row">Ingress, load balancer, storage</th><td>None. You choose and install each.</td><td>Traefik, ServiceLB and local-path storage included.</td></tr>
+              <tr><th scope="row">Smallest machines</th><td>2 CPUs and 2 GB for the control plane; 2 GB for workers.</td><td>2 cores and 2 GB for a server; 1 core and 512 MB for an agent.</td></tr>
+              <tr><th scope="row">Add a node</th><td><code>kubeadm join</code> with a token and a CA hash.</td><td>The install script with <code>K3S_URL</code> and <code>K3S_TOKEN</code>.</td></tr>
+              <tr><th scope="row">Choose it for</th><td>Learning the internals, the CKA exam, clusters where you pick every component.</td><td>Edge sites, labs, small production clusters, anything on ARM boards.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ───────────── Components per setup ───────────── -->
+      <section id="stack" class="sec" aria-labelledby="stack-title">
+        <p class="kicker">Components by setup</p>
+        <h2 id="stack-title" class="sec-title mt-2">Which component does each setup use?</h2>
+        <p class="lead mt-3">Every row is a complete cluster. The roles are the same; the program that fills each role is not. These are the defaults: most can be swapped.</p>
+
+        <h3 class="sub-title">The core: control plane, datastore, runtime, network</h3>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[1040px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-36">Setup</th><th scope="col">Control plane runs as</th><th scope="col">Datastore</th><th scope="col">Container runtime</th><th scope="col">Pod network</th><th scope="col">Service proxy and DNS</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">kubeadm</th><td>Static Pods started by the kubelet</td><td>etcd, as a static Pod</td><td>None: you install containerd or CRI-O</td><td>None: you install a CNI plugin</td><td>kube-proxy and CoreDNS, installed by <code>kubeadm init</code></td></tr>
+              <tr><th scope="row">minikube</th><td>Static Pods, set up with kubeadm</td><td>etcd</td><td>containerd by default; Docker and CRI-O can be chosen</td><td>Chosen automatically; <code class="whitespace-nowrap">--cni</code> selects bridge, kindnet, Calico, Cilium or Flannel</td><td>kube-proxy and CoreDNS</td></tr>
+              <tr><th scope="row">kind</th><td>Static Pods, set up with kubeadm</td><td>etcd</td><td>containerd inside each node container</td><td>kindnet, kind's own simple plugin</td><td>kube-proxy in iptables mode, and CoreDNS</td></tr>
+              <tr><th scope="row">k3s<span class="hint">and k3d</span></th><td>Parts of the single <code>k3s</code> server process</td><td>SQLite for one server; embedded etcd or an external database for several</td><td>containerd, bundled</td><td>Flannel, plus a network policy controller taken from kube-router</td><td>kube-proxy built in, and CoreDNS</td></tr>
+              <tr><th scope="row">k0s</th><td>Processes supervised by the <code>k0s</code> binary. Controllers run no kubelet by default.</td><td>etcd for several nodes, SQLite for one</td><td>containerd with runc, bundled</td><td>kube-router; Calico is built in as an alternative</td><td>kube-proxy and CoreDNS</td></tr>
+              <tr><th scope="row">MicroK8s</th><td>Services inside the snap</td><td>dqlite</td><td>containerd, bundled</td><td>Calico</td><td>kube-proxy; CoreDNS comes with the <code>dns</code> add-on</td></tr>
+              <tr><th scope="row">RKE2</th><td>Static Pods started by the kubelet</td><td>etcd, as a static Pod</td><td>containerd, bundled</td><td>Canal (Calico with Flannel); Cilium, Calico and Flannel are bundled</td><td>kube-proxy and CoreDNS</td></tr>
+              <tr><th scope="row">Talos Linux</th><td>Static Pods started by the kubelet</td><td>etcd, managed by the OS</td><td>containerd, part of the OS</td><td>Flannel</td><td>kube-proxy and CoreDNS</td></tr>
+              <tr><th scope="row">Amazon EKS</th><td>Run by AWS: at least two API servers and three etcd instances across three Availability Zones</td><td>etcd, run by AWS</td><td>containerd</td><td>Amazon VPC CNI: Pods get addresses from your VPC</td><td>kube-proxy and CoreDNS, installed by default</td></tr>
+              <tr><th scope="row">Google GKE</th><td>Run by Google</td><td>etcd on the control-plane VMs, or Spanner</td><td>containerd</td><td>Dataplane V2, built on Cilium and eBPF. The default on Autopilot.</td><td>Dataplane V2 replaces kube-proxy. DNS is kube-dns on Standard and Cloud DNS on Autopilot.</td></tr>
+              <tr><th scope="row">Azure AKS</th><td>Run by Azure</td><td>etcd, run by Azure</td><td>containerd</td><td>Azure CNI Overlay is recommended for most cases. The older kubenet retires on 31 March 2028.</td><td>kube-proxy and CoreDNS. With Azure CNI powered by Cilium, Cilium replaces kube-proxy.</td></tr>
+              <tr><th scope="row">Red Hat OpenShift</th><td>Static Pods, managed by Operators</td><td>etcd on the control-plane machines</td><td>CRI-O</td><td>OVN-Kubernetes</td><td>OVN-Kubernetes handles Services; CoreDNS is run by the DNS Operator</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-title">The extras: ingress, load balancer, storage</h3>
+        <p class="sub-lead">This is where setups differ most. A Service of type <code>LoadBalancer</code> stays <code>pending</code> forever, and an Ingress does nothing, unless something in the cluster implements them.</p>
+        <div class="tbl-wrap mt-4">
+          <table class="cmp min-w-[980px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-36">Setup</th><th scope="col">Ingress</th><th scope="col">LoadBalancer Services</th><th scope="col">Storage for volumes</th><th scope="col">Also included</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">kubeadm</th><td>None</td><td>None</td><td>None</td><td>Nothing else. You add every extra yourself.</td></tr>
+              <tr><th scope="row">minikube</th><td>An add-on: <code>minikube addons enable ingress</code></td><td><code>minikube tunnel</code> gives them an address while it runs</td><td>A simple built-in provisioner that uses a folder on the node (hostPath)</td><td>The add-on catalogue and the dashboard</td></tr>
+              <tr><th scope="row">kind</th><td>Not in the cluster. <code>cloud-provider-kind</code>, a separate program on your computer, handles Ingress, or you install a controller.</td><td><code>cloud-provider-kind</code>, the same separate program</td><td>A local-path provisioner behind the <code>standard</code> class</td><td>Nothing else</td></tr>
+              <tr><th scope="row">k3s<span class="hint">and k3d</span></th><td>Traefik, deployed at first start</td><td>ServiceLB, which uses free ports on the nodes</td><td>Local Path Provisioner (<code>local-path</code> class)</td><td>metrics-server, a Helm controller, Gateway API definitions</td></tr>
+              <tr><th scope="row">k0s</th><td>None bundled; installed as an extension</td><td>None bundled; MetalLB is the usual extension</td><td>None bundled</td><td>metrics-server, and Konnectivity between controllers and workers</td></tr>
+              <tr><th scope="row">MicroK8s</th><td>The <code>ingress</code> add-on</td><td>The <code>metallb</code> add-on</td><td>The <code>hostpath-storage</code> add-on, which creates a default class</td><td>Add-ons for the dashboard, a registry, cert-manager and metrics-server</td></tr>
+              <tr><th scope="row">RKE2</th><td>Traefik on new clusters from v1.36; ingress-nginx before that</td><td>None by default</td><td>None; a volume snapshot controller is packaged</td><td>metrics-server and a Helm controller</td></tr>
+              <tr><th scope="row">Talos Linux</th><td>None</td><td>None</td><td>None</td><td>Nothing else. It is deliberately minimal.</td></tr>
+              <tr><th scope="row">Amazon EKS</th><td>AWS Load Balancer Controller, which you install. It creates an Application Load Balancer.</td><td>The same controller creates a Network Load Balancer</td><td>Amazon EBS CSI driver, an optional add-on</td><td>EKS Auto Mode builds all three in, together with node scaling</td></tr>
+              <tr><th scope="row">Google GKE</th><td>GKE Ingress is built in, but in maintenance mode. Google recommends the GKE Gateway API.</td><td>Google Cloud load balancers</td><td>Persistent Disk CSI driver; balanced disks are the default</td><td>Managed by Google; on Autopilot you cannot change most of it</td></tr>
+              <tr><th scope="row">Azure AKS</th><td>The application routing add-on (managed NGINX). AKS is moving to the Gateway API as its long-term standard.</td><td>Azure Load Balancer</td><td>Azure Disk and Azure Files CSI drivers. The <code>default</code> class is the same as <code>managed-csi</code>.</td><td>AKS Automatic preconfigures these for you</td></tr>
+              <tr><th scope="row">Red Hat OpenShift</th><td>A built-in router based on HAProxy, used through Routes or Ingress</td><td>The cloud's load balancer, or the MetalLB Operator on bare metal</td><td>Depends on the platform it is installed on</td><td>Console, image registry, monitoring and Operators</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-5 grid gap-4 md:grid-cols-3">
+          <div class="tool"><h3>Reading the two tables</h3><p>kubeadm and Talos give you the core and stop. k3s, MicroK8s and RKE2 fill in the extras. The clouds fill them in with their own services, which is why a manifest that needs a load balancer behaves differently on each.</p></div>
+          <div class="tool"><h3>Upstream ingress-nginx is retired</h3><p>The long-popular NGINX ingress controller reached end of life in March 2026. That is why RKE2 switched its default to Traefik and why AKS and GKE point to the Gateway API.</p></div>
+          <div class="tool"><h3>Check your own cluster</h3><pre class="cmd"><code>kubectl get nodes -o wide
+kubectl get pods -n kube-system
+kubectl get storageclass
+kubectl get ingressclass</code></pre><p>The <code>CONTAINER-RUNTIME</code> column of the first command names the runtime.</p></div>
+        </div>
+      </section>
+
+      <!-- ───────────── All options ───────────── -->
+      <section id="all" class="sec" aria-labelledby="all-title">
+        <p class="kicker">Reference</p>
+        <h2 id="all-title" class="sec-title mt-2">Every option at a glance</h2>
+        <p class="lead mt-3">One row per tool. The colour of the group is the same as in the sections above.</p>
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[980px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Tool</th><th scope="col">Group</th><th scope="col">Where it runs</th><th scope="col">Kubernetes inside</th><th scope="col">Control plane run by</th><th scope="col">For production?</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">minikube</th><td><span class="cat cat-local">Local</span></td><td>Your computer</td><td>Upstream</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">kind</th><td><span class="cat cat-local">Local</span></td><td>Your computer or a CI runner</td><td>Upstream</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">k3d</th><td><span class="cat cat-local">Local</span></td><td>Your computer or a CI runner</td><td>k3s</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">Docker Desktop</th><td><span class="cat cat-local">Local</span></td><td>Your computer</td><td>Upstream</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">Rancher Desktop</th><td><span class="cat cat-local">Local</span></td><td>Your computer</td><td>k3s</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">OpenShift Local</th><td><span class="cat cat-local">Local</span></td><td>Your computer</td><td>OpenShift</td><td>The tool</td><td>No</td></tr>
+              <tr><th scope="row">kubeadm</th><td><span class="cat cat-self">Self-managed</span></td><td>Linux machines you prepare</td><td>Upstream</td><td>You</td><td>Yes, with your own planning</td></tr>
+              <tr><th scope="row">Kubespray</th><td><span class="cat cat-self">Self-managed</span></td><td>Linux machines reached over SSH</td><td>Upstream, through kubeadm</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">Cluster API</th><td><span class="cat cat-self">Self-managed</span></td><td>Any platform that has a provider</td><td>Upstream, through kubeadm by default</td><td>You, through a management cluster</td><td>Yes</td></tr>
+              <tr><th scope="row">Talos Linux</th><td><span class="cat cat-self">Self-managed</span></td><td>Bare metal, VMs, cloud instances</td><td>Upstream, on the Talos OS</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">RKE2</th><td><span class="cat cat-self">Self-managed</span></td><td>Linux servers; x86_64 and arm64</td><td>RKE2</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">k0s</th><td><span class="cat cat-self">Self-managed</span> <span class="cat cat-edge">Edge</span></td><td>Linux hosts and VMs</td><td>k0s</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">k3s</th><td><span class="cat cat-edge">Edge</span></td><td>Linux, down to ARM boards</td><td>k3s</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">MicroK8s</th><td><span class="cat cat-local">Local</span> <span class="cat cat-edge">Edge</span></td><td>Linux with snap; a VM elsewhere</td><td>MicroK8s</td><td>You</td><td>Yes</td></tr>
+              <tr><th scope="row">Amazon EKS</th><td><span class="cat cat-cloud">Managed</span></td><td>AWS</td><td>Upstream-conformant</td><td>AWS</td><td>Yes</td></tr>
+              <tr><th scope="row">Google GKE</th><td><span class="cat cat-cloud">Managed</span></td><td>Google Cloud</td><td>Upstream-conformant</td><td>Google</td><td>Yes</td></tr>
+              <tr><th scope="row">Azure AKS</th><td><span class="cat cat-cloud">Managed</span></td><td>Azure</td><td>Upstream-conformant</td><td>Microsoft</td><td>Yes</td></tr>
+              <tr><th scope="row">DOKS · LKE · Civo</th><td><span class="cat cat-cloud">Managed</span></td><td>Smaller clouds</td><td>Upstream-conformant</td><td>The provider</td><td>Yes</td></tr>
+              <tr><th scope="row">Red Hat OpenShift</th><td><span class="cat cat-ent">Enterprise</span></td><td>Your infrastructure, or as a cloud service</td><td>OpenShift</td><td>You, or Red Hat with the cloud provider</td><td>Yes</td></tr>
+              <tr><th scope="row">SUSE Rancher Prime</th><td><span class="cat cat-ent">Enterprise</span></td><td>Above clusters anywhere</td><td>RKE2, K3s or imported</td><td>Depends on each cluster</td><td>Yes</td></tr>
+              <tr><th scope="row">vSphere Kubernetes Service</th><td><span class="cat cat-ent">Enterprise</span></td><td>VMware Cloud Foundation</td><td>VMware's release</td><td>You, through vSphere</td><td>Yes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ───────────── Learning order ───────────── -->
+      <section id="path" class="sec" aria-labelledby="path-title">
+        <p class="kicker">For this course</p>
+        <h2 id="path-title" class="sec-title mt-2">A sensible learning order</h2>
+        <p class="lead mt-3">You do not have to choose one tool forever. Each step below shows you something the previous one hid.</p>
+        <figure class="mt-6 grid items-stretch gap-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]" aria-label="Four learning steps: laptop cluster, kubeadm on VMs, k3s, then a managed cluster">
+          <div class="tool border-blue-200"><span class="cat cat-local w-fit">Step 1</span><h3 class="mt-2">minikube or kind</h3><p>On your laptop. Learn <code>kubectl</code>, Pods, Deployments and Services without thinking about machines.</p></div>
+          <div class="flex items-center justify-center" aria-hidden="true"><span class="relative hidden h-0.5 w-8 bg-slate-300 md:block"><span class="absolute -top-[3px] size-2 rounded-full bg-blue-600 motion-safe:animate-run"></span></span><span class="relative block h-5 w-0.5 bg-slate-300 md:hidden"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-blue-600 motion-safe:animate-drop"></span></span></div>
+          <div class="tool border-violet-200"><span class="cat cat-self w-fit">Step 2</span><h3 class="mt-2">kubeadm on three VMs</h3><p>Install the runtime, the control plane and the pod network yourself. Now you know what every part does.</p></div>
+          <div class="flex items-center justify-center" aria-hidden="true"><span class="relative hidden h-0.5 w-8 bg-slate-300 md:block"><span class="absolute -top-[3px] size-2 rounded-full bg-violet-600 motion-safe:animate-run ad-600"></span></span><span class="relative block h-5 w-0.5 bg-slate-300 md:hidden"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-violet-600 motion-safe:animate-drop ad-600"></span></span></div>
+          <div class="tool border-teal-200"><span class="cat cat-edge w-fit">Step 3</span><h3 class="mt-2">k3s on one small VM</h3><p>One command replaces the whole of step 2. See how much a distribution decides for you.</p></div>
+          <div class="flex items-center justify-center" aria-hidden="true"><span class="relative hidden h-0.5 w-8 bg-slate-300 md:block"><span class="absolute -top-[3px] size-2 rounded-full bg-teal-600 motion-safe:animate-run ad-1200"></span></span><span class="relative block h-5 w-0.5 bg-slate-300 md:hidden"><span class="absolute top-0 -left-[3px] size-2 rounded-full bg-teal-600 motion-safe:animate-drop ad-1200"></span></span></div>
+          <div class="tool border-amber-200"><span class="cat cat-cloud w-fit">Step 4</span><h3 class="mt-2">Amazon EKS</h3><p>Let AWS run the control plane. Focus on nodes, IAM, load balancers and cost, the way production teams do.</p></div>
+        </figure>
+      </section>
+
+      <!-- ───────────── Quick comparison ───────────── -->
+      <section aria-labelledby="comparison-title" class="sec overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div class="border-b border-slate-200 px-5 py-5 sm:px-6"><h2 id="comparison-title" class="font-display text-2xl font-bold text-slate-950">Quick comparison by use case</h2></div>
         <div class="overflow-x-auto"><table class="w-full min-w-[540px] text-left text-sm"><thead class="bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase"><tr><th scope="col" class="px-5 py-3 sm:px-6">Goal</th><th scope="col" class="px-5 py-3 sm:px-6">Typical choices</th></tr></thead><tbody class="divide-y divide-slate-100">
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">First cluster on a laptop</th><td class="px-5 py-4 text-slate-600 sm:px-6">minikube, or the Kubernetes switch in Docker Desktop</td></tr>
           <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Fast local or CI cluster</th><td class="px-5 py-4 text-slate-600 sm:px-6">kind, k3d, minikube</td></tr>
           <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Learn core Kubernetes on VMs</th><td class="px-5 py-4 text-slate-600 sm:px-6">kubeadm + a CNI (such as Cilium or Calico)</td></tr>
           <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Lightweight Linux, edge, or low RAM</th><td class="px-5 py-4 text-slate-600 sm:px-6">k3s, k0s, MicroK8s</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Repeatable clusters on your own servers</th><td class="px-5 py-4 text-slate-600 sm:px-6">Kubespray, Cluster API</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Locked-down nodes or compliance rules</th><td class="px-5 py-4 text-slate-600 sm:px-6">Talos Linux, RKE2</td></tr>
           <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Production without managing control plane</th><td class="px-5 py-4 text-slate-600 sm:px-6">EKS, GKE, AKS</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Least operations work in the cloud</th><td class="px-5 py-4 text-slate-600 sm:px-6">GKE Autopilot, EKS Auto Mode, AKS Automatic</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Cheapest managed cluster for a side project</th><td class="px-5 py-4 text-slate-600 sm:px-6">DOKS, LKE or Civo (free control plane), the GKE monthly credit, the AKS Free tier</td></tr>
           <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Declarative multi-cluster infrastructure</th><td class="px-5 py-4 text-slate-600 sm:px-6">Cluster API, Kubespray, Talos Linux</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">Company-wide platform with vendor support</th><td class="px-5 py-4 text-slate-600 sm:px-6">Red Hat OpenShift, SUSE Rancher Prime, vSphere Kubernetes Service</td></tr>
+          <tr><th scope="row" class="px-5 py-4 font-semibold text-slate-800 sm:px-6">A cloud's Kubernetes on your own hardware</th><td class="px-5 py-4 text-slate-600 sm:px-6">EKS Anywhere, Google Distributed Cloud, AKS Hybrid and Edge</td></tr>
         </tbody></table></div>
+      </section>
+
+      <!-- ───────────── Glossary ───────────── -->
+      <section id="words" class="sec" aria-labelledby="words-title">
+        <h2 id="words-title" class="sec-title">Words used on this page</h2>
+        <dl class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="tool"><dt class="font-bold text-slate-900">Control plane</dt><dd class="mt-1 text-sm leading-6 text-slate-600">The brain of the cluster: the API server, etcd, the scheduler and the controller manager.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">Node</dt><dd class="mt-1 text-sm leading-6 text-slate-600">A machine in the cluster. k3s calls a control-plane node a <em>server</em> and a worker an <em>agent</em>; k0s says <em>controller</em> and <em>worker</em>.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">kubelet</dt><dd class="mt-1 text-sm leading-6 text-slate-600">The agent on every node that starts the Pods and containers assigned to it.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">Container runtime (CRI)</dt><dd class="mt-1 text-sm leading-6 text-slate-600">The program that runs containers for the kubelet, usually containerd or CRI-O. CRI is the interface between the two.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">CNI plugin</dt><dd class="mt-1 text-sm leading-6 text-slate-600">The pod network: it gives every Pod an address and connects Pods across nodes. Flannel, Calico and Cilium are examples.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">etcd</dt><dd class="mt-1 text-sm leading-6 text-slate-600">The database that holds the whole state of the cluster. Lose it without a backup and the cluster is gone.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">Highly available (HA)</dt><dd class="mt-1 text-sm leading-6 text-slate-600">Three or more control-plane nodes, so the cluster keeps working when one of them fails.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">Distribution</dt><dd class="mt-1 text-sm leading-6 text-slate-600">Kubernetes packaged with chosen defaults and extras, such as k3s, RKE2 or OpenShift. <em>Upstream</em> means the unmodified project release.</dd></div>
+          <div class="tool"><dt class="font-bold text-slate-900">Day-2 operations</dt><dd class="mt-1 text-sm leading-6 text-slate-600">Everything after the install: upgrades, backups, certificate renewal, scaling and repairs.</dd></div>
+        </dl>
+      </section>
+
+      <!-- ───────────── Sources ───────────── -->
+      <section id="sources" class="sec" aria-labelledby="sources-title">
+        <h2 id="sources-title" class="sec-title">Sources</h2>
+        <p class="lead mt-3">Requirements, commands and prices on this page come from these official pages, read in December 2026. Versions and prices move, so follow the link when a number matters.</p>
+        <div class="mt-5 grid gap-4 md:grid-cols-2">
+          <div class="tool">
+            <h3>Kubernetes project</h3>
+            <ul class="facts">
+              <li><a class="src" href="https://kubernetes.io/releases/" target="_blank" rel="noopener noreferrer">Releases and support periods</a> · <a class="src" href="https://kubernetes.io/docs/concepts/overview/components/" target="_blank" rel="noopener noreferrer">Components</a> · <a class="src" href="https://kubernetes.io/docs/concepts/architecture/" target="_blank" rel="noopener noreferrer">Cluster architecture</a></li>
+              <li><a class="src" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/" target="_blank" rel="noopener noreferrer">Installing kubeadm</a> · <a class="src" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/" target="_blank" rel="noopener noreferrer">Creating a cluster</a></li>
+              <li><a class="src" href="https://kubernetes.io/docs/reference/networking/ports-and-protocols/" target="_blank" rel="noopener noreferrer">Ports and protocols</a> · <a class="src" href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/" target="_blank" rel="noopener noreferrer">HA topologies</a> · <a class="src" href="https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/" target="_blank" rel="noopener noreferrer">Certificates</a></li>
+              <li><a class="src" href="https://github.com/kubernetes-sigs/kubespray" target="_blank" rel="noopener noreferrer">Kubespray</a> · <a class="src" href="https://cluster-api.sigs.k8s.io/" target="_blank" rel="noopener noreferrer">Cluster API</a></li>
+            </ul>
+          </div>
+          <div class="tool">
+            <h3>Local tools</h3>
+            <ul class="facts">
+              <li><a class="src" href="https://minikube.sigs.k8s.io/docs/start/" target="_blank" rel="noopener noreferrer">minikube start</a> · <a class="src" href="https://minikube.sigs.k8s.io/docs/drivers/" target="_blank" rel="noopener noreferrer">minikube drivers</a></li>
+              <li><a class="src" href="https://kind.sigs.k8s.io/docs/user/quick-start/" target="_blank" rel="noopener noreferrer">kind quick start</a> · <a class="src" href="https://k3d.io/stable/" target="_blank" rel="noopener noreferrer">k3d</a></li>
+              <li><a class="src" href="https://docs.docker.com/desktop/use-desktop/kubernetes/" target="_blank" rel="noopener noreferrer">Docker Desktop Kubernetes</a> · <a class="src" href="https://docs.rancherdesktop.io/" target="_blank" rel="noopener noreferrer">Rancher Desktop</a></li>
+              <li><a class="src" href="https://podman-desktop.io/docs/kubernetes" target="_blank" rel="noopener noreferrer">Podman Desktop</a> · <a class="src" href="https://crc.dev/docs/installing/" target="_blank" rel="noopener noreferrer">OpenShift Local</a></li>
+            </ul>
+          </div>
+          <div class="tool">
+            <h3>Distributions</h3>
+            <ul class="facts">
+              <li><a class="src" href="https://docs.k3s.io/" target="_blank" rel="noopener noreferrer">k3s</a> · <a class="src" href="https://docs.k3s.io/installation/requirements" target="_blank" rel="noopener noreferrer">k3s requirements</a> · <a class="src" href="https://docs.k3s.io/datastore" target="_blank" rel="noopener noreferrer">k3s datastores</a></li>
+              <li><a class="src" href="https://docs.k0sproject.io/stable/" target="_blank" rel="noopener noreferrer">k0s</a> · <a class="src" href="https://docs.k0sproject.io/stable/system-requirements/" target="_blank" rel="noopener noreferrer">k0s requirements</a></li>
+              <li><a class="src" href="https://canonical.com/microk8s/docs/getting-started" target="_blank" rel="noopener noreferrer">MicroK8s</a> · <a class="src" href="https://canonical.com/microk8s/docs/high-availability" target="_blank" rel="noopener noreferrer">MicroK8s high availability</a></li>
+              <li><a class="src" href="https://docs.rke2.io/" target="_blank" rel="noopener noreferrer">RKE2</a> · <a class="src" href="https://docs.rke2.io/install/requirements" target="_blank" rel="noopener noreferrer">RKE2 requirements</a> · <a class="src" href="https://www.suse.com/lifecycle/" target="_blank" rel="noopener noreferrer">SUSE lifecycle (RKE1)</a></li>
+              <li><a class="src" href="https://docs.siderolabs.com/talos/latest/getting-started/system-requirements" target="_blank" rel="noopener noreferrer">Talos Linux requirements</a></li>
+            </ul>
+          </div>
+          <div class="tool">
+            <h3>Cloud services and platforms</h3>
+            <ul class="facts">
+              <li><a class="src" href="https://aws.amazon.com/eks/pricing/" target="_blank" rel="noopener noreferrer">EKS pricing</a> · <a class="src" href="https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html" target="_blank" rel="noopener noreferrer">EKS versions</a> · <a class="src" href="https://aws.amazon.com/eks/sla/" target="_blank" rel="noopener noreferrer">EKS SLA</a></li>
+              <li><a class="src" href="https://cloud.google.com/kubernetes-engine/pricing" target="_blank" rel="noopener noreferrer">GKE pricing</a> · <a class="src" href="https://cloud.google.com/kubernetes-engine/sla" target="_blank" rel="noopener noreferrer">GKE SLA</a></li>
+              <li><a class="src" href="https://learn.microsoft.com/en-us/azure/aks/free-standard-pricing-tiers" target="_blank" rel="noopener noreferrer">AKS pricing tiers</a> · <a class="src" href="https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/" target="_blank" rel="noopener noreferrer">AKS pricing</a></li>
+              <li><a class="src" href="https://www.digitalocean.com/pricing/kubernetes" target="_blank" rel="noopener noreferrer">DigitalOcean</a> · <a class="src" href="https://techdocs.akamai.com/cloud-computing/docs/linode-kubernetes-engine" target="_blank" rel="noopener noreferrer">Akamai LKE</a> · <a class="src" href="https://www.civo.com/kubernetes" target="_blank" rel="noopener noreferrer">Civo</a></li>
+              <li><a class="src" href="https://www.redhat.com/en/technologies/cloud-computing/openshift" target="_blank" rel="noopener noreferrer">Red Hat OpenShift</a> · <a class="src" href="https://okd.io/" target="_blank" rel="noopener noreferrer">OKD</a> · <a class="src" href="https://www.suse.com/products/rancher/" target="_blank" rel="noopener noreferrer">SUSE Rancher</a></li>
+              <li><a class="src" href="https://www.vmware.com/products/cloud-infrastructure/vsphere-kubernetes-service" target="_blank" rel="noopener noreferrer">vSphere Kubernetes Service</a> · <a class="src" href="https://www.mirantis.com/software/mirantis-kubernetes-engine/" target="_blank" rel="noopener noreferrer">Mirantis Kubernetes Engine</a></li>
+            </ul>
+          </div>
+        </div>
       </section>
     </div>
 
