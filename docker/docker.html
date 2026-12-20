@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">19 topics · 153 slides</p>
+      <p class="sb-sub">19 topics · 155 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -147,7 +147,7 @@
     <a class="topic-link" href="#docker-architecture" style="--card-l:#7041b5"><small>TOPIC 06</small><strong>Docker architecture</strong><span>Client, daemon, containerd, shim, and runc: the path from a command to a process.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#image-deep-dive" style="--card-l:#96610d"><small>TOPIC 07</small><strong>Image deep dive</strong><span>Layers, names and tags, digests, manifests, and multi-architecture images.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#container-deep-dive" style="--card-l:#a34432"><small>TOPIC 08</small><strong>Container deep dive</strong><span>Lifecycle, PID 1, exec and logs, restart policies, and resource limits.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-networking" style="--card-l:#24733f"><small>TOPIC 09</small><strong>Networking</strong><span>Bridge networks, DNS by name, port publishing, host, none, macvlan, and overlay.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-networking" style="--card-l:#24733f"><small>TOPIC 09</small><strong>Networking</strong><span>Bridge and internal networks, DNS by name, port publishing, host, none, container mode, macvlan, ipvlan, and overlay.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#docker-storage" style="--card-l:#b45309"><small>TOPIC 10</small><strong>Storage</strong><span>The writable layer, volumes, bind mounts, tmpfs, backup, and cleanup.</span><em>Open topic →</em></a>
     <h2>Build, share, and run at scale</h2>
     <a class="topic-link" href="#dockerfile" style="--card-l:#4655a7"><small>TOPIC 11</small><strong>Dockerfile</strong><span>Instructions, layers, the build cache, multi-stage builds, and good practices.</span><em>Open topic →</em></a>
@@ -2192,7 +2192,8 @@ docker container prune             # remove every stopped container (asks first)
     <tr><td><code>host</code></td><td>No isolation: the container uses the host's network stack directly.</td><td>Maximum network speed, or apps that need many ports. Linux only.</td></tr>
     <tr><td><code>none</code></td><td>No network at all, only a loopback interface.</td><td>Batch jobs that must not touch the network.</td></tr>
     <tr><td><code>overlay</code></td><td>One virtual network that spans <strong>many</strong> hosts.</td><td>Docker Swarm clusters (Topic 14).</td></tr>
-    <tr><td><code>macvlan</code> / <code>ipvlan</code></td><td>Gives a container its own address on the physical network.</td><td>Connecting containers to existing VLANs and legacy systems.</td></tr>
+    <tr><td><code>macvlan</code></td><td>Gives a container its own MAC and IP address on the physical network.</td><td>Connecting containers to existing VLANs and legacy systems.</td></tr>
+    <tr><td><code>ipvlan</code></td><td>The same, but the containers share the MAC address of the host.</td><td>Networks that limit the number of MAC addresses on a port.</td></tr>
   </tbody></table></div>
   <div class="codebox"><div class="code-label">A NEW DOCKER HOST HAS THREE NETWORKS</div><pre><code>docker network ls
 # NETWORK ID     NAME      DRIVER    SCOPE
@@ -2200,6 +2201,7 @@ docker container prune             # remove every stopped container (asks first)
 # c65ab18d0580   host      host      local
 # 42a783df0fbe   none      null      local</code></pre></div>
   <p>Unless you add <code>--network</code>, every new container is connected to the network named <code>bridge</code>.</p>
+  <p>Two more choices are <strong>options</strong>, not drivers, so the DRIVER column never shows them: an <strong>internal</strong> network (<code>docker network create --internal</code>) and <strong>container mode</strong> (<code>docker run --network container:&lt;name&gt;</code>). Each has its own slide in this topic. Third-party <strong>network plugins</strong> can add more drivers.</p>
 </section>
 
 <section class="slide topic" id="network-bridge" style="--accent-l:#24733f" data-title="The default bridge">
@@ -2288,6 +2290,48 @@ docker rm -f web</code></pre></div>
   <p>A host port can be used by only one container at a time. A second container that asks for port 8080 fails with “port is already allocated”.</p>
 </section>
 
+<section class="slide topic" id="network-internal" style="--accent-l:#24733f" data-title="Internal networks">
+  <p class="kicker">Topic 09 · Isolation</p>
+  <h2>Internal networks: no way out, no way in</h2>
+  <p>A normal bridge network gives its containers a way out to the internet through NAT. Create a network with <code>--internal</code> and Docker does not build that way out: the containers get no default gateway and no NAT rule. <code>--internal</code> is an <strong>option</strong> of a network, not a new driver. The network is still a bridge, with the same switch and the same DNS.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">frontend · normal bridge</span>
+        <div class="nd nd-accent sig [animation-delay:1.2s]"><span class="nd-t">Container <span class="font-mono">proxy</span></span><span class="nd-s">published <span class="font-mono">8080:80</span></span></div>
+        <span class="arv sig-ar [animation-delay:.6s]">↕</span>
+        <div class="nd nd-good sig"><span class="nd-t">Internet</span><span class="nd-s">in through <span class="font-mono">-p</span>, out through NAT</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:1.8s]">→</span>
+      <div class="nd nd-solid sig sm:self-center [animation-delay:2.4s]"><span class="nd-t">Container <span class="font-mono">app</span></span><span class="nd-s">attached to <b>both</b> networks</span></div>
+      <span class="ar sig-ar-x [animation-delay:3s]">→</span>
+      <div class="zone">
+        <span class="zone-t">backend · --internal</span>
+        <div class="nd nd-accent sig [animation-delay:3.6s]"><span class="nd-t">Container <span class="font-mono">db</span></span><span class="nd-s">reachable only from <span class="font-mono">app</span></span></div>
+        <span class="arv sig-ar text-(--red) [animation-delay:4.2s]">✕</span>
+        <div class="nd nd-bad sig [animation-delay:4.8s]"><span class="nd-t">Internet</span><span class="nd-s">no gateway, no NAT, <span class="font-mono">-p</span> has no effect</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">A request travels from the internet to <span class="font-mono">proxy</span>, then <span class="font-mono">app</span>, then <span class="font-mono">db</span>. Nothing on <span class="font-mono">backend</span> can open a connection to the outside, and nothing outside can reach it.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">TRY IT · INSIDE WORKS, OUTSIDE DOES NOT</div><pre><code>docker network create --internal backend
+docker run -d --name db --network backend alpine sleep 1d
+docker run --rm --network backend alpine ping -c 2 db          # works: same network, found by name
+docker run --rm --network backend alpine ping -c 2 1.1.1.1     # ping: sendto: Network unreachable
+docker run --rm --network backend alpine ip route              # one line only, no "default via ..."
+docker network inspect -f '{{.Internal}}' backend              # true
+docker rm -f db
+docker network rm backend</code></pre></div>
+  <div class="grid three">
+    <div class="mini"><span class="mini-label">STILL WORKS</span><h3>Traffic inside the network</h3><p>Containers on the network reach each other, and DNS by name works as on any user-defined network.</p></div>
+    <div class="mini"><span class="mini-label">BLOCKED</span><h3>Traffic to and from outside</h3><p>No internet access, not even to call an API or download a package. Docker accepts <code>-p</code> but publishes nothing.</p></div>
+    <div class="mini"><span class="mini-label">USE IT FOR</span><h3>Back-end services</h3><p>Databases, caches, and queues that only other containers need to reach.</p></div>
+  </div>
+  <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 13) the same option is <code>internal: true</code> under the network.</p></div>
+  <p>An internal network is closed to the outside world, not to the Docker host itself: on a Linux host, a process on the host can still reach these containers by IP address.</p>
+  <p class="slide-detail-link">Practise: <a href="docker-labs.html#lab-tiers" target="_blank" rel="noopener">Lab 14 · Three tiers on two networks ↗</a></p>
+</section>
+
 <section class="slide topic" id="network-host-none" style="--accent-l:#24733f" data-title="host and none">
   <p class="kicker">Topic 09 · Two special cases</p>
   <h2>The <code>host</code> and <code>none</code> networks</h2>
@@ -2307,7 +2351,39 @@ docker run --rm alpine ip addr                    # lo + eth0 with a 172.17.x.x 
   </div>
 </section>
 
-<section class="slide topic" id="network-multi-host" style="--accent-l:#24733f" data-title="macvlan and overlay">
+<section class="slide topic" id="network-container-mode" style="--accent-l:#24733f" data-title="Container mode">
+  <p class="kicker">Topic 09 · A shared network stack</p>
+  <h2>Join another container's network: <code>container:</code></h2>
+  <p>With <code>--network container:&lt;name&gt;</code> a new container gets no network of its own. It joins the <strong>network namespace</strong> of a container that is already running. Both share one interface, one IP address, and one set of ports, and they reach each other over <code>localhost</code>. This is a mode of <code>docker run</code>, not a network you create.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="zone">
+        <span class="zone-t">One network namespace · 172.17.0.2</span>
+        <div class="row">
+          <div class="nd nd-dash sig"><span class="nd-t">Container <span class="font-mono">debug</span></span><span class="nd-s font-mono">--network container:web</span></div>
+          <span class="arl px-2"><span>localhost:80</span><span class="ar sig-ar-x [animation-delay:1s]">→</span></span>
+          <div class="nd nd-accent sig [animation-delay:2s]"><span class="nd-t">Container <span class="font-mono">web</span></span><span class="nd-s">Nginx listens on port 80</span></div>
+        </div>
+        <div class="nd sig [animation-delay:3s]"><span class="nd-t font-mono">eth0 · 172.17.0.2</span><span class="nd-s">one endpoint, created for <span class="font-mono">web</span>, used by both</span></div>
+      </div>
+      <span class="arv sig-ar [animation-delay:4s]">↕</span>
+      <div class="nd nd-solid sig [animation-delay:5s]"><span class="nd-t">Bridge network</span><span class="nd-s">sees one address, not two</span></div>
+    </div>
+    <figcaption class="dg-cap">Each container keeps its own files and its own processes. Only the network is shared.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">TRY IT · TWO CONTAINERS, ONE ADDRESS</div><pre><code>docker run -d --name web nginx:alpine
+docker exec web hostname -i                                                 # 172.17.0.2
+docker run --rm --network container:web alpine hostname -i                  # 172.17.0.2, the same address
+docker run --rm --network container:web alpine wget -qO- http://localhost   # the Nginx welcome page
+docker rm -f web</code></pre></div>
+  <div class="two-col">
+    <div class="list-card good"><h3>Use it for</h3><ul><li>Debugging: the application image has no tools, so you bring them in a second container.</li><li>Sidecars: a proxy or a metrics agent that sits next to the application.</li><li>Kubernetes builds on the same idea: all containers of a Pod share one network namespace.</li></ul></div>
+    <div class="list-card caution"><h3>Limits</h3><ul><li>Two processes cannot listen on the same port.</li><li>Docker refuses <code>-p</code>, <code>--hostname</code>, and <code>--dns</code> on the joining container. Set them on the first one.</li><li>When the first container is removed, the second keeps only its loopback interface.</li></ul></div>
+  </div>
+  <p class="slide-detail-link">Practise: <a href="docker-networking-simulator.html" target="_blank" rel="noopener">Networking simulator ↗</a>, which has a container mode scene.</p>
+</section>
+
+<section class="slide topic" id="network-multi-host" style="--accent-l:#24733f" data-title="macvlan, ipvlan, and overlay">
   <p class="kicker">Topic 09 · Beyond one host</p>
   <h2>Existing networks and many hosts</h2>
   <h3>macvlan: a container on the physical network</h3>
@@ -2316,6 +2392,35 @@ docker run --rm alpine ip addr                    # lo + eth0 with a 172.17.x.x 
   --subnet=10.0.0.0/24 --ip-range=10.0.0.0/25 --gateway=10.0.0.1 \
   -o parent=eth0.100 macvlan100</code></pre></div>
   <div class="callout"><p><strong>Cloud warning:</strong> macvlan needs the host's network card in promiscuous mode. Most public clouds, including AWS, block this, so macvlan is a tool for your own data center.</p></div>
+  <h3>ipvlan: the same idea with one MAC address</h3>
+  <p>The <code>ipvlan</code> driver also places containers directly on the physical network, but they all use the <strong>MAC address of the host's network card</strong>. Only the IP addresses differ. Choose it when a switch limits the number of MAC addresses on a port, or when promiscuous mode is not allowed.</p>
+  <figure class="dg">
+    <div class="g2">
+      <div class="zone">
+        <span class="zone-t">macvlan</span>
+        <div class="row">
+          <div class="nd nd-accent sig"><span class="nd-t">Container 1</span><span class="nd-s">own MAC · own IP</span></div>
+          <div class="nd nd-accent sig [animation-delay:.6s]"><span class="nd-t">Container 2</span><span class="nd-s">own MAC · own IP</span></div>
+        </div>
+        <span class="arv sig-ar [animation-delay:1.2s]">↕</span>
+        <div class="nd nd-solid sig [animation-delay:1.8s]"><span class="nd-t font-mono">eth0 · host card</span><span class="nd-s">the switch sees a MAC address for every container</span></div>
+      </div>
+      <div class="zone">
+        <span class="zone-t">ipvlan</span>
+        <div class="row">
+          <div class="nd nd-accent sig [animation-delay:3s]"><span class="nd-t">Container 1</span><span class="nd-s">host's MAC · own IP</span></div>
+          <div class="nd nd-accent sig [animation-delay:3.6s]"><span class="nd-t">Container 2</span><span class="nd-s">host's MAC · own IP</span></div>
+        </div>
+        <span class="arv sig-ar [animation-delay:4.2s]">↕</span>
+        <div class="nd nd-solid sig [animation-delay:4.8s]"><span class="nd-t font-mono">eth0 · host card</span><span class="nd-s">the switch sees one MAC address</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Both drivers skip the bridge and NAT. They differ in what the physical switch sees.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">EXAMPLE · IPVLAN ON THE HOST'S NETWORK</div><pre><code>docker network create -d ipvlan \
+  --subnet=192.168.1.0/24 --gateway=192.168.1.1 \
+  -o parent=eth0 -o ipvlan_mode=l2 ipvlan-net</code></pre></div>
+  <p>The mode <code>l2</code> is the default and behaves like macvlan. In mode <code>l3</code> the Docker host works as a router between the container subnets and the rest of the network.</p>
   <h3>overlay: one network across many hosts</h3>
   <p>A bridge network lives on one host. An <strong>overlay</strong> network spans a cluster: containers on different hosts get addresses in the same subnet and talk to each other directly. Docker builds it with VXLAN tunnels between the hosts.</p>
   <figure class="dg">
@@ -2337,24 +2442,29 @@ docker run --rm alpine ip addr                    # lo + eth0 with a 172.17.x.x 
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
     <tr><td><code>docker network ls</code></td><td>List networks.</td></tr>
     <tr><td><code>docker network create [-d driver] &lt;name&gt;</code></td><td>Create a network. The default driver is <code>bridge</code>.</td></tr>
+    <tr><td><code>docker network create --internal &lt;name&gt;</code></td><td>Create a network with no connection to the outside.</td></tr>
     <tr><td><code>docker network inspect &lt;name&gt;</code></td><td>Show the subnet, gateway, and connected containers.</td></tr>
     <tr><td><code>docker network connect / disconnect &lt;net&gt; &lt;container&gt;</code></td><td>Attach or detach a running container.</td></tr>
     <tr><td><code>docker network rm &lt;name&gt;</code> / <code>docker network prune</code></td><td>Remove one network / all unused networks.</td></tr>
     <tr><td><code>docker port &lt;container&gt;</code></td><td>Show published ports.</td></tr>
+    <tr><td><code>docker run --network container:&lt;name&gt; …</code></td><td>Start a container inside the network namespace of another container.</td></tr>
   </tbody></table></div>
   <div class="table-scroll"><table><thead><tr><th>Problem</th><th>What to check</th></tr></thead><tbody>
     <tr><td>Container A cannot resolve container B by name</td><td>Are both on the same <strong>user-defined</strong> network? The default bridge has no DNS.</td></tr>
     <tr><td>The browser cannot reach the app</td><td>Is the port published (<code>docker port</code>)? Does the app listen on <code>0.0.0.0</code> inside the container, not only on <code>127.0.0.1</code>?</td></tr>
     <tr><td>“port is already allocated”</td><td>Another container or host process uses that host port. Choose another one.</td></tr>
     <tr><td>Works on the host, not from other machines</td><td>The port is bound to <code>127.0.0.1</code>, or a firewall or security group blocks it.</td></tr>
+    <tr><td>A container cannot reach the internet, or its published port does not answer</td><td>Is it attached only to an <code>--internal</code> network? <code>docker network inspect</code> shows <code>"Internal": true</code>.</td></tr>
   </tbody></table></div>
   <ul>
     <li>Sandbox, endpoint, network: the three parts of the Container Network Model.</li>
     <li>Create your own bridge network. You get DNS by container name and isolation from other apps.</li>
     <li><code>-p host:container</code> opens a way in from outside.</li>
-    <li>Overlay networks connect containers across hosts.</li>
+    <li>An <code>--internal</code> network has no way in and no way out. Use it for back-end containers.</li>
+    <li><code>--network container:&lt;name&gt;</code> lets two containers share one network stack.</li>
+    <li>Overlay networks connect containers across hosts. macvlan and ipvlan put containers on the physical network.</li>
   </ul>
-  <p class="source">References: <a href="https://docs.docker.com/engine/network/" target="_blank" rel="noopener noreferrer">Docker · Networking overview</a> · <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Bridge driver</a> · <a href="https://docs.docker.com/engine/network/port-publishing/" target="_blank" rel="noopener noreferrer">Port publishing</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 13–14</p>
+  <p class="source">References: <a href="https://docs.docker.com/engine/network/" target="_blank" rel="noopener noreferrer">Docker · Networking overview</a> · <a href="https://docs.docker.com/engine/network/drivers/" target="_blank" rel="noopener noreferrer">Network drivers</a> · <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Bridge driver</a> · <a href="https://docs.docker.com/engine/network/drivers/ipvlan/" target="_blank" rel="noopener noreferrer">IPvlan driver</a> · <a href="https://docs.docker.com/engine/network/port-publishing/" target="_blank" rel="noopener noreferrer">Port publishing</a> · <a href="https://docs.docker.com/reference/cli/docker/network/create/#internal" target="_blank" rel="noopener noreferrer">docker network create --internal</a> ·Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 13–14</p>
 </section>
 
 <!-- ================= TOPIC 10 · STORAGE ================= -->
