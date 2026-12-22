@@ -1083,6 +1083,25 @@ kubectl get ingressclass</code></pre><p>The <code>CONTAINER-RUNTIME</code> colum
             </tbody>
           </table>
         </div>
+
+        <h3 id="maintainers" class="mt-10 text-xl font-bold text-slate-900">Who maintains each tool, and what kind of tool it is</h3>
+        <p class="lead mt-3">The same names, sorted by who builds them. A <em>bootstrap tool</em> only assembles a cluster from parts you prepared. A <em>distribution</em> packages Kubernetes together with a runtime, a network plugin and add-ons. <em>Managed</em> means a provider runs the control plane for you.</p>
+        <div class="tbl-wrap mt-6">
+          <table class="cmp min-w-[640px]">
+            <thead><tr><th scope="col" class="w-28 sm:w-40">Tool</th><th scope="col">Maintainer</th><th scope="col">Category</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">kubeadm</th><td>Kubernetes SIG Cluster Lifecycle</td><td><span class="cat cat-self">Cluster bootstrap tool</span></td></tr>
+              <tr><th scope="row">K3s</th><td>K3s project / SUSE Rancher</td><td><span class="cat cat-edge">Kubernetes distribution</span></td></tr>
+              <tr><th scope="row">K0s</th><td>Mirantis</td><td><span class="cat cat-edge">Kubernetes distribution</span></td></tr>
+              <tr><th scope="row">RKE2</th><td>SUSE Rancher</td><td><span class="cat cat-self">Kubernetes distribution</span></td></tr>
+              <tr><th scope="row">Kubespray</th><td>Kubernetes SIG Cluster Lifecycle</td><td><span class="cat cat-self">Ansible-based installation</span></td></tr>
+              <tr><th scope="row">Minikube</th><td>Kubernetes community</td><td><span class="cat cat-local">Local development</span></td></tr>
+              <tr><th scope="row">kind</th><td>Kubernetes SIG Testing</td><td><span class="cat cat-local">Local development and testing</span></td></tr>
+              <tr><th scope="row">EKS</th><td>AWS</td><td><span class="cat cat-cloud">Managed Kubernetes</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note mt-4">SIG stands for Special Interest Group: a working group inside the Kubernetes project. Tools from a SIG are part of the project itself, which is why kubeadm, Kubespray and kind track upstream releases so closely.</p>
       </section>
 
       <!-- ───────────── Learning order ───────────── -->
