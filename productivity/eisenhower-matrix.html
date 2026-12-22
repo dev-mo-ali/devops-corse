@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Planner — Eisenhower Matrix</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <meta name="description" content="Plan your tasks by importance and urgency. Saved privately in your browser.">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-ink: #0f172a;
+      --color-q1: #dc2626;
+      --color-q2: #2563eb;
+      --color-q3: #d97706;
+      --color-q4: #64748b;
+      --animate-rise: rise .5s cubic-bezier(.2,.8,.2,1) both;
+      --animate-pop: pop .3s cubic-bezier(.2,.8,.2,1) both;
+      --animate-sweep: sweep 6s ease-in-out infinite;
+      --animate-pulse-soft: pulsesoft 2s ease-in-out infinite;
+      @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      @keyframes pop  { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+      @keyframes sweep {
+        0%, 20%   { transform: translate(0, 0); }
+        25%, 45%  { transform: translate(100%, 0); }
+        50%, 70%  { transform: translate(0, 100%); }
+        75%, 95%  { transform: translate(100%, 100%); }
+        100%      { transform: translate(0, 0); }
+      }
+      @keyframes pulsesoft { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    .task-card.dragging { opacity: .4; }
+    .quadrant.over { outline: 3px dashed currentColor; outline-offset: -6px; }
+    .quadrant.hide-done .task-card[data-done="true"] { display: none; }
+    dialog::backdrop { background: rgb(15 23 42 / .5); }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-ink antialiased">
+
+  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3">
+      <div class="flex items-center gap-3">
+        <a href="../index.html" class="text-sm font-semibold text-slate-500 hover:text-ink">←</a>
+        <h1 class="text-lg font-extrabold tracking-tight">Task Planner <span class="text-sm font-semibold text-slate-400">Eisenhower Matrix</span></h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span id="summary" class="mr-2 text-slate-500"></span>
+        <label class="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"><input id="hide-done" type="checkbox" class="size-4 accent-ink"> Hide done</label>
+        <button id="help-btn" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">How to decide</button>
+        <button id="export-btn" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">Export</button>
+        <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">Import<input id="import-file" type="file" accept="application/json" class="hidden"></label>
+        <button id="clear-done" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">Clear done</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-5 py-6">
+
+    <!-- Add task -->
+    <form id="task-form" class="animate-rise grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_auto_auto_auto_auto]">
+      <input id="task-title" type="text" required maxlength="140" placeholder="Add a task…" autocomplete="off"
+             class="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-q2 focus:ring-2 focus:ring-q2/30">
+      <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"><input id="task-important" type="checkbox" class="size-4 accent-q2"> Important</label>
+      <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"><input id="task-urgent" type="checkbox" class="size-4 accent-q1"> Urgent</label>
+      <input id="task-due" type="date" title="Due date (optional)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600">
+      <button type="submit" class="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-95">Add</button>
+    </form>
+    <p class="mt-2 text-xs text-slate-500">Lands in: <strong id="target-hint" class="text-q4">Eliminate it</strong>. Tip: press <kbd class="rounded border px-1">Enter</kbd> to add. Click a task to edit it or add notes.</p>
+
+    <!-- Board -->
+    <div id="board" class="mt-6 grid gap-4 md:grid-cols-[2.5rem_1fr_1fr] md:grid-rows-[1.75rem_auto_auto]">
+      <div class="hidden md:block"></div>
+      <div class="hidden text-center text-xs font-bold uppercase tracking-wider text-slate-500 md:block">Urgent</div>
+      <div class="hidden text-center text-xs font-bold uppercase tracking-wider text-slate-500 md:block">Not urgent</div>
+
+      <div class="hidden place-items-center text-xs font-bold uppercase tracking-wider text-slate-500 md:grid"><span class="[writing-mode:vertical-rl] rotate-180">Important</span></div>
+      <section class="quadrant min-h-56 rounded-2xl border-2 border-q1/30 bg-q1/5 p-4 text-q1" data-q="q1">
+        <header class="flex items-center justify-between">
+          <h2 class="font-bold">Do it now <span class="text-xs font-semibold opacity-70">important · urgent</span></h2>
+          <span class="count rounded-full bg-q1 px-2 py-0.5 text-xs font-bold text-white">0</span>
+        </header>
+        <ul class="list mt-3 space-y-2"></ul>
+        <p class="empty mt-3 text-xs opacity-60">Crises and deadlines. Handle these first.</p>
+      </section>
+      <section class="quadrant min-h-56 rounded-2xl border-2 border-q2/30 bg-q2/5 p-4 text-q2" data-q="q2">
+        <header class="flex items-center justify-between">
+          <h2 class="font-bold">Schedule it <span class="text-xs font-semibold opacity-70">important · not urgent</span></h2>
+          <span class="count rounded-full bg-q2 px-2 py-0.5 text-xs font-bold text-white">0</span>
+        </header>
+        <ul class="list mt-3 space-y-2"></ul>
+        <p class="empty mt-3 text-xs opacity-60">Goals, learning, health. Put a date on these.</p>
+      </section>
+
+      <div class="hidden place-items-center text-xs font-bold uppercase tracking-wider text-slate-500 md:grid"><span class="[writing-mode:vertical-rl] rotate-180">Not important</span></div>
+      <section class="quadrant min-h-56 rounded-2xl border-2 border-q3/30 bg-q3/5 p-4 text-q3" data-q="q3">
+        <header class="flex items-center justify-between">
+          <h2 class="font-bold">Delegate it <span class="text-xs font-semibold opacity-70">urgent · not important</span></h2>
+          <span class="count rounded-full bg-q3 px-2 py-0.5 text-xs font-bold text-white">0</span>
+        </header>
+        <ul class="list mt-3 space-y-2"></ul>
+        <p class="empty mt-3 text-xs opacity-60">Interruptions and routine admin. Hand off if you can.</p>
+      </section>
+      <section class="quadrant min-h-56 rounded-2xl border-2 border-q4/30 bg-q4/5 p-4 text-q4" data-q="q4">
+        <header class="flex items-center justify-between">
+          <h2 class="font-bold">Eliminate it <span class="text-xs font-semibold opacity-70">not important · not urgent</span></h2>
+          <span class="count rounded-full bg-q4 px-2 py-0.5 text-xs font-bold text-white">0</span>
+        </header>
+        <ul class="list mt-3 space-y-2"></ul>
+        <p class="empty mt-3 text-xs opacity-60">Time-wasters. Drop them or keep them as a parking lot.</p>
+      </section>
+    </div>
+
+    <p class="mt-4 text-xs text-slate-500">Saved in this browser only (<code>localStorage</code>, key <code>eisenhower.tasks</code>). Use Export to back up or move to another device.</p>
+  </main>
+
+  <!-- Help dialog with animated matrix -->
+  <dialog id="help" class="m-auto w-[min(92vw,34rem)] rounded-2xl border border-slate-200 bg-white p-6 text-ink shadow-2xl">
+    <div class="flex items-start justify-between gap-4">
+      <h2 class="text-xl font-bold">How to decide</h2>
+      <button class="close rounded px-2 text-slate-400 hover:bg-slate-100 hover:text-ink">✕</button>
+    </div>
+    <p class="mt-2 text-sm text-slate-600">Ask two questions. <strong>Important</strong>: does it move me toward my goals? <strong>Urgent</strong>: does it need attention now?</p>
+    <div class="relative mt-4 grid aspect-square grid-cols-2 grid-rows-2 gap-2 text-white">
+      <div aria-hidden="true" class="animate-sweep pointer-events-none absolute left-0 top-0 h-[calc(50%-.25rem)] w-[calc(50%-.25rem)] rounded-xl ring-4 ring-ink/80 ring-offset-2 ring-offset-white"></div>
+      <div class="rounded-xl bg-q1 p-3"><p class="text-xs font-bold uppercase opacity-80">Important · urgent</p><p class="text-lg font-extrabold">Do it now</p><p class="text-xs opacity-90">e.g. visa paperwork</p></div>
+      <div class="rounded-xl bg-q2 p-3"><p class="text-xs font-bold uppercase opacity-80">Important · not urgent</p><p class="text-lg font-extrabold">Schedule it</p><p class="text-xs opacity-90">e.g. certification study</p></div>
+      <div class="rounded-xl bg-q3 p-3"><p class="text-xs font-bold uppercase opacity-80">Urgent · not important</p><p class="text-lg font-extrabold">Delegate it</p><p class="text-xs opacity-90">e.g. routine admin</p></div>
+      <div class="rounded-xl bg-q4 p-3"><p class="text-xs font-bold uppercase opacity-80">Not important · not urgent</p><p class="text-lg font-extrabold">Eliminate it</p><p class="text-xs opacity-90">e.g. time-wasters</p></div>
+    </div>
+  </dialog>
+
+  <!-- Edit dialog -->
+  <dialog id="edit" class="m-auto w-[min(92vw,30rem)] rounded-2xl border border-slate-200 bg-white p-6 text-ink shadow-2xl">
+    <form method="dialog" id="edit-form" class="grid gap-3">
+      <h2 class="text-xl font-bold">Edit task</h2>
+      <input id="edit-title" type="text" required maxlength="140" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2"><input id="edit-important" type="checkbox" class="size-4 accent-q2"> Important</label>
+        <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2"><input id="edit-urgent" type="checkbox" class="size-4 accent-q1"> Urgent</label>
+      </div>
+      <label class="text-sm text-slate-600">Due date <input id="edit-due" type="date" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+      <label class="text-sm text-slate-600">Notes <textarea id="edit-notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Who to delegate to, next step, links…"></textarea></label>
+      <div class="mt-2 flex justify-between gap-2">
+        <button type="button" id="edit-delete" class="rounded-lg px-3 py-2 text-sm font-semibold text-q1 hover:bg-q1/10">Delete</button>
+        <div class="flex gap-2">
+          <button type="button" class="close rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" value="save" class="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="task-tpl">
+    <li class="task-card animate-pop flex cursor-pointer items-start gap-2 rounded-xl border border-current/20 bg-white px-3 py-2 text-ink shadow-sm transition hover:shadow-md" draggable="true">
+      <input type="checkbox" class="done mt-0.5 size-4 shrink-0 accent-current" title="Mark done">
+      <div class="min-w-0 flex-1">
+        <div class="title text-sm break-words"></div>
+        <div class="meta mt-0.5 flex flex-wrap gap-2 text-xs text-slate-500"></div>
+      </div>
+      <button class="del shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-100 hover:text-q1" title="Delete">✕</button>
+    </li>
+  </template>
+
+  <script>
+  (() => {
+    const KEY = 'eisenhower.tasks';
+    const PREF = 'eisenhower.prefs';
+    const $ = id => document.getElementById(id);
+    const NAMES = { q1: 'Do it now', q2: 'Schedule it', q3: 'Delegate it', q4: 'Eliminate it' };
+
+    const load = () => {
+      try { const d = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(d) ? d : []; }
+      catch { return []; }
+    };
+    const save = () => localStorage.setItem(KEY, JSON.stringify(tasks));
+    const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch { return {}; } })();
+    const savePrefs = () => localStorage.setItem(PREF, JSON.stringify(prefs));
+    const quadrant = (i, u) => i ? (u ? 'q1' : 'q2') : (u ? 'q3' : 'q4');
+    const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    let tasks = load();
+    const tpl = $('task-tpl');
+    const lists = Object.fromEntries([...document.querySelectorAll('.quadrant')].map(s => [s.dataset.q, s]));
+
+    function dueLabel(due) {
+      if (!due) return null;
+      const diff = Math.round((new Date(due) - new Date(today())) / 864e5);
+      if (diff < 0) return { text: `Overdue ${-diff}d`, cls: 'text-q1 font-semibold animate-pulse-soft' };
+      if (diff === 0) return { text: 'Due today', cls: 'text-q1 font-semibold' };
+      if (diff === 1) return { text: 'Due tomorrow', cls: 'text-q3 font-semibold' };
+      return { text: `Due in ${diff}d`, cls: '' };
+    }
+
+    function render() {
+      for (const sec of Object.values(lists)) sec.querySelector('.list').replaceChildren();
+      const sorted = [...tasks].sort((a, b) => (a.done - b.done) || ((a.due || '9999') > (b.due || '9999') ? 1 : -1));
+      for (const t of sorted) {
+        const sec = lists[t.q] || lists.q4;
+        const li = tpl.content.firstElementChild.cloneNode(true);
+        li.dataset.id = t.id; li.dataset.done = !!t.done;
+        li.querySelector('.title').textContent = t.title;
+        li.querySelector('.done').checked = !!t.done;
+        if (t.done) li.querySelector('.title').classList.add('line-through', 'text-slate-400');
+        const meta = li.querySelector('.meta');
+        const d = dueLabel(t.due);
+        if (d && !t.done) { const s = document.createElement('span'); s.textContent = d.text; s.className = d.cls; meta.append(s); }
+        else if (t.due) { const s = document.createElement('span'); s.textContent = t.due; meta.append(s); }
+        if (t.notes) { const s = document.createElement('span'); s.textContent = '📝 ' + t.notes.split('\n')[0].slice(0, 60); s.className = 'truncate max-w-60'; meta.append(s); }
+        sec.querySelector('.list').append(li);
+      }
+      let open = 0, overdue = 0;
+      for (const sec of Object.values(lists)) {
+        const cards = [...sec.querySelectorAll('.task-card')];
+        const n = cards.filter(c => c.dataset.done !== 'true').length;
+        sec.querySelector('.count').textContent = n;
+        sec.querySelector('.empty').hidden = cards.length > 0;
+        open += n;
+      }
+      overdue = tasks.filter(t => !t.done && t.due && t.due < today()).length;
+      $('summary').textContent = `${open} open${overdue ? ` · ${overdue} overdue` : ''}`;
+      document.querySelectorAll('.quadrant').forEach(q => q.classList.toggle('hide-done', !!prefs.hideDone));
+    }
+
+    // Add
+    const hint = () => {
+      const q = quadrant($('task-important').checked, $('task-urgent').checked);
+      const h = $('target-hint'); h.textContent = NAMES[q]; h.className = 'text-' + q;
+    };
+    $('task-important').addEventListener('change', hint); $('task-urgent').addEventListener('change', hint);
+    $('task-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const title = $('task-title').value.trim(); if (!title) return;
+      tasks.push({ id: uid(), title, q: quadrant($('task-important').checked, $('task-urgent').checked), due: $('task-due').value || null, notes: '', done: false, created: today() });
+      save(); render(); e.target.reset(); hint(); $('task-title').focus();
+    });
+
+    // Board interactions
+    const board = $('board');
+    board.addEventListener('click', e => {
+      const card = e.target.closest('.task-card'); if (!card) return;
+      if (e.target.closest('.del')) { tasks = tasks.filter(t => t.id !== card.dataset.id); save(); render(); return; }
+      if (e.target.closest('.done')) return;
+      openEdit(card.dataset.id);
+    });
+    board.addEventListener('change', e => {
+      if (!e.target.classList.contains('done')) return;
+      const t = tasks.find(t => t.id === e.target.closest('.task-card').dataset.id);
+      if (t) { t.done = e.target.checked; save(); render(); }
+    });
+
+    // Edit dialog
+    let editing = null;
+    function openEdit(id) {
+      const t = tasks.find(t => t.id === id); if (!t) return;
+      editing = t;
+      $('edit-title').value = t.title;
+      $('edit-important').checked = t.q === 'q1' || t.q === 'q2';
+      $('edit-urgent').checked = t.q === 'q1' || t.q === 'q3';
+      $('edit-due').value = t.due || ''; $('edit-notes').value = t.notes || '';
+      $('edit').showModal();
+    }
+    $('edit-form').addEventListener('submit', e => {
+      if (!editing) return;
+      editing.title = $('edit-title').value.trim() || editing.title;
+      editing.q = quadrant($('edit-important').checked, $('edit-urgent').checked);
+      editing.due = $('edit-due').value || null; editing.notes = $('edit-notes').value.trim();
+      save(); render(); editing = null;
+    });
+    $('edit-delete').addEventListener('click', () => { tasks = tasks.filter(t => t !== editing); editing = null; save(); render(); $('edit').close(); });
+    document.querySelectorAll('dialog .close').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+    document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+    $('help-btn').addEventListener('click', () => $('help').showModal());
+
+    // Header actions
+    $('hide-done').checked = !!prefs.hideDone;
+    $('hide-done').addEventListener('change', e => { prefs.hideDone = e.target.checked; savePrefs(); render(); });
+    $('clear-done').addEventListener('click', () => {
+      const n = tasks.filter(t => t.done).length;
+      if (n && confirm(`Delete ${n} completed task${n > 1 ? 's' : ''}?`)) { tasks = tasks.filter(t => !t.done); save(); render(); }
+    });
+    $('export-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `tasks-${today()}.json` });
+      a.click(); URL.revokeObjectURL(a.href);
+    });
+    $('import-file').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (!Array.isArray(data)) throw 0;
+        const ids = new Set(tasks.map(t => t.id)); let added = 0;
+        for (const t of data) if (t && t.title && !ids.has(t.id)) { tasks.push({ id: t.id || uid(), title: String(t.title), q: NAMES[t.q] ? t.q : 'q4', due: t.due || null, notes: t.notes || '', done: !!t.done, created: t.created || today() }); added++; }
+        save(); render(); alert(`Imported ${added} task${added === 1 ? '' : 's'}.`);
+      } catch { alert('That file is not a valid tasks export.'); }
+      e.target.value = '';
+    });
+
+    // Drag and drop
+    let dragId = null;
+    board.addEventListener('dragstart', e => {
+      const card = e.target.closest('.task-card'); if (!card) return;
+      dragId = card.dataset.id; card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+    });
+    board.addEventListener('dragend', e => {
+      e.target.closest?.('.task-card')?.classList.remove('dragging');
+      document.querySelectorAll('.quadrant.over').forEach(q => q.classList.remove('over'));
+    });
+    for (const sec of Object.values(lists)) {
+      sec.addEventListener('dragover', e => { e.preventDefault(); sec.classList.add('over'); });
+      sec.addEventListener('dragleave', e => { if (!sec.contains(e.relatedTarget)) sec.classList.remove('over'); });
+      sec.addEventListener('drop', e => {
+        e.preventDefault(); sec.classList.remove('over');
+        const t = tasks.find(t => t.id === (dragId || e.dataTransfer.getData('text/plain')));
+        if (t && t.q !== sec.dataset.q) { t.q = sec.dataset.q; save(); render(); }
+        dragId = null;
+      });
+    }
+
+    hint(); render();
+  })();
+  </script>
+</body>
+</html>

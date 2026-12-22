@@ -21,7 +21,17 @@
     .sg-hide { display: none !important; }
     .sg-in { animation: sg-in .25s ease-out both; }
     @keyframes sg-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .sg-chev { transition: none; } .sg-in { animation: none; } }
+    .sg-bar { display: flex; gap: .375rem; margin: .625rem 0 .5rem; animation: sg-in .25s ease-out both; }
+    .sg-bar button { all: unset; box-sizing: border-box; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+      padding: .3rem .5rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .375rem;
+      font-size: .75rem; font-weight: 600; line-height: 1.2; cursor: pointer; opacity: .85; transition: opacity .15s, background-color .15s, transform .15s; }
+    .sg-bar button:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+    .sg-bar button:active { transform: scale(.97); }
+    .sg-bar button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    .sg-bar button[aria-disabled="true"] { opacity: .4; cursor: default; background: none; transform: none; }
+    .sg-bar svg { width: .85em; height: .85em; flex: none; }
+    .sg-bar[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { .sg-chev { transition: none; } .sg-in, .sg-bar { animation: none; } }
   `;
   document.head.appendChild(css);
 
@@ -65,7 +75,56 @@
     }
   };
 
-  const setOpen = (head, open, animate) => { head.dataset.open = String(open); paint(head, animate); };
+  // "Expand all" / "Collapse all" bar, placed above the groups of a sidebar that has two or more.
+  const EXPAND = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l4 4 4-4M4 9l4 4 4-4"/></svg>';
+  const COLLAPSE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l4-4 4 4M4 13l4-4 4 4"/></svg>';
+  const bars = new WeakMap(); // root -> bar
+
+  const headsIn = (root) => Array.from(root.querySelectorAll('.sg-head'));
+
+  const syncBar = (root) => {
+    const bar = bars.get(root);
+    if (!bar) return;
+    const heads = headsIn(root).filter(h => getComputedStyle(h).display !== 'none');
+    bar.hidden = heads.length < 2 || searching(heads[0] || root);
+    const anyOpen = heads.some(h => h.dataset.open !== 'false');
+    const anyClosed = heads.some(h => h.dataset.open === 'false');
+    bar.querySelector('[data-sg-all="open"]').setAttribute('aria-disabled', String(!anyClosed));
+    bar.querySelector('[data-sg-all="close"]').setAttribute('aria-disabled', String(!anyOpen));
+  };
+
+  const setAll = (root, open) => {
+    headsIn(root).forEach(h => { if ((h.dataset.open !== 'false') !== open) { h.dataset.open = String(open); paint(h, open); } });
+    syncBar(root);
+  };
+
+  const ensureBar = (root, first) => {
+    let bar = bars.get(root);
+    if (bar && bar.isConnected) return;
+    bar = document.createElement('div');
+    bar.className = 'sg-bar';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Sidebar groups');
+    bar.innerHTML = `<button type="button" data-sg-all="open" title="Expand all groups">${EXPAND}<span>Expand all</span></button>`
+                  + `<button type="button" data-sg-all="close" title="Collapse all groups">${COLLAPSE}<span>Collapse all</span></button>`;
+    bar.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sg-all]');
+      if (!btn || btn.getAttribute('aria-disabled') === 'true') return;
+      e.stopPropagation();
+      setAll(root, btn.dataset.sgAll === 'open');
+    });
+    // Put it beside the block that holds the first heading, not inside it: pages rebuild those blocks.
+    let anchor = first;
+    while (anchor.parentElement && anchor.parentElement !== root) anchor = anchor.parentElement;
+    root.insertBefore(bar, anchor);
+    bars.set(root, bar);
+  };
+
+  const setOpen = (head, open, animate) => {
+    head.dataset.open = String(open);
+    paint(head, animate);
+    roots.forEach(r => { if (r.contains(head)) syncBar(r); });
+  };
 
   const enhance = (head) => {
     if (head.classList.contains('sg-head')) return;
@@ -83,7 +142,7 @@
     btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(head, head.dataset.open === 'false', true); });
   };
 
-  // Every group starts expanded; the reader collapses the ones they do not need.
+  // Every group starts expanded; the reader collapses the ones they do not need, one at a time or all at once.
   const init = (root) => {
     // A heading with nothing under it (its list is still being built, or holds groups) stays plain text.
     const heads = Array.from(root.querySelectorAll(HEAD)).filter(h => h.classList.contains('sg-head') || itemsOf(h).length);
@@ -91,6 +150,8 @@
     heads.forEach(enhance);
     heads.forEach(h => { if (!h.dataset.open) h.dataset.open = 'true'; });
     heads.forEach(h => paint(h, false));
+    ensureBar(root, heads[0]);
+    syncBar(root);
     const act = root.querySelector(ACTIVE);
     if (act) lastGroup.set(root, headOf(act));
   };
@@ -125,7 +186,7 @@
       let rescan = false;
       for (const m of muts) {
         if (m.type === 'childList') {
-          if (Array.from(m.addedNodes).some(n => n.nodeType === 1 && !n.matches('.sg-btn, .sg-label, .sg-count, svg') )) rescan = true;
+          if (Array.from(m.addedNodes).some(n => n.nodeType === 1 && !n.matches('.sg-btn, .sg-label, .sg-count, .sg-bar, svg'))) rescan = true;
         } else if (m.type === 'attributes' && m.target.nodeType === 1) {
           const root = Array.from(roots).find(r => r.contains(m.target));
           if (root) follow(root, m.target);
@@ -135,10 +196,10 @@
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-current'] });
 
     document.addEventListener('input', (e) => {
-      if (e.target.matches('input[type="search"]') && e.target.closest(ROOTS)) roots.forEach(r => r.querySelectorAll('.sg-head').forEach(h => paint(h, false)));
+      if (e.target.matches('input[type="search"]') && e.target.closest(ROOTS)) roots.forEach(r => { r.querySelectorAll('.sg-head').forEach(h => paint(h, false)); syncBar(r); });
     });
     let t;
-    addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => roots.forEach(r => r.querySelectorAll('.sg-head').forEach(h => paint(h, false))), 150); });
+    addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => roots.forEach(r => { r.querySelectorAll('.sg-head').forEach(h => paint(h, false)); syncBar(r); }), 150); });
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

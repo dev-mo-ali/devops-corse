@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Docker course: why containers, servers and virtual machines, Linux namespaces and cgroups, what Docker is, installation, architecture, images, containers, networking, storage, a to-do list project built with docker commands, Dockerfiles, registries, Docker Compose, Docker Swarm, security, local AI models with Docker Model Runner, and WebAssembly.">
+  <meta name="description" content="Docker course: why containers, servers and virtual machines, Linux namespaces and cgroups, what Docker is, installation, architecture, images, containers, networking, storage, a to-do list project built with docker commands, Dockerfiles, registries, the same project with an image of your own, Docker Compose, Docker Swarm, security, local AI models with Docker Model Runner, and WebAssembly.">
   <title>Docker — Course</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <script>
@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">20 topics · 162 slides</p>
+      <p class="sb-sub">21 topics · 169 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -124,6 +124,7 @@
     <a class="toc-link" href="docker-commands-cheat-sheet.html"><span class="n">▤</span><span class="t">Commands cheat sheet</span></a>
     <a class="toc-link" href="docker-exit-codes.html"><span class="n">$?</span><span class="t">Exit codes reference</span></a>
     <a class="toc-link" href="dockerfile-deep-dive.html"><span class="n">Df</span><span class="t">Dockerfile deep dive</span></a>
+    <a class="toc-link" href="ngrok.html"><span class="n">ng</span><span class="t">ngrok with Docker</span></a>
     <a class="toc-link" href="../linux/linux.html"><span class="n">🐧</span><span class="t">Linux</span></a>
   </nav>
   <div class="sb-foot"><kbd>←</kbd><kbd>→</kbd> slides · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
@@ -135,7 +136,7 @@
 <section class="slide course-cover" id="course-topics" data-part="Start here" data-title="Course overview">
   <p class="eyebrow">Docker · Course overview</p>
   <h1>Docker, from the first server to a cluster</h1>
-  <p class="lead">Twenty topics in order. The first three explain why containers exist and which Linux features make them possible. The next twelve teach Docker itself: images, containers, networking, storage, a first project, Dockerfiles, registries, Compose, and Swarm. The next three go further: security, local AI models, and WebAssembly. The last two cover Docker offline and DinD/DooD.</p>
+  <p class="lead">Twenty-one topics in order. The first three explain why containers exist and which Linux features make them possible. The next thirteen teach Docker itself: images, containers, networking, storage, a first project, Dockerfiles, registries, the project again with your own image, Compose, and Swarm. The next three go further: security, local AI models, and WebAssembly. The last two cover Docker offline and DinD/DooD.</p>
   <nav class="course-topics" aria-label="Choose a Docker topic">
     <h2>Foundations</h2>
     <a class="topic-link" href="#why-containers" style="--card-l:#9d315e"><small>TOPIC 01</small><strong>Why containers?</strong><span>The setup problem, the shipping-container idea, and the words image, container, and registry.</span><em>Open topic →</em></a>
@@ -153,14 +154,15 @@
     <h2>Build, share, and run at scale</h2>
     <a class="topic-link" href="#dockerfile" style="--card-l:#4655a7"><small>TOPIC 12</small><strong>Dockerfile</strong><span>Instructions, layers, the build cache, multi-stage builds, and good practices.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#image-registry" style="--card-l:#6f44a3"><small>TOPIC 13</small><strong>Image registry</strong><span>Docker Hub, tag and push, private registries such as Amazon ECR, and your own registry.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-compose" style="--card-l:#ad3c61"><small>TOPIC 14</small><strong>Docker Compose</strong><span>Describe a multi-container app in one YAML file and manage it with one command.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-swarm" style="--card-l:#156f82"><small>TOPIC 15</small><strong>Docker Swarm</strong><span>Clusters, services, replicas, rolling updates, stacks, the routing mesh, and secrets.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#todo-app-v2" style="--card-l:#047857"><small>TOPIC 14 · ASSIGNMENT</small><strong>To-do list app · version 2</strong><span>The same app with an image of your own: write the Dockerfile, push the image to your repository, and run it from there.</span><em>Open assignment →</em></a>
+    <a class="topic-link" href="#docker-compose" style="--card-l:#ad3c61"><small>TOPIC 15</small><strong>Docker Compose</strong><span>Describe a multi-container app in one YAML file and manage it with one command.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-swarm" style="--card-l:#156f82"><small>TOPIC 16</small><strong>Docker Swarm</strong><span>Clusters, services, replicas, rolling updates, stacks, the routing mesh, and secrets.</span><em>Open topic →</em></a>
     <h2>Going further</h2>
-    <a class="topic-link" href="#docker-security" style="--card-l:#8a2f3e"><small>TOPIC 16</small><strong>Docker security</strong><span>Capabilities, seccomp, non-root, image scanning, signing, and what a swarm secures for you.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-ai" style="--card-l:#1d4ed8"><small>TOPIC 17</small><strong>Docker and AI</strong><span>Run language models locally with Docker Model Runner and call them from Compose apps.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-wasm" style="--card-l:#5b3fa8"><small>TOPIC 18</small><strong>Docker and Wasm</strong><span>WebAssembly as the third wave: build a Wasm app and run it as a container.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-offline" style="--card-l:#475569"><small>TOPIC 19</small><strong>Docker offline</strong><span>Content coming soon.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-dind-dood" style="--card-l:#0f766e"><small>TOPIC 20</small><strong>DinD and DooD</strong><span>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-security" style="--card-l:#8a2f3e"><small>TOPIC 17</small><strong>Docker security</strong><span>Capabilities, seccomp, non-root, image scanning, signing, and what a swarm secures for you.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-ai" style="--card-l:#1d4ed8"><small>TOPIC 18</small><strong>Docker and AI</strong><span>Run language models locally with Docker Model Runner and call them from Compose apps.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-wasm" style="--card-l:#5b3fa8"><small>TOPIC 19</small><strong>Docker and Wasm</strong><span>WebAssembly as the third wave: build a Wasm app and run it as a container.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-offline" style="--card-l:#475569"><small>TOPIC 20</small><strong>Docker offline</strong><span>Content coming soon.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-dind-dood" style="--card-l:#0f766e"><small>TOPIC 21</small><strong>DinD and DooD</strong><span>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</span><em>Open topic →</em></a>
     <h2>Interactive simulators</h2>
     <a class="topic-link" href="docker-simulator.html" style="--card-l:#0369a1"><small>SIMULATOR</small><strong>Docker: the full picture</strong><span>One running container with all its parts: build, lifecycle, config, isolation, limits, security, logs, and health.</span><em>Open simulator →</em></a>
     <a class="topic-link" href="docker-engine-simulator.html" style="--card-l:#7041b5"><small>SIMULATOR</small><strong>Docker Engine</strong><span>Follow one docker run through dockerd, containerd, the shim, and runc to a running process.</span><em>Open simulator →</em></a>
@@ -174,6 +176,7 @@
     <a class="topic-link" href="docker-commands-cheat-sheet.html" style="--card-l:#0877c9"><small>REFERENCE</small><strong>Commands cheat sheet</strong><span>Every image and container subcommand, plus networks, volumes, and Compose.</span><em>Open cheat sheet →</em></a>
     <a class="topic-link" href="docker-exit-codes.html" style="--card-l:#be123c"><small>REFERENCE</small><strong>Exit codes</strong><span>What 0, 1, 125, 126, 127, 137, 143, and 255 mean, who sets each code, and what to check first.</span><em>Open reference →</em></a>
     <a class="topic-link" href="dockerfile-deep-dive.html" style="--card-l:#4655a7"><small>DEEP DIVE</small><strong>Dockerfile, line by line</strong><span>Every instruction with its options and pitfalls, layers, the build cache, multi-stage builds, secrets, tested examples, and two labs.</span><em>Open deep dive →</em></a>
+    <a class="topic-link" href="ngrok.html" style="--card-l:#2563eb"><small>DEEP DIVE</small><strong>ngrok: a container on the internet</strong><span>A public HTTPS address for a container on your laptop: how the agent works, the right upstream for every Docker network, Traffic Policy, error codes, and three labs.</span><em>Open deep dive →</em></a>
   </nav>
 </section>
 
@@ -1373,7 +1376,7 @@ pstree -p $(pgrep -f containerd-shim | head -n 1)</code></pre></div>
     <tr><td><code>/var/lib/docker/volumes/&lt;name&gt;/_data</code></td><td>The files of a volume (Topic 10).</td></tr>
     <tr><td><code>/var/lib/docker/network/files/local-kv.db</code></td><td>Networks and the IP addresses given to containers (Topic 09).</td></tr>
     <tr><td><code>/var/lib/docker/buildkit/</code></td><td>The build cache (Topic 12).</td></tr>
-    <tr><td><code>/var/lib/docker/swarm/</code></td><td>Swarm state and node certificates (Topic 15).</td></tr>
+    <tr><td><code>/var/lib/docker/swarm/</code></td><td>Swarm state and node certificates (Topic 16).</td></tr>
     <tr><th colspan="2">KERNEL VIEWS OF ONE CONTAINER</th></tr>
     <tr><td><code>/sys/fs/cgroup/system.slice/docker-&lt;id&gt;.scope/</code></td><td>The cgroup of the container: <code>memory.max</code>, <code>cpu.max</code>, <code>pids.current</code>.</td></tr>
     <tr><td><code>/proc/&lt;pid&gt;/ns/</code></td><td>The namespaces of the container process.</td></tr>
@@ -2192,7 +2195,7 @@ docker container prune             # remove every stopped container (asks first)
     <tr><td><code>bridge</code></td><td>A private virtual switch on <strong>one</strong> host. The default.</td><td>Containers on a single machine: development, small apps, Compose.</td></tr>
     <tr><td><code>host</code></td><td>No isolation: the container uses the host's network stack directly.</td><td>Maximum network speed, or apps that need many ports. Linux only.</td></tr>
     <tr><td><code>none</code></td><td>No network at all, only a loopback interface.</td><td>Batch jobs that must not touch the network.</td></tr>
-    <tr><td><code>overlay</code></td><td>One virtual network that spans <strong>many</strong> hosts.</td><td>Docker Swarm clusters (Topic 15).</td></tr>
+    <tr><td><code>overlay</code></td><td>One virtual network that spans <strong>many</strong> hosts.</td><td>Docker Swarm clusters (Topic 16).</td></tr>
     <tr><td><code>macvlan</code></td><td>Gives a container its own MAC and IP address on the physical network.</td><td>Connecting containers to existing VLANs and legacy systems.</td></tr>
     <tr><td><code>ipvlan</code></td><td>The same, but the containers share the MAC address of the host.</td><td>Networks that limit the number of MAC addresses on a port.</td></tr>
   </tbody></table></div>
@@ -2255,6 +2258,39 @@ docker network connect bridge c1           # a container can join a second netwo
 docker rm -f c1 c2
 docker network rm localnet</code></pre></div>
   <p>Applications should always use <strong>names</strong>, never fixed IP addresses. A container gets a new IP address when it is recreated; its name stays the same.</p>
+</section>
+
+<section class="slide topic" id="network-dns" style="--accent-l:#24733f" data-title="How Docker DNS works">
+  <p class="kicker">Topic 09 · Service discovery</p>
+  <h2>How Docker DNS works</h2>
+  <p>Every container on a user-defined network gets the same <code>/etc/resolv.conf</code>: one nameserver, <code>127.0.0.11</code>. That address is Docker's <strong>embedded DNS server</strong>, running inside the daemon. It answers two kinds of questions in two different ways.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="nd sig"><span class="nd-t">Container <span class="font-mono">web</span></span><span class="nd-s font-mono">nameserver 127.0.0.11</span><span class="nd-s">asks “db?” then “docker.com?”</span></div>
+      <span class="ar sig-ar-x [animation-delay:.6s]">→</span>
+      <div class="zone sm:flex-[3]">
+        <span class="zone-t">Embedded DNS · inside dockerd</span>
+        <div class="row">
+          <div class="nd nd-accent sig [animation-delay:1.2s]"><span class="nd-t">1 · A container name or alias?</span><span class="nd-s">Look it up in Docker's own table for <b>this network</b>.</span><span class="nd-s font-mono">db → 172.18.0.3</span></div>
+          <div class="nd sig [animation-delay:2.4s]"><span class="nd-t">2 · Anything else?</span><span class="nd-s">Forward to the DNS servers the <b>host</b> uses.</span><span class="nd-s font-mono">docker.com → ask the host's DNS</span></div>
+        </div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:3s]">→</span>
+      <div class="nd nd-solid sig [animation-delay:3.6s]"><span class="nd-t">Answer</span><span class="nd-s font-mono">172.18.0.3</span><span class="nd-s font-mono">or the public IP</span></div>
+    </div>
+    <figcaption class="dg-cap">One nameserver, two paths: names on the network are answered from Docker's table, everything else goes upstream.</figcaption>
+  </figure>
+  <div class="g2">
+    <div class="list-card"><h3>What the table knows</h3><ul><li>The <strong>container name</strong> (<code>--name db</code>).</li><li>Every <strong>network alias</strong>: <code>--network-alias</code> on <code>docker run</code>, or <code>--alias</code> on <code>docker network connect</code>. Several containers may share one alias.</li><li>Only containers on the <strong>same network</strong>. A name on another network answers “bad address”.</li><li>Records change the moment a container starts or stops. There is nothing to restart.</li></ul></div>
+    <div class="list-card caution"><h3>What it does not do</h3><ul><li>The <strong>default bridge</strong> has no embedded DNS. Containers there get a copy of the host's resolvers and cannot resolve each other by name.</li><li><code>--dns 1.1.1.1</code> changes the <strong>upstream</strong> only. The container still sees <code>127.0.0.11</code>; Docker forwards there instead of to the host's servers.</li><li>The host's <code>/etc/hosts</code> is not consulted. Use <code>--add-host name:ip</code> for that.</li></ul></div>
+  </div>
+  <div class="codebox"><div class="code-label">SEE IT</div><pre><code>docker network create appnet
+docker run -d --name db --network appnet --network-alias database alpine sleep 1d
+docker run --rm --network appnet alpine cat /etc/resolv.conf      # nameserver 127.0.0.11
+docker run --rm --network appnet alpine nslookup database          # 172.18.0.2, from Docker's table
+docker run --rm --network appnet alpine nslookup docker.com        # forwarded to the host's DNS
+docker rm -f db &amp;&amp; docker network rm appnet</code></pre></div>
+  <p>On a host that uses <strong>systemd-resolved</strong>, the host's resolver is <code>127.0.0.53</code>, a loopback address the container cannot reach. Docker handles this: the embedded server forwards to the real upstream servers listed in <code>/run/systemd/resolve/resolv.conf</code>. If external names still fail inside containers, check that file and the <code>--dns</code> flags first.</p>
 </section>
 
 <section class="slide topic" id="network-ports" style="--accent-l:#24733f" data-title="Publishing ports">
@@ -2328,7 +2364,7 @@ docker network rm backend</code></pre></div>
     <div class="mini"><span class="mini-label">BLOCKED</span><h3>Traffic to and from outside</h3><p>No internet access, not even to call an API or download a package. Docker accepts <code>-p</code> but publishes nothing.</p></div>
     <div class="mini"><span class="mini-label">USE IT FOR</span><h3>Back-end services</h3><p>Databases, caches, and queues that only other containers need to reach.</p></div>
   </div>
-  <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 14) the same option is <code>internal: true</code> under the network.</p></div>
+  <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 15) the same option is <code>internal: true</code> under the network.</p></div>
   <p>An internal network is closed to the outside world, not to the Docker host itself: on a Linux host, a process on the host can still reach these containers by IP address. The gateway mode <code>isolated</code> on the next slide closes that door too.</p>
   <p class="slide-detail-link">Practise: <a href="docker-labs.html#lab-tiers" target="_blank" rel="noopener">Lab 14 · Three tiers on two networks ↗</a></p>
 </section>
@@ -2476,7 +2512,7 @@ docker rm -f web</code></pre></div>
       <div class="nd nd-solid"><span class="nd-t">Overlay network · 10.0.0.0/24</span><span class="nd-s">a VXLAN tunnel through the networks below</span></div>
       <div class="nd"><span class="nd-t">Underlay · the real networks and routers between the hosts</span></div>
     </div>
-    <figcaption class="dg-cap">Overlay networks need Swarm mode. You will create one in Topic 15.</figcaption>
+    <figcaption class="dg-cap">Overlay networks need Swarm mode. You will create one in Topic 16.</figcaption>
   </figure>
 </section>
 
@@ -2816,7 +2852,7 @@ docker system df                                # what still uses disk space</co
     <div class="mini"><span class="mini-label">RULE 2</span><h3>Your tasks must survive</h3><p>Recreate the database container and show that your tasks are still there.</p></div>
     <div class="mini"><span class="mini-label">RULE 3</span><h3>Docker CLI only</h3><p>No Dockerfile and no Docker Compose. You type <code>docker</code> commands in a terminal.</p></div>
   </div>
-  <div class="callout"><p><strong>Why “version 1”?</strong> In this version you use <code>docker</code> commands only. Later versions of the same app will use the tools of the next topics.</p></div>
+  <div class="callout"><p><strong>Why “version 1”?</strong> In this version you use <code>docker</code> commands only. <a href="#todo-app-v2">Version 2</a> (Topic 14) builds the web image with a Dockerfile and keeps it in your own repository.</p></div>
   <div class="path" aria-label="Topic path"><span>Requirements</span><b aria-hidden="true">→</b><span>Choose images</span><b aria-hidden="true">→</b><span>Order of work</span><b aria-hidden="true">→</b><span>Acceptance test</span><b aria-hidden="true">→</b><span>Help</span></div>
 </section>
 
@@ -2972,7 +3008,7 @@ docker logs todo-web                # is there an error about the database?</cod
     <tr><td>You changed the password, and the database still wants the old one</td><td>The database image reads its variables only on the first start, when the volume is empty.</td><td>Start again with an empty volume: remove <code>todo-db</code>, then <code>docker volume rm todo-data</code>. This deletes the tasks.</td></tr>
     <tr><td>The browser cannot open <code>localhost:8080</code></td><td><code>-p</code> is missing, or its right side is not the port of the web app.</td><td><code>docker port todo-web</code></td></tr>
     <tr><td><code>port is already allocated</code></td><td>Another container or program uses host port 8080.</td><td>Find it with <code>docker ps</code> and stop it.</td></tr>
-    <tr><td><code>todo-web</code> is <code>Exited</code>, and its log says <code>permission denied</code></td><td>The app in the image runs as a normal user, not as root, and may not create a directory that it needs. Vikunja does this.</td><td>For this class, add <code>--user 0</code> to the <code>todo-web</code> command. Topic 16 explains why you avoid root outside a classroom.</td></tr>
+    <tr><td><code>todo-web</code> is <code>Exited</code>, and its log says <code>permission denied</code></td><td>The app in the image runs as a normal user, not as root, and may not create a directory that it needs. Vikunja does this.</td><td>For this class, add <code>--user 0</code> to the <code>todo-web</code> command. Topic 17 explains why you avoid root outside a classroom.</td></tr>
     <tr><td>The tasks are gone after check 6</td><td>The volume is mounted at the wrong path, so the database wrote its files somewhere else.</td><td>Check 4 of the acceptance test, and the data directory on the page of the image.</td></tr>
   </tbody></table></div>
   <details><summary>Hint · the facts for one pair of images</summary>
@@ -2991,7 +3027,7 @@ docker run -d --name todo-web --network todo-net -p 8080:80 -e DATABASE_URL=post
 docker volume rm todo-data           # this deletes your tasks
 docker network rm todo-net</code></pre></div>
   <h3>What comes next</h3>
-  <p>You typed long commands in the right order, and you had to keep them in a file to repeat them. The next topics remove that work. A <strong>Dockerfile</strong> (Topic 12) builds your own image for the web app, and <strong>Docker Compose</strong> (Topic 14) describes the network, the volume, and both containers in one file.</p>
+  <p>You typed long commands in the right order, and you had to keep them in a file to repeat them. The next topics remove that work. A <strong>Dockerfile</strong> (Topic 12) builds your own image for the web app, and <strong>Docker Compose</strong> (Topic 15) describes the network, the volume, and both containers in one file. You come back to this app in <a href="#todo-app-v2">version 2</a> (Topic 14), with an image that you build yourself.</p>
   <p class="source">References: <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Docker · Bridge network driver</a> · <a href="https://docs.docker.com/engine/storage/volumes/" target="_blank" rel="noopener noreferrer">Volumes</a> · Docker Hub pages of <a href="https://hub.docker.com/_/postgres" target="_blank" rel="noopener noreferrer">postgres</a>, <a href="https://hub.docker.com/_/mariadb" target="_blank" rel="noopener noreferrer">mariadb</a>, <a href="https://hub.docker.com/r/kanboard/kanboard" target="_blank" rel="noopener noreferrer">kanboard/kanboard</a>, and <a href="https://hub.docker.com/r/vikunja/vikunja" target="_blank" rel="noopener noreferrer">vikunja/vikunja</a></p>
 </section>
 
@@ -3570,9 +3606,324 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-registry/" target="_blank" rel="noopener noreferrer">Docker · What is a registry?</a> · <a href="https://docs.docker.com/docker-hub/" target="_blank" rel="noopener noreferrer">Docker Hub</a> · <a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html" target="_blank" rel="noopener noreferrer">Amazon ECR · Pushing a Docker image</a> · <a href="https://distribution.github.io/distribution/" target="_blank" rel="noopener noreferrer">CNCF Distribution registry</a></p>
 </section>
 
-<!-- ================= TOPIC 14 · DOCKER COMPOSE ================= -->
-<section class="slide module-intro" id="docker-compose" style="--accent-l:#ad3c61" data-part="Topic 14 · Docker Compose" data-title="Docker Compose">
-  <p class="eyebrow">Docker course · Topic 14</p>
+<!-- ================= TOPIC 14 · TO-DO LIST APP, VERSION 2 (ASSIGNMENT) ================= -->
+<section class="slide module-intro" id="todo-app-v2" style="--accent-l:#047857" data-part="Topic 14 · To-do list app v2" data-title="To-do list app · version 2">
+  <p class="eyebrow">Topic 14 · Assignment</p>
+  <h2>To-do list app, version 2</h2>
+  <p>In version 1 you ran a web image that somebody else built. Now you build the image yourself with a Dockerfile, push it to your own repository, and run the app from there.</p>
+  <figure class="dg">
+    <span class="dg-label">What you have to build</span>
+    <div class="flex flex-col gap-2">
+      <div class="row">
+        <div class="nd sig"><span class="nd-t">Your folder</span><span class="nd-s">source code and <span class="font-mono">Dockerfile</span></span></div>
+        <span class="arl"><span>docker build</span><span class="ar sig-ar-x [animation-delay:.5s]">→</span></span>
+        <div class="nd nd-accent sig [animation-delay:1s]"><span class="nd-t">Your image</span><span class="nd-s font-mono">todo-web:2.0</span></div>
+        <span class="arl"><span>docker push</span><span class="ar sig-ar-x [animation-delay:1.5s]">→</span></span>
+        <div class="nd nd-solid sig [animation-delay:2s]"><span class="nd-t">Your repository</span><span class="nd-s">in a registry</span></div>
+      </div>
+      <span class="arv sig-ar text-sm [animation-delay:2.5s]">↓ docker run pulls the image ↓</span>
+      <div class="row">
+        <div class="nd"><span class="nd-t">Browser</span><span class="nd-s font-mono">localhost:8080</span></div>
+        <span class="ar">→</span>
+        <div class="zone sm:flex-[3]">
+          <span class="zone-t">todo-net · user-defined bridge</span>
+          <div class="row">
+            <div class="nd nd-accent sig [animation-delay:3s]"><span class="nd-t font-mono">todo-web</span><span class="nd-s">a container from your image</span></div>
+            <span class="ar sig-ar-x [animation-delay:3.5s]">→</span>
+            <div class="nd nd-solid sig [animation-delay:4s]"><span class="nd-t font-mono">todo-db</span><span class="nd-s">Database</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="nd invisible max-sm:hidden" aria-hidden="true"></div>
+        <span class="ar invisible max-sm:hidden" aria-hidden="true">→</span>
+        <div class="flex min-w-0 flex-1 sm:flex-[3] sm:px-[14px]">
+          <div class="row w-full">
+            <div class="min-w-0 flex-1 max-sm:hidden" aria-hidden="true"></div>
+            <span class="ar invisible max-sm:hidden" aria-hidden="true">→</span>
+            <div class="col">
+              <span class="arv sig-ar [animation-delay:4.5s]">↕</span>
+              <div class="nd nd-good sig [animation-delay:5s]"><span class="nd-t">Volume <span class="font-mono">todo-data</span></span><span class="nd-s">the tasks are stored here</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The lower half is the picture of version 1. New is the upper half: the web image is built by you and comes from your repository.</figcaption>
+  </figure>
+  <div class="table-scroll"><table class="min-w-[36rem]"><thead><tr><th></th><th>Version 1</th><th>Version 2</th></tr></thead><tbody>
+    <tr><td><strong>Web image</strong></td><td>Ready-made, chosen on Docker Hub</td><td>Built by you from source code, with a Dockerfile</td></tr>
+    <tr><td><strong>The image comes from</strong></td><td>The repository of somebody else</td><td>Your own repository</td></tr>
+    <tr><td><strong>Network, database, volume, port</strong></td><td colspan="2">The same in both versions: <code>todo-net</code>, <code>todo-db</code>, <code>todo-data</code>, and host port <code>8080</code></td></tr>
+    <tr><td><strong>Tools</strong></td><td><code>docker</code> commands</td><td><code>docker</code> commands, a Dockerfile, and a registry</td></tr>
+  </tbody></table></div>
+  <div class="grid three">
+    <div class="mini"><span class="mini-label">RULE 1</span><h3>Build your own image</h3><p>From source code and a Dockerfile that you write. No ready-made app image.</p></div>
+    <div class="mini"><span class="mini-label">RULE 2</span><h3>Run it from your repository</h3><p>Push the image, remove the local copy, and let <code>docker run</code> pull it.</p></div>
+    <div class="mini"><span class="mini-label">RULE 3</span><h3>Still no Docker Compose</h3><p>You start the containers with <code>docker run</code>, as in version 1.</p></div>
+  </div>
+  <div class="path" aria-label="Topic path"><span>Requirements</span><b aria-hidden="true">→</b><span>The source code</span><b aria-hidden="true">→</b><span>Order of work</span><b aria-hidden="true">→</b><span>Acceptance test</span><b aria-hidden="true">→</b><span>Help</span></div>
+</section>
+
+<section class="slide topic" id="todo-v2-requirements" style="--accent-l:#047857" data-title="What you have to build">
+  <p class="kicker">Topic 14 · Requirements</p>
+  <h2>One image of your own, the rest as before</h2>
+  <p>The names are fixed again. Only the first part of the repository name is yours: your Docker ID on Docker Hub, or the address of your own registry.</p>
+  <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>What</th><th>Name</th><th>What it must do</th></tr></thead><tbody>
+    <tr><td><strong>Build folder</strong></td><td class="whitespace-nowrap"><code>todo-app</code></td><td>Holds the source code, your <code>Dockerfile</code>, and a <code>.dockerignore</code> file.</td></tr>
+    <tr><td><strong>Repository</strong></td><td class="whitespace-nowrap"><code>yourname/todo-web</code></td><td>Your repository for the web image, on Docker Hub or in your own registry (Topic 13).</td></tr>
+    <tr><td><strong>Tag</strong></td><td class="whitespace-nowrap"><code>2.0</code></td><td>Every image gets a version number as its tag. The tag <code>latest</code> is not used.</td></tr>
+    <tr><td><strong>Web container</strong></td><td class="whitespace-nowrap"><code>todo-web</code></td><td>Started from the image in your repository. It runs on <code>todo-net</code>, and its port is published on host port <code>8080</code>.</td></tr>
+    <tr><td><strong>Database, network, volume</strong></td><td class="whitespace-nowrap"><code>todo-db</code><br><code>todo-net</code><br><code>todo-data</code></td><td>As in version 1: the database has no published port and keeps its files in the volume.</td></tr>
+  </tbody></table></div>
+  <div class="two-col">
+    <div class="list-card good"><h3>Your Dockerfile must</h3><ul><li>Start from an official base image with a version tag</li><li>Install the dependencies <strong>before</strong> it copies the source code</li><li>Run the app as a user that is not root</li><li>Start the app with <code>CMD</code> in the exec form</li></ul></div>
+    <div class="list-card caution"><h3>Not allowed</h3><ul><li>A password in the Dockerfile, in the image, or in the source code</li><li>An image made with <code>docker commit</code></li><li>A Compose file or <code>docker compose</code></li><li>A <code>-p</code> option on the database</li></ul></div>
+  </div>
+  <div class="callout"><p><strong>Why push the image before you run it?</strong> An image that exists only on your laptop is useful only on your laptop. From a repository, every machine with Docker can run exactly the same app with one command.</p></div>
+</section>
+
+<section class="slide topic" id="todo-v2-app" style="--accent-l:#047857" data-title="The source code">
+  <p class="kicker">Topic 14 · The source code</p>
+  <h2>The app that you containerize</h2>
+  <p>To build an image you need the source code of an app. Use the small Node.js app on this slide, or an app of your own in any language. Create a folder named <code>todo-app</code> and save these two files in it.</p>
+  <div class="codebox"><div class="code-label">todo-app/package.json</div><pre class="[font-variant-ligatures:none]!"><code>{
+  "name": "todo-web",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}</code></pre></div>
+  <div class="codebox"><div class="code-label">todo-app/server.js</div><pre class="[font-variant-ligatures:none]!"><code>// To-do list app, version 2: one web page, the tasks are rows in PostgreSQL.
+const http = require('http');
+const os = require('os');
+const { Pool } = require('pg');
+
+const TITLE = 'My to-do list';            // change this text for version 2.1
+const PORT = process.env.PORT || 3000;
+
+// The database settings come from the environment, never from the code.
+const db = new Pool({
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+});
+db.on('error', error =&gt; console.log('Lost the database: ' + error.message));   // keep running, try again on the next request
+
+const escapeHtml = text =&gt; text.replace(/[&amp;&lt;&gt;"]/g, c =&gt; '&amp;#' + c.charCodeAt(0) + ';');
+const button = (action, id, label) =&gt; `&lt;form method="post" action="${action}"&gt;
+  &lt;input type="hidden" name="id" value="${id}"&gt;
+  &lt;button class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold"&gt;${label}&lt;/button&gt;&lt;/form&gt;`;
+
+async function page() {
+  await db.query('CREATE TABLE IF NOT EXISTS todos (id serial PRIMARY KEY, title text NOT NULL, done boolean NOT NULL DEFAULT false)');
+  const { rows } = await db.query('SELECT id, title, done FROM todos ORDER BY id');
+  const list = rows.map(todo =&gt; `&lt;li class="flex items-center gap-2 py-2"&gt;
+  &lt;span class="flex-1 ${todo.done ? 'text-slate-400 line-through' : ''}"&gt;${escapeHtml(todo.title)}&lt;/span&gt;
+  ${button('/toggle', todo.id, todo.done ? 'Undo' : 'Done')}${button('/delete', todo.id, 'Delete')}&lt;/li&gt;`).join('');
+  return `&lt;!doctype html&gt;
+&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;${TITLE}&lt;/title&gt;&lt;script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"&gt;&lt;/script&gt;&lt;/head&gt;
+&lt;body class="bg-slate-100 p-6 text-slate-800"&gt;&lt;main class="mx-auto max-w-md rounded-2xl bg-white p-6 shadow"&gt;
+&lt;h1 class="text-2xl font-bold"&gt;${TITLE}&lt;/h1&gt;
+&lt;form method="post" action="/add" class="mt-4 flex gap-2"&gt;
+  &lt;input name="title" required placeholder="What must be done?" class="flex-1 rounded-lg border border-slate-300 px-3 py-2"&gt;
+  &lt;button class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white"&gt;Add&lt;/button&gt;&lt;/form&gt;
+&lt;ul class="mt-4 divide-y divide-slate-200"&gt;${list}&lt;/ul&gt;
+&lt;p class="mt-4 text-xs text-slate-500"&gt;${rows.length} tasks, served by container ${os.hostname()}&lt;/p&gt;
+&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;`;
+}
+
+http.createServer(async (req, res) =&gt; {
+  try {
+    if (req.method === 'POST') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const form = new URLSearchParams(body);
+      if (req.url === '/add') await db.query('INSERT INTO todos (title) VALUES ($1)', [form.get('title')]);
+      if (req.url === '/toggle') await db.query('UPDATE todos SET done = NOT done WHERE id = $1', [form.get('id')]);
+      if (req.url === '/delete') await db.query('DELETE FROM todos WHERE id = $1', [form.get('id')]);
+      res.writeHead(303, { Location: '/' });
+      return res.end();
+    }
+    const html = await page();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  } catch (error) {
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('No answer from the database: ' + (error.message || error.code));
+  }
+}).listen(PORT, () =&gt; console.log('The to-do app listens on port ' + PORT));
+
+process.on('SIGTERM', () =&gt; process.exit(0));   // stop at once on "docker stop"</code></pre></div>
+  <h3>What the app needs</h3>
+  <p>These five facts are all you need to write the Dockerfile and the <code>docker run</code> command.</p>
+  <div class="table-scroll"><table class="min-w-[36rem]"><thead><tr><th>Fact</th><th>Value</th></tr></thead><tbody>
+    <tr><td><strong>Runtime</strong></td><td>Node.js 22. You do not install it on your laptop: it comes with the base image.</td></tr>
+    <tr><td><strong>Dependencies</strong></td><td>One library, listed in <code>package.json</code>. The command <code>npm install --omit=dev</code> downloads it into the folder <code>node_modules</code>.</td></tr>
+    <tr><td><strong>Start command</strong></td><td><code>node server.js</code></td></tr>
+    <tr><td><strong>Port</strong></td><td>The app listens on port <code>3000</code>.</td></tr>
+    <tr><td><strong>Database</strong></td><td>PostgreSQL. The app reads four variables when it starts: <code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USER</code>, and <code>DB_PASSWORD</code>. It creates its table <code>todos</code> by itself.</td></tr>
+  </tbody></table></div>
+  <p>The Node.js example of Topic 12 installs with <code>npm ci</code>. That command needs a file named <code>package-lock.json</code>, and this small app has none, so use <code>npm install</code> here.</p>
+</section>
+
+<section class="slide topic" id="todo-v2-plan" style="--accent-l:#047857" data-title="Order of work">
+  <p class="kicker">Topic 14 · Plan</p>
+  <h2>Write, build, test, push, run</h2>
+  <figure class="dg @container">
+    <div class="flex flex-col items-stretch gap-2 @min-[50rem]:flex-row">
+      <div class="nd sig"><span class="nd-t">1 · Write</span><span class="nd-s font-mono">Dockerfile</span></div>
+      <span class="ar rotate-90 @min-[50rem]:rotate-0 sig-ar-x [animation-delay:.6s]">→</span>
+      <div class="nd nd-accent sig [animation-delay:1.2s]"><span class="nd-t">2 · Build</span><span class="nd-s font-mono">docker build</span></div>
+      <span class="ar rotate-90 @min-[50rem]:rotate-0 sig-ar-x [animation-delay:1.8s]">→</span>
+      <div class="nd sig [animation-delay:2.4s]"><span class="nd-t">3 · Test here</span><span class="nd-s font-mono">docker run</span></div>
+      <span class="ar rotate-90 @min-[50rem]:rotate-0 sig-ar-x [animation-delay:3s]">→</span>
+      <div class="nd nd-solid sig [animation-delay:3.6s]"><span class="nd-t">4 · Push</span><span class="nd-s font-mono">docker push</span></div>
+      <span class="ar rotate-90 @min-[50rem]:rotate-0 sig-ar-x [animation-delay:4.2s]">→</span>
+      <div class="nd nd-good sig [animation-delay:4.8s]"><span class="nd-t">5 · Run from it</span><span class="nd-s font-mono">docker run</span></div>
+    </div>
+    <figcaption class="dg-cap">Test the image on your own machine before you push it. An image in a repository is meant to work.</figcaption>
+  </figure>
+  <h3>The full name of your image</h3>
+  <p>The name of an image is its address (Topic 13), so it decides where <code>docker push</code> sends the image. Choose one registry and use its full name in every command.</p>
+  <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>Registry</th><th>Full image name</th><th>Before you push</th></tr></thead><tbody>
+    <tr><td><strong>Docker Hub</strong></td><td class="whitespace-nowrap"><code>yourname/todo-web:2.0</code></td><td>Run <code>docker login</code>. Replace <code>yourname</code> with your Docker ID.</td></tr>
+    <tr><td><strong>Your own registry</strong><br>from Topic 13</td><td class="whitespace-nowrap"><code>localhost:5000/todo-web:2.0</code></td><td>The <code>registry</code> container must run. There is no login.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">COMMAND SKELETON · REPLACE EVERYTHING IN &lt;…&gt;</div><pre class="[font-variant-ligatures:none]!"><code>cd todo-app
+docker build -t &lt;full image name&gt; .
+docker image ls
+
+docker network create todo-net
+docker run -d --name todo-db --network todo-net \
+  -v todo-data:/var/lib/postgresql/data \
+  -e POSTGRES_DB=&lt;name&gt; -e POSTGRES_USER=&lt;user&gt; -e POSTGRES_PASSWORD=&lt;password&gt; \
+  postgres:17-alpine
+
+docker run -d --name todo-web --network todo-net \
+  -p 8080:&lt;port of the app&gt; \
+  -e DB_HOST=todo-db -e DB_NAME=&lt;name&gt; -e DB_USER=&lt;user&gt; -e DB_PASSWORD=&lt;password&gt; \
+  &lt;full image name&gt;
+
+docker push &lt;full image name&gt;</code></pre></div>
+  <p>A <code>\</code> at the end of a line continues the command on the next line in Bash. In PowerShell, write each command on one line.</p>
+  <div class="grid">
+    <div class="mini"><span class="mini-label">NAME IT AT BUILD TIME</span><h3>One name, no second tag</h3><p>Give <code>docker build -t</code> the full name at once. Then you do not need <code>docker tag</code> before the push.</p></div>
+    <div class="mini"><span class="mini-label">AFTER EVERY CHANGE</span><h3>Build, remove, run</h3><p>A running container never changes. Build the image again, remove <code>todo-web</code>, and start it again.</p></div>
+    <div class="mini"><span class="mini-label">WATCH THE CACHE</span><h3>Look for <code>CACHED</code></h3><p>Change only <code>server.js</code> and build again. With the right order of instructions, the <code>npm install</code> step is not repeated.</p></div>
+    <div class="mini"><span class="mini-label">PORT 5000 IS BUSY</span><h3>Take another host port</h3><p>On some Windows and macOS machines port 5000 is in use. Start the registry with <code>-p 127.0.0.1:5050:5000</code> and write <code>localhost:5050</code> in the image name.</p></div>
+  </div>
+  <div class="callout"><p><strong>Start clean.</strong> Version 1 used the same names. Remove its containers, its volume, and its network first, with the clean-up commands on the last slide of Topic 11. A volume from version 1 holds a database with other tables, and perhaps another password.</p></div>
+</section>
+
+<section class="slide topic" id="todo-v2-test" style="--accent-l:#047857" data-title="Acceptance test">
+  <p class="kicker">Topic 14 · Acceptance test</p>
+  <h2>Run it from your repository, then ship version 2.1</h2>
+  <p>Two things prove that your work is complete. The app starts on a machine that has no local copy of your image. And a new version of the app replaces the old one without the loss of a single task.</p>
+  <figure class="dg">
+    <div class="flex flex-col gap-2">
+      <div class="row">
+        <div class="nd sig"><span class="nd-t">1 · Change the code</span><span class="nd-s">a new title in <span class="font-mono">server.js</span></span></div>
+        <span class="ar sig-ar-x [animation-delay:.7s]">→</span>
+        <div class="nd nd-accent sig [animation-delay:1.4s]"><span class="nd-t">2 · Build and push</span><span class="nd-s">the same repository, tag <span class="font-mono">2.1</span></span></div>
+        <span class="ar sig-ar-x [animation-delay:2.1s]">→</span>
+        <div class="nd nd-bad sig [animation-delay:2.8s]"><span class="nd-t">3 · Replace <span class="font-mono">todo-web</span></span><span class="nd-s">remove the container, run it from <span class="font-mono">2.1</span></span></div>
+        <span class="ar sig-ar-x [animation-delay:3.5s]">→</span>
+        <div class="nd nd-good sig [animation-delay:4.2s]"><span class="nd-t">4 · Reload the page</span><span class="nd-s">the new title, and your old tasks</span></div>
+      </div>
+      <span class="arv sig-ar [animation-delay:4.8s]">↕</span>
+      <div class="nd nd-solid"><span class="nd-t"><span class="font-mono">todo-db</span> and volume <span class="font-mono">todo-data</span></span><span class="nd-s">not touched during the update</span></div>
+    </div>
+    <figcaption class="dg-cap">The web container holds no data, so you can replace it at any time. This is how an application is updated with containers.</figcaption>
+  </figure>
+  <div class="table-scroll"><table class="min-w-[42rem]"><thead><tr><th></th><th>Show that</th><th>Command</th><th>You must see</th></tr></thead><tbody>
+    <tr><td><strong>1</strong></td><td>The image has your repository name and a version tag.</td><td><code>docker image ls</code></td><td>Your repository with the tag <code>2.0</code>.</td></tr>
+    <tr><td><strong>2</strong></td><td>The app does not run as root.</td><td><code>docker run --rm yourname/todo-web:2.0 whoami</code></td><td>A user name that is not <code>root</code>, for example <code>node</code>.</td></tr>
+    <tr><td><strong>3</strong></td><td>The image holds no password.</td><td><code>docker inspect -f "{{.Config.Env}}" yourname/todo-web:2.0</code></td><td>No database password in the list.</td></tr>
+    <tr><td><strong>4</strong></td><td>The image is in your repository.</td><td>Docker Hub: open the <strong>Tags</strong> page of your repository. Own registry: open <code>http://localhost:5000/v2/todo-web/tags/list</code> in the browser.</td><td>The tag <code>2.0</code>.</td></tr>
+    <tr><td><strong>5</strong></td><td>The app runs from the repository.</td><td><code>docker rm -f todo-web</code>, then <code>docker rmi yourname/todo-web:2.0</code>, then your <code>todo-web</code> command again</td><td><code>Unable to find image … locally</code>, a pull, and after that the working app.</td></tr>
+    <tr><td><strong>6</strong></td><td>Version 2.1 keeps the tasks.</td><td>Add three tasks. Then follow the four steps of the picture.</td><td>The new title, your three tasks, and another container ID in the last line of the page.</td></tr>
+  </tbody></table></div>
+  <p>The test of version 1 still counts: remove <code>todo-db</code>, start it again with the same command, and the tasks are still there.</p>
+  <h3>Check your understanding</h3>
+  <details><summary>Why can you not push an image that is named <code>todo-web:2.0</code>?</summary><p>The name is the address. Without a registry and an account in front, Docker reads it as the top-level repository <code>todo-web</code> on Docker Hub, and you may not write to that. The name must start with your Docker ID, or with the address of your own registry.</p></details>
+  <details><summary>You changed only <code>server.js</code> for version 2.1. Which build steps came from the cache?</summary><p>All steps up to and including <code>npm install</code>. The file <code>package.json</code> was copied before that step and did not change. Only the step that copies <code>server.js</code> ran again.</p></details>
+  <details><summary>Why is the database password not written into the Dockerfile with <code>ENV</code>?</summary><p>Everyone who pulls the image could read it with <code>docker inspect</code> or <code>docker history</code>. It would also tie the image to one database. With <code>-e</code> at run time, the same image works with every database.</p></details>
+  <details><summary>In check 6 the web container was replaced. Where were the tasks during that time?</summary><p>In the volume <code>todo-data</code>, which is mounted into <code>todo-db</code>. The web container only shows them. An app that keeps no data in its own container is called <strong>stateless</strong>.</p></details>
+</section>
+
+<section class="slide topic" id="todo-v2-help" style="--accent-l:#047857" data-title="Help, solution, clean up">
+  <p class="kicker">Topic 14 · Help</p>
+  <h2>If something does not work</h2>
+  <p>A failed build prints the failing step and its output. A container that stops tells you why in <code>docker logs todo-web</code>. The page itself shows database errors as plain text.</p>
+  <div class="table-scroll"><table class="min-w-[42rem]"><thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead><tbody>
+    <tr><td>Build: <code>The `npm ci` command can only install with an existing package-lock.json</code></td><td>The app has no lock file.</td><td>Use <code>npm install --omit=dev</code> in the Dockerfile.</td></tr>
+    <tr><td>Container exits, log: <code>Cannot find module 'pg'</code></td><td>The dependencies are not in the image, or they are in another directory than the app.</td><td>Set <code>WORKDIR</code> first, then copy <code>package.json</code>, then run <code>npm install</code>, then copy the source code.</td></tr>
+    <tr><td>Container exits, log: <code>Cannot find module '/…/server.js'</code></td><td>The source code is not in the image, or <code>CMD</code> points to another place.</td><td>Check the <code>COPY</code> line and your <code>.dockerignore</code> file. Look inside: <code>docker run --rm yourname/todo-web:2.0 ls</code></td></tr>
+    <tr><td>Push: <code>denied: requested access to the resource is denied</code></td><td>You are not logged in, or the image name does not start with your Docker ID.</td><td><code>docker login</code>, and check the name with <code>docker image ls</code>.</td></tr>
+    <tr><td>Registry: <code>ports are not available</code> or <code>address already in use</code></td><td>Another program on your machine uses port 5000.</td><td>Publish another host port, such as 5050, and use it in the image name.</td></tr>
+    <tr><td>Page: <code>getaddrinfo ENOTFOUND todo-db</code></td><td><code>todo-db</code> does not run, or the two containers are not on the same network.</td><td><code>docker ps</code>, and check 3 of version 1.</td></tr>
+    <tr><td>Page: <code>ECONNREFUSED</code></td><td>The database is still starting, or <code>DB_HOST</code> is missing and the app looks for a database in its own container.</td><td>Wait and reload. Then compare the <code>-e</code> options of <code>todo-web</code> with the list on the source code slide.</td></tr>
+    <tr><td>Page: <code>password authentication failed</code></td><td>The values of the two commands differ, or the volume still holds a database from version 1.</td><td>Compare the <code>-e</code> values. For a fresh start remove <code>todo-db</code>, then <code>docker volume rm todo-data</code>.</td></tr>
+    <tr><td>You changed <code>server.js</code>, and the page is the same</td><td>The container still runs the old image.</td><td>Build, remove <code>todo-web</code>, run it again.</td></tr>
+    <tr><td><code>docker rmi</code>: <code>container … is using its referenced image</code></td><td>A container made from this image still exists.</td><td><code>docker rm -f todo-web</code> first.</td></tr>
+  </tbody></table></div>
+  <details><summary>Hint · the Dockerfile in words</summary>
+    <p>Eight instructions are enough, and all of them are on the slide <a href="#dockerfile-node">Containerize a Node.js application</a> of Topic 12.</p>
+    <ol>
+      <li>Start from the official Node.js 22 image on Alpine.</li>
+      <li>Set the variable <code>NODE_ENV</code> to <code>production</code>.</li>
+      <li>Choose a working directory.</li>
+      <li>Copy <code>package.json</code> into it.</li>
+      <li>Run the command that installs the dependencies.</li>
+      <li>Copy <code>server.js</code>.</li>
+      <li>Switch to the user <code>node</code>, which the base image already has.</li>
+      <li>Document the port, and name the command that starts the app.</li>
+    </ol>
+    <p>The <code>.dockerignore</code> file lists what must not be sent to the build: at least <code>node_modules</code> and <code>.git</code>.</p>
+  </details>
+  <details><summary>One possible solution · try it yourself first</summary>
+    <div class="codebox"><div class="code-label">todo-app/Dockerfile</div><pre class="[font-variant-ligatures:none]!"><code>FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /usr/src/app
+COPY package.json ./
+RUN npm install --omit=dev
+COPY server.js ./
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]</code></pre></div>
+    <div class="codebox"><div class="code-label">todo-app/.dockerignore</div><pre><code>node_modules
+.git
+Dockerfile
+.dockerignore</code></pre></div>
+    <div class="codebox"><div class="code-label">BUILD, TEST, PUSH · RUN THESE IN THE FOLDER todo-app · REPLACE yourname</div><pre class="[font-variant-ligatures:none]!"><code>docker login
+docker build -t yourname/todo-web:2.0 .
+docker network create todo-net
+docker run -d --name todo-db --network todo-net -v todo-data:/var/lib/postgresql/data -e POSTGRES_DB=todo -e POSTGRES_USER=todo -e POSTGRES_PASSWORD=todopass postgres:17-alpine
+docker run -d --name todo-web --network todo-net -p 8080:3000 -e DB_HOST=todo-db -e DB_NAME=todo -e DB_USER=todo -e DB_PASSWORD=todopass yourname/todo-web:2.0
+docker push yourname/todo-web:2.0</code></pre></div>
+    <p>For version 2.1, change the text of <code>TITLE</code> in <code>server.js</code>. Then build and push with the tag <code>2.1</code>, run <code>docker rm -f todo-web</code>, and start <code>todo-web</code> again with <code>yourname/todo-web:2.1</code> at the end of the command.</p>
+    <p>With your own registry, leave out <code>docker login</code> and write <code>localhost:5000/todo-web</code> in place of <code>yourname/todo-web</code>.</p>
+  </details>
+  <div class="codebox"><div class="code-label">CLEAN UP WHEN YOUR WORK HAS BEEN CHECKED · REPLACE yourname</div><pre class="[font-variant-ligatures:none]!"><code>docker rm -f -v todo-web todo-db
+docker volume rm todo-data                                    # this deletes your tasks
+docker network rm todo-net
+docker rmi yourname/todo-web:2.0 yourname/todo-web:2.1        # the local copies only</code></pre></div>
+  <p>The images in your repository stay where they are. If you used your own registry, remove it with <code>docker rm -f -v registry</code>.</p>
+  <h3>What comes next</h3>
+  <p>The image is now your own, but you still start the app with long <code>docker run</code> commands in the right order. <strong>Docker Compose</strong> (Topic 15) writes the network, the volume, and both containers into one file, and starts all of them with one command.</p>
+  <p class="source">References: <a href="https://docs.docker.com/reference/dockerfile/" target="_blank" rel="noopener noreferrer">Dockerfile reference</a> · <a href="https://docs.docker.com/build/building/best-practices/" target="_blank" rel="noopener noreferrer">Build best practices</a> · <a href="https://docs.docker.com/docker-hub/repos/" target="_blank" rel="noopener noreferrer">Docker Hub · Repositories</a> · <a href="https://hub.docker.com/_/node" target="_blank" rel="noopener noreferrer">node</a> and <a href="https://hub.docker.com/_/postgres" target="_blank" rel="noopener noreferrer">postgres</a> on Docker Hub · <a href="https://node-postgres.com/" target="_blank" rel="noopener noreferrer">node-postgres</a></p>
+</section>
+
+<!-- ================= TOPIC 15 · DOCKER COMPOSE ================= -->
+<section class="slide module-intro" id="docker-compose" style="--accent-l:#ad3c61" data-part="Topic 15 · Docker Compose" data-title="Docker Compose">
+  <p class="eyebrow">Docker course · Topic 15</p>
   <h2>Docker Compose: many containers, one file</h2>
   <p>Modern applications are built from several small services: a web frontend, an API, a database, a cache. Starting each one with a long <code>docker run</code> command, in the right order, on the right network, is slow and easy to get wrong. <strong>Docker Compose</strong> lets you describe the whole application in one YAML file and manage it with one command.</p>
   <figure class="dg">
@@ -3596,7 +3947,7 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-background" style="--accent-l:#ad3c61" data-title="What Compose is">
-  <p class="kicker">Topic 14 · Basics</p>
+  <p class="kicker">Topic 15 · Basics</p>
   <h2>What Compose is, and how to check it</h2>
   <p>Compose began as a separate tool called <em>Fig</em>, made by a company named Orchard Labs. Docker bought the company, renamed the tool Docker Compose, and later built it into the main CLI. Today it is a plugin that ships with Docker Desktop and with the <code>docker-compose-plugin</code> package you installed in Topic 05.</p>
   <div class="codebox"><div class="code-label">CHECK COMPOSE</div><pre><code>docker compose version
@@ -3604,14 +3955,14 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
   <div class="grid three">
     <div class="mini"><span class="mini-label">THE FILE</span><h3><code>compose.yaml</code></h3><p>A YAML file in your project folder. Older projects call it <code>docker-compose.yml</code>; both names work.</p></div>
     <div class="mini"><span class="mini-label">THE COMMAND</span><h3><code>docker compose</code></h3><p>Two words. The old separate program <code>docker-compose</code>, with a hyphen, is retired.</p></div>
-    <div class="mini"><span class="mini-label">THE SCOPE</span><h3>One host</h3><p>Compose manages containers on a single Docker host. For many hosts you need an orchestrator (Topic 15).</p></div>
+    <div class="mini"><span class="mini-label">THE SCOPE</span><h3>One host</h3><p>Compose manages containers on a single Docker host. For many hosts you need an orchestrator (Topic 16).</p></div>
   </div>
   <p>The format is an open standard, the <a href="https://compose-spec.io/" target="_blank" rel="noopener noreferrer">Compose Specification</a>. Treat the Compose file like source code and keep it in Git with the rest of the project.</p>
   <div class="callout"><p><strong>YAML reminder:</strong> indentation matters, and it must be spaces, not tabs. A key and its value are separated by a colon and a space. List items start with a dash.</p></div>
 </section>
 
 <section class="slide topic" id="compose-app" style="--accent-l:#ad3c61" data-title="The sample app">
-  <p class="kicker">Topic 14 · The app</p>
+  <p class="kicker">Topic 15 · The app</p>
   <h2>The sample app: a page counter</h2>
   <p>The app has two services. <code>web</code> is a small Python web server. Every time someone opens the page, it increases a number stored in <code>redis</code>, a fast key-value database.</p>
   <figure class="dg">
@@ -3662,7 +4013,7 @@ CMD ["python", "app.py"]</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-file" style="--accent-l:#ad3c61" data-title="The Compose file">
-  <p class="kicker">Topic 14 · The file</p>
+  <p class="kicker">Topic 15 · The file</p>
   <h2>Anatomy of a Compose file</h2>
   <div class="codebox"><div class="code-label">compose.yaml · IN THE SAME FOLDER</div><pre><code>services:
   web:
@@ -3700,7 +4051,7 @@ volumes:
 </section>
 
 <section class="slide topic" id="compose-up" style="--accent-l:#ad3c61" data-title="Deploy with compose up">
-  <p class="kicker">Topic 14 · Deploy</p>
+  <p class="kicker">Topic 15 · Deploy</p>
   <h2>Start the whole app with one command</h2>
   <div class="codebox"><div class="code-label">RUN FROM THE counter-app FOLDER</div><pre><code>docker compose up --detach</code></pre></div>
   <div class="codebox"><div class="code-label">EXAMPLE OUTPUT</div><pre><code>[+] Building 12.4s (10/10) FINISHED
@@ -3729,7 +4080,7 @@ docker images</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-discovery" style="--accent-l:#ad3c61" data-title="Service names are DNS names">
-  <p class="kicker">Topic 14 · Networking</p>
+  <p class="kicker">Topic 15 · Networking</p>
   <h2>Services find each other by name</h2>
   <p>Look at <code>app.py</code> again: it connects to the host <code>redis</code>. There is no IP address anywhere. Compose puts both services on a user-defined network, and Docker's DNS (Topic 09) resolves the <strong>service name</strong>.</p>
   <figure class="dg">
@@ -3752,7 +4103,7 @@ docker compose exec redis redis-cli get hits     # the number the web page shows
 </section>
 
 <section class="slide topic" id="compose-manage" style="--accent-l:#ad3c61" data-title="Manage the app">
-  <p class="kicker">Topic 14 · Manage</p>
+  <p class="kicker">Topic 15 · Manage</p>
   <h2>Manage the app's lifecycle</h2>
   <div class="codebox"><div class="code-label">LOOK</div><pre><code>docker compose ps              # the containers of this project and their ports
 docker compose logs            # output of all services
@@ -3778,7 +4129,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-keys" style="--accent-l:#ad3c61" data-title="More Compose keys">
-  <p class="kicker">Topic 14 · Going further</p>
+  <p class="kicker">Topic 15 · Going further</p>
   <h2>Keys you will need in real projects</h2>
   <div class="codebox"><div class="code-label">compose.yaml · EXTRACT</div><pre><code>services:
   web:
@@ -3835,7 +4186,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-review" style="--accent-l:#ad3c61" data-title="Compose commands · review">
-  <p class="kicker">Topic 14 · Review</p>
+  <p class="kicker">Topic 15 · Review</p>
   <h2>Clean up and review</h2>
   <div class="codebox"><div class="code-label">REMOVE THE SAMPLE APP COMPLETELY</div><pre><code>docker compose down --volumes --rmi all</code></pre></div>
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
@@ -3858,9 +4209,9 @@ curl http://localhost:5001         # the count continues</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/compose/" target="_blank" rel="noopener noreferrer">Docker Compose</a> · <a href="https://docs.docker.com/reference/compose-file/" target="_blank" rel="noopener noreferrer">Compose file reference</a> · <a href="https://docs.docker.com/compose/gettingstarted/" target="_blank" rel="noopener noreferrer">Compose quickstart</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 9</p>
 </section>
 
-<!-- ================= TOPIC 15 · DOCKER SWARM ================= -->
-<section class="slide module-intro" id="docker-swarm" style="--accent-l:#156f82" data-part="Topic 15 · Docker Swarm" data-title="Docker Swarm">
-  <p class="eyebrow">Docker course · Topic 15</p>
+<!-- ================= TOPIC 16 · DOCKER SWARM ================= -->
+<section class="slide module-intro" id="docker-swarm" style="--accent-l:#156f82" data-part="Topic 16 · Docker Swarm" data-title="Docker Swarm">
+  <p class="eyebrow">Docker course · Topic 16</p>
   <h2>Docker Swarm: containers on a cluster</h2>
   <p>Everything so far ran on one machine. One machine can fail, and one machine has a limit. An <strong>orchestrator</strong> runs your containers across a group of machines, keeps the right number of copies alive, and updates them without downtime. Docker's built-in orchestrator is <strong>Swarm</strong>.</p>
   <div class="grid three">
@@ -3872,7 +4223,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-cluster" style="--accent-l:#156f82" data-title="Managers and workers">
-  <p class="kicker">Topic 15 · The cluster</p>
+  <p class="kicker">Topic 16 · The cluster</p>
   <h2>A swarm is a cluster of Docker nodes</h2>
   <p>The word has two meanings. A <strong>swarm</strong> (small s) is a secure cluster of Docker hosts, called <strong>nodes</strong>. <strong>Swarm</strong> (capital S) is the orchestrator that runs applications on it.</p>
   <figure class="dg">
@@ -3901,7 +4252,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-build" style="--accent-l:#156f82" data-title="Build a swarm">
-  <p class="kicker">Topic 15 · Lab</p>
+  <p class="kicker">Topic 16 · Lab</p>
   <h2>Build a swarm</h2>
   <p>You need two or more Docker hosts that can reach each other: for example EC2 instances in one VPC, local VMs, or the free browser lab at <a href="https://labs.play-with-docker.com/" target="_blank" rel="noopener noreferrer">Play with Docker</a>. With Docker Desktop you can still follow along on a one-node swarm.</p>
   <figure class="dg">
@@ -3938,7 +4289,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-services" style="--accent-l:#156f82" data-title="Services, replicas, tasks">
-  <p class="kicker">Topic 15 · Services</p>
+  <p class="kicker">Topic 16 · Services</p>
   <h2>Services, replicas, and tasks</h2>
   <p>On a swarm you do not start containers one by one. You create a <strong>service</strong> and say how many identical copies, called <strong>replicas</strong>, you want. Swarm creates a <strong>task</strong> for each replica and places it on a node, where it runs as a container.</p>
   <figure class="dg">
@@ -3961,7 +4312,7 @@ docker service logs web        # logs from all replicas</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-desired-state" style="--accent-l:#156f82" data-title="Desired state">
-  <p class="kicker">Topic 15 · The core idea</p>
+  <p class="kicker">Topic 16 · The core idea</p>
   <h2>Desired state and reconciliation</h2>
   <p>You tell Swarm <strong>what you want</strong>, not what to do. Swarm stores that as the <strong>desired state</strong>. A control loop compares it, all the time, with the <strong>observed state</strong> of the cluster and repairs any difference.</p>
   <figure class="dg">
@@ -3986,7 +4337,7 @@ docker node update --availability active node2    # allow work on node2 again</c
 </section>
 
 <section class="slide topic" id="swarm-scale-update" style="--accent-l:#156f82" data-title="Scale and rolling updates">
-  <p class="kicker">Topic 15 · Change</p>
+  <p class="kicker">Topic 16 · Change</p>
   <h2>Scale and update without downtime</h2>
   <div class="codebox"><div class="code-label">SCALE · CHANGE THE DESIRED NUMBER OF REPLICAS</div><pre><code>docker service scale web=6
 docker service ls                 # REPLICAS 6/6
@@ -4013,7 +4364,7 @@ docker service rollback web       # go back to the previous version</code></pre>
 </section>
 
 <section class="slide topic" id="swarm-stacks" style="--accent-l:#156f82" data-title="Stacks">
-  <p class="kicker">Topic 15 · Stacks</p>
+  <p class="kicker">Topic 16 · Stacks</p>
   <h2>Stacks: deploy a Compose file to a swarm</h2>
   <p>Commands such as <code>docker service scale</code> are <strong>imperative</strong>: you change the cluster by hand, and the next person cannot see what you did. The better way is <strong>declarative</strong>: describe the application in a Compose file, keep it in Git, and deploy it as a <strong>stack</strong>. The <code>deploy</code> key holds the Swarm settings.</p>
   <figure class="dg">
@@ -4080,12 +4431,12 @@ docker stack services counter                     # replicas per service
 docker stack ps counter                           # every task and its node
 # To change something: edit the file, then run the same deploy command again.
 docker stack rm counter</code></pre></div>
-  <p>To get the image, build the <code>web</code> service from Topic 14 and push it: <code>docker build -t yourname/counter-web:1 .</code> then <code>docker push yourname/counter-web:1</code>.</p>
+  <p>To get the image, build the <code>web</code> service from Topic 15 and push it: <code>docker build -t yourname/counter-web:1 .</code> then <code>docker push yourname/counter-web:1</code>.</p>
   <div class="callout"><p><strong>One source of truth.</strong> If someone scales a service by hand and you later deploy the file again, Swarm sets the replicas back to the number in the file. Make every change in the file.</p></div>
 </section>
 
 <section class="slide topic" id="swarm-networking" style="--accent-l:#156f82" data-title="Overlay and routing mesh">
-  <p class="kicker">Topic 15 · Networking</p>
+  <p class="kicker">Topic 16 · Networking</p>
   <h2>Swarm networking: overlay and the routing mesh</h2>
   <p>Two networks do the work. An <strong>overlay</strong> network connects the replicas across nodes, so <code>web</code> on node 1 reaches <code>redis</code> on node 3 by name. The <strong>ingress</strong> network, also called the routing mesh, makes a published port answer on <em>every</em> node.</p>
   <figure class="dg">
@@ -4113,7 +4464,7 @@ docker network rm uber-net           # if it reports active endpoints, wait a fe
 </section>
 
 <section class="slide topic" id="swarm-secrets" style="--accent-l:#156f82" data-title="Secrets and security">
-  <p class="kicker">Topic 15 · Security</p>
+  <p class="kicker">Topic 16 · Security</p>
   <h2>Secrets and built-in security</h2>
   <p>Passwords, API keys, and certificates must not be written into images or Compose files. A <strong>secret</strong> is stored encrypted in the cluster store, sent over encrypted connections, and given only to the services you name.</p>
   <figure class="dg">
@@ -4146,7 +4497,7 @@ docker service rm db &amp;&amp; docker secret rm db_password</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-review" style="--accent-l:#156f82" data-title="Swarm commands · review">
-  <p class="kicker">Topic 15 · Review</p>
+  <p class="kicker">Topic 16 · Review</p>
   <h2>Clean up and review</h2>
   <div class="codebox"><div class="code-label">REMOVE THE LAB</div><pre><code>docker service rm web                 # on a manager
 docker swarm leave                    # on each worker
@@ -4172,9 +4523,9 @@ docker swarm leave --force            # on the last manager</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/engine/swarm/" target="_blank" rel="noopener noreferrer">Docker · Swarm mode</a> · <a href="https://docs.docker.com/engine/swarm/key-concepts/" target="_blank" rel="noopener noreferrer">Swarm key concepts</a> · <a href="https://docs.docker.com/engine/swarm/ingress/" target="_blank" rel="noopener noreferrer">Routing mesh</a> · <a href="https://docs.docker.com/engine/swarm/secrets/" target="_blank" rel="noopener noreferrer">Secrets</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 12, 14, 16</p>
 </section>
 
-<!-- ================= TOPIC 16 · DOCKER SECURITY ================= -->
-<section class="slide module-intro" id="docker-security" style="--accent-l:#8a2f3e" data-part="Topic 16 · Docker security" data-title="Docker security">
-  <p class="eyebrow">Docker course · Topic 16</p>
+<!-- ================= TOPIC 17 · DOCKER SECURITY ================= -->
+<section class="slide module-intro" id="docker-security" style="--accent-l:#8a2f3e" data-part="Topic 17 · Docker security" data-title="Docker security">
+  <p class="eyebrow">Docker course · Topic 17</p>
   <h2>Docker security</h2>
   <p>Good security is made of layers. Docker uses the Linux security features around every container and adds tools of its own for images, signing, and clusters. Most of it is switched on by default with sensible settings. This topic shows what those layers are and how to tighten them.</p>
   <figure class="dg">
@@ -4202,7 +4553,7 @@ docker swarm leave --force            # on the last manager</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-capabilities" style="--accent-l:#8a2f3e" data-title="Capabilities">
-  <p class="kicker">Topic 16 · Linux</p>
+  <p class="kicker">Topic 17 · Linux</p>
   <h2>Capabilities: give a container only the root powers it needs</h2>
   <p>The Linux <code>root</code> user is a bundle of about forty separate <strong>capabilities</strong>: change file owners, bind to ports below 1024, reboot the host, load kernel modules, and so on. Docker starts containers as root but drops most of these. You can drop more, or add one back.</p>
   <figure class="dg">
@@ -4233,7 +4584,7 @@ docker rm -f web</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-seccomp-mac" style="--accent-l:#8a2f3e" data-title="seccomp and access control">
-  <p class="kicker">Topic 16 · Linux</p>
+  <p class="kicker">Topic 17 · Linux</p>
   <h2>seccomp and mandatory access control</h2>
   <div class="grid">
     <div class="mini"><span class="mini-label">SECCOMP</span><h3>Filters system calls</h3><p>Programs ask the kernel for work through about 300 <em>system calls</em>. Docker's default seccomp profile blocks around 40 of them that normal applications never use, such as loading kernel modules or changing the system clock.</p></div>
@@ -4259,7 +4610,7 @@ docker run --rm --security-opt apparmor=unconfined alpine …         # no AppAr
 </section>
 
 <section class="slide topic" id="security-nonroot" style="--accent-l:#8a2f3e" data-title="Run as non-root">
-  <p class="kicker">Topic 16 · Users</p>
+  <p class="kicker">Topic 17 · Users</p>
   <h2>Do not run as root, inside or outside</h2>
   <p>Two different roots matter. The <strong>process inside</strong> the container, and the <strong>daemon</strong> on the host.</p>
   <figure class="dg">
@@ -4292,7 +4643,7 @@ docker info --format '{{.SecurityOptions}}'          # shows name=rootless</code
 </section>
 
 <section class="slide topic" id="security-images" style="--accent-l:#8a2f3e" data-title="Image security and scanning">
-  <p class="kicker">Topic 16 · Images</p>
+  <p class="kicker">Topic 17 · Images</p>
   <h2>Trust what you run: scanning images</h2>
   <p>Every image is a pile of software packages, and every package can have known vulnerabilities (CVEs). A <strong>scanner</strong> lists the packages in an image, the <em>software bill of materials</em> (SBOM), compares it with vulnerability databases, and suggests fixes.</p>
   <figure class="dg">
@@ -4321,7 +4672,7 @@ docker scout recommendations nginx:alpine   # a newer base image that removes so
 </section>
 
 <section class="slide topic" id="security-content-trust" style="--accent-l:#8a2f3e" data-title="Signing images">
-  <p class="kicker">Topic 16 · Images</p>
+  <p class="kicker">Topic 17 · Images</p>
   <h2>Sign and verify images with Docker Content Trust</h2>
   <p>A tag tells you a name; it does not tell you <em>who</em> pushed the image. <strong>Docker Content Trust (DCT)</strong> lets a publisher sign an image with a private key, and lets everyone who pulls it check the signature.</p>
   <figure class="dg">
@@ -4346,9 +4697,9 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-cluster" style="--accent-l:#8a2f3e" data-title="Cluster security and secrets">
-  <p class="kicker">Topic 16 · Clusters</p>
+  <p class="kicker">Topic 17 · Clusters</p>
   <h2>What a swarm gives you for free</h2>
-  <p>You saw secrets and join tokens in Topic 15. Here is the full list of what <code>docker swarm init</code> sets up, with no configuration at all.</p>
+  <p>You saw secrets and join tokens in Topic 16. Here is the full list of what <code>docker swarm init</code> sets up, with no configuration at all.</p>
   <div class="table-scroll"><table><thead><tr><th>Feature</th><th>What it protects</th><th>Command</th></tr></thead><tbody>
     <tr><td><strong>Cryptographic node IDs</strong></td><td>Every node has an identity that cannot be guessed.</td><td><code>docker node ls</code></td></tr>
     <tr><td><strong>Mutual TLS</strong></td><td>Nodes prove who they are to each other and encrypt all management traffic.</td><td><code>openssl x509 -in /var/lib/docker/swarm/certificates/swarm-node.crt -text</code></td></tr>
@@ -4370,7 +4721,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-review" style="--accent-l:#8a2f3e" data-title="Security checklist">
-  <p class="kicker">Topic 16 · Review</p>
+  <p class="kicker">Topic 17 · Review</p>
   <h2>A security checklist for one container</h2>
   <div class="codebox"><div class="code-label">A HARDENED docker run</div><pre><code>docker run -d --name web \
   --user 1000:1000 \                      # not root inside
@@ -4391,9 +4742,9 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/engine/security/" target="_blank" rel="noopener noreferrer">Docker Engine security</a> · <a href="https://docs.docker.com/engine/security/seccomp/" target="_blank" rel="noopener noreferrer">seccomp</a> · <a href="https://docs.docker.com/scout/" target="_blank" rel="noopener noreferrer">Docker Scout</a> · <a href="https://docs.docker.com/engine/security/trust/" target="_blank" rel="noopener noreferrer">Content trust</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 16</p>
 </section>
 
-<!-- ================= TOPIC 17 · DOCKER AND AI ================= -->
-<section class="slide module-intro" id="docker-ai" style="--accent-l:#1d4ed8" data-part="Topic 17 · Docker and AI" data-title="Docker and AI">
-  <p class="eyebrow">Docker course · Topic 17</p>
+<!-- ================= TOPIC 18 · DOCKER AND AI ================= -->
+<section class="slide module-intro" id="docker-ai" style="--accent-l:#1d4ed8" data-part="Topic 18 · Docker and AI" data-title="Docker and AI">
+  <p class="eyebrow">Docker course · Topic 18</p>
   <h2>Docker and AI: run language models locally</h2>
   <p>Teams increasingly want to run large language models (LLMs) on their own machines: for privacy, for predictable cost, and for low latency. Docker's answer is <strong>Docker Model Runner (DMR)</strong>. It pulls models from Docker Hub like images and serves them through an OpenAI-compatible API, so a chat app in a container can talk to a model with no cloud account.</p>
   <figure class="dg">
@@ -4410,7 +4761,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-why-outside" style="--accent-l:#1d4ed8" data-title="Why models run outside containers">
-  <p class="kicker">Topic 17 · The design</p>
+  <p class="kicker">Topic 18 · The design</p>
   <h2>Why the model runs outside the containers</h2>
   <p>Language models are fast only on <strong>AI acceleration hardware</strong>: GPUs, NPUs, and TPUs. Each one has its own drivers and software kit, and giving a container access to them is hard; Docker containers can use only CUDA-capable NVIDIA GPUs, and only after installing the NVIDIA Container Toolkit. So Docker made a choice: run the model as a <strong>host process</strong>, with direct access to the hardware, and keep everything else in containers.</p>
   <figure class="dg">
@@ -4442,7 +4793,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-pull-run" style="--accent-l:#1d4ed8" data-title="Pull and run a model">
-  <p class="kicker">Topic 17 · Lab</p>
+  <p class="kicker">Topic 18 · Lab</p>
   <h2>Enable Model Runner, pull a model, talk to it</h2>
   <p>In Docker Desktop, open <strong>Settings → AI</strong> (older versions: <strong>Features in development</strong>), enable <strong>Docker Model Runner</strong> and <strong>host-side TCP support</strong>, then apply and restart.</p>
   <div class="codebox"><div class="code-label">CHECK, PULL, LIST</div><pre><code>docker model status
@@ -4472,7 +4823,7 @@ docker model ls
 </section>
 
 <section class="slide topic" id="ai-oci-artifacts" style="--accent-l:#1d4ed8" data-title="Models as OCI artifacts">
-  <p class="kicker">Topic 17 · Under the hood</p>
+  <p class="kicker">Topic 18 · Under the hood</p>
   <h2>A model is an OCI artifact, like an image</h2>
   <p>Docker Hub stores models with the same mechanism it uses for images: a manifest that lists layers. The layers are different: one holds the model weights in <strong>GGUF</strong> format, another holds the license.</p>
   <figure class="dg">
@@ -4501,7 +4852,7 @@ docker model inspect ai/gemma3:4B-Q4_K_M</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-api" style="--accent-l:#1d4ed8" data-title="The OpenAI-compatible API">
-  <p class="kicker">Topic 17 · API</p>
+  <p class="kicker">Topic 18 · API</p>
   <h2>Call the model from code</h2>
   <p>Model Runner speaks the OpenAI chat API. Any library or app written for OpenAI works by changing the base URL.</p>
   <div class="codebox"><div class="code-label">LIST THE MODELS THE API KNOWS</div><pre><code>curl -s localhost:12434/engines/v1/models | jq '.data[].id'
@@ -4528,7 +4879,7 @@ docker model inspect ai/gemma3:4B-Q4_K_M</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-compose" style="--accent-l:#1d4ed8" data-title="A chatbot with Compose">
-  <p class="kicker">Topic 17 · Compose</p>
+  <p class="kicker">Topic 18 · Compose</p>
   <h2>Declare a model in a Compose file</h2>
   <p>Compose 2.35 and newer can treat the model runner as a service, so a chatbot app and its model start together with <code>docker compose up</code>.</p>
   <div class="codebox"><div class="code-label">compose.yaml · THREE SERVICES, ONE OF THEM A MODEL</div><pre><code>services:
@@ -4568,9 +4919,9 @@ docker model rm ai/gemma3:4B-Q4_K_M         # removes the model from the local s
   <p class="source">References: <a href="https://docs.docker.com/ai/model-runner/" target="_blank" rel="noopener noreferrer">Docker Model Runner</a> · <a href="https://hub.docker.com/u/ai" target="_blank" rel="noopener noreferrer">Docker Hub · ai namespace</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 10</p>
 </section>
 
-<!-- ================= TOPIC 18 · DOCKER AND WASM ================= -->
-<section class="slide module-intro" id="docker-wasm" style="--accent-l:#5b3fa8" data-part="Topic 18 · Docker and Wasm" data-title="Docker and Wasm">
-  <p class="eyebrow">Docker course · Topic 18</p>
+<!-- ================= TOPIC 19 · DOCKER AND WASM ================= -->
+<section class="slide module-intro" id="docker-wasm" style="--accent-l:#5b3fa8" data-part="Topic 19 · Docker and Wasm" data-title="Docker and Wasm">
+  <p class="eyebrow">Docker course · Topic 19</p>
   <h2>Docker and WebAssembly</h2>
   <p><strong>WebAssembly (Wasm)</strong> is a compact binary format that runs anywhere a Wasm runtime exists, at near-native speed and inside a tight sandbox. It began in browsers and is now moving to servers. Some people call it the third wave of cloud computing.</p>
   <figure class="dg">
@@ -4590,7 +4941,7 @@ docker model rm ai/gemma3:4B-Q4_K_M         # removes the model from the local s
 </section>
 
 <section class="slide topic" id="wasm-containers" style="--accent-l:#5b3fa8" data-title="Wasm containers">
-  <p class="kicker">Topic 18 · How Docker fits</p>
+  <p class="kicker">Topic 19 · How Docker fits</p>
   <h2>A Wasm container is a Wasm binary in a scratch image</h2>
   <p>Remember the <strong>shim</strong> from Topic 06: containerd can start a different runtime per container. Docker Desktop ships several <strong>Wasm shims</strong>, so a Wasm program can be packaged as an image, pushed to a registry, and started with <code>docker run</code>, with no Linux filesystem inside.</p>
   <figure class="dg">
@@ -4622,7 +4973,7 @@ docker run --rm -i --privileged --pid=host jorgeprendes420/docker-desktop-shim-m
 </section>
 
 <section class="slide topic" id="wasm-build" style="--accent-l:#5b3fa8" data-title="Build and containerize a Wasm app">
-  <p class="kicker">Topic 18 · Lab</p>
+  <p class="kicker">Topic 19 · Lab</p>
   <h2>Write, build, and containerize a Wasm app</h2>
   <p>You need Rust with the <code>wasm32-wasip1</code> target and the <strong>Spin</strong> framework from Fermyon. Spin scaffolds a tiny web server and compiles it to Wasm.</p>
   <div class="codebox"><div class="code-label">1 · CREATE AND BUILD THE APP</div><pre><code>rustup target add wasm32-wasip1
@@ -4650,7 +5001,7 @@ docker push yourname/ddd-book:wasm          # Docker Hub shows OS/ARCH wasi/wasm
 </section>
 
 <section class="slide topic" id="wasm-run" style="--accent-l:#5b3fa8" data-title="Run a Wasm container">
-  <p class="kicker">Topic 18 · Lab</p>
+  <p class="kicker">Topic 19 · Lab</p>
   <h2>Run it as a container</h2>
   <div class="codebox"><div class="code-label">RUN WITH THE SPIN RUNTIME</div><pre><code>docker run -d --name wasm-ctr \
   --runtime=io.containerd.spin.v2 \
@@ -4677,16 +5028,16 @@ docker rmi yourname/ddd-book:wasm</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/desktop/features/wasm/" target="_blank" rel="noopener noreferrer">Docker Desktop · Wasm workloads</a> · <a href="https://spinframework.dev/" target="_blank" rel="noopener noreferrer">Spin</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 11</p>
 </section>
 
-<!-- ================= TOPIC 19 · DOCKER OFFLINE ================= -->
-<section class="slide module-intro" id="docker-offline" style="--accent-l:#475569" data-part="Topic 19 · Docker offline" data-title="Docker offline">
-  <p class="eyebrow">Docker course · Topic 19</p>
+<!-- ================= TOPIC 20 · DOCKER OFFLINE ================= -->
+<section class="slide module-intro" id="docker-offline" style="--accent-l:#475569" data-part="Topic 20 · Docker offline" data-title="Docker offline">
+  <p class="eyebrow">Docker course · Topic 20</p>
   <h2>Docker offline</h2>
   <p>Content coming soon.</p>
 </section>
 
-<!-- ================= TOPIC 20 · DinD AND DooD ================= -->
-<section class="slide module-intro" id="docker-dind-dood" style="--accent-l:#0f766e" data-part="Topic 20 · DinD and DooD" data-title="DinD and DooD">
-  <p class="eyebrow">Docker course · Topic 20</p>
+<!-- ================= TOPIC 21 · DinD AND DooD ================= -->
+<section class="slide module-intro" id="docker-dind-dood" style="--accent-l:#0f766e" data-part="Topic 21 · DinD and DooD" data-title="DinD and DooD">
+  <p class="eyebrow">Docker course · Topic 21</p>
   <h2>DinD and DooD</h2>
   <p>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</p>
 </section>

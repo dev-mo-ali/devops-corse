@@ -1,0 +1,1456 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A detailed visual lesson on SSH: how a connection is built, connecting from Windows, macOS and Linux, running the OpenSSH server, key-based login, ssh-agent, the ~/.ssh/config file, copying files with scp, sftp and rsync, tunnels and jump hosts, hardening sshd, reaching a machine from anywhere, and troubleshooting. Companion deep dive to the Linux slides.">
+  <title>SSH — Linux</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html, nano.html and linux-processes-lesson.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+      /* Diagram animations. Stagger with ad-<ms> and adur-<ms>. */
+      --animate-step: step 6s ease-in-out infinite;
+      --animate-spot: spot 6s ease-in-out infinite;
+      --animate-mark: mark 6s ease-in-out infinite;
+      --animate-travel-x: travel-x 3.2s ease-in-out infinite;
+      --animate-travel-y: travel-y 3.2s ease-in-out infinite;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      --animate-grow: grow 6s linear infinite;
+      --animate-type: type 6s steps(14, end) infinite;
+      --animate-lock: lock 6s ease-in-out infinite;
+      --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+      @keyframes step {
+        0%, 26%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        5%, 16% { box-shadow: 0 0 0 3px var(--ring, var(--color-tux)); transform: scale(1.03); }
+      }
+      @keyframes spot { 0%, 26%, 100% { opacity: 0.45; } 5%, 16% { opacity: 1; } }
+      @keyframes mark {
+        0%, 26%, 100% { box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+        5%, 16% { box-shadow: inset 4px 0 0 0 var(--ring, var(--color-tux)), inset 0 0 0 99rem rgb(128 128 128 / 0.16); }
+      }
+      @keyframes travel-x { 0% { left: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { left: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes travel-y { 0% { top: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { top: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      @keyframes grow { 0% { width: 0; } 75%, 100% { width: 100%; } }
+      @keyframes type { 0%, 10% { width: 0; } 60%, 100% { width: 100%; } }
+      @keyframes lock { 0%, 40%, 100% { opacity: .35; filter: grayscale(1); } 55%, 90% { opacity: 1; filter: none; } }
+      @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring, var(--color-mint)) 60%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    :root { color-scheme: dark; }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb; --color-panel: #ffffff; --color-panel-2: #e9edf6; --color-line: #d3dae8;
+      --color-tux: #a16207; --color-mint: #047857; --color-sky: #1d4ed8; --color-rose: #be123c; --color-violet: #6d28d9;
+      --color-muted: #5b6886; --color-fg: #0f172a; --color-fg-2: #1e293b; --color-fg-3: #334155; --color-heading: #0b1020;
+      --color-code-bg: #111833; --color-code-inline: #f3ebd3;
+    }
+    pre, .term { --color-ink: #0b1020; --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-violet: #a78bfa; --color-line: #27315c; --color-muted: #9aa5c7; --color-fg: #f1f5f9; --color-heading: #ffffff; --color-panel-2: #171f3f; --color-code-fg: #f1f5f9; }
+    html { scroll-padding-top: 1.5rem; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+
+    #content { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+
+    .section { @apply scroll-mt-6 border-b border-line/60 py-14 first:pt-10 last:border-0; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight; }
+    .section h3 { @apply text-lg font-bold text-heading; }
+    .lead { @apply mt-3 mb-6 text-muted text-base sm:text-lg max-w-3xl; }
+    .prose-p { @apply my-4 max-w-3xl text-[15px] sm:text-base leading-relaxed text-fg-2; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply mb-2; }
+    .card p { @apply text-sm sm:text-[15px] leading-relaxed text-fg-3; }
+    .tag { @apply text-[11px] font-extrabold tracking-[0.12em] text-mint; }
+    .cap { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted; }
+    pre { @apply rounded-b-xl bg-code-bg p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    .code { @apply my-5 max-w-3xl rounded-xl border border-line overflow-hidden; }
+    .code > header { @apply px-4 py-2 text-xs font-semibold border-b; background: #171f3f; color: #9aa5c7; border-color: #27315c; }
+    .code pre { @apply rounded-none; }
+    .c { color: #6b7aa6; } .p { color: var(--color-mint); } .k { color: var(--color-tux); } .s { color: var(--color-sky); } .r { color: var(--color-rose); }
+    .tip, .warn, .lab { @apply my-5 max-w-3xl rounded-xl border-l-4 px-4 py-3 text-sm sm:text-[15px] text-fg; }
+    .tip { @apply border-mint bg-mint/10; }
+    .warn { @apply border-rose bg-rose/10; }
+    .lab { @apply border-sky bg-sky/10; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2.5 pr-3 align-top text-fg-2; }
+    tr:last-child td { @apply border-0; }
+    code { @apply font-mono; }
+    td code, p code, li code, span code, dd code, h3 code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux [overflow-wrap:anywhere]; }
+    kbd { @apply inline-block rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs font-semibold text-heading whitespace-nowrap; box-shadow: inset 0 -2px 0 0 var(--color-line); }
+    .node { @apply rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold; }
+    .track { @apply relative h-2.5 rounded-full bg-line/60; }
+    .vtrack { @apply relative w-2.5 rounded-full bg-line/60; }
+    .packet { @apply absolute top-0 h-2.5 w-2.5 rounded-full; }
+    .vpacket { @apply absolute left-0 h-2.5 w-2.5 rounded-full; }
+    .rev { animation-direction: reverse; }
+    .box { @apply rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-center text-sm font-semibold [overflow-wrap:anywhere]; }
+    .box .font-mono { @apply text-[11px]; }
+    .ns-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .ns-tab[aria-selected="true"] { @apply border-tux bg-tux/15 text-tux; }
+    .quiz-opt { @apply block w-full rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-sky/60; }
+    .quiz-opt.right { @apply border-mint bg-mint/15 text-heading; }
+    .quiz-opt.wrong { @apply border-rose bg-rose/10; }
+    .os-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .os-tab[aria-selected="true"] { @apply border-sky bg-sky/15 text-sky; }
+
+    .grid > * { min-width: 0; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+    @media print { #sidebar, #topbar, .theme-toggle { display: none !important; } #content { margin-left: 0 !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to lesson</a>
+
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-tux/15 text-tux font-mono font-bold">&gt;_</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Linux</p>
+      <p class="truncate text-[11px] text-muted">Deep dive · SSH</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close navigation">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading"><span aria-hidden="true">←</span> All courses</a>
+  <a href="linux.html#41" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-tux/40 bg-tux/10 px-3 py-2 text-[13px] font-semibold text-tux hover:bg-tux/20"><span aria-hidden="true">▤</span> Back to Linux slides</a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4">
+    <p class="toc-part">Start</p>
+    <a class="toc-link" href="#what"><span class="n">01</span><span class="truncate">What SSH is</span></a>
+    <a class="toc-link" href="#handshake"><span class="n">02</span><span class="truncate">How a connection is built</span></a>
+    <a class="toc-link" href="#clients"><span class="n">03</span><span class="truncate">A client on every OS</span></a>
+    <a class="toc-link" href="#first"><span class="n">04</span><span class="truncate">Your first connection</span></a>
+    <a class="toc-link" href="#server"><span class="n">05</span><span class="truncate">Run the server</span></a>
+    <p class="toc-part">Keys</p>
+    <a class="toc-link" href="#keys"><span class="n">06</span><span class="truncate">Make a key pair</span></a>
+    <a class="toc-link" href="#install-key"><span class="n">07</span><span class="truncate">Install the public key</span></a>
+    <a class="toc-link" href="#agent"><span class="n">08</span><span class="truncate">ssh-agent</span></a>
+    <a class="toc-link" href="#config"><span class="n">09</span><span class="truncate">The ~/.ssh/config file</span></a>
+    <p class="toc-part">Doing work</p>
+    <a class="toc-link" href="#files"><span class="n">10</span><span class="truncate">Copy files: scp, sftp, rsync</span></a>
+    <a class="toc-link" href="#tunnels"><span class="n">11</span><span class="truncate">Tunnels and jump hosts</span></a>
+    <a class="toc-link" href="#harden"><span class="n">12</span><span class="truncate">Harden the server</span></a>
+    <a class="toc-link" href="#anywhere"><span class="n">13</span><span class="truncate">Reach it from anywhere</span></a>
+    <a class="toc-link" href="#trouble"><span class="n">14</span><span class="truncate">Troubleshooting</span></a>
+    <p class="toc-part">Reference</p>
+    <a class="toc-link" href="#cheatsheet"><span class="n">15</span><span class="truncate">Cheat sheet</span></a>
+    <a class="toc-link" href="#labs"><span class="n">16</span><span class="truncate">Hands-on labs</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">17</span><span class="truncate">Quick check</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="linux.html#41"><span class="n">41</span><span class="truncate">Slide: SSH and moving files</span></a>
+    <a class="toc-link" href="nano.html"><span class="n">✎</span><span class="truncate">Deep dive: nano</span></a>
+    <a class="toc-link" href="linux-networking.html"><span class="n">⇄</span><span class="truncate">Deep dive: networking</span></a>
+    <a class="toc-link" href="../docker/ngrok.html"><span class="n">⤴</span><span class="truncate">Exposing a local port: ngrok</span></a>
+  </nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">Companion to slide 41 · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<div id="topbar" class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-panel/90 px-4 py-3 backdrop-blur lg:hidden">
+  <button id="menu" class="rounded-lg border border-line px-2.5 py-1 hover:bg-panel-2" aria-label="Open navigation">☰</button>
+  <span class="truncate text-sm font-bold">SSH</span>
+  <a href="linux.html#41" class="ml-auto shrink-0 text-xs font-semibold text-tux">Slides →</a>
+  <button type="button" class="theme-toggle shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+</div>
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 hidden lg:inline-flex rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<div id="content">
+  <header id="top" class="border-b border-line bg-gradient-to-br from-panel to-ink">
+    <div class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:px-12 md:px-16 xl:grid-cols-[1.15fr_.85fr] xl:items-center lg:py-20">
+      <div>
+        <span class="kicker">Deep dive · A practical visual lesson</span>
+        <h1 class="mt-3 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">A shell on any machine, from anywhere, with <span class="text-tux">SSH</span></h1>
+        <p class="mt-5 max-w-2xl text-lg text-muted">Nearly all work on Linux servers happens over SSH: a cloud VM, a Raspberry Pi in the cupboard, a Docker host, a Kubernetes node. This lesson takes you from the first <code>ssh user@host</code> to keys, config files, tunnels, a hardened server and the debugging you will need when it does not connect.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#what" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
+          <a href="#cheatsheet" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Jump to the cheat sheet</a>
+        </div>
+      </div>
+      <!-- Hero diagram: laptop -> encrypted channel -> server -->
+      <div class="card">
+        <p class="text-[11px] font-extrabold tracking-[0.14em] text-muted">ONE ENCRYPTED CHANNEL, MANY USES</p>
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-[auto_1fr_auto] items-center gap-3">
+          <div class="box animate-step adur-6000" style="--ring: var(--color-sky)">💻<br><span class="text-xs text-muted">your laptop</span><br><span class="font-mono text-xs text-sky">ssh client</span></div>
+          <div class="space-y-2">
+            <div class="track"><span class="packet bg-tux animate-travel-x"></span></div>
+            <p class="text-center font-mono text-[11px] text-muted [overflow-wrap:anywhere]">TCP · port 22 · everything inside is encrypted</p>
+            <div class="track"><span class="packet bg-mint animate-travel-x rev ad-1600"></span></div>
+          </div>
+          <div class="box animate-step adur-6000 ad-3000" style="--ring: var(--color-mint)">🖥️<br><span class="text-xs text-muted">a server</span><br><span class="font-mono text-xs text-mint">sshd · port 22</span></div>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div class="node animate-spot adur-6000 text-center font-normal">a shell</div>
+          <div class="node animate-spot adur-6000 ad-1500 text-center font-normal">file copies</div>
+          <div class="node animate-spot adur-6000 ad-3000 text-center font-normal">port tunnels</div>
+          <div class="node animate-spot adur-6000 ad-4500 text-center font-normal">git, rsync, Ansible…</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-6xl px-6 pb-24 sm:px-12 md:px-16">
+
+    <!-- 01 -->
+    <section class="section" id="what">
+      <span class="kicker">01 · Orientation</span>
+      <h2>What SSH is, and what it replaced</h2>
+      <p class="lead">SSH, the Secure Shell, is a protocol for operating a computer across a network you do not trust. Nothing you type, and nothing that comes back, is readable by anyone in between.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <p class="prose-p">Before SSH, administrators used <code>telnet</code>, <code>rlogin</code> and <code>rsh</code>. They worked, but they sent everything in clear text: your password crossed the wire as readable characters, and anyone on the same network could capture it. In 1995 a password-sniffing attack at the Helsinki University of Technology pushed Tatu Ylönen to write a replacement. It spread fast; the OpenBSD project forked the last free version in 1999 as <strong>OpenSSH</strong>, which is the implementation on practically every Linux, macOS and now Windows machine.</p>
+          <p class="prose-p">The protocol you use today is <strong>SSH-2</strong>, standardised in RFC 4251 to 4254. It does three things, in order:</p>
+          <ol class="my-4 max-w-3xl space-y-2 text-[15px] text-fg-2">
+            <li class="node animate-mark adur-7500 font-normal" style="--ring: var(--color-tux)"><strong class="text-tux">Encrypts</strong> everything after the first few bytes, so a listener sees noise.</li>
+            <li class="node animate-mark adur-7500 ad-2500 font-normal" style="--ring: var(--color-sky)"><strong class="text-sky">Authenticates the server</strong> to you, so you are not typing your password into an impostor.</li>
+            <li class="node animate-mark adur-7500 ad-5000 font-normal" style="--ring: var(--color-mint)"><strong class="text-mint">Authenticates you</strong> to the server, with a password or, better, a key.</li>
+          </ol>
+          <p class="prose-p">Once that channel exists, SSH multiplexes anything over it: an interactive shell, a single command, file transfers (<code>scp</code>, <code>sftp</code>, <code>rsync</code>), forwarded TCP ports, X11 windows, and the transport under <code>git push</code>, Ansible, VS Code Remote and most deployment tools.</p>
+        </div>
+        <div class="card">
+          <span class="tag">THEN AND NOW</span>
+          <div class="mt-3 overflow-hidden rounded-xl border border-line">
+            <div class="grid grid-cols-[6rem_1fr] gap-3 border-b border-line px-3 py-2 text-xs font-bold text-muted"><span>telnet, 1983</span><span>what crosses the network</span></div>
+            <div class="term bg-code-bg p-3 font-mono text-[13px]">
+              <div class="animate-mark adur-7000" style="--ring: var(--color-rose)"><span class="text-muted">login: </span><span class="text-rose">alice</span></div>
+              <div class="animate-mark adur-7000 ad-1200" style="--ring: var(--color-rose)"><span class="text-muted">Password: </span><span class="text-rose">hunter2</span> <span class="text-muted">← readable by anyone on the path</span></div>
+            </div>
+            <div class="grid grid-cols-[6rem_1fr] gap-3 border-y border-line px-3 py-2 text-xs font-bold text-muted"><span>ssh, 1995+</span><span>what crosses the network</span></div>
+            <div class="term bg-code-bg p-3 font-mono text-[13px]">
+              <div class="animate-mark adur-7000 ad-3500" style="--ring: var(--color-mint)"><span class="text-muted">SSH-2.0-OpenSSH_9.9</span> <span class="text-muted">← only the version banner is plain</span></div>
+              <div class="animate-mark adur-7000 ad-4700 break-all text-mint" style="--ring: var(--color-mint)">9f 2c 71 e0 b4 … 3a 8d 55 c1 0e 27 ff 61 <span class="text-muted">← everything after it</span></div>
+            </div>
+          </div>
+          <p class="mt-3"><strong>Vocabulary.</strong> The <em>client</em> is the <code>ssh</code> program on your machine. The <em>server</em> is <code>sshd</code>, a daemon listening on TCP port 22 on the remote machine. The suite that provides both is <em>OpenSSH</em>; PuTTY, Termius and others are alternative clients that speak the same protocol.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section class="section" id="handshake">
+      <span class="kicker">02 · Mental model</span>
+      <h2>How a connection is built</h2>
+      <p class="lead">Every <code>ssh</code> session passes through the same six stages in under a second. Knowing them turns error messages from noise into directions: each one tells you which stage failed.</p>
+      <div class="grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div class="card">
+          <span class="tag">THE SIX STAGES OF <code class="text-mint">ssh alice@web01</code></span>
+          <div class="mt-4 grid grid-cols-[1fr_2.5rem_1fr] gap-x-2 text-xs font-bold text-muted">
+            <div class="text-center">💻 client</div><div></div><div class="text-center">🖥️ sshd</div>
+          </div>
+          <ol class="mt-2 space-y-2">
+            <li class="node animate-mark adur-12000 font-normal" style="--ring: var(--color-muted)"><span class="cap">1 · TCP connect</span><br>A plain TCP handshake to port 22 (or the port you gave with <code>-p</code>). Fails here? You get <em>Connection refused</em> or <em>timed out</em>: a network or firewall problem, not an SSH one.</li>
+            <li class="node animate-mark adur-12000 ad-2000 font-normal" style="--ring: var(--color-muted)"><span class="cap">2 · Version exchange</span><br>Each side sends one readable line, such as <code>SSH-2.0-OpenSSH_9.9p1 Ubuntu-3</code>. This is the only clear-text part of the whole conversation.</li>
+            <li class="node animate-mark adur-12000 ad-4000 font-normal" style="--ring: var(--color-tux)"><span class="cap text-tux">3 · Key exchange</span><br>Both sides list the algorithms they support and agree on one of each: key exchange (<code>curve25519-sha256</code>), cipher (<code>chacha20-poly1305</code> or AES-GCM), MAC. A Diffie-Hellman exchange gives them a shared secret that was never transmitted. From here on, everything is encrypted.</li>
+            <li class="node animate-mark adur-12000 ad-6000 font-normal" style="--ring: var(--color-sky)"><span class="cap text-sky">4 · Host key verification</span><br>The server signs the exchange with its <strong>host key</strong>. Your client compares the public half with <code>~/.ssh/known_hosts</code>. First time: it shows the fingerprint and asks. Changed since last time: it refuses loudly.</li>
+            <li class="node animate-mark adur-12000 ad-8000 font-normal" style="--ring: var(--color-mint)"><span class="cap text-mint">5 · User authentication</span><br>Now <em>you</em> prove who you are. Methods are tried in order: public key, then keyboard-interactive, then password. With a key, the server sends a challenge only your private key can sign. <em>Permission denied</em> lives here.</li>
+            <li class="node animate-mark adur-12000 ad-10000 font-normal" style="--ring: var(--color-violet)"><span class="cap text-violet">6 · Channels</span><br>The encrypted transport carries numbered channels: a <code>session</code> for your shell, <code>direct-tcpip</code> for <code>-L</code> tunnels, <code>forwarded-tcpip</code> for <code>-R</code>. One TCP connection, many conversations.</li>
+          </ol>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">TWO KEY PAIRS, TWO DIRECTIONS</span>
+            <p class="mt-2">Students mix these up constantly. There are two completely separate key pairs in play.</p>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-xl border border-sky/40 bg-sky/10 p-3 text-sm animate-spot adur-6000">
+                <p class="font-bold text-sky">Host key · the server's identity</p>
+                <p class="mt-1 text-fg-3">Made once when <code>sshd</code> is installed. Lives in <code>/etc/ssh/ssh_host_*_key</code>. Its public half ends up in <em>your</em> <code>~/.ssh/known_hosts</code>.</p>
+                <p class="mt-1 text-xs text-muted">Answers: "am I talking to the real web01?"</p>
+              </div>
+              <div class="rounded-xl border border-mint/40 bg-mint/10 p-3 text-sm animate-spot adur-6000 ad-3000">
+                <p class="font-bold text-mint">User key · your identity</p>
+                <p class="mt-1 text-fg-3">Made by you with <code>ssh-keygen</code>. Private half stays in <em>your</em> <code>~/.ssh/id_ed25519</code>; public half goes to the <em>server's</em> <code>~/.ssh/authorized_keys</code>.</p>
+                <p class="mt-1 text-xs text-muted">Answers: "is this really alice?"</p>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <span class="tag">SEE THE STAGES YOURSELF</span>
+            <div class="code my-3"><header>-v prints each stage as it happens</header><pre><span class="p">$</span> ssh -v alice@web01
+<span class="c">OpenSSH_9.9p1, OpenSSL 3.0.13
+debug1: Connecting to web01 [10.0.1.20] port 22.          ← 1
+debug1: Connection established.
+debug1: Remote protocol version 2.0, remote software version OpenSSH_9.6p1  ← 2
+debug1: kex: algorithm: curve25519-sha256          ← 3
+debug1: kex: host key algorithm: ssh-ed25519
+debug1: Host 'web01' is known and matches the ED25519 host key.  ← 4
+debug1: Offering public key: /home/alice/.ssh/id_ed25519 ED25519  ← 5
+debug1: Server accepts key
+debug1: Authentication succeeded (publickey).
+debug1: channel 0: new session [client-session]           ← 6</span></pre></div>
+            <p>Add more <code>v</code>s (<code>-vv</code>, <code>-vvv</code>) for more detail. This single flag solves most "it does not connect" questions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section class="section" id="clients">
+      <span class="kicker">03 · Tools</span>
+      <h2>A client on every operating system</h2>
+      <p class="lead">You no longer need extra software. Windows 10 and later, macOS and every Linux distribution ship the same OpenSSH client, so the commands in this lesson are identical on all three.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Operating system">
+        <button type="button" class="os-tab" role="tab" data-os="win" aria-selected="true">Windows</button>
+        <button type="button" class="os-tab" role="tab" data-os="mac" aria-selected="false">macOS</button>
+        <button type="button" class="os-tab" role="tab" data-os="lin" aria-selected="false">Linux</button>
+      </div>
+      <div class="mt-4 card p-0 overflow-hidden">
+        <div data-os-panel="win" class="p-5 sm:p-6">
+          <h3>Windows 10 / 11: OpenSSH is built in</h3>
+          <p class="mt-2">Open <strong>PowerShell</strong> or <strong>Windows Terminal</strong> and type <code>ssh</code>. If you see usage text, you are done. If the command is unknown, add the optional feature:</p>
+          <div class="code"><header>PowerShell (run as Administrator)</header><pre><span class="c"># Is the client (and server) feature installed?</span>
+<span class="p">PS&gt;</span> Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH*'
+
+<span class="c"># Install the client</span>
+<span class="p">PS&gt;</span> Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
+
+<span class="c"># Check</span>
+<span class="p">PS&gt;</span> ssh -V
+<span class="c">OpenSSH_for_Windows_9.5p1, LibreSSL 3.8.2</span></pre></div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-xl border border-line bg-panel-2 p-4 text-sm text-fg-3">
+              <p class="font-bold text-heading">Where things live</p>
+              <ul class="mt-2 space-y-1">
+                <li>Your keys and config: <code>C:\Users\you\.ssh\</code> (that is <code>$env:USERPROFILE\.ssh</code>, and <code>~/.ssh</code> works in PowerShell too).</li>
+                <li><code>ssh-agent</code> is a Windows <em>service</em>, disabled by default. Section 08 turns it on.</li>
+                <li>There is no <code>ssh-copy-id</code>. Section 07 shows the one-line replacement.</li>
+              </ul>
+            </div>
+            <div class="rounded-xl border border-line bg-panel-2 p-4 text-sm text-fg-3">
+              <p class="font-bold text-heading">Other options</p>
+              <ul class="mt-2 space-y-1">
+                <li><strong>WSL</strong> (Windows Subsystem for Linux): a real Ubuntu with the Linux <code>ssh</code>, <code>ssh-copy-id</code> and <code>rsync</code>. Keys in WSL are separate from Windows keys.</li>
+                <li><strong>PuTTY</strong>: the classic GUI client. Uses its own <code>.ppk</code> key format; <code>puttygen</code> converts.</li>
+                <li><strong>VS Code Remote - SSH</strong>: uses the built-in <code>ssh.exe</code> and your <code>~/.ssh/config</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div data-os-panel="mac" class="hidden p-5 sm:p-6">
+          <h3>macOS: in Terminal, already there</h3>
+          <p class="mt-2">Open <strong>Terminal</strong> (or iTerm2) and type <code>ssh -V</code>. Apple ships OpenSSH with every release; there is nothing to install.</p>
+          <div class="code"><header>Terminal</header><pre><span class="p">$</span> ssh -V
+<span class="c">OpenSSH_9.8p1, LibreSSL 3.3.6</span>
+<span class="p">$</span> ls ~/.ssh
+<span class="c">config  id_ed25519  id_ed25519.pub  known_hosts</span></pre></div>
+          <div class="tip"><strong>Keychain.</strong> macOS can store your key passphrase in Keychain so you type it once. In <code>~/.ssh/config</code>: <code>UseKeychain yes</code> together with <code>AddKeysToAgent yes</code>. Section 08 covers the agent.</div>
+        </div>
+        <div data-os-panel="lin" class="hidden p-5 sm:p-6">
+          <h3>Linux: the client is standard, the server usually is not</h3>
+          <p class="mt-2">Desktop and server images include the client (<code>openssh-client</code> on Debian and Ubuntu, <code>openssh-clients</code> on Fedora and RHEL). The <em>server</em> is a separate package; Section 05 installs it.</p>
+          <div class="code"><header>Ubuntu / Debian</header><pre><span class="p">$</span> ssh -V
+<span class="c">OpenSSH_9.6p1 Ubuntu-3ubuntu13, OpenSSL 3.0.13</span>
+<span class="p">$</span> sudo apt install openssh-client     <span class="c"># only if missing</span></pre></div>
+          <div class="code"><header>Fedora / RHEL / Rocky</header><pre><span class="p">$</span> sudo dnf install openssh-clients</pre></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section class="section" id="first">
+      <span class="kicker">04 · First contact</span>
+      <h2>Your first connection</h2>
+      <p class="lead">The command is <code>ssh user@host</code>. Everything else is an option. Here is what you will see the first time, line by line, and what each line means.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>From your laptop</header><pre><span class="p">$</span> ssh alice@203.0.113.10
+<span class="c">The authenticity of host '203.0.113.10 (203.0.113.10)' can't be established.
+ED25519 key fingerprint is SHA256:Qz0h9j0bK3xYc5dB0Dqk8Vd1l3U1yQbFJ2h8Y7Yq1ZQ.
+This key is not known by any other names.</span>
+<span class="k">Are you sure you want to continue connecting (yes/no/[fingerprint])?</span> yes
+<span class="c">Warning: Permanently added '203.0.113.10' (ED25519) to the list of known hosts.</span>
+<span class="k">alice@203.0.113.10's password:</span>
+<span class="c">Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)
+Last login: Sun Dec 21 18:02:11 2025 from 198.51.100.7</span>
+<span class="p">alice@web01:~$</span> hostname
+<span class="c">web01</span>
+<span class="p">alice@web01:~$</span> exit
+<span class="c">logout
+Connection to 203.0.113.10 closed.</span></pre></div>
+          <div class="warn"><strong>The fingerprint prompt is stage 4 of the handshake, not a formality.</strong> On a cloud VM, compare the fingerprint with the one in the provider's console or serial log; on your own machine, run <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the server first. Typing <em>yes</em> blindly is how a man-in-the-middle becomes "trusted" forever. Typing the fingerprint itself instead of <em>yes</em> makes ssh verify it for you.</div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE PARTS OF THE COMMAND</span>
+            <table class="mt-3">
+              <thead><tr><th>Piece</th><th>Meaning</th><th>If you omit it</th></tr></thead>
+              <tbody>
+                <tr><td><code>alice@</code></td><td>Remote user name</td><td>Your <em>local</em> user name is used. Usually wrong.</td></tr>
+                <tr><td><code>203.0.113.10</code></td><td>Host: IP or DNS name</td><td>Required, unless it is an alias from <code>~/.ssh/config</code>.</td></tr>
+                <tr><td><code>-p 2222</code></td><td>Port</td><td>22</td></tr>
+                <tr><td><code>-i ~/.ssh/mykey</code></td><td>Private key file</td><td>The default names (<code>id_ed25519</code>, <code>id_rsa</code>…) are tried.</td></tr>
+                <tr><td><code>-l alice</code></td><td>Same as <code>alice@</code></td><td></td></tr>
+                <tr><td><code>-v</code></td><td>Verbose. <code>-vvv</code> for most.</td><td>Quiet</td></tr>
+              </tbody>
+            </table>
+            <p class="mt-3 text-xs text-muted">The URI form also works: <code>ssh ssh://alice@203.0.113.10:2222</code>.</p>
+          </div>
+          <div class="card">
+            <span class="tag">RUN ONE COMMAND AND COME BACK</span>
+            <p class="mt-2">Anything after the host runs on the server; the output comes back and <code>ssh</code> exits with that command's exit status. This is how scripts, Ansible and CI systems use SSH.</p>
+            <div class="code my-3"><header>Non-interactive use</header><pre><span class="p">$</span> ssh alice@web01 uptime
+<span class="c"> 18:40:12 up 41 days,  3:07,  1 user,  load average: 0.08, 0.03, 0.01</span>
+<span class="p">$</span> ssh alice@web01 'df -h / &amp;&amp; free -m'     <span class="c"># quote to keep &amp;&amp; remote</span>
+<span class="p">$</span> ssh alice@web01 sudo systemctl restart nginx
+<span class="p">$</span> ssh -t alice@web01 htop                 <span class="c"># -t: force a terminal for full-screen programs</span>
+<span class="p">$</span> echo $?                                 <span class="c"># exit status of the remote command, 255 if ssh itself failed</span></pre></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">KNOWN_HOSTS: THE CLIENT'S MEMORY</span>
+          <p class="mt-2">After you answered <em>yes</em>, the server's public host key was appended to <code>~/.ssh/known_hosts</code>. Next time, ssh checks silently. If the server's key ever changes, you get the famous wall of <code>@</code> signs and the connection is refused, because that is exactly what an attacker impersonating the server would look like.</p>
+          <div class="code my-3"><header>When it is legitimate (you reinstalled the server)</header><pre><span class="p">$</span> ssh-keygen -R 203.0.113.10          <span class="c"># forget the old key for that host</span>
+<span class="p">$</span> ssh-keygen -lv -f ~/.ssh/known_hosts <span class="c"># list what you have stored</span></pre></div>
+        </div>
+        <div class="card">
+          <span class="tag">ESCAPE SEQUENCES: TALK TO SSH ITSELF</span>
+          <p class="mt-2">A frozen session (laptop slept, Wi-Fi changed) will not respond to <kbd>Ctrl</kbd>+<kbd>C</kbd>, because that goes to the remote shell. Press <kbd>Enter</kbd>, then <kbd>~</kbd> followed by a letter: the tilde at the start of a line is caught by the local <code>ssh</code>.</p>
+          <table class="mt-3">
+            <tbody>
+              <tr><td><code>~.</code></td><td>Disconnect now. The one to memorise.</td></tr>
+              <tr><td><code>~C</code></td><td>Open a command line to add a tunnel to a live session (<code>-L 8080:localhost:80</code>).</td></tr>
+              <tr><td><code>~#</code></td><td>List forwarded connections.</td></tr>
+              <tr><td><code>~?</code></td><td>Show all escapes. <code>~~</code> sends a real tilde.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section class="section" id="server">
+      <span class="kicker">05 · The other side</span>
+      <h2>Run the server: <code>sshd</code></h2>
+      <p class="lead">A cloud VM comes with sshd running. Your own Ubuntu machine, a VM in VirtualBox or a Raspberry Pi does not always. Installing it takes one command; knowing where its files are takes a minute more.</p>
+      <div class="grid gap-5 xl:grid-cols-[1fr_1fr] items-start">
+        <div>
+          <div class="code"><header>Ubuntu / Debian server</header><pre><span class="p">$</span> sudo apt update &amp;&amp; sudo apt install -y openssh-server
+<span class="p">$</span> sudo systemctl enable --now ssh        <span class="c"># unit is "ssh" on Debian/Ubuntu, "sshd" on Fedora/RHEL</span>
+<span class="p">$</span> systemctl status ssh
+<span class="c">● ssh.service - OpenBSD Secure Shell server
+     Active: active (running) since Sun 2025-12-21 18:00:03 UTC</span>
+<span class="p">$</span> sudo ss -tlnp | grep sshd              <span class="c"># is it listening?</span>
+<span class="c">LISTEN 0 4096   0.0.0.0:22   0.0.0.0:*   users:(("sshd",pid=812,fd=3))
+LISTEN 0 4096      [::]:22      [::]:*   users:(("sshd",pid=812,fd=3))</span>
+<span class="p">$</span> sudo ufw allow OpenSSH &amp;&amp; sudo ufw enable   <span class="c"># if you use the firewall</span>
+<span class="p">$</span> ip -br addr                             <span class="c"># which address do clients connect to?</span></pre></div>
+          <div class="code"><header>Fedora / RHEL / Rocky</header><pre><span class="p">$</span> sudo dnf install -y openssh-server
+<span class="p">$</span> sudo systemctl enable --now sshd
+<span class="p">$</span> sudo firewall-cmd --permanent --add-service=ssh &amp;&amp; sudo firewall-cmd --reload</pre></div>
+          <div class="code"><header>Windows 10/11 or Server as the <em>server</em> (PowerShell, Administrator)</header><pre><span class="p">PS&gt;</span> Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+<span class="p">PS&gt;</span> Start-Service sshd
+<span class="p">PS&gt;</span> Set-Service -Name sshd -StartupType 'Automatic'
+<span class="c"># Setup creates the firewall rule "OpenSSH-Server-In-TCP"; verify:</span>
+<span class="p">PS&gt;</span> Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' | Select Enabled
+<span class="c"># Connect from elsewhere with:  ssh username@hostname   (or  domain\username@hostname)
+# Config: C:\ProgramData\ssh\sshd_config.  Admins' keys: C:\ProgramData\ssh\administrators_authorized_keys</span></pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE FILES ON THE SERVER</span>
+            <div class="mt-3 term rounded-xl bg-code-bg p-4 font-mono text-[13px] leading-relaxed">
+              <div class="text-sky">/etc/ssh/</div>
+              <div class="animate-mark adur-9000 rounded px-2" style="--ring: var(--color-tux)"><span class="text-muted">├─ </span>sshd_config <span class="text-muted">← server settings (section 12)</span></div>
+              <div class="animate-mark adur-9000 ad-1500 rounded px-2" style="--ring: var(--color-tux)"><span class="text-muted">├─ </span>sshd_config.d/ <span class="text-muted">← drop-in overrides, read first</span></div>
+              <div class="animate-mark adur-9000 ad-3000 rounded px-2" style="--ring: var(--color-sky)"><span class="text-muted">├─ </span>ssh_host_ed25519_key <span class="text-rose">← host private key, root only</span></div>
+              <div class="animate-mark adur-9000 ad-4500 rounded px-2" style="--ring: var(--color-sky)"><span class="text-muted">├─ </span>ssh_host_ed25519_key.pub <span class="text-muted">← what clients store in known_hosts</span></div>
+              <div class="rounded px-2"><span class="text-muted">└─ </span>ssh_config <span class="text-muted">← defaults for the <em>client</em> on this box</span></div>
+              <div class="mt-2 text-sky">/home/alice/.ssh/</div>
+              <div class="animate-mark adur-9000 ad-6000 rounded px-2" style="--ring: var(--color-mint)"><span class="text-muted">└─ </span>authorized_keys <span class="text-muted">← public keys allowed to log in as alice</span></div>
+              <div class="mt-2 text-sky">/var/log/</div>
+              <div class="animate-mark adur-9000 ad-7500 rounded px-2" style="--ring: var(--color-violet)"><span class="text-muted">└─ </span>auth.log <span class="text-muted">← every login attempt; or <span class="text-fg">journalctl -u ssh</span></span></div>
+            </div>
+          </div>
+          <div class="card">
+            <span class="tag">WATCH A LOGIN HAPPEN</span>
+            <p class="mt-2">On the server, follow the log while you connect from another window. You will see stage 5 of the handshake from the other side.</p>
+            <div class="code my-3"><header>server</header><pre><span class="p">$</span> sudo journalctl -u ssh -f
+<span class="c">sshd[4121]: Accepted publickey for alice from 198.51.100.7 port 51834 ssh2: ED25519 SHA256:4fQ…
+sshd[4121]: pam_unix(sshd:session): session opened for user alice(uid=1000) by alice(uid=0)
+sshd[4190]: Failed password for invalid user admin from 45.0.0.9 port 40210 ssh2   ← the internet, within minutes</span></pre></div>
+            <p>That last line is normal on any machine with port 22 open to the world. Section 12 is about making it harmless.</p>
+          </div>
+          <div class="tip"><strong>Ubuntu 22.10 and later: socket activation.</strong> <code>ssh.socket</code> may own port 22 and start <code>sshd</code> on the first connection. After changing <code>Port</code> in <code>sshd_config</code>, run <code>sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ssh.socket ssh</code>, or the old port stays open. <code>systemctl status ssh.socket</code> tells you whether this applies.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section class="section" id="keys">
+      <span class="kicker">06 · Keys</span>
+      <h2>Make a key pair</h2>
+      <p class="lead">Passwords can be guessed, phished and reused. A key pair cannot: the private half never leaves your machine, and the server only ever sees signatures. Keys are also what make scripts and tools possible, because nothing has to type a password.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>Any OS: PowerShell, Terminal or a Linux shell</header><pre><span class="p">$</span> ssh-keygen -t ed25519 -C "alice@laptop 2025-12"
+<span class="c">Generating public/private ed25519 key pair.</span>
+<span class="k">Enter file in which to save the key (/home/alice/.ssh/id_ed25519):</span> <span class="c">⏎  accept the default</span>
+<span class="k">Enter passphrase for "/home/alice/.ssh/id_ed25519" (empty for no passphrase):</span> <span class="c">••••••••••</span>
+<span class="k">Enter same passphrase again:</span> <span class="c">••••••••••</span>
+<span class="c">Your identification has been saved in /home/alice/.ssh/id_ed25519
+Your public key has been saved in /home/alice/.ssh/id_ed25519.pub
+The key fingerprint is:
+SHA256:7bLq0zQ6wN3eT2cXz9Hk1pR8sVfYgUjA5mDnB4oEiKw alice@laptop 2025-12</span>
+
+<span class="p">$</span> cat ~/.ssh/id_ed25519.pub
+<span class="c">ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGx0Y9zJc3…R1k alice@laptop 2025-12</span></pre></div>
+          <table class="mt-2 max-w-3xl">
+            <thead><tr><th>Flag</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><td><code>-t ed25519</code></td><td>Key type. Ed25519 is small, fast and the current recommendation. Use <code>-t rsa -b 4096</code> only for old servers that cannot do Ed25519.</td></tr>
+              <tr><td><code>-C "comment"</code></td><td>A label stored in the public key. Put who and which machine, so you can recognise it in <code>authorized_keys</code> a year from now.</td></tr>
+              <tr><td><code>-f ~/.ssh/work_ed25519</code></td><td>A different file name, when you keep separate keys for work, personal and lab machines.</td></tr>
+              <tr><td>passphrase</td><td>Encrypts the private key on disk. A stolen laptop gives up a useless file. The agent (section 08) means you type it once per login, not per connection.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE TWO HALVES</span>
+            <div class="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <div class="rounded-xl border border-rose/40 bg-rose/10 p-3 text-center text-sm">
+                <div class="text-2xl">🔑</div>
+                <p class="font-bold text-rose">id_ed25519</p>
+                <p class="text-xs text-fg-3">private · <code>600</code> · stays here, always</p>
+              </div>
+              <div class="text-center text-xs text-muted">one pair</div>
+              <div class="rounded-xl border border-mint/40 bg-mint/10 p-3 text-center text-sm">
+                <div class="text-2xl">📄</div>
+                <p class="font-bold text-mint">id_ed25519.pub</p>
+                <p class="text-xs text-fg-3">public · can be mailed, pasted, published</p>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 text-xs">
+              <div class="box">💻 laptop</div>
+              <div class="w-full sm:w-32"><div class="track"><span class="packet bg-mint animate-travel-x"></span></div><p class="mt-1 text-center text-[10px] text-muted">.pub travels, once</p></div>
+              <div class="box">🖥️ server<br><span class="font-mono text-[10px] text-mint">~/.ssh/authorized_keys</span></div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 text-xs">
+              <div class="box">🖥️ server sends a <span class="text-sky">challenge</span></div>
+              <div class="w-full sm:w-32"><div class="track"><span class="packet bg-sky animate-travel-x rev"></span></div><div class="track mt-1"><span class="packet bg-rose animate-travel-x ad-1600"></span></div><p class="mt-1 text-center text-[10px] text-muted">signature returns</p></div>
+              <div class="box">💻 laptop <span class="text-rose">signs</span> it with the private key</div>
+            </div>
+            <p class="mt-3 text-xs text-muted">Every login: the server checks the signature against the stored public key. The private key is never transmitted, so there is nothing to intercept or replay.</p>
+          </div>
+          <div class="card">
+            <span class="tag">PERMISSIONS: SSH IS STRICT ON PURPOSE</span>
+            <p class="mt-2">ssh silently ignores a private key that other users can read, and sshd ignores an <code>authorized_keys</code> file that other users can write. On Linux and macOS these must be exact:</p>
+            <table class="mt-3">
+              <tbody>
+                <tr><td><code>~/.ssh/</code></td><td><code>700</code></td><td><code>chmod 700 ~/.ssh</code></td></tr>
+                <tr><td><code>~/.ssh/id_ed25519</code></td><td><code>600</code></td><td><code>chmod 600 ~/.ssh/id_ed25519</code></td></tr>
+                <tr><td><code>~/.ssh/authorized_keys</code></td><td><code>600</code></td><td><code>chmod 600 ~/.ssh/authorized_keys</code></td></tr>
+                <tr><td><code>~/.ssh/config</code></td><td><code>600</code></td><td>Must not be writable by others.</td></tr>
+              </tbody>
+            </table>
+            <p class="mt-3 text-xs text-muted">On Windows, <code>ssh-keygen</code> sets the ACL for you. If you copy a key from elsewhere and get <em>UNPROTECTED PRIVATE KEY FILE</em>, see section 14.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section class="section" id="install-key">
+      <span class="kicker">07 · Keys</span>
+      <h2>Install the public key on the server</h2>
+      <p class="lead">The goal is one line in the server's <code>~/.ssh/authorized_keys</code> for the account you log in as. There are three ways to put it there; they all produce the same file.</p>
+      <div class="grid gap-5 xl:grid-cols-3">
+        <div class="card animate-step adur-9000" style="--ring: var(--color-mint)">
+          <span class="tag">A · ssh-copy-id (Linux, macOS, WSL)</span>
+          <p class="mt-2">Logs in with your password one last time, creates the directory, appends the key and fixes the permissions.</p>
+          <div class="code my-3"><header>laptop</header><pre><span class="p">$</span> ssh-copy-id -i ~/.ssh/id_ed25519.pub alice@web01
+<span class="c">Number of key(s) added: 1
+Now try logging into the machine, with: "ssh 'alice@web01'"</span></pre></div>
+          <p class="text-xs text-muted">Add <code>-p 2222</code> if the server uses another port.</p>
+        </div>
+        <div class="card animate-step adur-9000 ad-3000" style="--ring: var(--color-sky)">
+          <span class="tag">B · One line from PowerShell (Windows)</span>
+          <p class="mt-2">Windows has no <code>ssh-copy-id</code>. Pipe the public key through ssh into a small remote shell command that does the same job.</p>
+          <div class="code my-3"><header>PowerShell</header><pre><span class="p">PS&gt;</span> Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh alice@web01 "mkdir -p ~/.ssh &amp;&amp; chmod 700 ~/.ssh &amp;&amp; cat &gt;&gt; ~/.ssh/authorized_keys &amp;&amp; chmod 600 ~/.ssh/authorized_keys"</pre></div>
+          <p class="text-xs text-muted">The quoted part runs on the Linux server; <code>cat</code> reads the key from the pipe.</p>
+        </div>
+        <div class="card animate-step adur-9000 ad-6000" style="--ring: var(--color-tux)">
+          <span class="tag">C · By hand, or through a console</span>
+          <p class="mt-2">When password login is already disabled, or you are in a cloud console or a Raspberry Pi with a keyboard, paste the line yourself.</p>
+          <div class="code my-3"><header>server</header><pre><span class="p">$</span> mkdir -p ~/.ssh &amp;&amp; chmod 700 ~/.ssh
+<span class="p">$</span> nano ~/.ssh/authorized_keys   <span class="c"># paste the one line</span>
+<span class="p">$</span> chmod 600 ~/.ssh/authorized_keys</pre></div>
+          <p class="text-xs text-muted">Cloud providers do this for you at launch: the "SSH key" you pick in AWS or DigitalOcean lands in <code>authorized_keys</code> via cloud-init.</p>
+        </div>
+      </div>
+      <div class="grid gap-5 xl:grid-cols-2 mt-5">
+        <div class="card">
+          <span class="tag">THEN TEST IT</span>
+          <div class="code my-3"><header>laptop</header><pre><span class="p">$</span> ssh alice@web01
+<span class="k">Enter passphrase for key '/home/alice/.ssh/id_ed25519':</span>   <span class="c">← the key's passphrase, not the account password</span>
+<span class="p">alice@web01:~$</span></pre></div>
+          <p>If it still asks for <em>alice@web01's password</em>, the key was not accepted. <code>ssh -v</code> shows which key was offered, and <code>sudo journalctl -u ssh</code> on the server says why it was refused (nearly always permissions or the wrong user's home).</p>
+        </div>
+        <div class="card">
+          <span class="tag">WHAT AUTHORIZED_KEYS CAN ALSO DO</span>
+          <p class="mt-2">Each line is one key. Options before the key type restrict what it may do, which is how you give a backup script or a CI runner a key that can do exactly one thing.</p>
+          <div class="code my-3"><header>~/.ssh/authorized_keys</header><pre><span class="c"># a normal person</span>
+ssh-ed25519 AAAAC3Nz…R1k alice@laptop 2025-12
+<span class="c"># a backup job: only from one host, only one command, no tunnels</span>
+<span class="k">from="10.0.1.5",command="/usr/local/bin/backup-pull",no-port-forwarding,no-pty</span> ssh-ed25519 AAAAC3Nz…Q9a backup@nas</pre></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section class="section" id="agent">
+      <span class="kicker">08 · Keys</span>
+      <h2>ssh-agent: type the passphrase once</h2>
+      <p class="lead">The agent is a small background program that holds your decrypted private keys in memory. <code>ssh</code> asks it to sign challenges instead of reading the key file, so you unlock a key once per session and never again until you log out.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="card">
+            <span class="tag">HOW THE PIECES TALK</span>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center text-xs">
+              <div class="box animate-step adur-6000" style="--ring: var(--color-sky)">ssh<br><span class="text-muted">"sign this challenge"</span></div>
+              <div><div class="track"><span class="packet bg-sky animate-travel-x"></span></div><p class="mt-1 font-mono text-[10px] text-muted">$SSH_AUTH_SOCK</p></div>
+              <div class="box animate-step adur-6000 ad-1500" style="--ring: var(--color-rose)">ssh-agent<br><span class="text-muted">holds 🔑 in RAM</span></div>
+              <div></div><div><div class="track"><span class="packet bg-rose animate-travel-x rev ad-1600"></span></div><p class="mt-1 text-[10px] text-muted">signature only</p></div><div></div>
+            </div>
+            <p class="mt-4">The private key never leaves the agent. Programs find the agent through the <code>SSH_AUTH_SOCK</code> environment variable. On Windows the agent is a service and <code>ssh.exe</code> knows how to reach it without that variable.</p>
+          </div>
+          <div class="tip mt-5"><strong>Make it automatic.</strong> With <code>AddKeysToAgent yes</code> in <code>~/.ssh/config</code> (section 09), the first <code>ssh</code> that needs a key asks for its passphrase and loads it into the agent. No <code>ssh-add</code> to remember. On macOS add <code>UseKeychain yes</code> too.</div>
+        </div>
+        <div class="space-y-5">
+          <div class="code my-0"><header>Linux and macOS</header><pre><span class="c"># Desktop sessions normally start an agent for you. Check:</span>
+<span class="p">$</span> echo $SSH_AUTH_SOCK
+<span class="c">/run/user/1000/keyring/ssh</span>
+<span class="c"># If empty (a bare server, a minimal WM):</span>
+<span class="p">$</span> eval "$(ssh-agent -s)"
+<span class="c">Agent pid 2314</span>
+
+<span class="p">$</span> ssh-add ~/.ssh/id_ed25519           <span class="c"># asks the passphrase once</span>
+<span class="p">$</span> ssh-add -l                          <span class="c"># list loaded keys</span>
+<span class="c">256 SHA256:7bLq0zQ6… alice@laptop 2025-12 (ED25519)</span>
+<span class="p">$</span> ssh-add -t 8h ~/.ssh/work_ed25519   <span class="c"># forget it after 8 hours</span>
+<span class="p">$</span> ssh-add -D                          <span class="c"># forget everything</span></pre></div>
+          <div class="code my-0"><header>Windows: the agent is a service (PowerShell, Administrator once)</header><pre><span class="p">PS&gt;</span> Get-Service ssh-agent | Set-Service -StartupType Automatic
+<span class="p">PS&gt;</span> Start-Service ssh-agent
+<span class="p">PS&gt;</span> Get-Service ssh-agent
+<span class="c">Status   Name        DisplayName
+Running  ssh-agent   OpenSSH Authentication Agent</span>
+
+<span class="c"># Then, as your normal user, whenever you want:</span>
+<span class="p">PS&gt;</span> ssh-add $env:USERPROFILE\.ssh\id_ed25519
+<span class="p">PS&gt;</span> ssh-add -l</pre></div>
+          <div class="warn"><strong>Agent forwarding (<code>ssh -A</code>) is convenient and dangerous.</strong> It lets the remote machine use your agent, so a <code>git pull</code> there can use your laptop's key. Anyone with root on that machine can do the same while you are connected. Prefer <code>ProxyJump</code> (section 11) for hopping through machines, and use <code>-A</code> only toward hosts you fully control.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section class="section" id="config">
+      <span class="kicker">09 · Comfort and correctness</span>
+      <h2>The <code>~/.ssh/config</code> file</h2>
+      <p class="lead">Typing <code>ssh -p 2222 -i ~/.ssh/work_ed25519 ubuntu@ec2-54-12-9-3.compute.amazonaws.com</code> every day is how mistakes happen. The client config file turns it into <code>ssh web01</code>, and every tool that uses ssh underneath (scp, rsync, git, VS Code, Ansible) reads the same aliases.</p>
+      <div class="grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div>
+          <div class="code"><header>~/.ssh/config (same syntax on Windows, macOS and Linux)</header><pre><span class="c"># Specific hosts first. The FIRST matching value for each setting wins.</span>
+<span class="k">Host</span> web01
+    <span class="s">HostName</span> ec2-54-12-9-3.compute.amazonaws.com
+    <span class="s">User</span> ubuntu
+    <span class="s">Port</span> 2222
+    <span class="s">IdentityFile</span> ~/.ssh/work_ed25519
+    <span class="s">IdentitiesOnly</span> yes          <span class="c"># offer only this key, not every key in the agent</span>
+
+<span class="k">Host</span> bastion
+    <span class="s">HostName</span> bastion.example.com
+    <span class="s">User</span> alice
+
+<span class="c"># Patterns: any host called db-something is reached THROUGH the bastion</span>
+<span class="k">Host</span> db-*
+    <span class="s">ProxyJump</span> bastion
+    <span class="s">User</span> postgres
+
+<span class="k">Host</span> pi
+    <span class="s">HostName</span> 192.168.1.40
+    <span class="s">User</span> pi
+    <span class="s">LocalForward</span> 8080 localhost:80  <span class="c"># open the Pi's web server on my :8080 every time</span>
+
+<span class="c"># Defaults for everything, last</span>
+<span class="k">Host</span> *
+    <span class="s">AddKeysToAgent</span> yes
+    <span class="s">ServerAliveInterval</span> 60      <span class="c"># keep NAT and laptops from dropping idle sessions</span>
+    <span class="s">ServerAliveCountMax</span> 3
+    <span class="s">HashKnownHosts</span> yes</pre></div>
+          <div class="code"><header>Now</header><pre><span class="p">$</span> ssh web01
+<span class="p">$</span> scp report.pdf web01:/tmp/
+<span class="p">$</span> ssh db-primary            <span class="c"># two hops, one command</span>
+<span class="p">$</span> ssh -G web01 | head        <span class="c"># -G prints the settings ssh would actually use. Great for debugging.</span></pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">RULES OF THE FILE</span>
+            <ul class="mt-3 space-y-2 text-sm text-fg-2">
+              <li class="node animate-mark adur-9000 font-normal" style="--ring: var(--color-tux)"><strong>Precedence:</strong> command line, then <code>~/.ssh/config</code>, then <code>/etc/ssh/ssh_config</code>. Within the file, the first value found wins, so specific <code>Host</code> blocks go above <code>Host *</code>.</li>
+              <li class="node animate-mark adur-9000 ad-1800 font-normal" style="--ring: var(--color-sky)"><strong><code>Host</code></strong> is the alias you type; <strong><code>HostName</code></strong> is where it really connects. Patterns: <code>*</code>, <code>?</code>, and <code>!</code> to negate.</li>
+              <li class="node animate-mark adur-9000 ad-3600 font-normal" style="--ring: var(--color-mint)"><strong><code>Include ~/.ssh/config.d/*</code></strong> at the top splits a long file (work, personal, lab). Some tools generate these.</li>
+              <li class="node animate-mark adur-9000 ad-5400 font-normal" style="--ring: var(--color-violet)"><strong><code>Match</code></strong> blocks choose by more than name: <code>Match host *.corp exec "is-on-vpn"</code>.</li>
+              <li class="node animate-mark adur-9000 ad-7200 font-normal" style="--ring: var(--color-rose)">Any option can be given once on the command line with <code>-o</code>: <code>ssh -o StrictHostKeyChecking=accept-new web01</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">MULTIPLEXING: ONE CONNECTION, MANY SESSIONS (LINUX, MACOS)</span>
+            <p class="mt-2">Every <code>ssh</code>/<code>scp</code>/<code>git</code> to the same host normally redoes the full handshake. With a control master, the first connection stays open in the background and later ones ride on it instantly.</p>
+            <div class="code my-3"><header>~/.ssh/config, under Host *</header><pre>    <span class="s">ControlMaster</span> auto
+    <span class="s">ControlPath</span> ~/.ssh/cm-%r@%h:%p
+    <span class="s">ControlPersist</span> 10m</pre></div>
+            <p class="text-xs text-muted"><code>ssh -O check web01</code> asks whether a master is alive, <code>ssh -O exit web01</code> closes it. Windows OpenSSH does not support control sockets; skip this block there.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section class="section" id="files">
+      <span class="kicker">10 · Moving data</span>
+      <h2>Copy files: <code>scp</code>, <code>sftp</code> and <code>rsync</code></h2>
+      <p class="lead">All three ride on the same SSH connection, use the same keys and the same <code>~/.ssh/config</code> aliases. They differ in how you drive them and how clever they are about what to send.</p>
+      <div class="grid gap-5 xl:grid-cols-3">
+        <div class="card">
+          <h3>scp · one-shot copies</h3>
+          <p>Works like <code>cp</code>, but either side can be <code>host:path</code>. Simple and everywhere, including Windows.</p>
+          <div class="code my-3"><header>scp</header><pre><span class="c"># laptop → server</span>
+<span class="p">$</span> scp app.tar.gz web01:/tmp/
+<span class="c"># server → laptop, into the current folder</span>
+<span class="p">$</span> scp web01:/var/log/nginx/access.log .
+<span class="c"># a whole directory</span>
+<span class="p">$</span> scp -r ./site/ web01:/var/www/
+<span class="c"># between two servers, via your laptop</span>
+<span class="p">$</span> scp -3 web01:/etc/nginx/nginx.conf web02:/etc/nginx/
+<span class="c"># port and key, when there is no config alias</span>
+<span class="p">$</span> scp -P 2222 -i ~/.ssh/work_ed25519 f.txt alice@203.0.113.10:~</pre></div>
+          <p class="text-xs text-muted">Note the capital <code>-P</code> for the port in scp. Modern scp uses the SFTP protocol underneath.</p>
+        </div>
+        <div class="card">
+          <h3>sftp · an interactive session</h3>
+          <p>An FTP-like prompt over SSH. Useful when you want to look around before copying, or when the other side only allows SFTP (a chrooted upload account).</p>
+          <div class="code my-3"><header>sftp</header><pre><span class="p">$</span> sftp web01
+<span class="p">sftp&gt;</span> pwd
+<span class="c">Remote working directory: /home/alice</span>
+<span class="p">sftp&gt;</span> ls -l
+<span class="p">sftp&gt;</span> cd /var/www
+<span class="p">sftp&gt;</span> put index.html
+<span class="p">sftp&gt;</span> get -r logs/
+<span class="p">sftp&gt;</span> lls                 <span class="c"># l-prefixed commands act locally</span>
+<span class="p">sftp&gt;</span> bye</pre></div>
+          <p class="text-xs text-muted">FileZilla, WinSCP and the file managers in GNOME and KDE speak SFTP too: <code>sftp://alice@web01/</code>.</p>
+        </div>
+        <div class="card">
+          <h3>rsync · only what changed</h3>
+          <p>Compares both sides and sends just the differences. The right tool for deploying a site, mirroring a directory or repeated backups. Not on Windows by default; use WSL.</p>
+          <div class="code my-3"><header>rsync</header><pre><span class="c"># -a keep perms/times/links  -v verbose  -z compress
+# --delete: remove on the server what you removed locally</span>
+<span class="p">$</span> rsync -avz --delete ./site/ web01:/var/www/site/
+<span class="c"># dry run first</span>
+<span class="p">$</span> rsync -avzn --delete ./site/ web01:/var/www/site/
+<span class="c"># pull a backup, resumable, with progress</span>
+<span class="p">$</span> rsync -aP web01:/var/backups/ ./backups/
+<span class="c"># custom port</span>
+<span class="p">$</span> rsync -avz -e "ssh -p 2222" ./site/ alice@host:/var/www/</pre></div>
+          <div class="warn mt-3 text-xs"><strong>The trailing slash matters.</strong> <code>site/</code> means "the contents of site"; <code>site</code> means "the directory site itself", so you would get <code>/var/www/site/site</code>.</div>
+        </div>
+      </div>
+      <div class="tip"><strong>Streams, too.</strong> ssh's stdin and stdout are the remote command's, so pipes cross machines: <code>ssh web01 'sudo tar czf - /etc' &gt; etc-backup.tgz</code>, <code>pg_dump mydb | ssh db01 'psql mydb'</code>, or <code>ssh web01 'docker save app:1.2' | docker load</code>.</div>
+    </section>
+
+    <!-- 11 -->
+    <section class="section" id="tunnels">
+      <span class="kicker">11 · The power tools</span>
+      <h2>Tunnels and jump hosts</h2>
+      <p class="lead">Because the SSH channel can carry arbitrary TCP, it doubles as a VPN for one port at a time. Three letters, <code>-L</code>, <code>-R</code> and <code>-D</code>, cover almost every "I can't reach that from here" problem; <code>-J</code> covers "I can reach it, but only from that other machine".</p>
+
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">-L · LOCAL FORWARD: BRING A REMOTE PORT HERE</span>
+          <p class="mt-2">"A port on my laptop becomes a door to a port the server can reach." The classic: a database that only listens on the server's localhost, or an admin panel bound to a private IP.</p>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center text-xs">
+            <div class="box animate-step adur-6000" style="--ring: var(--color-sky)">💻 laptop<br><span class="font-mono text-sky">localhost:5433</span></div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-sky animate-travel-x"></span></div></div>
+            <div class="box animate-step adur-6000 ad-1500" style="--ring: var(--color-mint)">🖥️ db01 sshd<br><span class="text-muted">decrypts, connects on</span></div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-mint animate-travel-x ad-1500"></span></div></div>
+            <div class="box animate-step adur-6000 ad-3000" style="--ring: var(--color-violet)">🐘 Postgres<br><span class="font-mono text-violet">localhost:5432</span></div>
+          </div>
+          <div class="code my-3"><header>-L [local_port]:[target as seen from the server]:[target_port]</header><pre><span class="p">$</span> ssh -N -L 5433:localhost:5432 db01
+<span class="c"># -N: no shell, just the tunnel. Leave this window open.
+# In another window:</span>
+<span class="p">$</span> psql -h localhost -p 5433 -U app mydb
+
+<span class="c"># the target may be a third machine the server can reach:</span>
+<span class="p">$</span> ssh -N -L 8443:10.0.2.15:443 bastion     <span class="c"># https://localhost:8443 → internal box</span>
+<span class="p">$</span> ssh -f -N -L 5433:localhost:5432 db01    <span class="c"># -f: go to the background</span></pre></div>
+        </div>
+        <div class="card">
+          <span class="tag">-R · REMOTE FORWARD: PUSH A LOCAL PORT THERE</span>
+          <p class="mt-2">The mirror image. "A port on the server becomes a door to something on my side." Show a colleague a dev server running on your laptop, or let a cloud VM reach a service behind your home NAT.</p>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center text-xs">
+            <div class="box animate-step adur-6000" style="--ring: var(--color-violet)">⚙️ my dev app<br><span class="font-mono text-violet">localhost:3000</span></div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-violet animate-travel-x rev ad-3000"></span></div></div>
+            <div class="box animate-step adur-6000 ad-1500" style="--ring: var(--color-sky)">💻 laptop ssh<br><span class="text-muted">carries it out</span></div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-sky animate-travel-x rev ad-1500"></span></div></div>
+            <div class="box animate-step adur-6000 ad-3000" style="--ring: var(--color-mint)">🖥️ public VM<br><span class="font-mono text-mint">:8080</span> ← visitors</div>
+          </div>
+          <div class="code my-3"><header>-R [port on server]:[target as seen from the laptop]:[target_port]</header><pre><span class="p">$</span> ssh -N -R 8080:localhost:3000 vm
+<span class="c"># On vm, http://localhost:8080 now reaches your laptop's :3000.
+# To let the whole internet in, the server must allow it:
+#   /etc/ssh/sshd_config:  GatewayPorts yes   (or clientspecified)
+# then:</span>
+<span class="p">$</span> ssh -N -R 0.0.0.0:8080:localhost:3000 vm</pre></div>
+          <p class="text-xs text-muted">This is exactly what ngrok and Cloudflare Tunnel productise. See <a class="underline underline-offset-2 hover:text-heading" href="../docker/ngrok.html">the ngrok lesson</a>.</p>
+        </div>
+        <div class="card">
+          <span class="tag">-D · DYNAMIC: A SOCKS PROXY FOR EVERYTHING</span>
+          <p class="mt-2">Instead of one port, your laptop gets a SOCKS5 proxy. Point a browser at it and every request leaves from the server: browse an internal network, or use a trusted exit from hostile Wi-Fi.</p>
+          <div class="code my-3"><header>-D [local_port]</header><pre><span class="p">$</span> ssh -N -D 1080 bastion
+<span class="c"># Firefox → Settings → Network → Manual proxy → SOCKS Host localhost, Port 1080, SOCKS v5,
+# tick "Proxy DNS when using SOCKS v5". Or:</span>
+<span class="p">$</span> curl --socks5-hostname localhost:1080 http://intranet.corp/</pre></div>
+        </div>
+        <div class="card">
+          <span class="tag">-J · JUMP HOST: THROUGH A BASTION</span>
+          <p class="mt-2">Production networks expose one hardened machine, the bastion, and nothing else. <code>-J</code> connects to it and then opens a second SSH connection <em>through</em> it to the real target. Your keys stay on your laptop; the bastion only relays encrypted bytes.</p>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center text-xs">
+            <div class="box animate-step adur-6000" style="--ring: var(--color-sky)">💻 laptop</div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-tux animate-travel-x"></span></div></div>
+            <div class="box animate-step adur-6000 ad-1500" style="--ring: var(--color-tux)">🏰 bastion<br><span class="text-muted">public IP · relays</span></div>
+            <div class="w-full sm:w-16"><div class="track"><span class="packet bg-tux animate-travel-x ad-1500"></span></div></div>
+            <div class="box animate-step adur-6000 ad-3000" style="--ring: var(--color-mint)">🖥️ db-primary<br><span class="font-mono text-mint">10.0.2.15</span> · private</div>
+          </div>
+          <div class="code my-3"><header>-J, or ProxyJump in the config</header><pre><span class="p">$</span> ssh -J alice@bastion.example.com postgres@10.0.2.15
+<span class="p">$</span> ssh -J bastion1,bastion2 target          <span class="c"># chain several</span>
+<span class="c"># In ~/.ssh/config, once:
+#   Host db-*
+#       ProxyJump bastion
+# then  ssh db-primary, scp file db-primary:/tmp/, rsync … all work.</span></pre></div>
+          <p class="text-xs text-muted">Older guides use <code>ProxyCommand ssh -W %h:%p bastion</code>; <code>ProxyJump</code> is the modern spelling of the same thing. Prefer it over <code>-A</code> agent forwarding.</p>
+        </div>
+      </div>
+      <div class="tip"><strong>Which letter?</strong> Say the sentence out loud. "I want to reach <em>their</em> port from <em>here</em>" is <code>-L</code>. "I want <em>them</em> to reach <em>my</em> port" is <code>-R</code>. "I want all my traffic to come out over there" is <code>-D</code>. "I can only get there via that box" is <code>-J</code>. Forwards can also be added to a live session with <code>~C</code>, and the server can forbid them all with <code>AllowTcpForwarding no</code>.</div>
+    </section>
+
+    <!-- 12 -->
+    <section class="section" id="harden">
+      <span class="kicker">12 · Defence</span>
+      <h2>Harden the server</h2>
+      <p class="lead">Within minutes of getting a public IP, any sshd sees password guesses from botnets. Hardening is not exotic: five lines in one file remove almost all of the risk, and two more tools remove the noise.</p>
+      <div class="grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div>
+          <div class="warn"><strong>Order of operations, or you lock yourself out.</strong> (1) Install your key and confirm <code>ssh web01</code> works without a password. (2) Keep that session open. (3) Edit the config in a <em>second</em> session. (4) Test the config, restart sshd, and open a <em>third</em> connection to confirm. Only then close the first.</div>
+          <div class="code"><header>/etc/ssh/sshd_config.d/10-hardening.conf (drop-ins win over the main file)</header><pre><span class="c"># Who may log in, and how</span>
+<span class="s">PasswordAuthentication</span> no            <span class="c"># keys only. The single most important line.</span>
+<span class="s">KbdInteractiveAuthentication</span> no      <span class="c"># closes the PAM back door for passwords</span>
+<span class="s">PubkeyAuthentication</span> yes
+<span class="s">PermitRootLogin</span> no                   <span class="c"># log in as a user, then sudo. Default is prohibit-password.</span>
+<span class="s">AllowUsers</span> alice deploy              <span class="c"># or AllowGroups ssh-users</span>
+<span class="s">MaxAuthTries</span> 3
+
+<span class="c"># Housekeeping</span>
+<span class="s">ClientAliveInterval</span> 300
+<span class="s">ClientAliveCountMax</span> 2                <span class="c"># drop dead sessions after ~10 min</span>
+<span class="s">X11Forwarding</span> no
+<span class="s">LogLevel</span> VERBOSE                     <span class="c"># logs the key fingerprint used for each login</span>
+
+<span class="c"># Exceptions with Match, always at the END of the file</span>
+<span class="k">Match</span> User deploy
+    <span class="s">AllowTcpForwarding</span> no
+    <span class="s">PermitTTY</span> no</pre></div>
+          <div class="code"><header>Apply it safely</header><pre><span class="p">$</span> sudo sshd -t                              <span class="c"># syntax check: silence means OK</span>
+<span class="p">$</span> sudo sshd -T | grep -iE 'passwordauth|permitroot|port '   <span class="c"># the EFFECTIVE values after all includes</span>
+<span class="c">passwordauthentication no
+permitrootlogin no
+port 22</span>
+<span class="p">$</span> sudo systemctl restart ssh                 <span class="c"># existing sessions stay up</span>
+<span class="c"># new window:</span>
+<span class="p">$</span> ssh web01                                  <span class="c"># still works? good. Try a wrong user: "Permission denied (publickey)".</span></pre></div>
+          <div class="tip"><strong>Cloud images have their own drop-ins.</strong> Ubuntu cloud images ship <code>/etc/ssh/sshd_config.d/50-cloud-init.conf</code> containing <code>PasswordAuthentication yes</code>. Because the first value wins and drop-ins are included at the top, your file must sort <em>before</em> it (hence <code>10-</code>), or edit that file. <code>sshd -T</code> is the truth; always check it rather than the file you edited.</div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">WHAT EACH LINE BUYS YOU</span>
+            <table class="mt-3">
+              <tbody>
+                <tr><td class="animate-mark adur-9000" style="--ring: var(--color-rose)"><code>PasswordAuthentication no</code></td><td>Brute force becomes impossible, not just slow. Attackers cannot guess a 256-bit key.</td></tr>
+                <tr><td class="animate-mark adur-9000 ad-1500" style="--ring: var(--color-rose)"><code>PermitRootLogin no</code></td><td>Half the botnet traffic targets <code>root</code>. Every admin action is now tied to a named user in the logs.</td></tr>
+                <tr><td class="animate-mark adur-9000 ad-3000" style="--ring: var(--color-tux)"><code>AllowUsers</code></td><td>Service accounts (<code>www-data</code>, <code>postgres</code>) cannot be used for login even if a key is planted.</td></tr>
+                <tr><td class="animate-mark adur-9000 ad-4500" style="--ring: var(--color-sky)"><code>Port 2222</code> (optional)</td><td>Not security, but cuts log noise by 99%. Remember <code>ufw allow 2222/tcp</code> and the socket note in section 05. Cloud security groups too.</td></tr>
+                <tr><td class="animate-mark adur-9000 ad-6000" style="--ring: var(--color-mint)">Modern algorithms</td><td>OpenSSH 9+ defaults are already good (Ed25519, curve25519, chacha20/AES-GCM). Only pin <code>KexAlgorithms</code>/<code>Ciphers</code> lists if a scanner demands it; <code>ssh -Q cipher</code> shows what is available.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <span class="tag">TWO HELPERS</span>
+            <div class="code my-3"><header>fail2ban: ban IPs after repeated failures</header><pre><span class="p">$</span> sudo apt install fail2ban
+<span class="p">$</span> sudo tee /etc/fail2ban/jail.local &lt;&lt;'EOF'
+[sshd]
+enabled  = true
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+EOF
+<span class="p">$</span> sudo systemctl enable --now fail2ban
+<span class="p">$</span> sudo fail2ban-client status sshd</pre></div>
+            <div class="code my-3"><header>ufw: allow ssh only from where you are</header><pre><span class="p">$</span> sudo ufw allow from 198.51.100.0/24 to any port 22 proto tcp
+<span class="p">$</span> sudo ufw status numbered</pre></div>
+            <p class="text-xs text-muted">On AWS, the same idea is the security group's inbound rule: port 22 from <em>My IP</em>, never <code>0.0.0.0/0</code>, unless you have to.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section class="section" id="anywhere">
+      <span class="kicker">13 · The home-lab problem</span>
+      <h2>Reach a machine from anywhere</h2>
+      <p class="lead">A cloud VM has a public IP, so <code>ssh</code> from a café just works. A machine at home, at the office or a Pi on the shelf sits behind a router doing NAT: the world sees one public address and the router has no idea which inside box should get port 22. There are four ways around that.</p>
+      <div class="card">
+        <span class="tag">WHY IT FAILS BY DEFAULT</span>
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center text-xs">
+          <div class="box">☕ laptop at a café<br><span class="font-mono text-muted">ssh pi@203.0.113.77</span></div>
+          <div class="w-full sm:w-24"><div class="track"><span class="packet bg-rose animate-travel-x"></span></div><p class="mt-1 text-[10px] text-muted">reaches the router…</p></div>
+          <div class="box animate-step adur-6000 ad-1500" style="--ring: var(--color-rose)">📡 home router<br><span class="font-mono text-muted">public 203.0.113.77</span><br><span class="text-rose">:22 → ? dropped</span></div>
+          <div class="w-full sm:w-24"><div class="track opacity-40"></div><p class="mt-1 text-[10px] text-muted">…and stops</p></div>
+          <div class="box opacity-60">🍓 pi<br><span class="font-mono text-muted">192.168.1.40:22</span></div>
+        </div>
+      </div>
+      <div class="mt-5 grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">1 · PORT FORWARD ON THE ROUTER</span>
+          <p class="mt-2">Tell the router "incoming TCP 2222 goes to 192.168.1.40:22". Give the Pi a fixed address (a DHCP reservation) so the rule keeps pointing at it, and use a dynamic DNS name (DuckDNS, No-IP, your registrar) because home public IPs change.</p>
+          <div class="code my-3"><header>then</header><pre><span class="p">$</span> ssh -p 2222 pi@myhome.duckdns.org</pre></div>
+          <p class="text-xs text-muted">Simple, no third party in the path. The port is now exposed to the whole internet, so section 12 is mandatory first. Many ISPs use CGNAT (you do not get a real public IP at all); then this method cannot work and you need one of the next three.</p>
+        </div>
+        <div class="card">
+          <span class="tag">2 · A MESH VPN: TAILSCALE / WIREGUARD</span>
+          <p class="mt-2">Install Tailscale (or ZeroTier, or plain WireGuard) on the Pi and your laptop. Both get a stable private address on an overlay network, and the connection punches through NAT on its own. Nothing is exposed publicly; the sshd only ever sees your own devices.</p>
+          <div class="code my-3"><header>Pi and laptop</header><pre><span class="p">$</span> curl -fsSL https://tailscale.com/install.sh | sh
+<span class="p">$</span> sudo tailscale up
+<span class="c"># from the laptop, anywhere in the world:</span>
+<span class="p">$</span> ssh pi@100.101.102.103      <span class="c"># or  ssh pi@pi  with MagicDNS</span></pre></div>
+          <p class="text-xs text-muted">The usual recommendation for a home lab today. Works through CGNAT. You can additionally lock sshd to the <code>tailscale0</code> interface with <code>ListenAddress</code> or ufw.</p>
+        </div>
+        <div class="card">
+          <span class="tag">3 · A REVERSE TUNNEL YOU CONTROL</span>
+          <p class="mt-2">If you own any small cloud VM, the Pi can hold a <code>-R</code> tunnel open to it (section 11). You then ssh to the VM and hop in. No router changes, works behind CGNAT, costs one tiny VM.</p>
+          <div class="code my-3"><header>on the Pi, kept alive by systemd or autossh</header><pre><span class="p">$</span> ssh -N -R 2222:localhost:22 -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes tunnel@vm.example.com
+<span class="c"># from the laptop:</span>
+<span class="p">$</span> ssh -J tunnel@vm.example.com -p 2222 pi@localhost</pre></div>
+        </div>
+        <div class="card">
+          <span class="tag">4 · A TUNNEL SERVICE: CLOUDFLARE TUNNEL, NGROK</span>
+          <p class="mt-2">Same reverse-tunnel idea, run by a provider. <code>cloudflared</code> on the Pi registers <code>ssh.mylab.example</code>; your laptop uses a <code>ProxyCommand</code> that goes through Cloudflare, optionally with your Google or GitHub login in front. ngrok does the same with <code>ngrok tcp 22</code>.</p>
+          <div class="code my-3"><header>~/.ssh/config on the laptop (Cloudflare)</header><pre><span class="k">Host</span> pi
+    <span class="s">ProxyCommand</span> cloudflared access ssh --hostname ssh.mylab.example
+    <span class="s">User</span> pi</pre></div>
+          <p class="text-xs text-muted">Nothing inbound on the router. The provider sits in the path, though inside the SSH encryption. <a class="underline underline-offset-2 hover:text-heading" href="../docker/ngrok.html">ngrok lesson →</a></p>
+        </div>
+      </div>
+      <div class="tip"><strong>Cloud VMs: the equivalent of the router is the security group.</strong> If <code>ssh ubuntu@ec2-…</code> times out, the instance's inbound rules do not allow port 22 from your IP. On AWS also check the subnet's network ACL and that the instance has a public IP or is behind a bastion. The user name is set by the image: <code>ubuntu</code> on Ubuntu, <code>ec2-user</code> on Amazon Linux, <code>admin</code> on Debian, <code>root</code> on most DigitalOcean droplets.</div>
+    </section>
+
+    <!-- 14 -->
+    <section class="section" id="trouble">
+      <span class="kicker">14 · When it does not connect</span>
+      <h2>Troubleshooting, by error message</h2>
+      <p class="lead">Each error maps to one stage of the handshake from section 02. Read the message, find the stage, and you know whether to look at the network, the server, or your keys. Always start with <code>ssh -v</code>.</p>
+      <div class="grid gap-4 xl:grid-cols-2">
+        <div class="card animate-mark adur-14000" style="--ring: var(--color-muted)">
+          <span class="cap">stage 1 · network</span>
+          <h3 class="mt-1 text-rose">ssh: connect to host … port 22: Connection refused</h3>
+          <p>The packet reached the machine and it answered "nothing is listening here". Either sshd is not running, is on another port, or you have the wrong IP.</p>
+          <ul class="mt-2 space-y-1 text-sm text-fg-3">
+            <li>Server: <code>systemctl status ssh</code>, <code>sudo ss -tlnp | grep ssh</code>.</li>
+            <li>Client: <code>ping host</code> works but ssh does not? Try <code>-p 2222</code>; check <code>ssh -G host | grep port</code>.</li>
+          </ul>
+        </div>
+        <div class="card animate-mark adur-14000 ad-2000" style="--ring: var(--color-muted)">
+          <span class="cap">stage 1 · network</span>
+          <h3 class="mt-1 text-rose">ssh: connect to host … port 22: Connection timed out</h3>
+          <p>Nothing answered at all. A firewall is dropping packets, the host is off, or there is no route (NAT, wrong security group, VPN not up).</p>
+          <ul class="mt-2 space-y-1 text-sm text-fg-3">
+            <li>Cloud: security group / firewall rule for port 22 from <em>your</em> current IP.</li>
+            <li>Home: section 13. Is the address really reachable from where you are?</li>
+            <li>Server firewall: <code>sudo ufw status</code>; <code>nc -zv host 22</code> from the client to test the port alone.</li>
+          </ul>
+        </div>
+        <div class="card animate-mark adur-14000 ad-4000" style="--ring: var(--color-sky)">
+          <span class="cap">stage 4 · host key</span>
+          <h3 class="mt-1 text-rose">WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</h3>
+          <p>The server presented a different host key than the one in your <code>known_hosts</code>. Legitimate when you reinstalled the OS, recreated a VM or an IP was reused. Otherwise, stop and ask.</p>
+          <div class="code my-3"><header>if you know why</header><pre><span class="p">$</span> ssh-keygen -R 203.0.113.10
+<span class="p">$</span> ssh alice@203.0.113.10          <span class="c"># will ask about the new fingerprint</span></pre></div>
+        </div>
+        <div class="card animate-mark adur-14000 ad-6000" style="--ring: var(--color-mint)">
+          <span class="cap">stage 5 · authentication</span>
+          <h3 class="mt-1 text-rose">Permission denied (publickey).</h3>
+          <p>The transport is fine; the server would not accept any of your keys and passwords are off. Nearly always one of these:</p>
+          <ul class="mt-2 space-y-1 text-sm text-fg-3">
+            <li>Wrong user name (<code>ubuntu</code> vs <code>ec2-user</code> vs <code>root</code>).</li>
+            <li>The key was not offered: <code>ssh -v</code> shows "Offering public key"? If not, <code>-i</code> or <code>IdentityFile</code>.</li>
+            <li>Key is in the agent but server says no: the public key is not in <em>that user's</em> <code>authorized_keys</code>, or permissions are wrong (<code>700</code>/<code>600</code>, and the home directory must not be group-writable).</li>
+            <li>Server log says why: <code>sudo journalctl -u ssh -n 50</code>, or raise it with <code>LogLevel VERBOSE</code>.</li>
+          </ul>
+        </div>
+        <div class="card animate-mark adur-14000 ad-8000" style="--ring: var(--color-mint)">
+          <span class="cap">stage 5 · authentication</span>
+          <h3 class="mt-1 text-rose">Too many authentication failures</h3>
+          <p>Your agent holds many keys and ssh offered them all; the server gave up after <code>MaxAuthTries</code>. Tell ssh to offer only the right one.</p>
+          <div class="code my-3"><header>fix</header><pre><span class="p">$</span> ssh -o IdentitiesOnly=yes -i ~/.ssh/work_ed25519 alice@web01
+<span class="c"># permanently, in ~/.ssh/config under that Host:  IdentitiesOnly yes</span></pre></div>
+        </div>
+        <div class="card animate-mark adur-14000 ad-10000" style="--ring: var(--color-tux)">
+          <span class="cap">client side · files</span>
+          <h3 class="mt-1 text-rose">WARNING: UNPROTECTED PRIVATE KEY FILE! … Permissions 0644</h3>
+          <p>ssh refuses to use a private key others can read. Common after copying a key from a USB stick, a shared drive or the Windows side of WSL (<code>/mnt/c</code>).</p>
+          <div class="code my-3"><header>Linux / macOS / WSL</header><pre><span class="p">$</span> cp /mnt/c/Users/me/.ssh/id_ed25519 ~/.ssh/ &amp;&amp; chmod 600 ~/.ssh/id_ed25519</pre></div>
+          <div class="code my-3"><header>Windows PowerShell: reset the ACL to you only</header><pre><span class="p">PS&gt;</span> icacls $env:USERPROFILE\.ssh\id_ed25519 /inheritance:r /grant:r "$($env:USERNAME):(R)"</pre></div>
+        </div>
+        <div class="card animate-mark adur-14000 ad-12000" style="--ring: var(--color-violet)">
+          <span class="cap">after login</span>
+          <h3 class="mt-1 text-rose">client_loop: send disconnect: Broken pipe</h3>
+          <p>Idle sessions dropped by a NAT router or a laptop that slept. Send keepalives from your side so the connection never looks idle.</p>
+          <div class="code my-3"><header>~/.ssh/config, Host *</header><pre>    <span class="s">ServerAliveInterval</span> 60
+    <span class="s">ServerAliveCountMax</span> 3</pre></div>
+          <p class="text-xs text-muted">For long jobs that must survive a disconnect, run them inside <code>tmux</code> or <code>screen</code> on the server and reattach later.</p>
+        </div>
+        <div class="card">
+          <span class="cap">the universal first step</span>
+          <h3 class="mt-1">A debugging recipe</h3>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li><code>ssh -vvv user@host</code> on the client. Find the last line before the failure.</li>
+            <li><code>nc -zv host 22</code> or <code>Test-NetConnection host -Port 22</code> to separate network from SSH.</li>
+            <li>On the server (console or another path in): <code>sudo journalctl -u ssh -f</code> while you retry.</li>
+            <li><code>sudo sshd -T</code> for the effective config; <code>ssh -G host</code> for the effective client config.</li>
+            <li>Still stuck: run a second sshd in debug mode on a spare port and connect to it: <code>sudo /usr/sbin/sshd -d -p 2299</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15 -->
+    <section class="section" id="cheatsheet">
+      <span class="kicker">15 · Reference</span>
+      <h2>Cheat sheet</h2>
+      <p class="lead">Everything from this lesson on one screen. Pick a group.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Cheat sheet groups">
+        <button type="button" class="ns-tab" role="tab" data-group="connect" aria-selected="true">Connect</button>
+        <button type="button" class="ns-tab" role="tab" data-group="keys" aria-selected="false">Keys &amp; agent</button>
+        <button type="button" class="ns-tab" role="tab" data-group="files" aria-selected="false">Files</button>
+        <button type="button" class="ns-tab" role="tab" data-group="tunnels" aria-selected="false">Tunnels</button>
+        <button type="button" class="ns-tab" role="tab" data-group="serverside" aria-selected="false">Server</button>
+        <button type="button" class="ns-tab" role="tab" data-group="configref" aria-selected="false">Config options</button>
+      </div>
+      <div class="mt-4 card p-0 overflow-hidden">
+        <div data-panel="connect" class="p-5 sm:p-6">
+          <table>
+            <thead><tr><th class="w-72">Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>ssh user@host</code></td><td>Interactive shell.</td></tr>
+              <tr><td><code>ssh -p 2222 user@host</code></td><td>Other port.</td></tr>
+              <tr><td><code>ssh -i key user@host</code></td><td>Use this private key.</td></tr>
+              <tr><td><code>ssh user@host 'cmd'</code></td><td>Run one command, return its exit code.</td></tr>
+              <tr><td><code>ssh -t user@host htop</code></td><td>Force a terminal for full-screen programs.</td></tr>
+              <tr><td><code>ssh -v / -vvv</code></td><td>Debug output, increasing detail.</td></tr>
+              <tr><td><code>ssh -G host</code></td><td>Print the effective client configuration.</td></tr>
+              <tr><td><code>ssh -o Option=value host</code></td><td>Any config option, once.</td></tr>
+              <tr><td><code>ssh -J bastion target</code></td><td>Jump through a bastion.</td></tr>
+              <tr><td><code>~.</code> &nbsp; <code>~C</code> &nbsp; <code>~#</code> &nbsp; <code>~?</code></td><td>Escapes at line start: disconnect, command line, list forwards, help.</td></tr>
+              <tr><td><code>ssh-keygen -R host</code></td><td>Forget a stored host key.</td></tr>
+              <tr><td><code>ssh-keyscan host &gt;&gt; ~/.ssh/known_hosts</code></td><td>Pre-trust a host key (verify it out of band!).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-panel="keys" class="hidden p-5 sm:p-6">
+          <table>
+            <thead><tr><th class="w-72">Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>ssh-keygen -t ed25519 -C "label"</code></td><td>New key pair in <code>~/.ssh/id_ed25519</code>.</td></tr>
+              <tr><td><code>ssh-keygen -t rsa -b 4096</code></td><td>RSA for legacy servers.</td></tr>
+              <tr><td><code>ssh-keygen -p -f key</code></td><td>Change a key's passphrase.</td></tr>
+              <tr><td><code>ssh-keygen -y -f key</code></td><td>Print the public key from a private key.</td></tr>
+              <tr><td><code>ssh-keygen -lf key.pub</code></td><td>Show a fingerprint.</td></tr>
+              <tr><td><code>ssh-copy-id -i key.pub user@host</code></td><td>Install the public key on the server.</td></tr>
+              <tr><td><code>Get-Content key.pub | ssh user@host "cat &gt;&gt; ~/.ssh/authorized_keys"</code></td><td>Windows equivalent (add the mkdir/chmod from section 07).</td></tr>
+              <tr><td><code>eval "$(ssh-agent -s)"</code></td><td>Start an agent in this shell (Linux/macOS).</td></tr>
+              <tr><td><code>Start-Service ssh-agent</code></td><td>Windows agent service.</td></tr>
+              <tr><td><code>ssh-add key</code> · <code>ssh-add -l</code> · <code>ssh-add -D</code></td><td>Load, list, clear keys in the agent.</td></tr>
+              <tr><td><code>ssh-add -t 8h key</code></td><td>Load with an expiry.</td></tr>
+              <tr><td><code>chmod 700 ~/.ssh; chmod 600 ~/.ssh/*</code></td><td>Fix permissions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-panel="files" class="hidden p-5 sm:p-6">
+          <table>
+            <thead><tr><th class="w-72">Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>scp file host:/path/</code></td><td>Upload.</td></tr>
+              <tr><td><code>scp host:/path/file .</code></td><td>Download.</td></tr>
+              <tr><td><code>scp -r dir host:/path/</code></td><td>Recursive.</td></tr>
+              <tr><td><code>scp -P 2222 …</code></td><td>Port (capital P in scp).</td></tr>
+              <tr><td><code>sftp host</code> → <code>put</code>, <code>get</code>, <code>ls</code>, <code>cd</code>, <code>lls</code>, <code>bye</code></td><td>Interactive transfer.</td></tr>
+              <tr><td><code>rsync -avz src/ host:/dst/</code></td><td>Sync differences only.</td></tr>
+              <tr><td><code>rsync -avzn --delete src/ host:/dst/</code></td><td>Dry run of a mirror.</td></tr>
+              <tr><td><code>rsync -aP host:/src/ ./dst/</code></td><td>Resumable pull with progress.</td></tr>
+              <tr><td><code>ssh host 'tar czf - /dir' &gt; dir.tgz</code></td><td>Stream a remote archive home.</td></tr>
+              <tr><td><code>cat file | ssh host 'cat &gt; /path/file'</code></td><td>Pipe a file across.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-panel="tunnels" class="hidden p-5 sm:p-6">
+          <table>
+            <thead><tr><th class="w-72">Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>ssh -N -L 5433:localhost:5432 host</code></td><td>Local port 5433 → server's 5432.</td></tr>
+              <tr><td><code>ssh -N -L 8443:10.0.2.15:443 bastion</code></td><td>Local 8443 → a third machine via the bastion.</td></tr>
+              <tr><td><code>ssh -N -R 8080:localhost:3000 host</code></td><td>Server's 8080 → my 3000.</td></tr>
+              <tr><td><code>ssh -N -D 1080 host</code></td><td>SOCKS5 proxy on 1080.</td></tr>
+              <tr><td><code>-f</code></td><td>Background after connecting; combine with <code>-N</code>.</td></tr>
+              <tr><td><code>-J a,b target</code></td><td>Chain jump hosts.</td></tr>
+              <tr><td><code>-o ExitOnForwardFailure=yes</code></td><td>Fail instead of silently continuing without the tunnel.</td></tr>
+              <tr><td><code>GatewayPorts yes</code> (server)</td><td>Let <code>-R</code> ports listen on all interfaces.</td></tr>
+              <tr><td><code>AllowTcpForwarding no</code> (server)</td><td>Forbid tunnels.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-panel="serverside" class="hidden p-5 sm:p-6">
+          <table>
+            <thead><tr><th class="w-72">Command</th><th>Does</th></tr></thead>
+            <tbody>
+              <tr><td><code>sudo apt install openssh-server</code></td><td>Install (Ubuntu/Debian).</td></tr>
+              <tr><td><code>sudo systemctl enable --now ssh</code></td><td>Start at boot and now (<code>sshd</code> on Fedora/RHEL).</td></tr>
+              <tr><td><code>sudo systemctl restart ssh</code></td><td>Apply config changes.</td></tr>
+              <tr><td><code>sudo sshd -t</code></td><td>Check config syntax.</td></tr>
+              <tr><td><code>sudo sshd -T</code></td><td>Print effective config.</td></tr>
+              <tr><td><code>sudo ss -tlnp | grep sshd</code></td><td>Confirm the listening port.</td></tr>
+              <tr><td><code>sudo journalctl -u ssh -f</code></td><td>Follow login attempts.</td></tr>
+              <tr><td><code>sudo ufw allow OpenSSH</code></td><td>Firewall (Ubuntu).</td></tr>
+              <tr><td><code>sudo fail2ban-client status sshd</code></td><td>Who is banned.</td></tr>
+              <tr><td><code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code></td><td>The host fingerprint to tell clients.</td></tr>
+              <tr><td><code>who</code> · <code>w</code> · <code>last</code></td><td>Who is logged in, from where.</td></tr>
+              <tr><td><code>Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0</code></td><td>Windows server install.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-panel="configref" class="hidden p-5 sm:p-6">
+          <div class="grid gap-6 xl:grid-cols-2">
+            <div>
+              <p class="tag mb-2">~/.ssh/config (client)</p>
+              <table>
+                <tbody>
+                  <tr><td><code>Host</code> / <code>HostName</code></td><td>Alias / real address.</td></tr>
+                  <tr><td><code>User</code> / <code>Port</code></td><td>Login name / port.</td></tr>
+                  <tr><td><code>IdentityFile</code> / <code>IdentitiesOnly yes</code></td><td>Which key, and only that key.</td></tr>
+                  <tr><td><code>ProxyJump</code></td><td>Bastion.</td></tr>
+                  <tr><td><code>LocalForward</code> / <code>RemoteForward</code> / <code>DynamicForward</code></td><td>Tunnels on every connection.</td></tr>
+                  <tr><td><code>ServerAliveInterval 60</code></td><td>Keepalives.</td></tr>
+                  <tr><td><code>AddKeysToAgent yes</code></td><td>Auto-load keys into the agent.</td></tr>
+                  <tr><td><code>ControlMaster auto</code> / <code>ControlPath</code> / <code>ControlPersist</code></td><td>Connection sharing (not Windows).</td></tr>
+                  <tr><td><code>StrictHostKeyChecking accept-new</code></td><td>Trust new hosts, still refuse changed ones.</td></tr>
+                  <tr><td><code>ForwardAgent yes</code></td><td>Agent forwarding (use sparingly).</td></tr>
+                  <tr><td><code>Include</code></td><td>Pull in more config files.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <p class="tag mb-2">/etc/ssh/sshd_config (server)</p>
+              <table>
+                <tbody>
+                  <tr><td><code>Port</code> / <code>ListenAddress</code></td><td>Where to listen.</td></tr>
+                  <tr><td><code>PasswordAuthentication no</code></td><td>Keys only.</td></tr>
+                  <tr><td><code>KbdInteractiveAuthentication no</code></td><td>No PAM password prompts either.</td></tr>
+                  <tr><td><code>PermitRootLogin no</code></td><td>Default is <code>prohibit-password</code>.</td></tr>
+                  <tr><td><code>AllowUsers</code> / <code>AllowGroups</code></td><td>Who may log in.</td></tr>
+                  <tr><td><code>MaxAuthTries</code></td><td>Attempts per connection (default 6).</td></tr>
+                  <tr><td><code>ClientAliveInterval</code> / <code>ClientAliveCountMax</code></td><td>Drop dead clients.</td></tr>
+                  <tr><td><code>AllowTcpForwarding</code> / <code>GatewayPorts</code> / <code>X11Forwarding</code></td><td>Forwarding policy.</td></tr>
+                  <tr><td><code>AuthorizedKeysFile</code></td><td>Default <code>.ssh/authorized_keys</code>.</td></tr>
+                  <tr><td><code>Match User|Group|Address</code></td><td>Per-user exceptions, at the end.</td></tr>
+                  <tr><td><code>Include /etc/ssh/sshd_config.d/*.conf</code></td><td>Drop-ins, read first, first value wins.</td></tr>
+                  <tr><td><code>LogLevel VERBOSE</code></td><td>Log key fingerprints.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 16 -->
+    <section class="section" id="labs">
+      <span class="kicker">16 · Practice</span>
+      <h2>Hands-on labs</h2>
+      <p class="lead">You need two machines. The cheapest pair: your laptop plus an Ubuntu VM (Multipass, VirtualBox or WSL), or your laptop plus any cloud free-tier instance. A Docker container running sshd also works for labs 1 to 5.</p>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">LAB 0 · A THROWAWAY SERVER IN DOCKER</span>
+          <p class="mt-2">No VM handy? This container runs sshd on port 2222 with a user <code>student</code>, password <code>student</code>. It is for practice only: never expose it.</p>
+          <div class="code my-3"><header>laptop</header><pre><span class="p">$</span> docker run -d --name sshlab -p 2222:22 -e SUDO_ACCESS=true -e USER_NAME=student -e PASSWORD_ACCESS=true -e USER_PASSWORD=student lscr.io/linuxserver/openssh-server:latest
+<span class="p">$</span> ssh -p 2222 student@localhost</pre></div>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 1 · FIRST CONNECTION, EYES OPEN</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>On the server, print the host fingerprint: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>.</li>
+            <li>From the laptop, <code>ssh -v user@server</code>. Match the fingerprint before typing <em>yes</em>. Find all six stages in the output.</li>
+            <li>Run <code>ssh user@server uptime</code>, then <code>echo $?</code>. Then <code>ssh user@server false; echo $?</code>.</li>
+            <li>Open a shell, press <kbd>Enter</kbd> <kbd>~</kbd> <kbd>?</kbd>, then end it with <kbd>~</kbd> <kbd>.</kbd>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 2 · KEYS, THEN NO MORE PASSWORDS</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li><code>ssh-keygen -t ed25519 -C "you@laptop"</code> with a passphrase.</li>
+            <li>Install the public key (A, B or C from section 07). Log in: which passphrase does it ask for?</li>
+            <li>Start the agent, <code>ssh-add</code>, log in again. No prompt.</li>
+            <li>On the server, in a second window, <code>sudo journalctl -u ssh -f</code>. Log in a third time and find the line with your key's fingerprint. Compare with <code>ssh-add -l</code>.</li>
+            <li>Break it on purpose: <code>chmod 644 ~/.ssh/id_ed25519</code>. Try to connect. Read the error. Fix it.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 3 · A CONFIG FILE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Write a <code>Host lab</code> block with HostName, User, Port and IdentityFile. <code>ssh lab</code> must work.</li>
+            <li>Add <code>Host *</code> with <code>AddKeysToAgent yes</code> and <code>ServerAliveInterval 60</code>.</li>
+            <li>Check with <code>ssh -G lab</code> that every value is what you expect.</li>
+            <li>Now <code>scp /etc/hosts lab:/tmp/</code> and <code>sftp lab</code> without any flags.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 4 · A TUNNEL</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>On the server, start a web server that listens on localhost only: <code>python3 -m http.server 8000 --bind 127.0.0.1</code>.</li>
+            <li>Confirm from the laptop that <code>http://server:8000</code> does <em>not</em> load.</li>
+            <li><code>ssh -N -L 9000:localhost:8000 lab</code>, then open <code>http://localhost:9000</code>.</li>
+            <li>Reverse it: run the Python server on the laptop, <code>ssh -N -R 9000:localhost:8000 lab</code>, and <code>curl localhost:9000</code> on the server.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 5 · HARDEN WITHOUT LOCKING YOURSELF OUT</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Keep one logged-in session open the whole time.</li>
+            <li>Create <code>/etc/ssh/sshd_config.d/10-hardening.conf</code> from section 12 with your user in <code>AllowUsers</code>.</li>
+            <li><code>sudo sshd -t</code>, <code>sudo sshd -T | grep -i passwordauth</code>. Is it really <em>no</em>? If a cloud-init drop-in overrides you, fix the ordering.</li>
+            <li>Restart sshd. From a new window: <code>ssh lab</code> works; <code>ssh -o PubkeyAuthentication=no lab</code> is refused with <em>Permission denied (publickey)</em>.</li>
+            <li>Install fail2ban, fail three logins on purpose from another address if you can, and read <code>fail2ban-client status sshd</code>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 6 · FROM ANYWHERE (OPTIONAL, NEEDS A HOME MACHINE)</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Install Tailscale on the home machine and your laptop. <code>tailscale status</code> on both.</li>
+            <li>Tether your laptop to your phone so you are outside the home network, and <code>ssh user@&lt;100.x address&gt;</code>.</li>
+            <li>Restrict sshd to the tailnet: <code>sudo ufw allow in on tailscale0 to any port 22</code> and remove the general rule. Confirm from the LAN that port 22 is now closed.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 17 -->
+    <section class="section" id="quiz">
+      <span class="kicker">17 · Quick check</span>
+      <h2>Five questions</h2>
+      <p class="lead">Click an answer. Each one is a situation you will meet this year.</p>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card" data-quiz="1">
+          <h3>1 · You type <code>ssh web01</code> and get <em>Connection timed out</em>. Where is the problem?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Your SSH key is not in <code>authorized_keys</code>.</button>
+            <button type="button" data-answer="b" class="quiz-opt">The server's host key changed.</button>
+            <button type="button" data-answer="c" class="quiz-opt">The network: a firewall, security group or NAT is dropping packets before sshd ever sees them.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="2">
+          <h3>2 · Which file goes to the server when you set up key login?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><code>~/.ssh/id_ed25519</code></button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>~/.ssh/id_ed25519.pub</code>, appended to the server's <code>~/.ssh/authorized_keys</code></button>
+            <button type="button" data-answer="c" class="quiz-opt"><code>~/.ssh/known_hosts</code></button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="3">
+          <h3>3 · Postgres on <code>db01</code> listens only on its own localhost:5432. You want to use it from a GUI on your laptop. Which flag?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><code>ssh -N -L 5433:localhost:5432 db01</code>, then connect the GUI to localhost:5433</button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>ssh -N -R 5433:localhost:5432 db01</code></button>
+            <button type="button" data-answer="c" class="quiz-opt"><code>ssh -A db01</code></button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="4">
+          <h3>4 · You set <code>PasswordAuthentication no</code> in <code>/etc/ssh/sshd_config</code> and restarted, but passwords still work. Most likely cause?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">A drop-in file in <code>/etc/ssh/sshd_config.d/</code> sets it to <code>yes</code>, and since it is included first, its value wins. Check with <code>sshd -T</code>.</button>
+            <button type="button" data-answer="b" class="quiz-opt">The setting only applies to root.</button>
+            <button type="button" data-answer="c" class="quiz-opt">You must also delete <code>~/.ssh/known_hosts</code> on the clients.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="5">
+          <h3>5 · The big wall of <code>@</code> signs: <em>REMOTE HOST IDENTIFICATION HAS CHANGED</em>. You did not reinstall anything. What now?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Run <code>ssh-keygen -R host</code> and reconnect; it is just a cache.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Stop. Do not type your password. Verify the fingerprint out of band (console, admin, provider) before trusting the new key.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Add <code>StrictHostKeyChecking no</code> to your config so it stops happening.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="linux.html#41" class="rounded-xl bg-tux px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Back to the slides: SSH and moving files →</a>
+        <a href="nano.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Deep dive: the nano editor</a>
+        <a href="linux-networking.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Deep dive: Linux networking</a>
+        <a href="../index.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">All courses</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
+    <p>Linux · Deep dive: SSH</p>
+    <p class="mt-2 text-xs">Sources: the OpenSSH manual pages <a class="underline underline-offset-2 hover:text-heading" href="https://man.openbsd.org/ssh.1">ssh(1)</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://man.openbsd.org/ssh_config.5">ssh_config(5)</a> and <a class="underline underline-offset-2 hover:text-heading" href="https://man.openbsd.org/sshd_config.5">sshd_config(5)</a>; Microsoft Learn, <a class="underline underline-offset-2 hover:text-heading" href="https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse">OpenSSH for Windows</a> and <a class="underline underline-offset-2 hover:text-heading" href="https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement">key management</a>; Mozilla, <a class="underline underline-offset-2 hover:text-heading" href="https://infosec.mozilla.org/guidelines/openssh">OpenSSH guidelines</a>; DigitalOcean, <a class="underline underline-offset-2 hover:text-heading" href="https://www.digitalocean.com/community/tutorials/how-to-use-ssh-to-connect-to-a-remote-server">How to use SSH to connect to a remote server</a>; J. Maxell, <a class="underline underline-offset-2 hover:text-heading" href="https://medium.com/@jmaxell1997/ssh-into-a-linux-machine-from-anywhere-windows-linux-macos-3785381838f8">SSH into a Linux machine from anywhere</a>; RFC 4251–4254.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // Tabs: OS panels and cheat-sheet groups
+  const wire = (tabSel, attr, panelAttr) => {
+    const tabs = document.querySelectorAll(tabSel);
+    const panels = document.querySelectorAll(`[${panelAttr}]`);
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach(p => p.classList.toggle('hidden', p.getAttribute(panelAttr) !== tab.dataset[attr]));
+    }));
+  };
+  wire('.os-tab[data-os]', 'os', 'data-os-panel');
+  wire('.ns-tab[data-group]', 'group', 'data-panel');
+
+  // Quiz
+  const answers = {
+    1: ['c', 'Correct. A timeout means no reply at all: stage 1 never completed. Keys and host keys are not consulted until later.', 'Not quite. Key and host-key problems produce "Permission denied" or the host-key warning. A timeout is the network: nothing answered.'],
+    2: ['b', 'Correct. The .pub half travels; the private key never leaves your machine.', 'Not quite. The private key stays home, and known_hosts is where YOUR client stores SERVER host keys.'],
+    3: ['a', 'Correct. -L brings a remote port to a local one. The GUI talks to localhost:5433 and ssh carries it to db01\'s 5432.', 'Not quite. -R pushes a local port to the server, and -A forwards your agent, not ports. "Reach their port from here" is -L.'],
+    4: ['a', 'Correct. Drop-ins are included at the top and the first value wins. Cloud images often ship 50-cloud-init.conf with PasswordAuthentication yes. sshd -T shows the truth.', 'Not quite. The setting applies to everyone, and known_hosts is client-side and unrelated. Look for a drop-in that wins: sudo sshd -T | grep -i passwordauth.'],
+    5: ['b', 'Correct. This warning exists precisely to catch an impostor. Deleting the entry or disabling checking defeats the purpose; verify first.', 'Not quite. Removing the key or turning off checking is exactly what an attacker hopes you do. Verify the new fingerprint through another channel first.']
+  };
+  document.querySelectorAll('[data-quiz]').forEach(card => {
+    const [right, okText, noText] = answers[card.dataset.quiz];
+    const fb = card.querySelector('.feedback');
+    card.querySelectorAll('[data-answer]').forEach(btn => btn.addEventListener('click', () => {
+      card.querySelectorAll('[data-answer]').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = btn.dataset.answer === right;
+      btn.classList.add(ok ? 'right' : 'wrong');
+      fb.className = 'feedback mt-4 min-h-6 text-sm font-semibold ' + (ok ? 'text-mint' : 'text-rose');
+      fb.textContent = ok ? okText : noText;
+    }));
+  });
+
+  // Sidebar
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const open = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const close = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  document.getElementById('menu').addEventListener('click', open);
+  document.getElementById('sidebar-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 't' || e.key === 'T') toggleTheme();
+  });
+
+  // Theme
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+  sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+
+  // Scrollspy
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      links.get(en.target.id)?.classList.add('active');
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+
+  // Re-apply the URL #anchor once Tailwind's browser build has settled the layout.
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    let userMoved = false;
+    const stop = () => { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
+    const pin = () => { if (!userMoved) target.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    new ResizeObserver(pin).observe(document.getElementById('main'));
+    [150, 600, 1200, 2000].forEach(ms => setTimeout(pin, ms));
+    setTimeout(stop, 2200);
+  }
+})();
+</script>
+<script src="../assets/sidebar-groups.js" defer></script>
+</body>
+</html>
