@@ -1,0 +1,2156 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A detailed visual lesson on monitoring and alerting for Linux servers: what to measure, pull and push, history with sar and the journal, Prometheus and node_exporter on Ubuntu 26.04, the metric data model, PromQL, Grafana dashboards, alerting rules and Alertmanager, black-box probes, service exporters, central logs with Loki, SLOs and troubleshooting. With animated diagrams, labs and a cheat sheet.">
+  <title>Monitoring and alerting — Linux</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html, nano.html and linux-processes-lesson.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-acc: #38bdf8;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+      /* Diagram animations. Stagger with ad-<ms> and adur-<ms>. */
+      --animate-step: step 6s ease-in-out infinite;
+      --animate-spot: spot 6s ease-in-out infinite;
+      --animate-mark: mark 6s ease-in-out infinite;
+      --animate-travel-x: travel-x 3.2s ease-in-out infinite;
+      --animate-travel-y: travel-y 3.2s ease-in-out infinite;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      --animate-grow: grow 6s linear infinite;
+      --animate-type: type 6s steps(14, end) infinite;
+      --animate-lock: lock 6s ease-in-out infinite;
+      --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+      --animate-reveal: reveal 9s ease-out infinite;
+      --animate-bar: bar 4s ease-in-out infinite;
+      --animate-fire: fire 10s ease-in-out infinite;
+      @keyframes reveal { 0% { clip-path: inset(0 100% 0 0); } 45%, 100% { clip-path: inset(0 0 0 0); } }
+      @keyframes bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+      @keyframes fire { 0%, 55%, 100% { opacity: 0.25; filter: grayscale(1); } 65%, 90% { opacity: 1; filter: none; } }
+      @keyframes step {
+        0%, 26%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        5%, 16% { box-shadow: 0 0 0 3px var(--ring, var(--color-tux)); transform: scale(1.03); }
+      }
+      @keyframes spot { 0%, 26%, 100% { opacity: 0.45; } 5%, 16% { opacity: 1; } }
+      @keyframes mark {
+        0%, 26%, 100% { box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+        5%, 16% { box-shadow: inset 4px 0 0 0 var(--ring, var(--color-tux)), inset 0 0 0 99rem rgb(128 128 128 / 0.16); }
+      }
+      @keyframes travel-x { 0% { left: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { left: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes travel-y { 0% { top: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { top: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      @keyframes grow { 0% { width: 0; } 75%, 100% { width: 100%; } }
+      @keyframes type { 0%, 10% { width: 0; } 60%, 100% { width: 100%; } }
+      @keyframes lock { 0%, 40%, 100% { opacity: .35; filter: grayscale(1); } 55%, 90% { opacity: 1; filter: none; } }
+      @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring, var(--color-mint)) 60%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    :root { color-scheme: dark; }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb; --color-panel: #ffffff; --color-panel-2: #e9edf6; --color-line: #d3dae8;
+      --color-tux: #a16207; --color-mint: #047857; --color-sky: #1d4ed8; --color-rose: #be123c; --color-violet: #6d28d9; --color-acc: #0369a1;
+      --color-muted: #5b6886; --color-fg: #0f172a; --color-fg-2: #1e293b; --color-fg-3: #334155; --color-heading: #0b1020;
+      --color-code-bg: #111833; --color-code-inline: #f3ebd3;
+    }
+    pre, .term { --color-ink: #0b1020; --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-violet: #a78bfa; --color-acc: #38bdf8; --color-line: #27315c; --color-muted: #9aa5c7; --color-fg: #f1f5f9; --color-heading: #ffffff; --color-panel-2: #171f3f; --color-code-fg: #f1f5f9; }
+    html { scroll-padding-top: 1.5rem; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+
+    #content { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+
+    .section { @apply scroll-mt-6 border-b border-line/60 py-14 first:pt-10 last:border-0; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight; }
+    .section h3 { @apply text-lg font-bold text-heading; }
+    .lead { @apply mt-3 mb-6 text-muted text-base sm:text-lg max-w-3xl; }
+    .prose-p { @apply my-4 max-w-3xl text-[15px] sm:text-base leading-relaxed text-fg-2; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply mb-2; }
+    .card p { @apply text-sm sm:text-[15px] leading-relaxed text-fg-3; }
+    .tag { @apply text-[11px] font-extrabold tracking-[0.12em] text-mint; }
+    .cap { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted; }
+    pre { @apply rounded-b-xl bg-code-bg p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    .code { @apply my-5 max-w-3xl rounded-xl border border-line overflow-hidden; }
+    .code > header { @apply px-4 py-2 text-xs font-semibold border-b; background: #171f3f; color: #9aa5c7; border-color: #27315c; }
+    .code pre { @apply rounded-none; }
+    .c { color: #6b7aa6; } .p { color: var(--color-mint); } .k { color: var(--color-tux); } .s { color: var(--color-sky); } .r { color: var(--color-rose); }
+    .tip, .warn, .lab { @apply my-5 max-w-3xl rounded-xl border-l-4 px-4 py-3 text-sm sm:text-[15px] text-fg; }
+    .tip { @apply border-mint bg-mint/10; }
+    .warn { @apply border-rose bg-rose/10; }
+    .lab { @apply border-sky bg-sky/10; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2.5 pr-3 align-top text-fg-2; }
+    tr:last-child td { @apply border-0; }
+    code { @apply font-mono; }
+    td code, p code, li code, span code, dd code, h3 code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux [overflow-wrap:anywhere]; }
+    kbd { @apply inline-block rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs font-semibold text-heading whitespace-nowrap; box-shadow: inset 0 -2px 0 0 var(--color-line); }
+    .node { @apply rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold; }
+    .track { @apply relative h-2.5 rounded-full bg-line/60; }
+    .vtrack { @apply relative w-2.5 rounded-full bg-line/60; }
+    .packet { @apply absolute top-0 h-2.5 w-2.5 rounded-full; }
+    .vpacket { @apply absolute left-0 h-2.5 w-2.5 rounded-full; }
+    .rev { animation-direction: reverse; }
+    .box { @apply rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-center text-sm font-semibold [overflow-wrap:anywhere]; }
+    .box .font-mono { @apply text-[11px]; }
+    .ns-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .ns-tab[aria-selected="true"] { @apply border-tux bg-tux/15 text-tux; }
+    .quiz-opt { @apply block w-full rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-sky/60; }
+    .quiz-opt.right { @apply border-mint bg-mint/15 text-heading; }
+    .quiz-opt.wrong { @apply border-rose bg-rose/10; }
+    .os-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .os-tab[aria-selected="true"] { @apply border-sky bg-sky/15 text-sky; }
+
+    .card { container-type: inline-size; }
+    .seg { @apply rounded-md border border-line bg-panel-2 px-2 py-1 font-mono text-xs sm:text-[13px] text-fg [overflow-wrap:anywhere]; }
+    pre { font-variant-ligatures: none; }
+    .code { @apply max-w-none; }
+    .code pre { @apply text-[12.5px] sm:text-[13px]; }
+    .tip a, .warn a, .lab a, .prose-p a, .card a, td a, li a { @apply text-sky; }
+    .toc-link.active { @apply bg-acc/15; } .toc-link.active .n { @apply text-acc; }
+    .kicker { @apply text-acc; }
+    .card p.cap { @apply text-[11px]; }
+    .spark { @apply flex h-16 items-end gap-1; }
+    .spark > span { @apply h-full flex-1 origin-bottom rounded-t bg-acc/70; }
+    .code > header { overflow-wrap: anywhere; }
+    .grid > * { min-width: 0; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+    @media print { #sidebar, #topbar, .theme-toggle { display: none !important; } #content { margin-left: 0 !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to lesson</a>
+
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-acc/15 text-acc font-mono font-bold">📈</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Linux</p>
+      <p class="truncate text-[11px] text-muted">Deep dive · Monitoring and alerting</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close navigation">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading"><span aria-hidden="true">←</span> All courses</a>
+  <a href="ubuntu-server.html#monitor" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-tux/40 bg-tux/10 px-3 py-2 text-[13px] font-semibold text-tux hover:bg-tux/20"><span aria-hidden="true">▤</span> Back to Ubuntu Server</a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4">
+    <p class="toc-part">Think first</p>
+    <a class="toc-link" href="#why"><span class="n">01</span><span class="truncate">Why monitor</span></a>
+    <a class="toc-link" href="#signals"><span class="n">02</span><span class="truncate">Four kinds of signal</span></a>
+    <a class="toc-link" href="#measure"><span class="n">03</span><span class="truncate">What to measure</span></a>
+    <a class="toc-link" href="#pushpull"><span class="n">04</span><span class="truncate">Pull and push</span></a>
+    <a class="toc-link" href="#history"><span class="n">05</span><span class="truncate">History on one server</span></a>
+    <p class="toc-part">Prometheus</p>
+    <a class="toc-link" href="#arch"><span class="n">06</span><span class="truncate">The architecture</span></a>
+    <a class="toc-link" href="#install"><span class="n">07</span><span class="truncate">Install it</span></a>
+    <a class="toc-link" href="#model"><span class="n">08</span><span class="truncate">The data model</span></a>
+    <a class="toc-link" href="#promql"><span class="n">09</span><span class="truncate">PromQL</span></a>
+    <a class="toc-link" href="#grafana"><span class="n">10</span><span class="truncate">Grafana</span></a>
+    <p class="toc-part">Alerting</p>
+    <a class="toc-link" href="#alerts"><span class="n">11</span><span class="truncate">Alerting rules</span></a>
+    <a class="toc-link" href="#alertmanager"><span class="n">12</span><span class="truncate">Alertmanager</span></a>
+    <a class="toc-link" href="#good"><span class="n">13</span><span class="truncate">Good alerts, noisy alerts</span></a>
+    <p class="toc-part">Beyond the node</p>
+    <a class="toc-link" href="#blackbox"><span class="n">14</span><span class="truncate">Black-box checks</span></a>
+    <a class="toc-link" href="#services"><span class="n">15</span><span class="truncate">Monitoring services</span></a>
+    <a class="toc-link" href="#logs"><span class="n">16</span><span class="truncate">Logs in one place</span></a>
+    <a class="toc-link" href="#dashboards"><span class="n">17</span><span class="truncate">What goes on a dashboard</span></a>
+    <a class="toc-link" href="#slo"><span class="n">18</span><span class="truncate">SLOs</span></a>
+    <a class="toc-link" href="#alternatives"><span class="n">19</span><span class="truncate">Other tools</span></a>
+    <a class="toc-link" href="#trouble"><span class="n">20</span><span class="truncate">When the monitoring breaks</span></a>
+    <p class="toc-part">Reference</p>
+    <a class="toc-link" href="#cheatsheet"><span class="n">21</span><span class="truncate">Cheat sheet</span></a>
+    <a class="toc-link" href="#labs"><span class="n">22</span><span class="truncate">Hands-on labs</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">23</span><span class="truncate">Quick check</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="ubuntu-server.html#monitor"><span class="n">11</span><span class="truncate">Ubuntu Server: watch the resources</span></a>
+    <a class="toc-link" href="linux.html"><span class="n">▤</span><span class="truncate">Linux slides</span></a>
+    <a class="toc-link" href="linux-troubleshooting.html"><span class="n">🔧</span><span class="truncate">Deep dive: troubleshooting</span></a>
+    <a class="toc-link" href="../docker/docker.html"><span class="n">D</span><span class="truncate">Docker</span></a>
+    <a class="toc-link" href="../aws/aws-cloudwatch.html"><span class="n">☁</span><span class="truncate">AWS CloudWatch</span></a>
+  </nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">Prometheus · Grafana · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<div id="topbar" class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-panel/90 px-4 py-3 backdrop-blur lg:hidden">
+  <button id="menu" class="rounded-lg border border-line px-2.5 py-1 hover:bg-panel-2" aria-label="Open navigation">☰</button>
+  <span class="truncate text-sm font-bold">Monitoring</span>
+  <a href="ubuntu-server.html#monitor" class="ml-auto shrink-0 text-xs font-semibold text-tux">Ubuntu Server →</a>
+  <button type="button" class="theme-toggle shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+</div>
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 hidden lg:inline-flex rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<div id="content">
+  <header id="top" class="border-b border-line bg-gradient-to-br from-panel to-ink">
+    <div class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:px-12 md:px-16 xl:grid-cols-[1.1fr_.9fr] xl:items-center lg:py-20">
+      <div>
+        <span class="kicker">Deep dive · A practical visual lesson</span>
+        <h1 class="mt-3 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">Know before your users do: <span class="text-acc">monitoring</span> and alerting</h1>
+        <p class="mt-5 max-w-2xl text-lg text-muted"><code>htop</code> shows one server, now, while you look. A real service is many servers, all night, with nobody looking. This lesson builds the system that watches for you: Prometheus collects the numbers, Grafana draws them, Alertmanager wakes the right person, and you learn which numbers are worth being woken for.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#why" class="rounded-xl bg-acc px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
+          <a href="#cheatsheet" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Jump to the cheat sheet</a>
+        </div>
+        <p class="mt-5 max-w-2xl text-xs text-muted">Continues from section 11 of the <a class="underline" href="ubuntu-server.html#monitor">Ubuntu Server lesson</a>. Every configuration file and every query on this page was run on Ubuntu 26.04.</p>
+      </div>
+      <!-- Hero diagram: the loop -->
+      <div class="card">
+        <p class="text-[11px] font-extrabold tracking-[0.14em] text-muted">THE LOOP THIS LESSON BUILDS</p>
+        <div class="spark mt-4" aria-hidden="true">
+          <span class="animate-bar"></span><span class="animate-bar ad-300"></span><span class="animate-bar ad-600"></span><span class="animate-bar ad-900"></span><span class="animate-bar ad-1200"></span><span class="animate-bar ad-1500"></span><span class="animate-bar ad-1800"></span><span class="animate-bar ad-2100"></span><span class="animate-bar ad-2400"></span><span class="animate-bar ad-2700"></span><span class="animate-bar ad-3000"></span><span class="animate-bar ad-3300"></span><span class="animate-bar ad-3600 bg-rose!"></span><span class="animate-bar ad-3900 bg-rose!"></span>
+        </div>
+        <ol class="mt-4 space-y-2 text-sm">
+          <li class="node animate-mark adur-10000 font-normal!" style="--ring: var(--color-acc)"><span class="cap text-acc">1 · Measure</span><br>every server exposes its numbers <span class="text-muted">· 03 to 05</span></li>
+          <li class="node animate-mark adur-10000 ad-2000 font-normal!" style="--ring: var(--color-tux)"><span class="cap text-tux">2 · Collect and keep</span><br>Prometheus scrapes and stores them <span class="text-muted">· 06 to 08</span></li>
+          <li class="node animate-mark adur-10000 ad-4000 font-normal!" style="--ring: var(--color-violet)"><span class="cap text-violet">3 · Ask and draw</span><br>PromQL and Grafana <span class="text-muted">· 09, 10, 17</span></li>
+          <li class="node animate-mark adur-10000 ad-6000 font-normal!" style="--ring: var(--color-rose)"><span class="cap text-rose">4 · Alert</span><br>rules decide, Alertmanager notifies <span class="text-muted">· 11 to 13</span></li>
+          <li class="node animate-mark adur-10000 ad-8000 font-normal!" style="--ring: var(--color-mint)"><span class="cap text-mint">5 · Act and improve</span><br>fix it, then fix the alert <span class="text-muted">· 13, 18, 20</span></li>
+        </ol>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-6xl px-6 pb-24 sm:px-12 md:px-16">
+
+    <!-- 01 -->
+    <section class="section" id="why">
+      <span class="kicker">01 · Orientation</span>
+      <h2>Why monitor at all</h2>
+      <p class="lead">Without monitoring, the way you learn that a server is down is a phone call from a customer. With it, you learn twenty minutes earlier, from a machine, with a graph that shows when it started.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <p class="prose-p">The tools of the Ubuntu Server lesson, <code>df</code>, <code>free</code>, <code>uptime</code>, <code>htop</code>, answer one question: <em>what is this machine doing at this moment?</em> They have three limits that no amount of skill removes:</p>
+          <ol class="my-4 max-w-3xl space-y-2 text-[15px] text-fg-2">
+            <li class="node animate-mark adur-9000 font-normal!" style="--ring: var(--color-rose)"><strong class="text-rose">Someone must be looking.</strong> A disk that fills at 03:00 on Sunday is found on Monday, by the people it broke.</li>
+            <li class="node animate-mark adur-9000 ad-3000 font-normal!" style="--ring: var(--color-tux)"><strong class="text-tux">They have no memory.</strong> "Is 2.4 a high load for this server?" You cannot say without knowing last week's. The incident an hour ago left no trace in <code>htop</code>.</li>
+            <li class="node animate-mark adur-9000 ad-6000 font-normal!" style="--ring: var(--color-sky)"><strong class="text-sky">One machine at a time.</strong> Logging in to forty servers to run <code>df -h</code> is not a plan.</li>
+          </ol>
+          <p class="prose-p">A monitoring system removes all three. It measures every machine every few seconds, keeps the measurements, and applies rules to them. From that you get four things:</p>
+          <div class="table-scroll my-4 max-w-3xl overflow-x-auto">
+            <table class="min-w-[30rem]">
+              <thead><tr><th>You get</th><th>Which answers</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Detection</strong></td><td>"Is something broken right now?" before a user tells you.</td></tr>
+                <tr><td><strong>Diagnosis</strong></td><td>"What changed, and when?" Every graph is a timeline of the incident.</td></tr>
+                <tr><td><strong>Trends and capacity</strong></td><td>"When will this disk be full? Do we need a bigger server for December?"</td></tr>
+                <tr><td><strong>Proof</strong></td><td>"Did the fix work? Was the site really up 99.9% last month?"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE SAME OUTAGE, TWICE</span>
+            <div class="mt-3 overflow-hidden rounded-xl border border-line text-sm">
+              <div class="border-b border-line bg-rose/10 px-3 py-2 text-xs font-bold text-rose">WITHOUT MONITORING</div>
+              <ol class="space-y-1 p-3 text-fg-3">
+                <li class="animate-mark adur-12000 px-2 py-0.5" style="--ring: var(--color-rose)"><span class="font-mono text-xs text-muted">02:10</span> a log file starts growing</li>
+                <li class="animate-mark adur-12000 ad-1500 px-2 py-0.5" style="--ring: var(--color-rose)"><span class="font-mono text-xs text-muted">06:40</span> the disk is full; the database stops accepting writes</li>
+                <li class="animate-mark adur-12000 ad-3000 px-2 py-0.5" style="--ring: var(--color-rose)"><span class="font-mono text-xs text-muted">09:05</span> a customer phones</li>
+                <li class="animate-mark adur-12000 ad-4500 px-2 py-0.5" style="--ring: var(--color-rose)"><span class="font-mono text-xs text-muted">09:50</span> you find the cause. Outage: <strong>3 h 10 min</strong></li>
+              </ol>
+              <div class="border-y border-line bg-mint/10 px-3 py-2 text-xs font-bold text-mint">WITH MONITORING</div>
+              <ol class="space-y-1 p-3 text-fg-3">
+                <li class="animate-mark adur-12000 ad-6000 px-2 py-0.5" style="--ring: var(--color-mint)"><span class="font-mono text-xs text-muted">02:10</span> a log file starts growing</li>
+                <li class="animate-mark adur-12000 ad-7500 px-2 py-0.5" style="--ring: var(--color-mint)"><span class="font-mono text-xs text-muted">02:40</span> rule: "at this rate the disk is full in 4 hours". A message, not a phone call</li>
+                <li class="animate-mark adur-12000 ad-9000 px-2 py-0.5" style="--ring: var(--color-mint)"><span class="font-mono text-xs text-muted">08:30</span> you read it with your coffee and rotate the log. Outage: <strong>none</strong></li>
+              </ol>
+            </div>
+          </div>
+          <div class="tip"><strong>Monitoring is not a product you install.</strong> The tools are the easy half. The hard half is deciding what "healthy" means for <em>your</em> service, and that is a conversation with the people who use it. Sections 03, 13 and 18 are about that half.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section class="section" id="signals">
+      <span class="kicker">02 · Vocabulary</span>
+      <h2>Four kinds of signal</h2>
+      <p class="lead">A system tells you about itself in four different shapes. Each answers a different question, costs a different amount to keep, and needs a different tool.</p>
+      <div class="grid gap-5 xl:grid-cols-4">
+        <div class="card animate-step adur-10000" style="--ring: var(--color-acc)">
+          <span class="tag">METRICS</span>
+          <div class="mt-2 font-mono text-xs text-acc">cpu_seconds 81234.5<br>disk_free_bytes 1.9e10</div>
+          <p class="mt-2">A <strong>number</strong> measured again and again. Tiny to store, easy to graph, add up and alert on.</p>
+          <p class="mt-2 text-xs text-muted">Answers: <em>how much? how fast? is it getting worse?</em></p>
+        </div>
+        <div class="card animate-step adur-10000 ad-2500" style="--ring: var(--color-tux)">
+          <span class="tag">LOGS</span>
+          <div class="mt-2 font-mono text-xs text-tux">10:42:07 sshd: Failed password for root from 203.0.113.9</div>
+          <p class="mt-2">A <strong>line of text</strong> per event. Rich in detail, large, slow to search across many machines.</p>
+          <p class="mt-2 text-xs text-muted">Answers: <em>what exactly happened, and why?</em></p>
+        </div>
+        <div class="card animate-step adur-10000 ad-5000" style="--ring: var(--color-violet)">
+          <span class="tag">TRACES</span>
+          <div class="mt-2 font-mono text-xs text-violet">web 12ms → api 140ms → db 131ms</div>
+          <p class="mt-2">The <strong>path of one request</strong> through several services, with the time spent in each.</p>
+          <p class="mt-2 text-xs text-muted">Answers: <em>where did this slow request lose its time?</em></p>
+        </div>
+        <div class="card animate-step adur-10000 ad-7500" style="--ring: var(--color-mint)">
+          <span class="tag">CHECKS</span>
+          <div class="mt-2 font-mono text-xs text-mint">GET https://shop/ → 200 in 0.21s</div>
+          <p class="mt-2">An <strong>active test from outside</strong>: do what a user does and see whether it works.</p>
+          <p class="mt-2 text-xs text-muted">Answers: <em>can people actually use it?</em></p>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <p class="prose-p"><strong>How they work together.</strong> A check or a metric tells you <em>that</em> something is wrong, and it is what you alert on. The metrics around it tell you <em>where</em>: which server, since when, what else moved at the same moment. The logs of that server at that minute tell you <em>why</em>.</p>
+          <p class="prose-p">This lesson covers <strong>metrics</strong> in depth (06 to 13), <strong>checks</strong> (14) and the central collection of <strong>logs</strong> in brief (16). Traces need changes inside the application's code, so they belong to a developer course; the name to search for is OpenTelemetry.</p>
+        </div>
+        <div class="card">
+          <span class="tag">WHITE BOX AND BLACK BOX</span>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
+            <div class="rounded-xl border border-acc/40 bg-acc/10 p-3 animate-step adur-6000" style="--ring: var(--color-acc)"><p class="font-bold text-acc">White box · from inside</p><p class="mt-1 text-fg-3">The system reports on itself: CPU, queue length, error counters. Sees causes, and problems that have not hurt anyone yet.</p></div>
+            <div class="rounded-xl border border-mint/40 bg-mint/10 p-3 animate-step adur-6000 ad-3000" style="--ring: var(--color-mint)"><p class="font-bold text-mint">Black box · from outside</p><p class="mt-1 text-fg-3">A probe behaves like a user. Sees only symptoms, but sees the ones that matter, including a dead DNS record or an expired certificate.</p></div>
+          </div>
+          <p class="mt-3">You need both. A server can report perfect health from inside while a firewall rule keeps every customer out.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section class="section" id="measure">
+      <span class="kicker">03 · Method</span>
+      <h2>What to measure</h2>
+      <p class="lead">A Linux server offers thousands of numbers. Two short checklists tell you which ones matter: one for things that are <em>used</em>, one for things that <em>serve</em>.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">FOR EVERY RESOURCE: U · S · E</span>
+          <p class="mt-2">A resource is anything that can run out: CPU, memory, a disk, a network card. Ask three questions of each.</p>
+          <div class="mt-3 space-y-2 text-sm">
+            <div class="box animate-step adur-9000 text-left!" style="--ring: var(--color-acc)"><span class="text-acc">Utilisation</span> <span class="font-normal! text-muted">how busy is it, as a share of its capacity?</span></div>
+            <div class="box animate-step adur-9000 ad-3000 text-left!" style="--ring: var(--color-tux)"><span class="text-tux">Saturation</span> <span class="font-normal! text-muted">is work <em>waiting</em> for it? A queue is the first sign of trouble.</span></div>
+            <div class="box animate-step adur-9000 ad-6000 text-left!" style="--ring: var(--color-rose)"><span class="text-rose">Errors</span> <span class="font-normal! text-muted">is it failing? Often ignored, often the answer.</span></div>
+          </div>
+          <div class="table-scroll mt-4 overflow-x-auto">
+            <table class="min-w-[32rem]">
+              <thead><tr><th>Resource</th><th>Utilisation</th><th>Saturation</th><th>Errors</th></tr></thead>
+              <tbody>
+                <tr><td>CPU</td><td>% of time not idle</td><td>load average above the core count</td><td>rare</td></tr>
+                <tr><td>Memory</td><td>1 − available ÷ total</td><td>swapping; OOM kills</td><td>OOM kills, ECC errors</td></tr>
+                <tr><td>Disk space</td><td>% of bytes and of inodes used</td><td>full</td><td>read-only remount</td></tr>
+                <tr><td>Disk I/O</td><td>% of time busy</td><td>I/O wait; queue length</td><td>I/O errors in the kernel log</td></tr>
+                <tr><td>Network</td><td>bits per second against the link speed</td><td>drops</td><td>errors on the interface</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 text-xs text-muted">The USE method is Brendan Gregg's. Every cell in this table becomes a PromQL query in section 09.</p>
+        </div>
+        <div class="card">
+          <span class="tag">FOR EVERY SERVICE: THE FOUR GOLDEN SIGNALS</span>
+          <p class="mt-2">A service is anything that answers requests: a website, an API, a database, a DNS server. Its users feel four things.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <div class="box animate-step adur-10000" style="--ring: var(--color-acc)">Traffic<br><span class="text-xs font-normal! text-muted">requests per second. How much is asked of it?</span></div>
+            <div class="box animate-step adur-10000 ad-2500" style="--ring: var(--color-rose)">Errors<br><span class="text-xs font-normal! text-muted">the share of requests that fail</span></div>
+            <div class="box animate-step adur-10000 ad-5000" style="--ring: var(--color-tux)">Latency<br><span class="text-xs font-normal! text-muted">how long an answer takes, for the slow ones too</span></div>
+            <div class="box animate-step adur-10000 ad-7500" style="--ring: var(--color-violet)">Saturation<br><span class="text-xs font-normal! text-muted">how close to full: connections, workers, queue</span></div>
+          </div>
+          <p class="mt-3">The first three are also called <strong>RED</strong>: Rate, Errors, Duration. They describe the service exactly as a user meets it, which makes them the best thing to alert on.</p>
+          <div class="warn mt-4"><strong>Averages hide the people who suffer.</strong> If 95 requests take 0.1 s and 5 take 10 s, the average is 0.6 s and looks fine, while one visitor in twenty waits ten seconds. Measure latency as <em>percentiles</em>: "the 95th percentile is 1.2 s" means 95% of requests were faster than that. Section 08 shows how a histogram makes that possible.</div>
+          <p class="mt-3 text-sm"><strong>Symptoms and causes.</strong> The golden signals are <em>symptoms</em>: users notice them. USE numbers are <em>causes</em>: users never see a CPU percentage. Alert a person on symptoms; keep causes on the dashboard for the diagnosis. That one rule prevents most bad alerting (section 13).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section class="section" id="pushpull">
+      <span class="kicker">04 · Mental model</span>
+      <h2>Pull and push</h2>
+      <p class="lead">Numbers have to travel from the machine that knows them to the machine that stores them. There are two directions, and the choice shapes everything else.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">PULL · PROMETHEUS</span>
+          <div class="mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_5rem_1fr]">
+            <div class="space-y-2">
+              <div class="box animate-step adur-6000 py-1.5!" style="--ring: var(--color-mint)">web01 <span class="font-mono text-mint">:9100/metrics</span></div>
+              <div class="box animate-step adur-6000 ad-2000 py-1.5!" style="--ring: var(--color-mint)">web02 <span class="font-mono text-mint">:9100/metrics</span></div>
+              <div class="box animate-step adur-6000 ad-4000 py-1.5!" style="--ring: var(--color-mint)">db01 <span class="font-mono text-mint">:9100/metrics</span></div>
+            </div>
+            <div class="space-y-2 max-sm:hidden">
+              <div class="track"><span class="packet bg-acc animate-travel-x rev"></span></div>
+              <p class="text-center font-mono text-[10px] text-muted">GET, every 15 s</p>
+              <div class="track"><span class="packet bg-mint animate-travel-x ad-1600"></span></div>
+            </div>
+            <div class="box animate-step adur-6000" style="--ring: var(--color-acc)">Prometheus<br><span class="text-xs font-normal! text-muted">holds the list of targets and visits each one</span></div>
+          </div>
+          <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-fg-3">
+            <li>Each server only has to answer an HTTP request with a page of text. It knows nothing about who collects.</li>
+            <li><strong>A target that does not answer is itself information.</strong> Prometheus records <code>up = 0</code>, and "is it alive?" comes for free.</li>
+            <li>You can open the same URL in a browser or with <code>curl</code> and see exactly what will be stored.</li>
+            <li>The collector decides the pace, so a misbehaving server cannot flood it.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="tag">PUSH · STATSD, INFLUX/TELEGRAF, CLOUDWATCH AGENT, ZABBIX ACTIVE</span>
+          <div class="mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_5rem_1fr]">
+            <div class="space-y-2">
+              <div class="box animate-step adur-6000 py-1.5!" style="--ring: var(--color-tux)">web01 <span class="font-mono text-tux">agent</span></div>
+              <div class="box animate-step adur-6000 ad-2000 py-1.5!" style="--ring: var(--color-tux)">web02 <span class="font-mono text-tux">agent</span></div>
+              <div class="box animate-step adur-6000 ad-4000 py-1.5!" style="--ring: var(--color-tux)">db01 <span class="font-mono text-tux">agent</span></div>
+            </div>
+            <div class="space-y-2 max-sm:hidden">
+              <div class="track"><span class="packet bg-tux animate-travel-x"></span></div>
+              <p class="text-center font-mono text-[10px] text-muted">send, every N s</p>
+              <div class="track"><span class="packet bg-tux animate-travel-x ad-1600"></span></div>
+            </div>
+            <div class="box animate-step adur-6000" style="--ring: var(--color-violet)">Collector<br><span class="text-xs font-normal! text-muted">accepts whatever arrives</span></div>
+          </div>
+          <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-fg-3">
+            <li>Works from behind NAT and firewalls: the server only makes an <em>outgoing</em> connection.</li>
+            <li>Suits things that live for seconds (a batch job, a cloud function) and are gone before anyone could visit them.</li>
+            <li>Silence is ambiguous: is the server dead, the agent stopped, or the network down? You must add a separate "have I heard from it lately?" check.</li>
+            <li>Every server needs to be told where the collector is.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div class="tip"><strong>Neither is "right".</strong> This lesson uses pull because Prometheus is the open-source standard, it is what Kubernetes and most modern software speak natively, and its text format is easy to inspect while learning. Where pull cannot reach, Prometheus has two escape hatches: the <em>Pushgateway</em> for short batch jobs, and <em>remote write</em> for an agent that forwards from behind a firewall.</div>
+        <div class="warn"><strong>Pull means the monitoring server must reach every target.</strong> Port 9100 on each server has to be open <em>to the Prometheus server only</em>: <code>sudo ufw allow from 192.168.1.20 to any port 9100 proto tcp</code>. Metrics reveal a lot about a machine. Never publish an exporter port to the internet.</div>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section class="section" id="history">
+      <span class="kicker">05 · One server first</span>
+      <h2>History on one server: sar and the journal</h2>
+      <p class="lead">Before building anything, know that Ubuntu already keeps some history. "What was this server doing at 03:00?" often has an answer on the machine itself.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <h3>sysstat: ten-minute samples, kept for a week</h3>
+          <p class="prose-p">The <code>sysstat</code> package has a small collector that a systemd timer runs every ten minutes. It writes CPU, memory, disk, network and load figures to one binary file per day in <code>/var/log/sysstat/</code>. <code>sar</code> reads them back.</p>
+          <div class="code"><header>install, check that it collects</header><pre><span class="p">$</span> sudo apt install sysstat
+<span class="p">$</span> grep ENABLED /etc/default/sysstat        <span class="c"># must say "true"</span>
+<span class="p">$</span> sudo systemctl enable --now sysstat
+<span class="p">$</span> systemctl list-timers 'sysstat*'         <span class="c"># sysstat-collect.timer: every 10 minutes</span>
+<span class="p">$</span> ls /var/log/sysstat/                     <span class="c"># sa23 = the 23rd of this month</span></pre></div>
+          <div class="code"><header>sar: go back in time</header><pre><span class="p">$</span> sar -u                       <span class="c"># CPU, today, every sample</span>
+<span class="c">10:00:01     CPU   %user  %nice %system %iowait  %steal   %idle
+10:10:01     all    3.12   0.00    1.04    0.21    0.00   95.63
+10:20:01     all   41.80   0.00    6.33   22.47    0.00   29.40   ← something started here
+10:30:01     all   44.02   0.00    7.10   25.91    0.00   22.97</span>
+<span class="p">$</span> sar -q                       <span class="c"># load averages and run-queue length</span>
+<span class="p">$</span> sar -r                       <span class="c"># memory:  %memused, kbavail</span>
+<span class="p">$</span> sar -S                       <span class="c"># swap</span>
+<span class="p">$</span> sar -d -p                    <span class="c"># per disk: await, %util</span>
+<span class="p">$</span> sar -n DEV                   <span class="c"># per network interface: rxkB/s, txkB/s</span>
+<span class="p">$</span> sar -u -f /var/log/sysstat/sa22          <span class="c"># another day</span>
+<span class="p">$</span> sar -q -s 02:00:00 -e 04:00:00           <span class="c"># a time window</span>
+<span class="p">$</span> sar -u 2 5                   <span class="c"># live: every 2 s, 5 times</span></pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Column</th><th>Reading it</th></tr></thead>
+              <tbody>
+                <tr><td><code>%iowait</code></td><td>CPUs idle <em>because</em> they wait for a disk. High here with low <code>%user</code>: storage is the bottleneck.</td></tr>
+                <tr><td><code>%steal</code></td><td>Time the hypervisor gave to other VMs. High on a cloud instance: a noisy neighbour, or you used up your burst credits.</td></tr>
+                <tr><td><code>runq-sz</code></td><td>Tasks waiting for a CPU. Compare with the core count.</td></tr>
+                <tr><td><code>%util</code> (disk)</td><td>Share of time the device was busy. Near 100% it cannot keep up.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>The journal already is a history</h3>
+          <div class="code"><header>events by time, not by service</header><pre><span class="p">$</span> journalctl --since "02:00" --until "04:00" -p warning
+<span class="p">$</span> journalctl --since yesterday -k | grep -i -E "oom|error|i/o"
+<span class="p">$</span> journalctl --list-boots     <span class="c"># did it reboot? when?</span>
+<span class="p">$</span> journalctl -b -1 -e         <span class="c"># the last minutes before the previous shutdown</span>
+<span class="p">$</span> last -x reboot shutdown | head   <span class="c"># restarts, from the login records</span>
+<span class="p">$</span> uptime -s                   <span class="c"># up since</span></pre></div>
+          <div class="code"><header>live, with a pace: the tools for "now"</header><pre><span class="p">$</span> vmstat 5                    <span class="c"># r (run queue), si/so (swap), wa (iowait), every 5 s</span>
+<span class="p">$</span> iostat -xz 5                <span class="c"># per-disk latency and utilisation</span>
+<span class="p">$</span> pidstat -u -r 5             <span class="c"># per process: CPU and memory over time</span></pre></div>
+          <div class="card">
+            <span class="tag">WHAT THIS GIVES YOU, AND WHERE IT STOPS</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[26rem]">
+                <thead><tr><th></th><th>sar and the journal</th><th>A monitoring system</th></tr></thead>
+                <tbody>
+                  <tr><td>Servers</td><td>one, and you must log in</td><td>all, on one screen</td></tr>
+                  <tr><td>Resolution</td><td>10 minutes</td><td>15 seconds</td></tr>
+                  <tr><td>Kept</td><td>7 days by default</td><td>weeks to years</td></tr>
+                  <tr><td>Survives a dead server</td><td>no, it is on that disk</td><td>yes, stored elsewhere</td></tr>
+                  <tr><td>Graphs</td><td>no</td><td>yes</td></tr>
+                  <tr><td>Tells you</td><td>never. You have to ask.</td><td>by itself, by rule</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3">Keep sysstat on anyway. It costs nothing, and it still answers when the monitoring server itself is the one that is down.</p>
+          </div>
+          <div class="tip"><strong>Ten minutes hides spikes.</strong> A process that eats every CPU for ninety seconds and stops barely moves a ten-minute average. That is the first reason to want a collector that samples every fifteen seconds.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section class="section" id="arch">
+      <span class="kicker">06 · Prometheus</span>
+      <h2>The architecture</h2>
+      <p class="lead">Prometheus is one program with a database inside. Around it sit small helpers that each do one job. Learn the six boxes and the arrows, and every configuration file later is just "which box, which arrow".</p>
+      <div class="card">
+        <span class="tag">WHO TALKS TO WHOM</span>
+        <div class="mt-4 grid grid-cols-1 items-stretch gap-3 text-sm @3xl:grid-cols-[1fr_2rem_1.3fr_2rem_1fr]">
+          <div class="space-y-2">
+            <p class="cap text-mint">1 · Targets expose</p>
+            <div class="box animate-step adur-12000" style="--ring: var(--color-mint)">node_exporter<br><span class="font-mono text-mint">:9100 · one per server</span><br><span class="text-xs font-normal! text-muted">CPU, memory, disks, network</span></div>
+            <div class="box animate-step adur-12000 ad-600" style="--ring: var(--color-mint)">service exporters<br><span class="font-mono text-mint">nginx :9113 · mysql :9104</span></div>
+            <div class="box animate-step adur-12000 ad-1200" style="--ring: var(--color-mint)">blackbox_exporter<br><span class="font-mono text-mint">:9115 · probes URLs</span></div>
+            <div class="box animate-step adur-12000 ad-1800" style="--ring: var(--color-mint)">your own app<br><span class="font-mono text-mint">/metrics</span></div>
+          </div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-acc animate-travel-x rev adur-3000"></span></div></div>
+          <div class="rounded-2xl border border-acc/50 bg-acc/5 p-3">
+            <p class="cap text-acc">Prometheus server · :9090</p>
+            <div class="mt-2 space-y-2">
+              <div class="box animate-step adur-12000 ad-3000" style="--ring: var(--color-acc)">2 · Scrape<br><span class="text-xs font-normal! text-muted">every 15 s, fetch <code>/metrics</code> from each target on the list</span></div>
+              <div class="box animate-step adur-12000 ad-5000" style="--ring: var(--color-tux)">3 · Store<br><span class="text-xs font-normal! text-muted">a time-series database on local disk, 15 days by default</span></div>
+              <div class="box animate-step adur-12000 ad-7000" style="--ring: var(--color-rose)">4 · Evaluate rules<br><span class="text-xs font-normal! text-muted">every 15 s, run each alert expression against the data</span></div>
+            </div>
+          </div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-rose animate-travel-x adur-3000 ad-1500"></span></div></div>
+          <div class="space-y-2">
+            <p class="cap text-rose">5 · Notify</p>
+            <div class="box animate-step adur-12000 ad-9000" style="--ring: var(--color-rose)">Alertmanager<br><span class="font-mono text-rose">:9093</span><br><span class="text-xs font-normal! text-muted">groups, silences, routes</span></div>
+            <div class="box animate-fire adur-12000">📧 e-mail · 💬 chat · 📟 pager</div>
+            <p class="cap text-violet pt-2">6 · Read</p>
+            <div class="box animate-step adur-12000 ad-10500" style="--ring: var(--color-violet)">Grafana<br><span class="font-mono text-violet">:3000</span><br><span class="text-xs font-normal! text-muted">asks Prometheus with PromQL, draws dashboards</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[30rem]">
+              <thead><tr><th>Piece</th><th>Its one job</th><th>Runs on</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Exporter</strong></td><td>Translate something's state into the Prometheus text format and serve it over HTTP. Stores nothing.</td><td>every monitored server</td></tr>
+                <tr><td><strong>Prometheus</strong></td><td>Scrape, store, answer queries, evaluate rules.</td><td>the monitoring server</td></tr>
+                <tr><td><strong>Alertmanager</strong></td><td>Turn a stream of firing alerts into few, well-addressed notifications.</td><td>the monitoring server</td></tr>
+                <tr><td><strong>Grafana</strong></td><td>Dashboards. A separate project that reads Prometheus (and many other sources).</td><td>the monitoring server</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="prose-p">Two things people expect and Prometheus deliberately lacks. It has <strong>no agents that phone home</strong>: an exporter never knows who reads it. And it keeps <strong>no logs</strong>: it stores numbers only. Text goes to a log system (section 16).</p>
+        </div>
+        <div>
+          <div class="card">
+            <span class="tag">HOW MUCH MACHINE DOES IT NEED?</span>
+            <p class="mt-2">Less than people fear. A sample costs one to two bytes on disk after compression. One Linux server with node_exporter is roughly 1,500 series; at one sample every 15 s that is about 100 samples a second.</p>
+            <div class="mt-3 grid grid-cols-3 gap-2 text-sm">
+              <div class="box animate-step adur-6000" style="--ring: var(--color-acc)">10 servers<br><span class="text-xs font-normal! text-muted">≈ 2 GB for 15 days</span></div>
+              <div class="box animate-step adur-6000 ad-2000" style="--ring: var(--color-acc)">100 servers<br><span class="text-xs font-normal! text-muted">≈ 20 GB for 15 days</span></div>
+              <div class="box animate-step adur-6000 ad-4000" style="--ring: var(--color-acc)">RAM<br><span class="text-xs font-normal! text-muted">2 GB is plenty to start</span></div>
+            </div>
+            <p class="mt-3">A 2-CPU, 4 GB VM comfortably watches a hundred servers. A Raspberry Pi watches a home lab.</p>
+          </div>
+          <div class="warn"><strong>Put the monitoring somewhere else.</strong> A monitoring server in the same rack, on the same power feed, behind the same router as the things it watches goes dark at the same moment they do. At the very least, add one outside check that watches the monitoring server itself (section 20).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section class="section" id="install">
+      <span class="kicker">07 · Prometheus</span>
+      <h2>Install it</h2>
+      <p class="lead">Two machines are enough to learn on: one that is watched, one that watches. They can be the same VM for the first hour.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Ways to install">
+        <button type="button" class="ns-tab" role="tab" data-inst="apt" aria-selected="true">Ubuntu packages</button>
+        <button type="button" class="ns-tab" role="tab" data-inst="compose" aria-selected="false">Docker Compose</button>
+        <button type="button" class="ns-tab" role="tab" data-inst="more" aria-selected="false">Add more servers</button>
+      </div>
+
+      <div data-inst-panel="apt" class="mt-5">
+        <div class="grid gap-5 xl:grid-cols-2 items-start">
+          <div>
+            <div class="code mt-0"><header>on every server you want to watch</header><pre><span class="p">$</span> sudo apt install prometheus-node-exporter
+<span class="p">$</span> systemctl status prometheus-node-exporter     <span class="c"># started and enabled by the package</span>
+<span class="p">$</span> curl -s localhost:9100/metrics | head
+<span class="p">$</span> curl -s localhost:9100/metrics | grep -c ^node_   <span class="c"># about two thousand lines</span></pre></div>
+            <div class="code"><header>on the monitoring server</header><pre><span class="p">$</span> sudo apt install prometheus prometheus-alertmanager
+<span class="p">$</span> systemctl status prometheus
+<span class="p">$</span> sudo ss -tlnp | grep -E '9090|9093|9100'
+<span class="p">$</span> curl -s localhost:9090/-/healthy
+<span class="c">Prometheus Server is Healthy.</span></pre></div>
+            <p class="prose-p">Installing <code>prometheus</code> pulls in node_exporter too, and the packaged configuration already scrapes both, so there is data within fifteen seconds. Open <code>http://&lt;server&gt;:9090</code> in a browser; without a public port, tunnel it: <code>ssh -L 9090:localhost:9090 monitor01</code> (<a class="underline" href="ssh.html#tunnels">SSH tunnels</a>).</p>
+            <div class="code"><header>/etc/prometheus/prometheus.yml · replace the packaged file with this</header><pre>global:
+  scrape_interval: 15s        <span class="c"># how often to fetch</span>
+  evaluation_interval: 15s    <span class="c"># how often to run the rules</span>
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['localhost:9093']
+
+scrape_configs:
+  - job_name: prometheus      <span class="c"># Prometheus watches itself</span>
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: node            <span class="c"># one target per server</span>
+    static_configs:
+      - targets: ['localhost:9100']
+        labels:
+          env: lab</pre></div>
+            <div class="code"><header>check before you reload. Always.</header><pre><span class="p">$</span> sudo mkdir -p /etc/prometheus/rules
+<span class="p">$</span> promtool check config /etc/prometheus/prometheus.yml
+<span class="c">Checking /etc/prometheus/prometheus.yml
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax</span>
+<span class="p">$</span> sudo systemctl reload prometheus          <span class="c"># re-reads config, keeps data and uptime</span>
+<span class="p">$</span> journalctl -u prometheus -e</pre></div>
+          </div>
+          <div class="space-y-5">
+            <div class="card">
+              <span class="tag">WHAT UBUNTU 26.04 SHIPS</span>
+              <div class="table-scroll mt-3 overflow-x-auto">
+                <table class="min-w-[28rem]">
+                  <thead><tr><th>Package</th><th>Version</th><th>Port</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>prometheus</code></td><td>2.53 (the long-term-support line)</td><td>9090</td></tr>
+                    <tr><td><code>prometheus-node-exporter</code></td><td>1.10</td><td>9100</td></tr>
+                    <tr><td><code>prometheus-alertmanager</code></td><td>0.28</td><td>9093</td></tr>
+                    <tr><td><code>prometheus-blackbox-exporter</code></td><td>0.26</td><td>9115</td></tr>
+                    <tr><td><code>prometheus-nginx-exporter</code></td><td>1.5</td><td>9113</td></tr>
+                    <tr><td><code>prometheus-mysqld-exporter</code></td><td>0.18</td><td>9104</td></tr>
+                    <tr><td><code>prometheus-pushgateway</code></td><td>1.11</td><td>9091</td></tr>
+                    <tr><td>Grafana</td><td colspan="2">not in Ubuntu's archive; from Grafana's own repository (section 10)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-3 text-xs text-muted">Read from an Ubuntu 26.04.1 system with <code>apt policy</code>. Upstream Prometheus is at 3.x; its web interface looks different and everything in this lesson works the same.</p>
+            </div>
+            <div class="card">
+              <span class="tag">WHERE THINGS ARE</span>
+              <div class="table-scroll mt-3 overflow-x-auto">
+                <table class="min-w-[24rem]">
+                  <tbody>
+                    <tr><td><code>/etc/prometheus/prometheus.yml</code></td><td>What to scrape, where the rules are</td></tr>
+                    <tr><td><code>/etc/prometheus/rules/*.yml</code></td><td>Alerting rules (you create the directory)</td></tr>
+                    <tr><td><code>/etc/prometheus/alertmanager.yml</code></td><td>Who gets told</td></tr>
+                    <tr><td><code>/etc/default/prometheus</code></td><td><code>ARGS="…"</code>: command-line flags, one file like it per exporter</td></tr>
+                    <tr><td><code>/var/lib/prometheus/metrics2/</code></td><td>The database</td></tr>
+                    <tr><td><code>/var/lib/prometheus/node-exporter/</code></td><td>Your own metrics as <code>.prom</code> files (section 15)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="code mt-0"><header>/etc/default/prometheus · keep data longer than 15 days</header><pre>ARGS="--storage.tsdb.retention.time=90d"</pre></div>
+            <div class="warn"><strong>Nothing here has a password.</strong> Prometheus, Alertmanager and the exporters listen on every interface and answer anyone. On the monitoring server allow 9090 and 9093 only from your own network or reach them through an SSH tunnel; on each watched server allow 9100 only from the monitoring server. Turn the firewall on <em>before</em> installing.</div>
+          </div>
+        </div>
+      </div>
+
+      <div data-inst-panel="compose" class="mt-5 hidden">
+        <div class="grid gap-5 xl:grid-cols-2 items-start">
+          <div>
+            <p class="prose-p">If the monitoring server already runs Docker, the whole stack is one file. Each tool is the vendor's own image, so you get current versions, and Grafana is included.</p>
+            <div class="code"><header>compose.yaml</header><pre>services:
+  prometheus:
+    image: prom/prometheus            <span class="c"># pin a version tag for anything permanent</span>
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - prom-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter
+    command: ['--path.rootfs=/host']
+    network_mode: host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana
+    volumes:
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+volumes:
+  prom-data:
+  grafana-data:</pre></div>
+          </div>
+          <div>
+            <div class="code mt-0"><header>prometheus.yml · the targets are container names now</header><pre>global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/rules/*.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+  - job_name: node
+    static_configs:
+      - targets: ['host.docker.internal:9100']</pre></div>
+            <div class="code"><header>run it</header><pre><span class="p">$</span> mkdir rules
+<span class="p">$</span> docker compose config --quiet &amp;&amp; echo ok       <span class="c"># syntax check</span>
+<span class="p">$</span> docker compose up -d
+<span class="p">$</span> docker compose ps
+<span class="p">$</span> docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
+<span class="p">$</span> docker compose kill -s SIGHUP prometheus       <span class="c"># reload after editing the config</span></pre></div>
+            <ul class="my-4 max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-fg-2">
+              <li><strong>Why is node-exporter different?</strong> Its job is to describe the <em>host</em>, and a normal container sees only itself. So it shares the host's network and process namespaces and reads the host's filesystem read-only. It is then reachable on the host's own port 9100, which Prometheus reaches as <code>host.docker.internal</code>.</li>
+              <li>The ports are bound to <code>127.0.0.1</code> on purpose. Docker publishes ports <em>past ufw</em>; a plain <code>9090:9090</code> would be open to the world.</li>
+              <li>Inside Grafana, the data source URL is <code>http://prometheus:9090</code>: containers on one Compose network find each other by service name.</li>
+              <li>On the servers you only <em>watch</em>, the apt package of node_exporter is still the simplest choice.</li>
+            </ul>
+            <p class="prose-p">More on Compose, networks and volumes: the <a class="underline" href="../docker/docker.html">Docker course</a>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div data-inst-panel="more" class="mt-5 hidden">
+        <div class="grid gap-5 xl:grid-cols-2 items-start">
+          <div>
+            <div class="code mt-0"><header>on each new server: exporter, then a firewall rule for the monitor only</header><pre><span class="p">$</span> sudo apt install prometheus-node-exporter
+<span class="p">$</span> sudo ufw allow from 192.168.1.20 to any port 9100 proto tcp</pre></div>
+            <div class="code"><header>on the monitoring server: add targets, with labels that describe them</header><pre>  - job_name: node
+    static_configs:
+      - targets: ['localhost:9100']
+        labels:
+          env: lab
+      - targets: ['192.168.1.30:9100', '192.168.1.31:9100']
+        labels:
+          env: prod
+          role: web
+      - targets: ['192.168.1.40:9100']
+        labels:
+          env: prod
+          role: db</pre></div>
+            <div class="code"><header>targets in a file of their own: no reload needed when it changes</header><pre>  - job_name: node
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/node-*.yml
+
+<span class="c"># /etc/prometheus/targets/node-prod.yml</span>
+- targets: ['192.168.1.30:9100', '192.168.1.31:9100']
+  labels:
+    env: prod
+    role: web</pre></div>
+            <p class="prose-p">Prometheus watches those files and picks up changes within seconds. That makes them a good thing for Ansible or Terraform to generate. In clouds and in Kubernetes, <em>service discovery</em> (<code>ec2_sd_configs</code>, <code>kubernetes_sd_configs</code>) asks the platform for the list instead.</p>
+          </div>
+          <div class="space-y-5">
+            <div class="card">
+              <span class="tag">THE TARGETS PAGE IS YOUR FIRST DASHBOARD</span>
+              <div class="term mt-3 overflow-hidden rounded-xl border border-line bg-code-bg font-mono text-[12px]">
+                <div class="grid grid-cols-[1fr_3.5rem_4.5rem] gap-2 border-b border-line px-3 py-1.5 text-muted"><span>Endpoint</span><span>State</span><span>Last scrape</span></div>
+                <div class="grid grid-cols-[1fr_3.5rem_4.5rem] gap-2 px-3 py-1.5 text-fg"><span class="[overflow-wrap:anywhere]">http://localhost:9100/metrics</span><span class="text-mint">UP</span><span class="text-muted">4.1s ago</span></div>
+                <div class="grid grid-cols-[1fr_3.5rem_4.5rem] gap-2 px-3 py-1.5 text-fg"><span class="[overflow-wrap:anywhere]">http://192.168.1.30:9100/metrics</span><span class="text-mint">UP</span><span class="text-muted">11.8s ago</span></div>
+                <div class="grid grid-cols-[1fr_3.5rem_4.5rem] gap-2 px-3 py-1.5 text-fg animate-mark adur-4000" style="--ring: var(--color-rose)"><span class="[overflow-wrap:anywhere]">http://192.168.1.31:9100/metrics<br><span class="text-rose">context deadline exceeded</span></span><span class="text-rose">DOWN</span><span class="text-muted">8.2s ago</span></div>
+              </div>
+              <p class="mt-3"><em>Status → Targets</em> in the web interface. The error text tells you which layer failed: <em>context deadline exceeded</em> is a firewall or a dead host; <em>connection refused</em> means the host is up and nothing listens on that port.</p>
+            </div>
+            <div class="code mt-0"><header>the same from a terminal</header><pre><span class="p">$</span> curl -s localhost:9090/api/v1/targets | jq -r \
+    '.data.activeTargets[] | "\(.labels.job) \(.labels.instance) \(.health) \(.lastError)"'
+<span class="p">$</span> curl -s 'localhost:9090/api/v1/query?query=up' | jq '.data.result[] | {i: .metric.instance, up: .value[1]}'</pre></div>
+            <div class="tip"><strong>Labels are how you will ask questions later.</strong> <code>env</code> and <code>role</code> cost nothing here and make "CPU of all production web servers" a one-line query. Agree on a small set of label names now; renaming them later breaks every dashboard and alert.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section class="section" id="model">
+      <span class="kicker">08 · Prometheus</span>
+      <h2>The data model: names, labels, samples</h2>
+      <p class="lead">Everything Prometheus stores has the same shape. Once you can read one line of <code>/metrics</code>, you can read all two thousand.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">ONE SAMPLE, AS THE EXPORTER SERVES IT</span>
+            <div class="term mt-3 flex flex-wrap gap-1 rounded-xl bg-code-bg p-3">
+              <span class="seg animate-mark adur-9000" style="--ring: var(--color-acc)">node_filesystem_avail_bytes</span>
+              <span class="seg animate-mark adur-9000 ad-3000" style="--ring: var(--color-tux)">{device="/dev/sda3",fstype="ext4",mountpoint="/"}</span>
+              <span class="seg animate-mark adur-9000 ad-6000" style="--ring: var(--color-mint)">1.9012e+10</span>
+            </div>
+            <ul class="mt-3 space-y-1 text-sm text-fg-3">
+              <li><strong class="text-acc">Metric name.</strong> What is measured, with its unit at the end: <code>_bytes</code>, <code>_seconds</code>, <code>_total</code> for counters.</li>
+              <li><strong class="text-tux">Labels.</strong> Key-value pairs that say <em>which one</em>. Each distinct combination is its own <strong>time series</strong>.</li>
+              <li><strong class="text-mint">Value.</strong> Always a 64-bit float. Prometheus adds the timestamp when it scrapes.</li>
+            </ul>
+            <p class="mt-3">At scrape time Prometheus attaches two more labels, <code>job</code> and <code>instance</code>, plus any you set in the config (<code>env</code>, <code>role</code>). So the stored series is <code>node_filesystem_avail_bytes{job="node",instance="192.168.1.30:9100",env="prod",mountpoint="/",…}</code>.</p>
+          </div>
+          <div class="code mt-0"><header>read the raw page yourself</header><pre><span class="p">$</span> curl -s localhost:9100/metrics | grep -A3 "HELP node_load1 "
+<span class="c"># HELP node_load1 1m load average.
+# TYPE node_load1 gauge</span>
+node_load1 0.42
+<span class="p">$</span> curl -s localhost:9100/metrics | grep node_cpu_seconds_total | head -4
+node_cpu_seconds_total{cpu="0",mode="idle"} 81234.51
+node_cpu_seconds_total{cpu="0",mode="iowait"} 112.07
+node_cpu_seconds_total{cpu="0",mode="system"} 2310.44
+node_cpu_seconds_total{cpu="0",mode="user"} 6120.9</pre></div>
+          <div class="warn"><strong>Cardinality: the one way to kill Prometheus.</strong> Every label combination is a series held in memory. A label with a handful of values (<code>mode</code>, <code>env</code>, <code>status</code>) is fine. A label whose values are unbounded (a user ID, an e-mail address, a full URL with query string, a request ID) creates a new series per value until the server runs out of RAM. Those belong in logs, not in labels.</div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">COUNTER: ONLY EVER GOES UP</span>
+            <div class="mt-3 flex h-20 items-end gap-1" aria-hidden="true">
+              <span class="h-[10%] flex-1 rounded-t bg-acc/70 animate-step adur-9000"></span><span class="h-[22%] flex-1 rounded-t bg-acc/70"></span><span class="h-[35%] flex-1 rounded-t bg-acc/70"></span><span class="h-[50%] flex-1 rounded-t bg-acc/70"></span><span class="h-[70%] flex-1 rounded-t bg-acc/70"></span><span class="h-[88%] flex-1 rounded-t bg-acc/70"></span>
+              <span class="h-[6%] flex-1 rounded-t bg-rose animate-step adur-9000 ad-4500" style="--ring: var(--color-rose)"></span><span class="h-[20%] flex-1 rounded-t bg-acc/70"></span><span class="h-[38%] flex-1 rounded-t bg-acc/70"></span><span class="h-[52%] flex-1 rounded-t bg-acc/70"></span>
+            </div>
+            <p class="mt-3">A running total since the process started: requests served, bytes sent, CPU seconds used. The value itself means little ("81,234 CPU seconds"); what you want is <em>how fast it grows</em>, and <code>rate()</code> gives that. A restart sets it back to zero (the red bar); <code>rate()</code> notices and carries on. Names end in <code>_total</code>.</p>
+          </div>
+          <div class="card">
+            <span class="tag">GAUGE: GOES UP AND DOWN</span>
+            <div class="spark mt-3 h-20!" aria-hidden="true">
+              <span class="animate-bar adur-5000"></span><span class="animate-bar adur-5000 ad-700"></span><span class="animate-bar adur-5000 ad-1900"></span><span class="animate-bar adur-5000 ad-400"></span><span class="animate-bar adur-5000 ad-2600"></span><span class="animate-bar adur-5000 ad-1200"></span><span class="animate-bar adur-5000 ad-3100"></span><span class="animate-bar adur-5000 ad-900"></span><span class="animate-bar adur-5000 ad-2200"></span><span class="animate-bar adur-5000 ad-1500"></span>
+            </div>
+            <p class="mt-3">A measurement of <em>now</em>: free memory, load, temperature, queue length, active connections. Read it directly, average it, take its maximum. Never apply <code>rate()</code> to a gauge.</p>
+          </div>
+          <div class="card">
+            <span class="tag">HISTOGRAM: HOW MANY FELL INTO EACH BUCKET</span>
+            <div class="mt-3 grid grid-cols-5 items-end gap-2 text-center text-[11px] text-muted" aria-hidden="true">
+              <div><div class="mx-auto h-16 w-full rounded-t bg-mint/70 animate-step adur-10000" style="--ring: var(--color-mint)"></div>≤ 0.1 s</div>
+              <div><div class="mx-auto h-10 w-full rounded-t bg-mint/70 animate-step adur-10000 ad-2000" style="--ring: var(--color-mint)"></div>≤ 0.2 s</div>
+              <div><div class="mx-auto h-5 w-full rounded-t bg-tux/70 animate-step adur-10000 ad-4000"></div>≤ 0.4 s</div>
+              <div><div class="mx-auto h-3 w-full rounded-t bg-tux/70 animate-step adur-10000 ad-6000"></div>≤ 1 s</div>
+              <div><div class="mx-auto h-1.5 w-full rounded-t bg-rose animate-step adur-10000 ad-8000" style="--ring: var(--color-rose)"></div>&gt; 1 s</div>
+            </div>
+            <p class="mt-3">For things with a spread, above all request duration. Instead of one average it keeps a counter per bucket ("how many took at most 0.1 s, at most 0.2 s…"), as series named <code>…_bucket{le="0.1"}</code>, plus <code>…_sum</code> and <code>…_count</code>. From the buckets <code>histogram_quantile()</code> estimates percentiles, across any number of servers. A <strong>summary</strong> is the older cousin that computes percentiles inside the application; they cannot be combined across servers, so prefer histograms.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section class="section" id="promql">
+      <span class="kicker">09 · Prometheus</span>
+      <h2>PromQL: asking questions</h2>
+      <p class="lead">PromQL is the query language behind every graph and every alert. Five ideas carry almost all of it. Type each example into the expression box at <code>:9090</code> and switch between <em>Table</em> and <em>Graph</em>.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <h3>1 · Select series, filter by label</h3>
+          <div class="code"><header>selectors</header><pre>up                                         <span class="c"># 1 or 0 for every target</span>
+up == 0                                    <span class="c"># only the ones that are down</span>
+node_load1{env="prod"}                     <span class="c"># equals</span>
+node_load1{env!="lab"}                     <span class="c"># not equals</span>
+node_filesystem_avail_bytes{fstype=~"ext4|xfs"}      <span class="c"># matches a regex</span>
+node_network_receive_bytes_total{device!~"lo|veth.*"}  <span class="c"># does not match</span></pre></div>
+          <h3 class="mt-6">2 · A moment, or a window</h3>
+          <div class="card">
+            <div class="grid gap-3 sm:grid-cols-2 text-sm">
+              <div class="rounded-xl border border-acc/40 bg-acc/10 p-3 animate-step adur-6000" style="--ring: var(--color-acc)"><p class="font-mono text-acc">node_load1</p><p class="mt-1 text-fg-3"><strong>Instant vector:</strong> the latest value of each series. This is what a graph plots and what you can do arithmetic on.</p></div>
+              <div class="rounded-xl border border-tux/40 bg-tux/10 p-3 animate-step adur-6000 ad-3000"><p class="font-mono text-tux">node_load1[5m]</p><p class="mt-1 text-fg-3"><strong>Range vector:</strong> all samples of the last five minutes of each series. Cannot be graphed; it is the <em>input</em> to functions such as <code>rate()</code>.</p></div>
+            </div>
+          </div>
+          <h3 class="mt-6">3 · rate(): turn a counter into a speed</h3>
+          <div class="card">
+            <div class="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-muted)">counter<br><span class="font-mono text-muted">81234 → 81534</span><br><span class="text-xs font-normal! text-muted">CPU seconds, 5 minutes apart</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-acc animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-acc)"><span class="font-mono text-acc">rate(…[5m])</span><br><span class="text-xs font-normal! text-muted">300 more in 300 s</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-mint animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-mint)">1.0 per second<br><span class="text-xs font-normal! text-muted">one full core busy</span></div>
+            </div>
+            <p class="mt-3"><code>rate(x[5m])</code> is the average per-second increase over the window, with counter resets handled. Use a window of at least four scrape intervals (1 minute at 15 s); 5 minutes is the usual choice. <code>increase(x[1h])</code> is the same thing expressed as a total for the window.</p>
+          </div>
+          <div class="code"><header>rate and increase</header><pre>rate(node_network_receive_bytes_total{device!="lo"}[5m]) * 8      <span class="c"># bits per second in</span>
+rate(prometheus_http_requests_total[5m])                          <span class="c"># requests per second</span>
+increase(node_vmstat_oom_kill[1h])                                <span class="c"># OOM kills in the last hour</span></pre></div>
+          <h3 class="mt-6">4 · Aggregate: collapse many series into few</h3>
+          <div class="code"><header>by keeps the labels you name; without drops the ones you name</header><pre>sum by (instance) (rate(node_network_receive_bytes_total[5m]))    <span class="c"># all interfaces of a server together</span>
+avg by (env) (node_load1)                                         <span class="c"># one line per environment</span>
+count by (env) (up == 1)                                          <span class="c"># how many servers are up, per environment</span>
+max by (instance) (node_filesystem_size_bytes)                    <span class="c"># the largest filesystem on each</span>
+topk(3, node_load1)                                               <span class="c"># the three busiest</span>
+count without (cpu, mode) (node_cpu_seconds_total{mode="idle"})   <span class="c"># number of cores per server</span></pre></div>
+          <div class="warn"><strong>rate first, then sum.</strong> <code>sum(rate(x[5m]))</code> is right. <code>rate(sum(x)[5m:])</code> is wrong: summing first hides the moment one server's counter reset, and the result jumps. The order is always <em>rate, then aggregate</em>.</div>
+        </div>
+        <div>
+          <h3>5 · Arithmetic between series</h3>
+          <p class="prose-p">Two instant vectors are combined element by element: each series on the left is paired with the one on the right that has <em>exactly the same labels</em>. Both sides below carry the same labels, so they pair up.</p>
+          <div class="code"><header>ratios</header><pre>node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes       <span class="c"># share of memory available</span>
+node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}
+node_load5 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"})   <span class="c"># load per core</span></pre></div>
+          <div class="card">
+            <span class="tag">THE USE TABLE OF SECTION 03, AS QUERIES</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[34rem]">
+                <thead><tr><th>Question</th><th>Query</th></tr></thead>
+                <tbody>
+                  <tr><td>CPU used, 0 to 1</td><td><code>1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))</code></td></tr>
+                  <tr><td>CPU by kind of work</td><td><code>sum by (instance, mode) (rate(node_cpu_seconds_total[5m]))</code></td></tr>
+                  <tr><td>Waiting for disk</td><td><code>avg by (instance) (rate(node_cpu_seconds_total{mode="iowait"}[5m]))</code></td></tr>
+                  <tr><td>Memory used, 0 to 1</td><td><code>1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes</code></td></tr>
+                  <tr><td>Swapping, pages/s</td><td><code>rate(node_vmstat_pswpin[5m]) + rate(node_vmstat_pswpout[5m])</code></td></tr>
+                  <tr><td>Disk space free, 0 to 1</td><td><code>node_filesystem_avail_bytes / node_filesystem_size_bytes</code></td></tr>
+                  <tr><td>Inodes free, 0 to 1</td><td><code>node_filesystem_files_free / node_filesystem_files</code></td></tr>
+                  <tr><td>Disk busy, 0 to 1</td><td><code>rate(node_disk_io_time_seconds_total[5m])</code></td></tr>
+                  <tr><td>Network errors/s</td><td><code>rate(node_network_receive_errs_total[5m])</code></td></tr>
+                  <tr><td>Packets dropped/s</td><td><code>rate(node_network_receive_drop_total[5m])</code></td></tr>
+                  <tr><td>Uptime, seconds</td><td><code>time() - node_boot_time_seconds</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3">These are the same numbers as <code>top</code>, <code>free</code> and <code>df</code>: node_exporter reads them from the same files in <code>/proc</code> and <code>/sys</code>. <code>MemAvailable</code> is the "available" column of <code>free</code>, and it is the one to use here too.</p>
+          </div>
+          <h3 class="mt-6">Looking ahead and looking back</h3>
+          <div class="card">
+            <span class="tag">predict_linear: WHEN WILL THE DISK BE FULL?</span>
+            <div class="relative mt-3 h-24 overflow-hidden rounded-xl border border-line bg-panel-2" aria-hidden="true">
+              <div class="absolute inset-x-0 bottom-0 h-px bg-rose"></div>
+              <div class="absolute left-[4%] top-[18%] h-0.5 w-[50%] origin-left rotate-[9deg] bg-acc"></div>
+              <div class="absolute left-[53%] top-[42%] h-0.5 w-[45%] origin-left rotate-[9deg] border-t-2 border-dashed border-tux animate-reveal adur-6000"></div>
+              <span class="absolute left-[4%] top-1 font-mono text-[10px] text-acc">free space, last hour</span>
+              <span class="absolute right-2 top-[38%] font-mono text-[10px] text-tux">the same slope, continued</span>
+              <span class="absolute bottom-1 right-2 font-mono text-[10px] text-rose">0 bytes</span>
+            </div>
+            <div class="code my-3"><header>free bytes four hours from now, if the last hour's trend holds</header><pre>predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[1h], 4 * 3600)</pre></div>
+            <p>It fits a straight line through the last hour and extends it. A result below zero means "full within four hours". This catches the runaway log at 02:40 instead of at 06:40, and it stays silent for a disk that has been 91% full and stable for a year, which a fixed "above 90%" alert never manages.</p>
+          </div>
+          <div class="code"><header>more functions you will use</header><pre>avg_over_time(node_load1[1h])                    <span class="c"># smooth a gauge over a window</span>
+max_over_time(node_load1[24h])                   <span class="c"># the day's peak</span>
+node_load1 offset 1w                             <span class="c"># the value a week ago, to compare</span>
+changes(node_boot_time_seconds[1d])              <span class="c"># how many reboots today</span>
+absent(up{job="node"})                           <span class="c"># 1 if NO such series exists at all</span>
+histogram_quantile(0.95,
+  sum by (le) (rate(prometheus_http_request_duration_seconds_bucket[5m])))   <span class="c"># 95th percentile latency</span></pre></div>
+          <div class="tip"><strong>Build queries from the inside out.</strong> Start with the bare metric name and look at the table. Add a label filter. Wrap it in <code>rate()</code>. Then aggregate. Check the result at every step: when a query returns nothing, the step you just added is the one that removed everything.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section class="section" id="grafana">
+      <span class="kicker">10 · Prometheus</span>
+      <h2>Grafana: from queries to dashboards</h2>
+      <p class="lead">Prometheus has a graph page, but it forgets your query when you close the tab. Grafana keeps queries as panels on dashboards, for the whole team, with one login.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code mt-0"><header>install from Grafana's own repository</header><pre><span class="p">$</span> sudo install -m 0755 -d /etc/apt/keyrings
+<span class="p">$</span> sudo wget -q -O /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg.key
+<span class="p">$</span> sudo tee /etc/apt/sources.list.d/grafana.sources &lt;&lt;EOF
+Types: deb
+URIs: https://apt.grafana.com
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/grafana.asc
+EOF
+<span class="p">$</span> sudo apt update &amp;&amp; sudo apt install grafana
+<span class="p">$</span> sudo systemctl enable --now grafana-server
+<span class="p">$</span> curl -s localhost:3000/api/health</pre></div>
+          <p class="prose-p">Open <code>http://&lt;server&gt;:3000</code> (or tunnel it: <code>ssh -L 3000:localhost:3000 monitor01</code>). The first login is <code>admin</code> / <code>admin</code>, and it makes you choose a new password at once.</p>
+          <h3 class="mt-6">Connect it to Prometheus</h3>
+          <p class="prose-p">By hand: <em>Connections → Data sources → Add data source → Prometheus</em>, URL <code>http://localhost:9090</code>, <em>Save &amp; test</em>. Or as a file, so that a rebuilt server comes back configured:</p>
+          <div class="code"><header>/etc/grafana/provisioning/datasources/prometheus.yaml</header><pre>apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://localhost:9090
+    isDefault: true</pre></div>
+          <div class="code"><header>apply</header><pre><span class="p">$</span> sudo systemctl restart grafana-server
+<span class="p">$</span> journalctl -u grafana-server -e | grep -i provision</pre></div>
+          <h3 class="mt-6">A ready-made dashboard in one minute</h3>
+          <ol class="my-3 max-w-3xl list-decimal space-y-1.5 pl-5 text-[15px] text-fg-2">
+            <li><em>Dashboards → New → Import</em>.</li>
+            <li>Enter the ID <code>1860</code> (the community dashboard "Node Exporter Full") and press <em>Load</em>.</li>
+            <li>Choose your Prometheus data source, <em>Import</em>.</li>
+          </ol>
+          <p class="prose-p">You now have every graph node_exporter can feed, with a drop-down to switch servers. Use it to explore. It is a poor <em>daily</em> dashboard, though: thirty rows of panels answer no particular question. Section 17 is about building the small one you will actually look at.</p>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">BUILD ONE PANEL YOURSELF</span>
+            <ol class="mt-3 space-y-1.5 text-sm">
+              <li class="node animate-mark adur-12000 font-normal!" style="--ring: var(--color-acc)"><span class="cap text-acc">1 · New dashboard → Add visualization</span><br>pick the Prometheus data source.</li>
+              <li class="node animate-mark adur-12000 ad-2000 font-normal!" style="--ring: var(--color-tux)"><span class="cap text-tux">2 · Query</span><br>switch the editor from <em>Builder</em> to <em>Code</em> and paste:<br><code>1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval]))</code></li>
+              <li class="node animate-mark adur-12000 ad-4000 font-normal!" style="--ring: var(--color-violet)"><span class="cap text-violet">3 · Legend</span><br>set it to <code>{{instance}}</code> so each line is named after its server.</li>
+              <li class="node animate-mark adur-12000 ad-6000 font-normal!" style="--ring: var(--color-mint)"><span class="cap text-mint">4 · Unit</span><br>right-hand side → <em>Standard options → Unit → Percent (0.0-1.0)</em>. Min 0, max 1.</li>
+              <li class="node animate-mark adur-12000 ad-8000 font-normal!" style="--ring: var(--color-rose)"><span class="cap text-rose">5 · Threshold</span><br>add one at 0.8 in red, shown as a line.</li>
+              <li class="node animate-mark adur-12000 ad-10000 font-normal!" style="--ring: var(--color-muted)"><span class="cap">6 · Title, Apply, Save</span><br>"CPU used". A title that says what is shown, a unit, a legend: that is a finished panel.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <span class="tag">WHAT A PANEL IS MADE OF</span>
+            <div class="term mt-3 rounded-xl border border-line bg-code-bg p-3">
+              <div class="flex items-center justify-between text-[11px] text-muted"><span class="font-bold text-fg">CPU used</span><span>last 6 hours · every 30 s</span></div>
+              <div class="relative mt-2 h-24">
+                <div class="absolute inset-x-0 top-[20%] border-t border-dashed border-rose/70"></div>
+                <span class="absolute right-0 top-[4%] font-mono text-[9px] text-rose">80%</span>
+                <div class="spark absolute inset-0 h-full!">
+                  <span class="animate-bar adur-6000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-500 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-1000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-1500 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-2000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-2500 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-3000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-3500 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-4000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-4500 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-5000 bg-mint/70!"></span><span class="animate-bar adur-6000 ad-5500 bg-mint/70!"></span>
+                </div>
+              </div>
+              <div class="mt-2 flex gap-4 font-mono text-[10px] text-muted"><span><span class="text-mint">■</span> web01</span><span><span class="text-acc">■</span> web02</span><span><span class="text-tux">■</span> db01</span></div>
+            </div>
+            <p class="mt-3">Query, visualisation type (time series, stat, gauge, table, bar gauge), unit, thresholds, legend. The time range and refresh rate at the top right apply to the whole dashboard.</p>
+          </div>
+          <div class="tip"><strong><code>$__rate_interval</code></strong> is Grafana's answer to "which window do I give <code>rate()</code>?". It picks one that suits the zoom level and is never shorter than four scrapes. Use it in dashboards. In alert rules, where there is no zoom, write a fixed window such as <code>[5m]</code>.</div>
+          <div class="tip"><strong>Variables</strong> turn one dashboard into forty. <em>Dashboard settings → Variables → New</em>, type <em>Query</em>, query <code>label_values(node_uname_info, instance)</code>, name it <code>instance</code>. Then write <code>{instance="$instance"}</code> in every panel, and a drop-down appears at the top.</div>
+          <div class="warn">Grafana has real logins, unlike Prometheus, and so it is the one piece people expose. Change the admin password, create a personal account per colleague, and put it behind HTTPS with nginx as a reverse proxy before it faces any network you do not control (<a class="underline" href="ubuntu-server.html#tls">TLS and certbot</a>).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section class="section" id="alerts">
+      <span class="kicker">11 · Alerting</span>
+      <h2>Alerting rules</h2>
+      <p class="lead">An alert is a PromQL query plus a patience setting. If the query returns anything, for long enough, the alert fires. That is all there is to it.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code mt-0"><header>/etc/prometheus/rules/node.yml</header><pre>groups:
+  - name: node
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is not answering"
+          description: "Job {{ $labels.job }} could not be scraped for 2 minutes."
+          runbook_url: https://wiki.example.com/runbooks/instance-down
+
+      - alert: DiskWillFillIn4Hours
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|squashfs|overlay"}[1h], 4 * 3600) &lt; 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} fills up within 4 hours"
+
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|squashfs|overlay"} / node_filesystem_size_bytes &lt; 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has {{ $value | humanizePercentage }} free"
+
+      - alert: MemoryAlmostGone
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes &lt; 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has {{ $value | humanizePercentage }} memory available"
+
+      - alert: LoadTwicePerCore
+        expr: node_load5 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"}) &gt; 2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} load is {{ $value | printf \"%.1f\" }} per core"
+
+      - alert: SystemdUnitFailed
+        expr: node_systemd_unit_state{state="failed"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} failed on {{ $labels.instance }}"</pre></div>
+          <div class="code"><header>check, load, look</header><pre><span class="p">$</span> promtool check rules /etc/prometheus/rules/node.yml
+<span class="c">Checking /etc/prometheus/rules/node.yml
+  SUCCESS: 6 rules found</span>
+<span class="p">$</span> sudo systemctl reload prometheus
+<span class="p">$</span> curl -s localhost:9090/api/v1/rules | jq -r '.data.groups[].rules[] | "\(.name) \(.state) \(.health)"'
+<span class="p">$</span> curl -s 'localhost:9090/api/v1/query?query=ALERTS' | jq -r '.data.result[].metric | "\(.alertname) \(.alertstate) \(.instance)"'</pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE LIFE OF AN ALERT</span>
+            <div class="mt-4 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-9000" style="--ring: var(--color-mint)">inactive<br><span class="text-xs font-normal! text-muted">the query returns nothing</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-tux animate-travel-x"></span></div>
+              <div class="box animate-step adur-9000 ad-3000" style="--ring: var(--color-tux)">pending<br><span class="text-xs font-normal! text-muted">it returns something, but not yet for <code>for:</code></span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-rose animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-9000 ad-6000" style="--ring: var(--color-rose)">firing<br><span class="text-xs font-normal! text-muted">sent to Alertmanager, again at every evaluation</span></div>
+            </div>
+            <p class="mt-3">If the condition clears while pending, the alert drops back to inactive and nobody hears of it. When a firing alert clears, Alertmanager sends a "resolved" message. See all three states under <em>Alerts</em> in the Prometheus web interface.</p>
+          </div>
+          <div class="card">
+            <span class="tag">READ ONE RULE</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[26rem]">
+                <tbody>
+                  <tr><td><code>alert</code></td><td>The name. It becomes the label <code>alertname</code>.</td></tr>
+                  <tr><td><code>expr</code></td><td>Any PromQL. <strong>Each series it returns is one alert</strong>, carrying that series' labels: one rule covers every disk on every server.</td></tr>
+                  <tr><td><code>for</code></td><td>How long it must stay true. Your main weapon against flapping.</td></tr>
+                  <tr><td><code>labels</code></td><td>Added to the alert. Alertmanager <em>routes</em> on labels, so <code>severity</code> decides who is told.</td></tr>
+                  <tr><td><code>annotations</code></td><td>Text for humans. <code>{{ $labels.x }}</code> and <code>{{ $value }}</code> are filled in per alert.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tip"><strong>Why <code>for: 2m</code> on InstanceDown?</strong> One missed scrape is normal: a restart, a network blip, a busy second. Two minutes is eight missed scrapes in a row, and that is a server which is really gone. Without <code>for</code>, every reboot during patching would page someone.</div>
+          <div class="tip"><strong>Try the expression first.</strong> Paste the <code>expr</code> into the query box and graph it over a week. Count how often it would have fired, and whether each time deserved a human. Tune the threshold and the <code>for</code> there, before the rule exists.</div>
+          <div class="card">
+            <span class="tag">RECORDING RULES: SAVE A QUERY AS A NEW SERIES</span>
+            <div class="code my-3"><header>in the same file, as another group</header><pre>  - name: node-recording
+    rules:
+      - record: instance:node_cpu_utilisation:ratio
+        expr: 1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{mode="idle"}[5m]))</pre></div>
+            <p>Prometheus computes it every evaluation and stores the result under the new name. Dashboards and alerts then read <code>instance:node_cpu_utilisation:ratio</code>: shorter, faster, and the definition lives in one place.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section class="section" id="alertmanager">
+      <span class="kicker">12 · Alerting</span>
+      <h2>Alertmanager: who is told, how, and how often</h2>
+      <p class="lead">Prometheus decides <em>that</em> something is wrong and repeats it every fifteen seconds. Alertmanager turns that stream into a small number of messages to the right people.</p>
+      <div class="card">
+        <span class="tag">WHAT HAPPENS TO AN ALERT INSIDE ALERTMANAGER</span>
+        <div class="mt-4 grid grid-cols-1 items-stretch gap-2 text-sm @3xl:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr_1.5rem_1fr_1.5rem_1fr]">
+          <div class="box animate-step adur-12500" style="--ring: var(--color-rose)">Arrives<br><span class="text-xs font-normal! text-muted">40 alerts: a switch died and 40 servers are unreachable</span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-rose animate-travel-x"></span></div></div>
+          <div class="box animate-step adur-12500 ad-2500" style="--ring: var(--color-violet)">Inhibit<br><span class="text-xs font-normal! text-muted">drop alerts that are a consequence of another one</span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-violet animate-travel-x ad-600"></span></div></div>
+          <div class="box animate-step adur-12500 ad-5000" style="--ring: var(--color-muted)">Silence<br><span class="text-xs font-normal! text-muted">drop what someone muted for planned work</span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-tux animate-travel-x ad-1200"></span></div></div>
+          <div class="box animate-step adur-12500 ad-7500" style="--ring: var(--color-tux)">Route and group<br><span class="text-xs font-normal! text-muted">pick a receiver by label; bundle alerts that belong together</span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-mint animate-travel-x ad-1800"></span></div></div>
+          <div class="box animate-step adur-12500 ad-10000" style="--ring: var(--color-mint)">Notify<br><span class="text-xs font-normal! text-muted"><strong>one</strong> message listing 40 instances, repeated every few hours until fixed</span></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code mt-0"><header>/etc/prometheus/alertmanager.yml</header><pre>global:
+  smtp_smarthost: 'smtp.example.com:587'
+  smtp_from: 'alertmanager@example.com'
+  smtp_auth_username: 'alertmanager@example.com'
+  smtp_auth_password_file: /etc/prometheus/smtp_password
+  slack_api_url_file: /etc/prometheus/slack_url
+
+route:
+  receiver: team-email            <span class="c"># the default, when nothing below matches</span>
+  group_by: [alertname, env]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: team-chat
+      repeat_interval: 1h
+
+receivers:
+  - name: team-email
+    email_configs:
+      - to: 'ops@example.com'
+        send_resolved: true
+  - name: team-chat
+    slack_configs:
+      - channel: '#alerts'
+        send_resolved: true
+        title: '{{ .CommonAnnotations.summary }}'
+        text: '{{ .CommonAnnotations.description }}'
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="InstanceDown"
+    target_matchers:
+      - severity="warning"
+    equal: [instance]</pre></div>
+          <div class="code"><header>secrets in files, then check and reload</header><pre><span class="p">$</span> echo 'https://hooks.slack.com/services/T000/B000/XXXX' | sudo tee /etc/prometheus/slack_url &gt;/dev/null
+<span class="p">$</span> echo 'the-smtp-password' | sudo tee /etc/prometheus/smtp_password &gt;/dev/null
+<span class="p">$</span> sudo chown prometheus: /etc/prometheus/slack_url /etc/prometheus/smtp_password
+<span class="p">$</span> sudo chmod 600 /etc/prometheus/slack_url /etc/prometheus/smtp_password
+<span class="p">$</span> amtool check-config /etc/prometheus/alertmanager.yml
+<span class="p">$</span> sudo systemctl reload prometheus-alertmanager</pre></div>
+          <p class="prose-p">Chat tools all work the same way: you create an <em>incoming webhook</em> in the channel and get a secret URL; anything posted to it appears as a message. Alertmanager has built-in receivers for Slack, Microsoft Teams, Discord, Telegram, PagerDuty, Opsgenie and e-mail, plus a generic <code>webhook_configs</code> for everything else.</p>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE THREE TIMERS</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[26rem]">
+                <tbody>
+                  <tr><td><code>group_wait: 30s</code></td><td>After the first alert of a new group, wait this long for its siblings, then send them together.</td></tr>
+                  <tr><td><code>group_interval: 5m</code></td><td>A group that was already notified gained or lost alerts: wait this long before sending the update.</td></tr>
+                  <tr><td><code>repeat_interval: 4h</code></td><td>Nothing changed and it is still firing: remind after this long.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3"><code>group_by: [alertname, env]</code> means: all <em>InstanceDown</em> alerts in <em>prod</em> are one notification. Group by too little and unrelated problems share a message; by too much (<code>instance</code>) and you are back to forty messages.</p>
+          </div>
+          <div class="card">
+            <span class="tag">ROUTING IS A TREE</span>
+            <div class="mt-3 space-y-2 text-sm">
+              <div class="box animate-step adur-8000 text-left!" style="--ring: var(--color-muted)"><span class="font-mono">route</span> <span class="font-normal! text-muted">→ team-email (catches everything)</span></div>
+              <div class="ml-6 box animate-step adur-8000 ad-2500 text-left!" style="--ring: var(--color-rose)"><span class="font-mono text-rose">severity="critical"</span> <span class="font-normal! text-muted">→ team-chat, remind hourly</span></div>
+              <div class="ml-6 box animate-step adur-8000 ad-5000 text-left! border-dashed" style="--ring: var(--color-violet)"><span class="font-mono text-violet">role="db"</span> <span class="font-normal! text-muted">→ dba-team (add your own)</span></div>
+            </div>
+            <p class="mt-3">An alert walks down the tree and takes the first child route whose matchers fit; if none fits it stays with the parent. Children inherit the parent's timers unless they set their own.</p>
+          </div>
+          <div class="code mt-0"><header>amtool: test routing, send a fake alert, silence</header><pre><span class="p">$</span> amtool config routes test --config.file=/etc/prometheus/alertmanager.yml severity=critical env=prod
+<span class="c">team-chat</span>
+<span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 alert add TestAlert severity=warning env=lab \
+     --annotation=summary="This is only a test"
+<span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 alert query
+<span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 silence add instance="192.168.1.30:9100" \
+     --duration=2h --comment="kernel upgrade" --author=ada
+<span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 silence query
+<span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 silence expire &lt;id&gt;</pre></div>
+          <div class="tip"><strong>Silence before planned work, with an end time.</strong> A silence mutes matching alerts until it expires. Two hours for a reboot, never "until I remember to remove it". The web interface at <code>:9093</code> does the same with a form.</div>
+          <div class="tip"><strong>What the inhibit rule above does.</strong> When a server is down, its disk, memory and load alerts are noise. As long as <em>InstanceDown</em> fires for an instance, warnings for the <em>same</em> instance are held back.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section class="section" id="good">
+      <span class="kicker">13 · Alerting</span>
+      <h2>Good alerts, noisy alerts</h2>
+      <p class="lead">The technical part of alerting takes an afternoon. The rest of the year is spent on one question: does this message deserve a human's attention? A team that gets fifty alerts a day reads none of them.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE TEST FOR EVERY ALERT</span>
+            <ol class="mt-3 space-y-2 text-sm">
+              <li class="node animate-mark adur-10000 font-normal!" style="--ring: var(--color-rose)"><strong class="text-rose">Is something actually wrong for a user</strong>, or about to be?</li>
+              <li class="node animate-mark adur-10000 ad-2500 font-normal!" style="--ring: var(--color-tux)"><strong class="text-tux">Can the person who receives it do something</strong> about it?</li>
+              <li class="node animate-mark adur-10000 ad-5000 font-normal!" style="--ring: var(--color-acc)"><strong class="text-acc">Does it have to be now</strong>, or would tomorrow morning do?</li>
+              <li class="node animate-mark adur-10000 ad-7500 font-normal!" style="--ring: var(--color-mint)"><strong class="text-mint">Does the message say what to do first?</strong></li>
+            </ol>
+            <p class="mt-3">Four times yes: wake someone. "Yes, but tomorrow": a ticket or a daily e-mail. Any "no": it is a dashboard panel, not an alert.</p>
+          </div>
+          <div class="card">
+            <span class="tag">THREE SEVERITIES ARE ENOUGH</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[26rem]">
+                <thead><tr><th>Severity</th><th>Means</th><th>Goes to</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="text-rose font-bold">critical</span></td><td>Users are affected now, or will be within the hour.</td><td>phone or pager, day and night</td></tr>
+                  <tr><td><span class="text-tux font-bold">warning</span></td><td>Will become a problem in hours or days.</td><td>team chat, working hours</td></tr>
+                  <tr><td><span class="text-muted font-bold">info</span></td><td>Worth knowing, no action.</td><td>a dashboard. Not a notification.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[32rem]">
+              <thead><tr><th>Noisy</th><th>Better</th><th>Why</th></tr></thead>
+              <tbody>
+                <tr><td>CPU above 90%</td><td>Latency or error rate above the target</td><td>A busy CPU is a server doing its job. Alert on the <strong>symptom</strong>; show the cause on the dashboard.</td></tr>
+                <tr><td>Disk above 80%</td><td><code>predict_linear</code> says full within 4 hours, <em>or</em> below 5% free</td><td>80% of 4 TB is 800 GB free. Rate of change matters, not the level.</td></tr>
+                <tr><td>No <code>for:</code></td><td><code>for: 5m</code> or longer</td><td>Spikes heal themselves. People stop trusting alerts that resolve before they can look.</td></tr>
+                <tr><td>One alert per server, per metric</td><td>One rule over all servers, grouped by Alertmanager</td><td>One cause should be one message.</td></tr>
+                <tr><td>"web03 node_load5 high"</td><td>A sentence, a value, a link to the dashboard and the runbook</td><td>At 03:00 nobody remembers what the metric means.</td></tr>
+                <tr><td>Alert goes to everyone</td><td>Routed to the one team that can fix it</td><td>Everyone's problem is no one's.</td></tr>
+                <tr><td>Silenced for ever</td><td>Fixed, re-tuned, or deleted</td><td>A permanently silenced alert is a lie in the config.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card mt-5">
+            <span class="tag">A RUNBOOK: FIVE LINES PER ALERT</span>
+            <div class="term mt-3 rounded-xl bg-code-bg p-3 font-mono text-[12.5px] leading-relaxed text-fg">
+              <div class="text-tux">DiskWillFillIn4Hours</div>
+              <div><span class="text-muted">Means:</span> at the current rate, this filesystem is full within 4 hours.</div>
+              <div><span class="text-muted">Impact:</span> databases stop writing; logins may fail.</div>
+              <div><span class="text-muted">Check:</span> sudo ncdu -x &lt;mountpoint&gt; · journalctl --disk-usage</div>
+              <div><span class="text-muted">Usual causes:</span> a runaway log · a forgotten dump in /tmp · Docker images</div>
+              <div><span class="text-muted">Fix:</span> rotate or remove; if real growth, extend the LV (lvextend -r)</div>
+            </div>
+            <p class="mt-3">Link it from the rule's <code>runbook_url</code> annotation. Whoever handles an alert updates its runbook the next morning; after a year you have the operations manual for free.</p>
+          </div>
+          <div class="warn mt-5"><strong>Review the alerts every month.</strong> Take the list of what fired. For each: was it real, was it acted on, was it in time? Delete or retune every one that got a "no". An alert nobody acts on is worse than no alert: it teaches the team to ignore the channel that the one real alert will arrive in.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14 -->
+    <section class="section" id="blackbox">
+      <span class="kicker">14 · Beyond the node</span>
+      <h2>Black-box checks: is it reachable?</h2>
+      <p class="lead">Every metric so far comes from inside the server. None of them can see a broken DNS record, a closed firewall port or an expired certificate. For that you need something that behaves like a visitor.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">ONE EXPORTER, MANY TARGETS</span>
+          <div class="mt-4 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+            <div class="box animate-step adur-7500" style="--ring: var(--color-acc)">Prometheus<br><span class="text-xs font-normal! text-muted">"probe this URL for me"</span></div>
+            <div class="max-sm:hidden track"><span class="packet bg-acc animate-travel-x"></span></div>
+            <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-tux)">blackbox_exporter<br><span class="font-mono text-tux">:9115/probe?target=…</span></div>
+            <div class="max-sm:hidden track"><span class="packet bg-mint animate-travel-x ad-900"></span></div>
+            <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-mint)">the real site<br><span class="font-mono text-mint">https://acmesales.com</span></div>
+          </div>
+          <p class="mt-3">blackbox_exporter makes a real request (HTTP, TCP, ICMP ping or DNS) each time it is asked and answers with what it saw: did it work, how long each phase took, the status code, when the certificate expires. It keeps no list itself; Prometheus passes the target in the URL.</p>
+          <div class="code my-3"><header>install, and ask it by hand first</header><pre><span class="p">$</span> sudo apt install prometheus-blackbox-exporter
+<span class="p">$</span> curl -s 'localhost:9115/probe?module=http_2xx&amp;target=https://ubuntu.com' | grep -E '^probe_(success|http_status_code|duration_seconds|ssl_earliest)'
+<span class="c">probe_duration_seconds 0.213
+probe_http_status_code 200
+probe_ssl_earliest_cert_expiry 1.80e+09
+probe_success 1</span></pre></div>
+          <p>The modules (<code>http_2xx</code>, <code>tcp_connect</code>, <code>icmp</code>, <code>ssh_banner</code>…) are defined in <code>/etc/prometheus/blackbox.yml</code>. <code>http_2xx</code> succeeds on any 2xx status and follows redirects.</p>
+        </div>
+        <div>
+          <div class="code mt-0"><header>prometheus.yml · add under scrape_configs</header><pre>  - job_name: blackbox_http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - https://acmesales.com
+          - https://www.acmesales.com/login
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target     <span class="c"># the URL becomes ?target=…</span>
+      - source_labels: [__param_target]
+        target_label: instance           <span class="c"># and the name shown on graphs</span>
+      - target_label: __address__
+        replacement: localhost:9115      <span class="c"># but the request goes to the exporter</span></pre></div>
+          <p class="prose-p">The three relabel lines look odd and are always the same. Normally a target is the address Prometheus connects to. Here the "target" is a URL to be probed <em>by someone else</em>, so the rules move it into a parameter and point the connection at the exporter instead.</p>
+          <div class="code"><header>queries</header><pre>probe_success                                              <span class="c"># 1 or 0 per URL</span>
+probe_http_status_code
+probe_duration_seconds
+(probe_ssl_earliest_cert_expiry - time()) / 86400          <span class="c"># days until the certificate expires</span>
+avg_over_time(probe_success[1h])                           <span class="c"># availability over the last hour, 0 to 1</span></pre></div>
+          <div class="code"><header>/etc/prometheus/rules/blackbox.yml</header><pre>groups:
+  - name: blackbox
+    rules:
+      - alert: SiteDown
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is not reachable"
+      - alert: TLSCertExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry - time() &lt; 14 * 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The certificate of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"</pre></div>
+          <div class="tip"><strong>The certificate alert is the cheapest insurance you will ever buy.</strong> Let's Encrypt renews by itself and no longer sends warning e-mails when renewal fails. Fourteen days of notice turns an outage into a ticket. How renewal works: <a class="underline" href="ubuntu-server.html#tls">Ubuntu Server, TLS and certbot</a>.</div>
+          <div class="warn"><strong>Probe from where your users are.</strong> A probe that runs on the web server itself, or inside the same network, passes straight through a broken firewall rule or a wrong public DNS record. For a public site, run a second blackbox_exporter somewhere outside (a small cloud VM), or add an external service such as Uptime Kuma or a hosted checker.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15 -->
+    <section class="section" id="services">
+      <span class="kicker">15 · Beyond the node</span>
+      <h2>Monitoring services</h2>
+      <p class="lead">node_exporter knows the machine. It does not know whether nginx is answering, how many queries the database runs, or whether last night's backup happened. Four patterns cover almost every service.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <h3>1 · Is the unit running? Already there.</h3>
+          <p class="prose-p">Ubuntu's node_exporter has the systemd collector switched on. Every unit's state is a series, so you can watch any service without installing anything.</p>
+          <div class="code"><header>queries</header><pre>node_systemd_unit_state{name="nginx.service",state="active"}     <span class="c"># 1 when running</span>
+node_systemd_unit_state{state="failed"} == 1                     <span class="c"># everything that is broken</span></pre></div>
+          <h3 class="mt-6">2 · A dedicated exporter: nginx</h3>
+          <div class="code"><header>/etc/nginx/conf.d/status.conf · let nginx report on itself, to localhost only</header><pre>server {
+    listen 127.0.0.1:8080;
+    location = /stub_status {
+        stub_status;
+        allow 127.0.0.1;
+        deny all;
+    }
+}</pre></div>
+          <div class="code"><header>the exporter translates that page</header><pre><span class="p">$</span> sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+<span class="p">$</span> curl -s 127.0.0.1:8080/stub_status
+<span class="c">Active connections: 3
+server accepts handled requests
+ 1042 1042 2217
+Reading: 0 Writing: 1 Waiting: 2</span>
+<span class="p">$</span> sudo apt install prometheus-nginx-exporter
+<span class="p">$</span> echo 'ARGS="--nginx.scrape-uri=http://127.0.0.1:8080/stub_status"' | sudo tee /etc/default/prometheus-nginx-exporter
+<span class="p">$</span> sudo systemctl restart prometheus-nginx-exporter
+<span class="p">$</span> curl -s localhost:9113/metrics | grep ^nginx_</pre></div>
+          <div class="code"><header>scrape job and queries</header><pre>  - job_name: nginx
+    static_configs:
+      - targets: ['192.168.1.30:9113']
+
+nginx_up                                   <span class="c"># can the exporter reach nginx?</span>
+rate(nginx_http_requests_total[5m])        <span class="c"># traffic: requests per second</span>
+nginx_connections_active                   <span class="c"># saturation</span></pre></div>
+          <p class="prose-p">Open-source nginx reports traffic and connections but not status codes or latency. For error rate and duration, probe the site with blackbox (section 14), or have nginx write them to its log and count there (section 16).</p>
+        </div>
+        <div>
+          <h3>3 · A dedicated exporter: MariaDB</h3>
+          <div class="code"><header>a database user that can only look</header><pre><span class="p">$</span> sudo apt install prometheus-mysqld-exporter
+<span class="p">$</span> sudo mariadb
+<span class="k">CREATE USER</span> 'exporter'@'localhost' <span class="k">IDENTIFIED BY</span> 'a-long-random-password' <span class="k">WITH</span> MAX_USER_CONNECTIONS 3;
+<span class="k">GRANT</span> PROCESS, REPLICATION CLIENT, SELECT <span class="k">ON</span> *.* <span class="k">TO</span> 'exporter'@'localhost';</pre></div>
+          <div class="code"><header>/etc/mysql/exporter.cnf · owner prometheus, mode 600</header><pre>[client]
+user=exporter
+password=a-long-random-password
+host=localhost</pre></div>
+          <div class="code"><header>point the exporter at it</header><pre><span class="p">$</span> sudo chown prometheus: /etc/mysql/exporter.cnf &amp;&amp; sudo chmod 600 /etc/mysql/exporter.cnf
+<span class="p">$</span> echo 'ARGS="--config.my-cnf=/etc/mysql/exporter.cnf"' | sudo tee /etc/default/prometheus-mysqld-exporter
+<span class="p">$</span> sudo systemctl restart prometheus-mysqld-exporter
+<span class="p">$</span> curl -s localhost:9104/metrics | grep ^mysql_up</pre></div>
+          <div class="code"><header>queries</header><pre>mysql_up
+rate(mysql_global_status_queries[5m])                                   <span class="c"># queries per second</span>
+mysql_global_status_threads_connected / mysql_global_variables_max_connections   <span class="c"># how full</span>
+rate(mysql_global_status_slow_queries[5m])</pre></div>
+          <p class="prose-p">The same recipe fits PostgreSQL (<code>prometheus-postgres-exporter</code>), Redis, Apache, HAProxy and hundreds more: a read-only account, an exporter next to the service, one scrape job. The list is at <a class="underline" href="https://prometheus.io/docs/instrumenting/exporters/">prometheus.io/docs/instrumenting/exporters</a>.</p>
+          <h3 class="mt-6">4 · Your own numbers: the textfile collector</h3>
+          <p class="prose-p">Did the nightly backup run? No exporter knows. But node_exporter serves any <code>*.prom</code> file it finds in <code>/var/lib/prometheus/node-exporter/</code>, so a script can publish a metric by writing two lines of text.</p>
+          <div class="code"><header>the last lines of /usr/local/bin/backup.sh</header><pre>cat &gt; /var/lib/prometheus/node-exporter/backup.prom.tmp &lt;&lt;EOF
+# HELP backup_last_success_timestamp_seconds When the backup last finished without error.
+# TYPE backup_last_success_timestamp_seconds gauge
+backup_last_success_timestamp_seconds $(date +%s)
+EOF
+mv /var/lib/prometheus/node-exporter/backup.prom.tmp /var/lib/prometheus/node-exporter/backup.prom</pre></div>
+          <div class="code"><header>the alert: no successful backup for 26 hours</header><pre>      - alert: BackupTooOld
+        expr: time() - backup_last_success_timestamp_seconds &gt; 26 * 3600
+        labels:
+          severity: warning
+        annotations:
+          summary: "No successful backup on {{ $labels.instance }} for {{ $value | humanizeDuration }}"</pre></div>
+          <div class="tip"><strong>Record the last success, not the failure.</strong> A script that reports "I failed" says nothing when it never ran at all: cron was disabled, the server was off. "The last success is older than it should be" catches every way of not having a backup. Write to a temporary file and <code>mv</code> it, so the exporter never reads half a file.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 16 -->
+    <section class="section" id="logs">
+      <span class="kicker">16 · Beyond the node</span>
+      <h2>Logs in one place</h2>
+      <p class="lead">A graph says <em>when</em> something broke. The log line from that minute says <em>why</em>. With one server you read the journal; with ten you need the logs to come to you, and to survive the server they came from.</p>
+      <div class="card">
+        <span class="tag">THREE WAYS TO GET LOGS OFF THE MACHINE</span>
+        <div class="table-scroll mt-3 overflow-x-auto">
+          <table class="min-w-[40rem]">
+            <thead><tr><th></th><th>rsyslog forwarding</th><th>journald remote</th><th>Loki with Alloy</th></tr></thead>
+            <tbody>
+              <tr><td>What it is</td><td>The classic syslog protocol; every Linux, switch and firewall speaks it</td><td>systemd's own: journals copied whole, with all their fields</td><td>A log database made by Grafana's authors; an agent ships lines to it</td></tr>
+              <tr><td>You read with</td><td><code>grep</code> and <code>less</code> on the log server</td><td><code>journalctl -D</code> on the log server</td><td>Grafana, next to your metric graphs, in LogQL</td></tr>
+              <tr><td>Good for</td><td>A simple, durable copy. Network gear.</td><td>An all-systemd fleet, no extra software</td><td>Searching across servers; jumping from a spike to its logs</td></tr>
+              <tr><td>Cost</td><td>almost none</td><td>almost none</td><td>one more service to run</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <h3>rsyslog: a copy on another machine in four lines</h3>
+          <div class="code"><header>log server · /etc/rsyslog.d/10-receive.conf</header><pre>module(load="imtcp")
+input(type="imtcp" port="514")
+template(name="PerHost" type="string" string="/var/log/remote/%HOSTNAME%/%$YEAR%-%$MONTH%-%$DAY%.log")
+if $fromhost-ip != "127.0.0.1" then { action(type="omfile" dynaFile="PerHost") stop }</pre></div>
+          <div class="code"><header>every other server · /etc/rsyslog.d/90-forward.conf</header><pre>action(type="omfwd" target="192.168.1.20" port="514" protocol="tcp"
+       queue.type="LinkedList" queue.filename="fwd" queue.saveOnShutdown="on"
+       action.resumeRetryCount="-1")</pre></div>
+          <div class="code"><header>check, restart, test</header><pre><span class="p">$</span> sudo rsyslogd -N1                         <span class="c"># validate the configuration</span>
+<span class="p">$</span> sudo systemctl restart rsyslog
+<span class="p">$</span> sudo ufw allow from 192.168.1.0/24 to any port 514 proto tcp    <span class="c"># on the log server</span>
+<span class="p">$</span> logger "hello from $(hostname)"            <span class="c"># on a client</span>
+<span class="p">$</span> sudo tail /var/log/remote/web01/$(date +%F).log                 <span class="c"># on the log server</span></pre></div>
+          <p class="prose-p">The queue settings make the client keep messages on disk while the log server is unreachable and send them when it returns. Plain syslog is unencrypted: keep it on a private network, or add TLS.</p>
+          <div class="tip"><strong>A security reason, too.</strong> The first thing an intruder with root does is edit the logs. They cannot edit the copy that left the machine a second after it was written. This is why auditors ask for central logging.</div>
+        </div>
+        <div>
+          <h3>Loki and Alloy: logs beside the metrics</h3>
+          <div class="card">
+            <div class="grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-tux)">Alloy<br><span class="text-xs font-normal! text-muted">on each server: reads the journal and files, adds labels</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-tux animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-acc)">Loki<br><span class="font-mono text-acc">:3100</span><br><span class="text-xs font-normal! text-muted">stores lines, indexes only the labels</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-violet animate-travel-x rev ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-violet)">Grafana<br><span class="text-xs font-normal! text-muted">data source "Loki", <em>Explore</em> tab</span></div>
+            </div>
+            <p class="mt-3">Loki is "Prometheus for logs": the same labels, a similar query language, and Grafana can show a graph and the log lines of the same time range side by side. Both packages come from Grafana's repository of section 10.</p>
+          </div>
+          <div class="warn"><strong>Not the <code>loki</code> in Ubuntu's archive.</strong> Without Grafana's repository, <code>apt install loki</code> installs an unrelated genetics program that happens to share the name. Check with <code>apt policy loki</code> that the candidate comes from <code>apt.grafana.com</code>. And the older agent, Promtail, is end-of-life: new setups use Alloy.</div>
+          <div class="code"><header>install</header><pre><span class="p">$</span> sudo apt install loki      <span class="c"># on the log server    (listens on 3100)</span>
+<span class="p">$</span> sudo apt install alloy     <span class="c"># on every server</span></pre></div>
+          <div class="code"><header>/etc/alloy/config.alloy · ship the systemd journal</header><pre>loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "host"
+  }
+}
+
+loki.source.journal "journal" {
+  forward_to    = [loki.write.default.receiver]
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "systemd-journal" }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://192.168.1.20:3100/loki/api/v1/push"
+  }
+}</pre></div>
+          <div class="code"><header>LogQL, in Grafana's Explore</header><pre>{unit="ssh.service"}                                   <span class="c"># all lines of one unit, every host</span>
+{unit="ssh.service", host="web01"} |= "Failed password" <span class="c"># containing a text</span>
+{job="systemd-journal"} |~ "(?i)error|fatal"           <span class="c"># matching a regex</span>
+sum by (host) (rate({unit="ssh.service"} |= "Failed password" [5m]))   <span class="c"># a metric from logs: failed logins per second</span></pre></div>
+          <p class="prose-p">The cardinality warning of section 08 applies doubly here: label by host, unit and environment, never by anything that is different on every line. Search for the rest with <code>|=</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 17 -->
+    <section class="section" id="dashboards">
+      <span class="kicker">17 · Beyond the node</span>
+      <h2>What goes on a dashboard</h2>
+      <p class="lead">A dashboard is not a place to store graphs. It answers one question for one audience, and the answer should be readable from across the room.</p>
+      <div class="grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div class="card">
+          <span class="tag">A SERVICE OVERVIEW: SYMPTOMS ON TOP, CAUSES BELOW</span>
+          <div class="term mt-3 space-y-2 rounded-xl border border-line bg-code-bg p-3 text-center text-[11px] text-fg">
+            <div class="grid grid-cols-4 gap-2">
+              <div class="rounded-lg border border-line p-2 animate-mark adur-8000" style="--ring: var(--color-mint)"><div class="text-muted">Up</div><div class="text-xl font-extrabold text-mint">3 / 3</div></div>
+              <div class="rounded-lg border border-line p-2 animate-mark adur-8000 ad-1000" style="--ring: var(--color-mint)"><div class="text-muted">Availability 30d</div><div class="text-xl font-extrabold text-mint">99.96%</div></div>
+              <div class="rounded-lg border border-line p-2 animate-mark adur-8000 ad-2000" style="--ring: var(--color-tux)"><div class="text-muted">p95 latency</div><div class="text-xl font-extrabold text-tux">0.41 s</div></div>
+              <div class="rounded-lg border border-line p-2 animate-mark adur-8000 ad-3000" style="--ring: var(--color-mint)"><div class="text-muted">Cert expires</div><div class="text-xl font-extrabold text-mint">58 d</div></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-lg border border-line p-2"><div class="text-left text-muted">Requests per second</div><div class="spark h-10!"><span class="animate-bar adur-5000"></span><span class="animate-bar adur-5000 ad-400"></span><span class="animate-bar adur-5000 ad-800"></span><span class="animate-bar adur-5000 ad-1200"></span><span class="animate-bar adur-5000 ad-1600"></span><span class="animate-bar adur-5000 ad-2000"></span><span class="animate-bar adur-5000 ad-2400"></span><span class="animate-bar adur-5000 ad-2800"></span></div></div>
+              <div class="rounded-lg border border-line p-2"><div class="text-left text-muted">Errors per second</div><div class="spark h-10!"><span class="animate-bar adur-7000 bg-rose/70!"></span><span class="h-1! bg-rose/40!"></span><span class="h-1! bg-rose/40!"></span><span class="animate-bar adur-7000 ad-3000 bg-rose/70!"></span><span class="h-1! bg-rose/40!"></span><span class="h-1! bg-rose/40!"></span><span class="h-1! bg-rose/40!"></span><span class="h-1! bg-rose/40!"></span></div></div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-muted">
+              <div class="rounded-lg border border-line p-2">CPU used<div class="spark mt-1 h-6!"><span class="animate-bar bg-mint/60!"></span><span class="animate-bar ad-500 bg-mint/60!"></span><span class="animate-bar ad-1000 bg-mint/60!"></span><span class="animate-bar ad-1500 bg-mint/60!"></span></div></div>
+              <div class="rounded-lg border border-line p-2">Memory used<div class="spark mt-1 h-6!"><span class="animate-bar bg-mint/60!"></span><span class="animate-bar ad-700 bg-mint/60!"></span><span class="animate-bar ad-1400 bg-mint/60!"></span><span class="animate-bar ad-2100 bg-mint/60!"></span></div></div>
+              <div class="rounded-lg border border-line p-2">Disk free<div class="spark mt-1 h-6!"><span class="animate-bar bg-mint/60!"></span><span class="animate-bar ad-300 bg-mint/60!"></span><span class="animate-bar ad-600 bg-mint/60!"></span><span class="animate-bar ad-900 bg-mint/60!"></span></div></div>
+              <div class="rounded-lg border border-line p-2">Network<div class="spark mt-1 h-6!"><span class="animate-bar bg-mint/60!"></span><span class="animate-bar ad-900 bg-mint/60!"></span><span class="animate-bar ad-1800 bg-mint/60!"></span><span class="animate-bar ad-2700 bg-mint/60!"></span></div></div>
+            </div>
+          </div>
+          <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-fg-3">
+            <li><strong>Top row, big numbers:</strong> is it working? Green means go back to your coffee.</li>
+            <li><strong>Middle, the golden signals:</strong> traffic, errors, latency over time. What users feel.</li>
+            <li><strong>Bottom, USE per resource:</strong> for when the middle row looks wrong and you ask why.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Do</th><th>Avoid</th></tr></thead>
+              <tbody>
+                <tr><td>One dashboard per service, one per fleet</td><td>One giant dashboard for everything</td></tr>
+                <tr><td>A title that is a question: "Is the shop healthy?"</td><td>"Dashboard 3 (copy)"</td></tr>
+                <tr><td>Units and a fixed 0-to-100% axis where it applies</td><td>Auto-scaled axes that make 2% look like a cliff</td></tr>
+                <tr><td>Red, amber, green only for good and bad</td><td>Colour as decoration</td></tr>
+                <tr><td>The same layout on every service dashboard</td><td>A new arrangement each time</td></tr>
+                <tr><td>A link from each alert to its dashboard</td><td>Hunting for the right graph at 03:00</td></tr>
+                <tr><td>Fewer than a dozen panels on the first screen</td><td>Scrolling to find the one that matters</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code"><header>the queries behind the top row</header><pre>count(up{job="node"} == 1)                                   <span class="c"># servers up</span>
+count(up{job="node"})                                        <span class="c"># servers known</span>
+avg_over_time(probe_success[30d])                            <span class="c"># availability, 0 to 1</span>
+min((probe_ssl_earliest_cert_expiry - time()) / 86400)       <span class="c"># days to the nearest expiry</span></pre></div>
+          <div class="tip"><strong>Keep dashboards in Git.</strong> <em>Dashboard settings → JSON model</em> is the whole dashboard as text. Save it in a repository and load it from <code>/etc/grafana/provisioning/dashboards/</code>, and a dashboard that someone "improved" into uselessness is one <code>git revert</code> away.</div>
+          <div class="warn"><strong>Graphs are for people, not for detection.</strong> Nobody watches a dashboard at night. If a panel shows something that must not happen, there has to be an alert rule for it as well.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18 -->
+    <section class="section" id="slo">
+      <span class="kicker">18 · Beyond the node</span>
+      <h2>SLOs: deciding how good is good enough</h2>
+      <p class="lead">"The site must always be up" is not a target; nothing is always up. A service level objective replaces the wish with a number you can measure, plan against and alert on.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[30rem]">
+              <thead><tr><th>Term</th><th>Is</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td><strong>SLI</strong> · indicator</td><td>A measurement of what users experience, as good events ÷ all events</td><td>share of probes that succeeded</td></tr>
+                <tr><td><strong>SLO</strong> · objective</td><td>The target for that indicator over a period. Your own decision.</td><td>99.9% over 30 days</td></tr>
+                <tr><td><strong>SLA</strong> · agreement</td><td>A contract with a customer, with consequences. Set looser than the SLO.</td><td>99.5% or money back</td></tr>
+                <tr><td><strong>Error budget</strong></td><td>100% minus the SLO: the failure you are allowed.</td><td>0.1% = 43 minutes a month</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card mt-5">
+            <span class="tag">WHAT EACH "NINE" ALLOWS IN 30 DAYS</span>
+            <div class="mt-3 space-y-2 text-sm">
+              <div class="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2"><span class="font-mono text-xs">99%</span><div class="h-3 rounded bg-line/60"><div class="h-full w-full rounded bg-rose animate-reveal adur-8000"></div></div><span class="text-right text-xs text-muted">7 h 12 min</span></div>
+              <div class="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2"><span class="font-mono text-xs">99.5%</span><div class="h-3 rounded bg-line/60"><div class="h-full w-1/2 rounded bg-tux animate-reveal adur-8000"></div></div><span class="text-right text-xs text-muted">3 h 36 min</span></div>
+              <div class="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2"><span class="font-mono text-xs">99.9%</span><div class="h-3 rounded bg-line/60"><div class="h-full w-[10%] rounded bg-mint animate-reveal adur-8000"></div></div><span class="text-right text-xs text-muted">43 min</span></div>
+              <div class="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2"><span class="font-mono text-xs">99.99%</span><div class="h-3 rounded bg-line/60"><div class="h-full w-[1%] rounded bg-acc animate-reveal adur-8000"></div></div><span class="text-right text-xs text-muted">4 min 19 s</span></div>
+            </div>
+            <p class="mt-3">Each extra nine costs roughly ten times more: a second server, then a second data centre, then people on call around the clock. One server that reboots for a kernel update once a month can promise 99.9% and not more. Pick the target the business needs, not the one that sounds best.</p>
+          </div>
+        </div>
+        <div>
+          <div class="code mt-0"><header>an availability SLO from the probes of section 14</header><pre><span class="c"># SLI: share of successful probes over 30 days</span>
+avg_over_time(probe_success{instance="https://acmesales.com"}[30d])
+
+<span class="c"># share of the error budget already spent, for a 99.9% objective (1 = all of it)</span>
+(1 - avg_over_time(probe_success{instance="https://acmesales.com"}[30d])) / (1 - 0.999)</pre></div>
+          <div class="code"><header>for a service that counts its requests: errors ÷ all</header><pre>sum(rate(http_requests_total{code=~"5.."}[30d])) / sum(rate(http_requests_total[30d]))</pre></div>
+          <p class="prose-p">The second form needs a counter of requests by status code, which comes from the application itself or from a reverse proxy that exports it. The name <code>http_requests_total</code> is the conventional one; yours may differ.</p>
+          <div class="card">
+            <span class="tag">WHAT THE BUDGET IS FOR</span>
+            <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-fg-3">
+              <li><strong>Budget left:</strong> ship changes, do the risky migration, patch during the day.</li>
+              <li><strong>Budget nearly spent:</strong> slow down, fix what caused the outages first.</li>
+              <li><strong>It is an alert, too:</strong> "at this rate the month's budget is gone in two days" is a far better reason to wake someone than any CPU graph. This is called a <em>burn-rate</em> alert.</li>
+            </ul>
+          </div>
+          <div class="tip"><strong>Start with one.</strong> One service, one indicator (availability from a probe), one number agreed with the person who owns the service. A measured 99.5% that everyone has seen beats an imagined 99.99% nobody checks.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 19 -->
+    <section class="section" id="alternatives">
+      <span class="kicker">19 · Beyond the node</span>
+      <h2>Other tools, and when to choose them</h2>
+      <p class="lead">Prometheus and Grafana are the common open-source answer, not the only one. What you learned (signals, USE, symptoms over causes, alert hygiene) is the same in all of them.</p>
+      <div class="table-scroll overflow-x-auto">
+        <table class="min-w-[44rem]">
+          <thead><tr><th>Tool</th><th>What it is</th><th>Choose it when</th><th>Mind</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Prometheus + Grafana</strong></td><td>Pull-based metrics, PromQL, separate alerting and dashboards</td><td>You run Linux servers, containers or Kubernetes and want the standard everyone documents against</td><td>Several pieces to assemble; no logs, no logins of its own</td></tr>
+            <tr><td><strong>Netdata</strong></td><td>One agent per server with a built-in per-second dashboard, zero configuration</td><td>You want to <em>see</em> one server in great detail within a minute of installing</td><td>Keeps little history by default; fleet view goes through their cloud service</td></tr>
+            <tr><td><strong>Zabbix</strong></td><td>A classic all-in-one: agents, server with a SQL database, web interface, templates</td><td>Traditional estates with network gear (SNMP), Windows servers, and a team that wants one product with a GUI for everything</td><td>Heavier to run; configuration lives in a database, not in files</td></tr>
+            <tr><td><strong>Uptime Kuma</strong></td><td>A small self-hosted checker: HTTP, TCP, ping, certificates, with a status page</td><td>You only need "is it up?" for a handful of sites, in ten minutes, in one container</td><td>Black-box only. No resource metrics.</td></tr>
+            <tr><td><strong>Cloud provider</strong><br><span class="text-xs text-muted">CloudWatch, Azure Monitor</span></td><td>Metrics, logs and alarms built into the platform</td><td>Everything runs in one cloud; managed services you cannot install an exporter on</td><td>Priced per metric, per alarm and per GB of logs; guest metrics such as memory need an agent. See <a class="underline" href="../aws/aws-cloudwatch.html">AWS CloudWatch</a></td></tr>
+            <tr><td><strong>Hosted services</strong><br><span class="text-xs text-muted">Grafana Cloud, Datadog, New Relic</span></td><td>Someone else runs the storage and dashboards; you install an agent</td><td>A small team that would rather pay than operate a monitoring stack</td><td>Cost grows with servers and with label cardinality; your data leaves your network</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div class="tip"><strong>They combine.</strong> A common small setup: Prometheus and Grafana for the servers, plus Uptime Kuma or a hosted checker <em>outside</em> the network for "can the world reach us?", which is also the thing that notices when Prometheus itself is down.</div>
+        <div class="tip"><strong>Containers and Kubernetes</strong> use the same stack with different exporters: <em>cAdvisor</em> for per-container resources, <em>kube-state-metrics</em> for the cluster's objects, and service discovery instead of a static target list. The <a class="underline" href="../docker/docker.html">Docker</a> and <a class="underline" href="../k8s/k8s.html">Kubernetes</a> courses pick it up from there.</div>
+      </div>
+    </section>
+
+    <!-- 20 -->
+    <section class="section" id="trouble">
+      <span class="kicker">20 · Beyond the node</span>
+      <h2>When the monitoring itself breaks</h2>
+      <p class="lead">A silent monitoring system looks exactly like a healthy fleet. Know how each piece fails, and make sure something outside is watching the watcher.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[32rem]">
+              <thead><tr><th>You see</th><th>Cause, and the check</th></tr></thead>
+              <tbody>
+                <tr><td>Target DOWN: <em>context deadline exceeded</em></td><td>Packets are dropped: ufw on the target, a security group, wrong IP. From the monitor: <code>curl -m 5 http://192.168.1.30:9100/metrics</code>.</td></tr>
+                <tr><td>Target DOWN: <em>connection refused</em></td><td>The host answers, nothing listens. <code>systemctl status prometheus-node-exporter</code>, <code>ss -tlnp | grep 9100</code>.</td></tr>
+                <tr><td>Prometheus will not start after an edit</td><td>YAML. <code>promtool check config</code>, then <code>journalctl -u prometheus -e</code>. A <em>reload</em> with a bad file is refused and the old config keeps running; a <em>restart</em> with one leaves you blind.</td></tr>
+                <tr><td>A query returns "Empty query result"</td><td>A typo in a name or label, a <code>rate()</code> window shorter than two scrapes, or two sides of a division whose labels do not match. Strip the query back to the bare metric.</td></tr>
+                <tr><td>Graph has gaps</td><td>Scrapes failed or were slow. Graph <code>up</code> and <code>scrape_duration_seconds</code> for that target.</td></tr>
+                <tr><td>Alert is firing in Prometheus, no message arrives</td><td>Walk the chain: <em>Status → Alertmanagers</em> in Prometheus; is it listed in Alertmanager's own page at <code>:9093</code>? Silenced? Inhibited? Then <code>journalctl -u prometheus-alertmanager -e</code> for the send error.</td></tr>
+                <tr><td>Alert never fires although the condition is true</td><td>Still <em>pending</em> (the <code>for:</code> has not passed), or the rule file was never loaded: <em>Status → Rules</em>.</td></tr>
+                <tr><td>Prometheus uses more and more memory</td><td>Too many series, almost always one label with too many values. <code>topk(10, count by (__name__) ({__name__=~".+"}))</code> names the metric.</td></tr>
+                <tr><td>Disk of the monitoring server fills</td><td>Retention times ingestion. Lower <code>--storage.tsdb.retention.time</code> or add <code>--storage.tsdb.retention.size=20GB</code>.</td></tr>
+                <tr><td>Grafana panel says "No data"</td><td>Open <em>Query inspector</em> and read the query that was really sent. Usually a variable is empty or the time range is wrong.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <div class="code mt-0"><header>Prometheus measures itself: queries worth a panel</header><pre>up{job="prometheus"}
+scrape_duration_seconds                               <span class="c"># how long each scrape takes</span>
+scrape_samples_scraped                                <span class="c"># how many series each target serves</span>
+prometheus_tsdb_head_series                           <span class="c"># series in memory right now</span>
+rate(prometheus_tsdb_head_samples_appended_total[5m]) <span class="c"># samples ingested per second</span>
+prometheus_config_last_reload_successful              <span class="c"># 0 = the last reload was rejected</span>
+prometheus_notifications_alertmanagers_discovered     <span class="c"># 0 = it cannot find Alertmanager</span></pre></div>
+          <div class="code"><header>alerts about the alerting</header><pre>      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: "Always firing. If this stops arriving, the alerting pipeline is broken."</pre></div>
+          <div class="card">
+            <span class="tag">WHO WATCHES THE WATCHER? A DEAD MAN'S SWITCH</span>
+            <div class="mt-3 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-acc)">Watchdog alert<br><span class="text-xs font-normal! text-muted">fires always, on purpose</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-acc animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-tux)">Alertmanager<br><span class="text-xs font-normal! text-muted">routes it to a webhook, every few minutes</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-tux animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-rose)">outside service<br><span class="text-xs font-normal! text-muted">alerts you when the heartbeat <strong>stops</strong></span></div>
+            </div>
+            <p class="mt-3">Every other alert tells you when something happens. This one tells you when <em>nothing</em> happens: Prometheus is down, Alertmanager is down, the server lost its network. Services such as healthchecks.io exist for exactly this, and an external HTTP check on <code>:9090/-/healthy</code> is the minimum.</p>
+          </div>
+          <div class="warn"><strong>Back up the configuration, not the data.</strong> <code>/etc/prometheus/</code>, the Grafana provisioning files and the dashboards' JSON belong in Git. With those, a dead monitoring server is rebuilt in half an hour. Losing two weeks of graphs is annoying; losing the rules and dashboards is a month of work.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 21 -->
+    <section class="section" id="cheatsheet">
+      <span class="kicker">21 · Reference</span>
+      <h2>Cheat sheet</h2>
+      <p class="lead">Ports, files, commands and the queries you will type most.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Cheat sheet groups">
+        <button type="button" class="ns-tab" role="tab" data-group="ports" aria-selected="true">Ports and files</button>
+        <button type="button" class="ns-tab" role="tab" data-group="cmd" aria-selected="false">Commands</button>
+        <button type="button" class="ns-tab" role="tab" data-group="ql" aria-selected="false">PromQL</button>
+        <button type="button" class="ns-tab" role="tab" data-group="res" aria-selected="false">Resource queries</button>
+        <button type="button" class="ns-tab" role="tab" data-group="am" aria-selected="false">Alerting</button>
+      </div>
+      <div class="card mt-5">
+        <div data-panel="ports" class="grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>9090</code></td><td>Prometheus: web interface, API, <code>/-/healthy</code></td></tr>
+            <tr><td><code>9093</code></td><td>Alertmanager</td></tr>
+            <tr><td><code>9100</code></td><td>node_exporter, on every server</td></tr>
+            <tr><td><code>9115</code></td><td>blackbox_exporter</td></tr>
+            <tr><td><code>9113</code> · <code>9104</code></td><td>nginx exporter · mysqld exporter</td></tr>
+            <tr><td><code>9091</code></td><td>Pushgateway</td></tr>
+            <tr><td><code>3000</code> · <code>3100</code></td><td>Grafana · Loki</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>/etc/prometheus/prometheus.yml</code></td><td>Scrape jobs, rule files, Alertmanager address</td></tr>
+            <tr><td><code>/etc/prometheus/rules/*.yml</code></td><td>Alerting and recording rules</td></tr>
+            <tr><td><code>/etc/prometheus/alertmanager.yml</code></td><td>Routes and receivers</td></tr>
+            <tr><td><code>/etc/prometheus/blackbox.yml</code></td><td>Probe modules</td></tr>
+            <tr><td><code>/etc/default/prometheus*</code></td><td><code>ARGS="…"</code> for each service</td></tr>
+            <tr><td><code>/var/lib/prometheus/metrics2/</code></td><td>The time-series database</td></tr>
+            <tr><td><code>/var/lib/prometheus/node-exporter/*.prom</code></td><td>Your own metrics (textfile collector)</td></tr>
+            <tr><td><code>/etc/grafana/provisioning/</code></td><td>Data sources and dashboards as files</td></tr>
+            <tr><td><code>/var/log/sysstat/</code></td><td>sar's daily files</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="cmd" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>curl -s localhost:9100/metrics | grep ^node_load</code></td><td>See what an exporter serves</td></tr>
+            <tr><td><code>promtool check config /etc/prometheus/prometheus.yml</code></td><td>Validate before reloading</td></tr>
+            <tr><td><code>promtool check rules /etc/prometheus/rules/*.yml</code></td><td>Validate rules</td></tr>
+            <tr><td><code>sudo systemctl reload prometheus</code></td><td>Apply config, keep data</td></tr>
+            <tr><td><code>curl -s localhost:9090/-/healthy</code></td><td>Is Prometheus alive?</td></tr>
+            <tr><td><code>curl -s localhost:9090/api/v1/targets | jq …</code></td><td>Target health from a terminal</td></tr>
+            <tr><td><code>promtool query instant http://localhost:9090 'up'</code></td><td>Run a query from the shell</td></tr>
+            <tr><td><code>journalctl -u prometheus -e</code></td><td>Why it did not start</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>amtool check-config /etc/prometheus/alertmanager.yml</code></td><td>Validate Alertmanager</td></tr>
+            <tr><td><code>amtool config routes test --config.file=… k=v</code></td><td>Which receiver gets this alert?</td></tr>
+            <tr><td><code>amtool --alertmanager.url=http://localhost:9093 alert query</code></td><td>What is firing</td></tr>
+            <tr><td><code>amtool … silence add k=v --duration=2h --comment=…</code></td><td>Mute for planned work</td></tr>
+            <tr><td><code>sar -u</code> · <code>-r</code> · <code>-q</code> · <code>-d -p</code> · <code>-n DEV</code></td><td>CPU · memory · load · disks · network history</td></tr>
+            <tr><td><code>sar -q -s 02:00:00 -e 04:00:00</code></td><td>A time window</td></tr>
+            <tr><td><code>journalctl --since "02:00" --until "04:00" -p warning</code></td><td>Events of that window</td></tr>
+            <tr><td><code>logger "test"</code> · <code>sudo rsyslogd -N1</code></td><td>Send a test line · validate rsyslog</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="ql" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>metric{label="v"}</code> · <code>!=</code> · <code>=~</code> · <code>!~</code></td><td>Select by label: equal, not, regex, not regex</td></tr>
+            <tr><td><code>metric[5m]</code></td><td>Range vector: input for functions</td></tr>
+            <tr><td><code>rate(counter[5m])</code></td><td>Per-second increase</td></tr>
+            <tr><td><code>increase(counter[1h])</code></td><td>Total increase in the window</td></tr>
+            <tr><td><code>sum by (l) (…)</code> · <code>avg</code> · <code>min</code> · <code>max</code> · <code>count</code></td><td>Aggregate, keeping label <code>l</code></td></tr>
+            <tr><td><code>… without (l) (…)</code></td><td>Aggregate, dropping label <code>l</code></td></tr>
+            <tr><td><code>topk(3, …)</code></td><td>The three largest</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>avg_over_time(gauge[1h])</code> · <code>max_over_time</code></td><td>Smooth or peak of a gauge</td></tr>
+            <tr><td><code>predict_linear(gauge[1h], 4*3600)</code></td><td>Value in 4 hours on the current trend</td></tr>
+            <tr><td><code>histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))</code></td><td>95th percentile</td></tr>
+            <tr><td><code>metric offset 1w</code></td><td>The value a week ago</td></tr>
+            <tr><td><code>absent(metric)</code></td><td>1 when no such series exists</td></tr>
+            <tr><td><code>time() - timestamp_metric</code></td><td>Age in seconds</td></tr>
+            <tr><td><code>changes(metric[1d])</code></td><td>How often the value changed</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="res" class="hidden">
+          <table><tbody>
+            <tr><td>Servers down</td><td><code>up == 0</code></td></tr>
+            <tr><td>CPU used</td><td><code>1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))</code></td></tr>
+            <tr><td>Load per core</td><td><code>node_load5 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"})</code></td></tr>
+            <tr><td>Memory used</td><td><code>1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes</code></td></tr>
+            <tr><td>Disk free</td><td><code>node_filesystem_avail_bytes{fstype!~"tmpfs|squashfs|overlay"} / node_filesystem_size_bytes</code></td></tr>
+            <tr><td>Disk full in 4 h?</td><td><code>predict_linear(node_filesystem_avail_bytes[1h], 4 * 3600) &lt; 0</code></td></tr>
+            <tr><td>Network in, bits/s</td><td><code>rate(node_network_receive_bytes_total{device!="lo"}[5m]) * 8</code></td></tr>
+            <tr><td>Failed units</td><td><code>node_systemd_unit_state{state="failed"} == 1</code></td></tr>
+            <tr><td>Site reachable</td><td><code>probe_success</code></td></tr>
+            <tr><td>Days to certificate expiry</td><td><code>(probe_ssl_earliest_cert_expiry - time()) / 86400</code></td></tr>
+            <tr><td>Backup age, hours</td><td><code>(time() - backup_last_success_timestamp_seconds) / 3600</code></td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="am" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>alert:</code></td><td>Name of the rule</td></tr>
+            <tr><td><code>expr:</code></td><td>PromQL; each returned series is one alert</td></tr>
+            <tr><td><code>for:</code></td><td>Must hold this long before firing</td></tr>
+            <tr><td><code>labels: severity:</code></td><td>What Alertmanager routes on</td></tr>
+            <tr><td><code>annotations: summary:</code></td><td>The sentence a human reads</td></tr>
+            <tr><td><code>{{ $labels.instance }}</code> · <code>{{ $value }}</code></td><td>Filled in per alert</td></tr>
+            <tr><td><code>| humanizePercentage</code> · <code>| humanizeDuration</code></td><td>0.07 → 7% · 86400 → 1d</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>route.receiver</code></td><td>The default destination</td></tr>
+            <tr><td><code>routes: - matchers:</code></td><td>Child routes by label; first match wins</td></tr>
+            <tr><td><code>group_by</code></td><td>Which alerts share one message</td></tr>
+            <tr><td><code>group_wait</code> · <code>group_interval</code> · <code>repeat_interval</code></td><td>Wait for siblings · update · remind</td></tr>
+            <tr><td><code>inhibit_rules</code></td><td>Hold back consequences while the cause fires</td></tr>
+            <tr><td>Silence</td><td>Temporary mute, with an end time and an author</td></tr>
+            <tr><td><code>send_resolved: true</code></td><td>Also say when it is over</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 22 -->
+    <section class="section" id="labs">
+      <span class="kicker">22 · Practice</span>
+      <h2>Hands-on labs</h2>
+      <p class="lead">Two VMs are enough: <code>monitor01</code> and <code>web01</code>. Everything fits in 2 GB of RAM each.</p>
+      <div class="lab"><strong>Your lab machines.</strong> <code>multipass launch 26.04 --name monitor01 --cpus 2 --memory 2G --disk 15G</code> and the same for <code>web01</code>. Reach the web interfaces from your laptop at the VM's address from <code>multipass list</code>, port 9090, 9093 or 3000.</div>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">LAB 1 · HISTORY WITHOUT ANY MONITORING</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>On <code>web01</code> install <code>sysstat</code> and confirm the collect timer is active.</li>
+            <li>Create load for three minutes: <code>timeout 180 sh -c 'while :; do :; done' &amp;</code> (once per core).</li>
+            <li>Watch it live with <code>sar -u 2 5</code> and <code>vmstat 5</code>.</li>
+            <li>Half an hour later: can you find the spike with <code>sar -u</code> and <code>sar -q</code>? How clearly? What does that tell you about ten-minute samples?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 2 · FIRST METRICS</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Install <code>prometheus-node-exporter</code> on <code>web01</code>. Read <code>/metrics</code> with curl; find the load, the free memory and the free space of <code>/</code>.</li>
+            <li>Compare those three with <code>uptime</code>, <code>free -b</code> and <code>df -B1 /</code>. Same numbers?</li>
+            <li>Install <code>prometheus</code> on <code>monitor01</code>. Add <code>web01</code> as a target with labels <code>env: lab</code>, <code>role: web</code>. Validate, reload.</li>
+            <li>On the Targets page, both must be UP. Now enable ufw on <code>web01</code> without a rule for 9100. Which error appears, and after how long? Fix it with a rule that allows only <code>monitor01</code>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 3 · TEN QUERIES</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>In the expression browser, write a query for each: servers that are up; cores per server; CPU used per server; memory used as a ratio; free space of <code>/</code> in GiB; network bits per second in; uptime in days.</li>
+            <li>Start the CPU load from lab 1 on <code>web01</code> and watch your CPU query on the Graph tab.</li>
+            <li>Fill the disk slowly: <code>while sleep 5; do fallocate -l 50M /tmp/f$RANDOM; done</code>. After ten minutes, what does <code>predict_linear(…[10m], 3600)</code> say? Stop it and delete the files.</li>
+            <li>Break a query on purpose: apply <code>rate()</code> to <code>node_load1</code>. Why is the result meaningless?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 4 · A DASHBOARD THAT ANSWERS ONE QUESTION</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Install Grafana on <code>monitor01</code>, change the admin password, add Prometheus as a data source through a provisioning file.</li>
+            <li>Import dashboard 1860 and explore it for five minutes.</li>
+            <li>Now build your own, titled "Is the lab healthy?": a stat panel "servers up", and time-series panels for CPU, memory, disk free and network, each with a unit and a legend.</li>
+            <li>Add an <code>instance</code> variable and use it in every panel.</li>
+            <li>Export the JSON model and save it in a Git repository.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 5 · AN ALERT, END TO END</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Create <code>rules/node.yml</code> with <em>InstanceDown</em> and <em>DiskAlmostFull</em>. Validate with promtool, reload, find them under Status → Rules.</li>
+            <li>Stop node_exporter on <code>web01</code>. Watch the alert go inactive → pending → firing. How long did each step take, and why?</li>
+            <li>Install Alertmanager. Without a mail server, use a webhook receiver pointing at a request-catcher such as <code>webhook.site</code>, or run <code>nc -lk 5001</code> on <code>monitor01</code> and send to <code>http://localhost:5001/</code>. Read the JSON that arrives.</li>
+            <li>Start the exporter again. Does a "resolved" message come?</li>
+            <li>Add a silence for <code>web01</code> for ten minutes with amtool, stop the exporter again, and confirm that nothing is sent.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 6 · FROM THE OUTSIDE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Install nginx on <code>web01</code> and blackbox_exporter on <code>monitor01</code>. Probe <code>http://web01</code> by hand with curl.</li>
+            <li>Add the <code>blackbox_http</code> job with <code>http://&lt;web01 address&gt;</code> and one public HTTPS site.</li>
+            <li>Query <code>probe_success</code>, <code>probe_duration_seconds</code> and the days until the public site's certificate expires.</li>
+            <li>Stop nginx. node_exporter still says the server is fine. Which alert tells the truth?</li>
+            <li>Add the <em>SiteDown</em> and <em>TLSCertExpiresSoon</em> rules.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 7 · A SERVICE AND A BACKUP</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Enable <code>stub_status</code> on <code>web01</code>, install the nginx exporter, add the scrape job.</li>
+            <li>Generate traffic: <code>while sleep 0.2; do curl -s -o /dev/null localhost; done</code>. Graph requests per second.</li>
+            <li>Write a script that publishes <code>backup_last_success_timestamp_seconds</code> through the textfile collector. Run it once.</li>
+            <li>Write the <em>BackupTooOld</em> alert with a threshold of two minutes, so that you can watch it fire. Then set it back to 26 hours.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 8 · LOGS THAT LEAVE THE MACHINE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Make <code>monitor01</code> an rsyslog receiver and <code>web01</code> a sender, as in section 16.</li>
+            <li><code>logger "hello"</code> on <code>web01</code>; find the line on <code>monitor01</code>.</li>
+            <li>Fail an SSH login to <code>web01</code> on purpose. Find it on <code>monitor01</code> without logging in to <code>web01</code>.</li>
+            <li>Stop rsyslog on <code>monitor01</code>, send three lines from <code>web01</code>, start it again. Did they arrive? Which setting did that?</li>
+            <li>Optional: install Loki and Alloy, and find the same failed login in Grafana's Explore.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 9 · REVIEW YOUR OWN ALERTS</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>List every alert rule you now have. For each, answer the four questions of section 13.</li>
+            <li>Give each a severity. Which would you let wake you at night?</li>
+            <li>Write the five-line runbook for one of them and put its address in <code>runbook_url</code>.</li>
+            <li>Add the <em>Watchdog</em> rule. What, outside this lab, would have to receive it for it to be useful?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 10 · BREAK THE MONITORING</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Put a tab character into <code>prometheus.yml</code>. First <code>reload</code>: is Prometheus still running? With which config? What does <code>prometheus_config_last_reload_successful</code> say?</li>
+            <li>Now <code>restart</code> with the broken file. Read the journal. Fix it.</li>
+            <li>Point the <code>alertmanagers</code> target at a wrong port. Trigger an alert. Where in the web interface do you see that delivery fails?</li>
+            <li>Stop Prometheus altogether. Which of your alerts told you? What would?</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 23 -->
+    <section class="section" id="quiz">
+      <span class="kicker">23 · Quick check</span>
+      <h2>Eight questions</h2>
+      <p class="lead">Click an answer. Each one is a decision you will make with a real system.</p>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card" data-quiz="1">
+          <h3>1 · <code>node_cpu_seconds_total{mode="idle"}</code> shows 81234.5 and keeps rising. How do you turn it into "CPU in use"?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Divide it by 100.</button>
+            <button type="button" data-answer="b" class="quiz-opt">It is a counter: take <code>rate(…[5m])</code> to get idle seconds per second, average per server, and subtract from 1.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Use <code>avg_over_time()</code> on it.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="2">
+          <h3>2 · A target shows DOWN with <em>connection refused</em>. What do you check first?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">The firewall between the two servers.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Whether the exporter is running on that server: the host answered, but nothing listens on the port.</button>
+            <button type="button" data-answer="c" class="quiz-opt">The retention time of Prometheus.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="3">
+          <h3>3 · Which of these should page someone at night?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">CPU of web02 above 90% for one minute.</button>
+            <button type="button" data-answer="b" class="quiz-opt">A disk at 82% that has been at 82% for three months.</button>
+            <button type="button" data-answer="c" class="quiz-opt">The shop's front page has failed its probe for five minutes.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="4">
+          <h3>4 · A developer wants to add the customer's e-mail address as a label on the request counter. What happens?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">One time series per customer and label combination: memory use grows without bound. That detail belongs in logs.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Nothing special; labels are free.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Prometheus rejects labels that contain an @.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="5">
+          <h3>5 · A network switch fails and forty servers become unreachable. How many notifications should arrive?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Forty, one per server, so nothing is missed.</button>
+            <button type="button" data-answer="b" class="quiz-opt">One, listing the forty instances: Alertmanager groups alerts with the same name and environment.</button>
+            <button type="button" data-answer="c" class="quiz-opt">None, because <code>for:</code> suppresses them.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="6">
+          <h3>6 · node_exporter on the web server reports perfect health, yet customers cannot open the site. What was missing?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">A shorter scrape interval.</button>
+            <button type="button" data-answer="b" class="quiz-opt">More memory on the monitoring server.</button>
+            <button type="button" data-answer="c" class="quiz-opt">A black-box probe from outside: only something that behaves like a user sees DNS, firewall and certificate problems.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="7">
+          <h3>7 · Your objective is 99.9% availability over 30 days. Roughly how much downtime is that?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">About 43 minutes.</button>
+            <button type="button" data-answer="b" class="quiz-opt">About 7 hours.</button>
+            <button type="button" data-answer="c" class="quiz-opt">About 4 seconds.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="8">
+          <h3>8 · The monitoring server loses power at 02:00. Which alert tells you?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><em>InstanceDown</em> for the monitoring server.</button>
+            <button type="button" data-answer="b" class="quiz-opt">None of its own. Only something outside it can: an external check, or a service that notices the always-firing Watchdog alert has stopped arriving.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Grafana sends an e-mail.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="ubuntu-server.html#monitor" class="rounded-xl bg-acc px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Back to Ubuntu Server →</a>
+        <a href="linux-troubleshooting.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Deep dive: troubleshooting</a>
+        <a href="linux.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Linux slides</a>
+        <a href="../aws/aws-cloudwatch.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">AWS CloudWatch</a>
+        <a href="../index.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">All courses</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
+    <p>Linux · Deep dive: Monitoring and alerting</p>
+    <p class="mx-auto mt-2 max-w-4xl text-xs">FOOTER_TESTED</p>
+    <p class="mx-auto mt-2 max-w-4xl text-xs">Sources: <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/introduction/overview/">Prometheus documentation</a> (<a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/prometheus/latest/querying/basics/">querying</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/alerting/latest/configuration/">Alertmanager configuration</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/practices/alerting/">alerting practices</a>); <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/grafana/latest/setup-grafana/installation/debian/">Grafana</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/loki/latest/">Loki</a> and <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/alloy/latest/">Alloy</a> documentation; Brendan Gregg, <a class="underline underline-offset-2 hover:text-heading" href="https://www.brendangregg.com/usemethod.html">the USE method</a>; Google, <a class="underline underline-offset-2 hover:text-heading" href="https://sre.google/sre-book/monitoring-distributed-systems/">Site Reliability Engineering, chapter 6</a>. Sample output is shortened; addresses and names are examples.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const wire = (tabSel, key, panelAttr) => {
+    const tabs = document.querySelectorAll(tabSel);
+    const panels = document.querySelectorAll(`[${panelAttr}]`);
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach(p => p.classList.toggle('hidden', p.getAttribute(panelAttr) !== tab.dataset[key]));
+    }));
+  };
+  wire('.ns-tab[data-inst]', 'inst', 'data-inst-panel');
+  wire('.ns-tab[data-group]', 'group', 'data-panel');
+
+  const answers = {
+    1: ['b', 'Correct. A counter only means something as a rate. rate() of the idle counter is the idle share of each core; one minus its average is the share in use.', 'Not quite. The raw value is a running total of seconds since boot. Counters need rate() first; avg_over_time() is for gauges.'],
+    2: ['b', 'Correct. "Refused" is an answer from the host itself: it is up and reachable, but no process listens on that port. A firewall would give a timeout instead.', 'Not quite. A firewall drops packets silently, which shows as "context deadline exceeded". "Connection refused" means the host replied: the exporter is not running.'],
+    3: ['c', 'Correct. It is a symptom users feel right now, and someone can act on it. The other two are causes or steady states that belong on a dashboard.', 'Not quite. A busy CPU and a stable, partly full disk hurt nobody at the moment. Page on what users experience; keep causes on the dashboard.'],
+    4: ['a', 'Correct. Every distinct label value creates new series held in memory. Unbounded values such as e-mail addresses or IDs belong in logs.', 'Not quite. Labels are not free: each combination is a separate time series in memory, and an unbounded label grows until the server falls over.'],
+    5: ['b', 'Correct. group_by bundles alerts that share the named labels into one notification, which is exactly what you want for one cause.', 'Not quite. Forty messages for one cause bury the cause. Alertmanager groups them; and for: only delays an alert, it does not suppress it.'],
+    6: ['c', 'Correct. White-box metrics describe the server from inside. Only a probe that makes a real request from outside sees what a user sees.', 'Not quite. The server really was healthy. The fault lay between the users and the server, which only an outside probe can observe.'],
+    7: ['a', 'Correct. 0.1% of 30 days (43,200 minutes) is 43.2 minutes. That is the whole error budget for the month.', 'Not quite. 30 days are 43,200 minutes; 0.1% of that is about 43 minutes. Seven hours is 99%, and four minutes is 99.99%.'],
+    8: ['b', 'Correct. A dead monitoring server evaluates no rules and sends nothing. Silence must be detected from outside.', 'Not quite. InstanceDown is evaluated by the very server that is off, and Grafana only draws. Something outside has to notice the silence.']
+  };
+  document.querySelectorAll('[data-quiz]').forEach(card => {
+    const [right, okText, noText] = answers[card.dataset.quiz];
+    const fb = card.querySelector('.feedback');
+    card.querySelectorAll('[data-answer]').forEach(btn => btn.addEventListener('click', () => {
+      card.querySelectorAll('[data-answer]').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = btn.dataset.answer === right;
+      btn.classList.add(ok ? 'right' : 'wrong');
+      fb.className = 'feedback mt-4 min-h-6 text-sm font-semibold ' + (ok ? 'text-mint' : 'text-rose');
+      fb.textContent = ok ? okText : noText;
+    }));
+  });
+
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const open = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const close = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  document.getElementById('menu').addEventListener('click', open);
+  document.getElementById('sidebar-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 't' || e.key === 'T') toggleTheme();
+  });
+
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+  sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      const a = links.get(en.target.id);
+      if (a) { a.classList.add('active'); a.scrollIntoView({ block: 'nearest' }); }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    let userMoved = false;
+    const stop = () => { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
+    const pin = () => { if (!userMoved) target.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    new ResizeObserver(pin).observe(document.getElementById('main'));
+    [150, 600, 1200, 2000].forEach(ms => setTimeout(pin, ms));
+    setTimeout(stop, 2200);
+  }
+})();
+</script>
+<script src="../assets/sidebar-groups.js" defer></script>
+</body>
+</html>
