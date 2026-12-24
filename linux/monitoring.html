@@ -233,7 +233,7 @@
           <a href="#why" class="rounded-xl bg-acc px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
           <a href="#cheatsheet" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Jump to the cheat sheet</a>
         </div>
-        <p class="mt-5 max-w-2xl text-xs text-muted">Continues from section 11 of the <a class="underline" href="ubuntu-server.html#monitor">Ubuntu Server lesson</a>. Every configuration file and every query on this page was run on Ubuntu 26.04.</p>
+        <p class="mt-5 max-w-2xl text-xs text-muted">Continues from section 11 of the <a class="underline" href="ubuntu-server.html#monitor">Ubuntu Server lesson</a>. The Prometheus, Alertmanager and exporter configuration and every PromQL query on this page were run on Ubuntu 26.04; the footer says what was not.</p>
       </div>
       <!-- Hero diagram: the loop -->
       <div class="card">
@@ -606,7 +606,7 @@
             <div class="code mt-0"><header>on every server you want to watch</header><pre><span class="p">$</span> sudo apt install prometheus-node-exporter
 <span class="p">$</span> systemctl status prometheus-node-exporter     <span class="c"># started and enabled by the package</span>
 <span class="p">$</span> curl -s localhost:9100/metrics | head
-<span class="p">$</span> curl -s localhost:9100/metrics | grep -c ^node_   <span class="c"># about two thousand lines</span></pre></div>
+<span class="p">$</span> curl -s localhost:9100/metrics | grep -c ^node_   <span class="c"># well over a thousand series</span></pre></div>
             <div class="code"><header>on the monitoring server</header><pre><span class="p">$</span> sudo apt install prometheus prometheus-alertmanager
 <span class="p">$</span> systemctl status prometheus
 <span class="p">$</span> sudo ss -tlnp | grep -E '9090|9093|9100'
@@ -820,7 +820,7 @@ scrape_configs:
     <section class="section" id="model">
       <span class="kicker">08 · Prometheus</span>
       <h2>The data model: names, labels, samples</h2>
-      <p class="lead">Everything Prometheus stores has the same shape. Once you can read one line of <code>/metrics</code>, you can read all two thousand.</p>
+      <p class="lead">Everything Prometheus stores has the same shape. Once you can read one line of <code>/metrics</code>, you can read all the others.</p>
       <div class="grid gap-5 xl:grid-cols-2 items-start">
         <div class="space-y-5">
           <div class="card">
@@ -1248,7 +1248,7 @@ inhibit_rules:
           <div class="code mt-0"><header>amtool: test routing, send a fake alert, silence</header><pre><span class="p">$</span> amtool config routes test --config.file=/etc/prometheus/alertmanager.yml severity=critical env=prod
 <span class="c">team-chat</span>
 <span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 alert add TestAlert severity=warning env=lab \
-     --annotation=summary="This is only a test"
+     --annotation='summary="This is only a test"'
 <span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 alert query
 <span class="p">$</span> amtool --alertmanager.url=http://localhost:9093 silence add instance="192.168.1.30:9100" \
      --duration=2h --comment="kernel upgrade" --author=ada
@@ -1436,7 +1436,7 @@ nginx_connections_active                   <span class="c"># saturation</span></
           <div class="code"><header>a database user that can only look</header><pre><span class="p">$</span> sudo apt install prometheus-mysqld-exporter
 <span class="p">$</span> sudo mariadb
 <span class="k">CREATE USER</span> 'exporter'@'localhost' <span class="k">IDENTIFIED BY</span> 'a-long-random-password' <span class="k">WITH</span> MAX_USER_CONNECTIONS 3;
-<span class="k">GRANT</span> PROCESS, REPLICATION CLIENT, SELECT <span class="k">ON</span> *.* <span class="k">TO</span> 'exporter'@'localhost';</pre></div>
+<span class="k">GRANT</span> PROCESS, REPLICATION CLIENT, REPLICA MONITOR, SELECT <span class="k">ON</span> *.* <span class="k">TO</span> 'exporter'@'localhost';</pre></div>
           <div class="code"><header>/etc/mysql/exporter.cnf · owner prometheus, mode 600</header><pre>[client]
 user=exporter
 password=a-long-random-password
@@ -2054,7 +2054,7 @@ prometheus_notifications_alertmanagers_discovered     <span class="c"># 0 = it c
 
   <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
     <p>Linux · Deep dive: Monitoring and alerting</p>
-    <p class="mx-auto mt-2 max-w-4xl text-xs">FOOTER_TESTED</p>
+    <p class="mx-auto mt-2 max-w-4xl text-xs"><strong>Run on Ubuntu 26.04.1</strong> (in a container, services started by hand): package names and versions; every Prometheus configuration and rule file through <code>promtool</code>; the Alertmanager file and the routing, alert and silence commands through <code>amtool</code>; all PromQL queries against a live Prometheus scraping node_exporter, blackbox_exporter, the nginx exporter and the mysqld exporter; the nginx status page, the textfile metric, the MariaDB exporter account, both rsyslog files (<code>rsyslogd -N1</code>), the <code>sar</code> options, the Compose file (<code>docker compose config</code>) and Grafana's repository and package install. <strong>Not run:</strong> Grafana's web interface steps and its provisioning file, Loki, Alloy and the LogQL examples, <code>node_systemd_unit_state</code> (a container has no systemd), sending real e-mail or chat messages, and anything started through <code>systemctl</code>. Those follow the vendors' documentation.</p>
     <p class="mx-auto mt-2 max-w-4xl text-xs">Sources: <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/introduction/overview/">Prometheus documentation</a> (<a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/prometheus/latest/querying/basics/">querying</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/alerting/latest/configuration/">Alertmanager configuration</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://prometheus.io/docs/practices/alerting/">alerting practices</a>); <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/grafana/latest/setup-grafana/installation/debian/">Grafana</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/loki/latest/">Loki</a> and <a class="underline underline-offset-2 hover:text-heading" href="https://grafana.com/docs/alloy/latest/">Alloy</a> documentation; Brendan Gregg, <a class="underline underline-offset-2 hover:text-heading" href="https://www.brendangregg.com/usemethod.html">the USE method</a>; Google, <a class="underline underline-offset-2 hover:text-heading" href="https://sre.google/sre-book/monitoring-distributed-systems/">Site Reliability Engineering, chapter 6</a>. Sample output is shortened; addresses and names are examples.</p>
   </footer>
 </div>

@@ -2437,7 +2437,7 @@ peer: mN8q…
                 </tbody>
               </table>
             </div>
-            <p class="mt-3">Both want ports 80 and 443, so run one per server. NGINX in depth, including reverse proxying, is in the <a class="underline" href="../nginx/nginx.html">NGINX course</a>.</p>
+            <p class="mt-3">Both want ports 80 and 443, so run one per server.</p>
           </div>
           <div class="tip"><strong>reload, not restart.</strong> <code>systemctl reload</code> makes the server re-read its configuration while finishing the requests in flight. <code>restart</code> cuts every connection. Always test first: a reload with a syntax error is refused and the old config keeps running; a <em>restart</em> with one leaves you with no web server.</div>
         </div>
@@ -2883,7 +2883,7 @@ ENTRYPOINT ["apache2ctl", "-D", "FOREGROUND"]</pre></div>
           <div class="code"><header>build and run</header><pre><span class="p">$</span> docker build -t ada/apache-server:1.0 .
 <span class="p">$</span> docker run -d -p 8080:80 ada/apache-server:1.0</pre></div>
           <div class="warn"><strong>The <code>docker</code> and <code>lxd</code> groups are root.</strong> A member can start a container with the host's <code>/</code> mounted inside and edit anything. Add people as carefully as you would to <code>sudo</code>. And Docker publishes ports by writing its own firewall rules, <em>ahead of ufw</em>: <code>-p 8080:80</code> is reachable from outside even when ufw says deny. Bind to <code>127.0.0.1:8080:80</code> for local-only ports.</div>
-          <p class="prose-p">Docker has a whole course here: <a class="underline" href="../docker/docker.html">Docker slides</a>, <a class="underline" href="../docker/docker-install-ubuntu.html">installing on Ubuntu</a>, the <a class="underline" href="../docker/dockerfile-deep-dive.html">Dockerfile deep dive</a> and <a class="underline" href="../docker/docker-security.html">Docker security</a>.</p>
+          <p class="prose-p">Docker has a whole course here: <a class="underline" href="../docker/docker.html">Docker slides</a>, <a class="underline" href="../docker/docker-install-ubuntu.html">installing on Ubuntu</a> and the <a class="underline" href="../docker/dockerfile-deep-dive.html">Dockerfile deep dive</a>.</p>
         </div>
       </div>
     </section>

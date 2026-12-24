@@ -1,0 +1,2338 @@
+<!doctype html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A detailed visual lesson on Ansible: why configuration management, how Ansible works over SSH, installing on Ubuntu 26.04, inventories, ad-hoc commands, playbooks, the modules to know, variables and facts, Jinja2 templates, handlers, conditions and loops, roles and collections, Ansible Vault, check mode and tags, a complete web-server project, ansible-pull, Git and Terraform workflows and troubleshooting. With animated diagrams, labs, a cheat sheet and a quiz.">
+  <title>Ansible — Configuration management</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Pick the theme before first paint: saved choice, else the system preference.
+    (() => { let t = 'dark'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {} document.documentElement.dataset.theme = t; })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    /* Design tokens shared with linux.html, nano.html and linux-processes-lesson.html */
+    @theme {
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --color-ink: #0b1020;
+      --color-panel: #111833;
+      --color-panel-2: #171f3f;
+      --color-line: #27315c;
+      --color-tux: #f8c035;
+      --color-mint: #34d399;
+      --color-sky: #60a5fa;
+      --color-rose: #fb7185;
+      --color-violet: #a78bfa;
+      --color-ans: #f87171;
+      --color-muted: #9aa5c7;
+      --color-fg: #f1f5f9;
+      --color-fg-2: #e2e8f0;
+      --color-fg-3: #cbd5e1;
+      --color-heading: #ffffff;
+      --color-on-accent: #0b1020;
+      --color-code-bg: rgb(0 0 0 / 0.6);
+      --color-code-fg: #f1f5f9;
+      --color-code-inline: rgb(0 0 0 / 0.5);
+      --color-comment: #6b7aa6;
+      /* Diagram animations. Stagger with ad-<ms> and adur-<ms>. */
+      --animate-step: step 6s ease-in-out infinite;
+      --animate-spot: spot 6s ease-in-out infinite;
+      --animate-mark: mark 6s ease-in-out infinite;
+      --animate-travel-x: travel-x 3.2s ease-in-out infinite;
+      --animate-travel-y: travel-y 3.2s ease-in-out infinite;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      --animate-grow: grow 6s linear infinite;
+      --animate-type: type 6s steps(14, end) infinite;
+      --animate-lock: lock 6s ease-in-out infinite;
+      --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+      --animate-fade-out: fade-out 8s ease-in-out infinite;
+      --animate-fade-in: fade-in 8s ease-in-out infinite;
+      @keyframes fade-out { 0%, 45% { opacity: 1; } 55%, 92% { opacity: 0; } 100% { opacity: 1; } }
+      @keyframes fade-in { 0%, 45% { opacity: 0; } 55%, 92% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes step {
+        0%, 26%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+        5%, 16% { box-shadow: 0 0 0 3px var(--ring, var(--color-tux)); transform: scale(1.03); }
+      }
+      @keyframes spot { 0%, 26%, 100% { opacity: 0.45; } 5%, 16% { opacity: 1; } }
+      @keyframes mark {
+        0%, 26%, 100% { box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+        5%, 16% { box-shadow: inset 4px 0 0 0 var(--ring, var(--color-tux)), inset 0 0 0 99rem rgb(128 128 128 / 0.16); }
+      }
+      @keyframes travel-x { 0% { left: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { left: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes travel-y { 0% { top: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { top: calc(100% - 0.625rem); opacity: 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      @keyframes grow { 0% { width: 0; } 75%, 100% { width: 100%; } }
+      @keyframes type { 0%, 10% { width: 0; } 60%, 100% { width: 100%; } }
+      @keyframes lock { 0%, 40%, 100% { opacity: .35; filter: grayscale(1); } 55%, 90% { opacity: 1; filter: none; } }
+      @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring, var(--color-mint)) 60%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    :root { color-scheme: dark; }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --color-ink: #f4f6fb; --color-panel: #ffffff; --color-panel-2: #e9edf6; --color-line: #d3dae8;
+      --color-tux: #a16207; --color-mint: #047857; --color-sky: #1d4ed8; --color-rose: #be123c; --color-violet: #6d28d9; --color-ans: #b91c1c;
+      --color-muted: #5b6886; --color-fg: #0f172a; --color-fg-2: #1e293b; --color-fg-3: #334155; --color-heading: #0b1020;
+      --color-code-bg: #111833; --color-code-inline: #f3ebd3;
+    }
+    pre, .term { --color-ink: #0b1020; --color-tux: #f8c035; --color-mint: #34d399; --color-sky: #60a5fa; --color-rose: #fb7185; --color-violet: #a78bfa; --color-ans: #f87171; --color-line: #27315c; --color-muted: #9aa5c7; --color-fg: #f1f5f9; --color-heading: #ffffff; --color-panel-2: #171f3f; --color-code-fg: #f1f5f9; }
+    html { scroll-padding-top: 1.5rem; }
+    body { transition: background-color .2s, color .2s; }
+    body { @apply bg-ink text-fg font-sans antialiased; }
+
+    #content { @apply transition-[margin] duration-300 lg:ml-72; }
+    #sidebar { @apply fixed inset-y-0 left-0 z-40 w-72 flex flex-col border-r border-line bg-panel/95 backdrop-blur -translate-x-full transition-transform duration-300 lg:translate-x-0; }
+    #sidebar.open { @apply translate-x-0 shadow-2xl shadow-black/60; }
+    .toc-part { @apply mt-5 mb-1.5 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted; }
+    .toc-link { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-fg-3 hover:bg-panel-2 hover:text-heading; }
+    .toc-link .n { @apply w-6 shrink-0 font-mono text-[11px] text-muted; }
+    .toc-link.active { @apply bg-tux/15 text-heading font-semibold; }
+    .toc-link.active .n { @apply text-tux; }
+
+    .section { @apply scroll-mt-6 border-b border-line/60 py-14 first:pt-10 last:border-0; }
+    .kicker { @apply text-tux font-semibold tracking-[0.18em] uppercase text-xs sm:text-sm; }
+    .section h2 { @apply mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight; }
+    .section h3 { @apply text-lg font-bold text-heading; }
+    .lead { @apply mt-3 mb-6 text-muted text-base sm:text-lg max-w-3xl; }
+    .prose-p { @apply my-4 max-w-3xl text-[15px] sm:text-base leading-relaxed text-fg-2; }
+    .card { @apply rounded-2xl border border-line bg-panel p-5 sm:p-6 shadow-lg shadow-black/30; }
+    .card h3 { @apply mb-2; }
+    .card p { @apply text-sm sm:text-[15px] leading-relaxed text-fg-3; }
+    .tag { @apply text-[11px] font-extrabold tracking-[0.12em] text-mint; }
+    .cap { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted; }
+    pre { @apply rounded-b-xl bg-code-bg p-4 overflow-x-auto text-[13px] sm:text-sm leading-relaxed font-mono text-code-fg; }
+    .code { @apply my-5 max-w-3xl rounded-xl border border-line overflow-hidden; }
+    .code > header { @apply px-4 py-2 text-xs font-semibold border-b; background: #171f3f; color: #9aa5c7; border-color: #27315c; }
+    .code pre { @apply rounded-none; }
+    .c { color: #6b7aa6; } .p { color: var(--color-mint); } .k { color: var(--color-tux); } .s { color: var(--color-sky); } .r { color: var(--color-rose); }
+    .tip, .warn, .lab { @apply my-5 max-w-3xl rounded-xl border-l-4 px-4 py-3 text-sm sm:text-[15px] text-fg; }
+    .tip { @apply border-mint bg-mint/10; }
+    .warn { @apply border-rose bg-rose/10; }
+    .lab { @apply border-sky bg-sky/10; }
+    table { @apply w-full text-sm border-collapse; }
+    th { @apply text-left font-semibold text-tux border-b border-line pb-2 pr-3; }
+    td { @apply border-b border-line/60 py-2.5 pr-3 align-top text-fg-2; }
+    tr:last-child td { @apply border-0; }
+    code { @apply font-mono; }
+    td code, p code, li code, span code, dd code, h3 code { @apply rounded bg-code-inline px-1.5 py-0.5 text-[0.9em] text-tux [overflow-wrap:anywhere]; }
+    kbd { @apply inline-block rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-xs font-semibold text-heading whitespace-nowrap; box-shadow: inset 0 -2px 0 0 var(--color-line); }
+    .node { @apply rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold; }
+    .track { @apply relative h-2.5 rounded-full bg-line/60; }
+    .vtrack { @apply relative w-2.5 rounded-full bg-line/60; }
+    .packet { @apply absolute top-0 h-2.5 w-2.5 rounded-full; }
+    .vpacket { @apply absolute left-0 h-2.5 w-2.5 rounded-full; }
+    .rev { animation-direction: reverse; }
+    .box { @apply rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-center text-sm font-semibold [overflow-wrap:anywhere]; }
+    .box .font-mono { @apply text-[11px]; }
+    .ns-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .ns-tab[aria-selected="true"] { @apply border-tux bg-tux/15 text-tux; }
+    .quiz-opt { @apply block w-full rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-left text-sm sm:text-[15px] text-fg-2 hover:border-sky/60; }
+    .quiz-opt.right { @apply border-mint bg-mint/15 text-heading; }
+    .quiz-opt.wrong { @apply border-rose bg-rose/10; }
+    .os-tab { @apply rounded-lg border border-line bg-panel px-3.5 py-1.5 text-sm font-semibold text-fg-3 hover:bg-panel-2; }
+    .os-tab[aria-selected="true"] { @apply border-sky bg-sky/15 text-sky; }
+
+    .card { container-type: inline-size; }
+    .seg { @apply rounded-md border border-line bg-panel-2 px-2 py-1 font-mono text-xs sm:text-[13px] text-fg [overflow-wrap:anywhere]; }
+    pre { font-variant-ligatures: none; }
+    .code { @apply max-w-none; }
+    .code pre { @apply text-[12.5px] sm:text-[13px]; }
+    .tip a, .warn a, .lab a, .prose-p a, .card a, td a, li a { @apply text-sky; }
+    .toc-link.active { @apply bg-ans/15; } .toc-link.active .n { @apply text-ans; }
+    .kicker { @apply text-ans; }
+    .card p.cap { @apply text-[11px]; }
+    .grid > * { min-width: 0; }
+    @media (max-width: 48rem) { table { display: block; overflow-x: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+    @media print { #sidebar, #topbar, .theme-toggle { display: none !important; } #content { margin-left: 0 !important; } }
+  </style>
+</head>
+<body class="min-h-full">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-tux focus:px-4 focus:py-2 focus:text-on-accent">Skip to lesson</a>
+
+<aside id="sidebar" aria-label="Lesson navigation">
+  <div class="flex items-center gap-3 px-4 py-4 border-b border-line">
+    <div class="grid h-9 w-9 place-items-center rounded-xl bg-ans/15 text-ans font-mono font-bold">A</div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-extrabold tracking-tight">Ansible</p>
+      <p class="truncate text-[11px] text-muted">Configuration management</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto rounded-lg border border-line px-2 py-1 text-xs hover:bg-panel-2 lg:hidden" aria-label="Close navigation">✕</button>
+  </div>
+  <a href="../index.html" class="mx-2 mt-3 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[13px] font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading"><span aria-hidden="true">←</span> All courses</a>
+  <a href="../linux/ubuntu-server.html#scale" class="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-tux/40 bg-tux/10 px-3 py-2 text-[13px] font-semibold text-tux hover:bg-tux/20"><span aria-hidden="true">▤</span> Back to Ubuntu Server</a>
+  <nav id="toc" class="flex-1 overflow-y-auto px-2 pb-4">
+    <p class="toc-part">Start</p>
+    <a class="toc-link" href="#why"><span class="n">01</span><span class="truncate">Why configuration management</span></a>
+    <a class="toc-link" href="#how"><span class="n">02</span><span class="truncate">How Ansible works</span></a>
+    <a class="toc-link" href="#install"><span class="n">03</span><span class="truncate">Install and prepare</span></a>
+    <a class="toc-link" href="#inventory"><span class="n">04</span><span class="truncate">The inventory</span></a>
+    <a class="toc-link" href="#adhoc"><span class="n">05</span><span class="truncate">Ad-hoc commands</span></a>
+    <p class="toc-part">The language</p>
+    <a class="toc-link" href="#playbook"><span class="n">06</span><span class="truncate">Anatomy of a playbook</span></a>
+    <a class="toc-link" href="#modules"><span class="n">07</span><span class="truncate">Modules to know</span></a>
+    <a class="toc-link" href="#vars"><span class="n">08</span><span class="truncate">Variables and facts</span></a>
+    <a class="toc-link" href="#templates"><span class="n">09</span><span class="truncate">Templates</span></a>
+    <a class="toc-link" href="#handlers"><span class="n">10</span><span class="truncate">Handlers</span></a>
+    <a class="toc-link" href="#logic"><span class="n">11</span><span class="truncate">Conditions and loops</span></a>
+    <p class="toc-part">Organise</p>
+    <a class="toc-link" href="#roles"><span class="n">12</span><span class="truncate">Roles and collections</span></a>
+    <a class="toc-link" href="#vault"><span class="n">13</span><span class="truncate">Secrets: Ansible Vault</span></a>
+    <a class="toc-link" href="#safety"><span class="n">14</span><span class="truncate">Run it safely</span></a>
+    <p class="toc-part">Real work</p>
+    <a class="toc-link" href="#project"><span class="n">15</span><span class="truncate">A complete project</span></a>
+    <a class="toc-link" href="#pull"><span class="n">16</span><span class="truncate">Pull mode</span></a>
+    <a class="toc-link" href="#workflow"><span class="n">17</span><span class="truncate">Git, and Terraform</span></a>
+    <a class="toc-link" href="#trouble"><span class="n">18</span><span class="truncate">Troubleshooting</span></a>
+    <p class="toc-part">Reference</p>
+    <a class="toc-link" href="#cheatsheet"><span class="n">19</span><span class="truncate">Cheat sheet</span></a>
+    <a class="toc-link" href="#labs"><span class="n">20</span><span class="truncate">Hands-on labs</span></a>
+    <a class="toc-link" href="#quiz"><span class="n">21</span><span class="truncate">Quick check</span></a>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="../linux/ubuntu-server.html"><span class="n">▤</span><span class="truncate">Ubuntu Server 26.04</span></a>
+    <a class="toc-link" href="../linux/ssh.html"><span class="n">⇆</span><span class="truncate">Deep dive: SSH</span></a>
+    <a class="toc-link" href="../yaml/yaml.html"><span class="n">≡</span><span class="truncate">YAML</span></a>
+    <a class="toc-link" href="../git/git.html"><span class="n">⑂</span><span class="truncate">Git</span></a>
+    <a class="toc-link" href="../terraform/terraform-atlas.html"><span class="n">TF</span><span class="truncate">Terraform</span></a>
+  </nav>
+  <div class="border-t border-line px-4 py-3 text-[11px] text-muted">Ansible 13 · ansible-core 2.20 · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim" class="fixed inset-0 z-30 hidden bg-code-bg lg:hidden"></div>
+
+<div id="topbar" class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-panel/90 px-4 py-3 backdrop-blur lg:hidden">
+  <button id="menu" class="rounded-lg border border-line px-2.5 py-1 hover:bg-panel-2" aria-label="Open navigation">☰</button>
+  <span class="truncate text-sm font-bold">Ansible</span>
+  <a href="../index.html" class="ml-auto shrink-0 text-xs font-semibold text-tux">Courses →</a>
+  <button type="button" class="theme-toggle shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-semibold text-fg-3 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+</div>
+<button type="button" class="theme-toggle fixed top-4 right-4 z-30 hidden lg:inline-flex rounded-full border border-line bg-panel/90 backdrop-blur px-3 py-1.5 text-xs font-semibold text-fg-3 shadow-lg shadow-black/30 hover:bg-panel-2 hover:text-heading" title="Toggle light / dark (t)" aria-pressed="false">☀ Light</button>
+
+<div id="content">
+  <header id="top" class="border-b border-line bg-gradient-to-br from-panel to-ink">
+    <div class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:px-12 md:px-16 xl:grid-cols-[1.1fr_.9fr] xl:items-center lg:py-20">
+      <div>
+        <span class="kicker">Configuration management · A practical visual lesson</span>
+        <h1 class="mt-3 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">Describe the server once. Let <span class="text-ans">Ansible</span> build it every time.</h1>
+        <p class="mt-5 max-w-2xl text-lg text-muted">In the Ubuntu Server lesson you configured one machine by hand. Here you write that work down as text files, keep them in Git, and apply them to one server or five hundred with a single command, as often as you like, with the same result.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#why" class="rounded-xl bg-ans px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Begin the lesson</a>
+          <a href="#project" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Jump to the complete project</a>
+        </div>
+        <p class="mt-5 max-w-2xl text-xs text-muted">Every playbook, inventory and template on this page was run with Ansible 13 on Ubuntu 26.04 before it was printed here.</p>
+      </div>
+      <!-- Hero diagram: one control node, many servers -->
+      <div class="card">
+        <p class="text-[11px] font-extrabold tracking-[0.14em] text-muted">ONE COMMAND, EVERY SERVER</p>
+        <div class="mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_1fr_auto]">
+          <div class="box animate-step adur-6000" style="--ring: var(--color-ans)">💻<br><span class="text-xs text-muted">control node</span><br><span class="font-mono text-ans">ansible-playbook</span></div>
+          <div class="space-y-3">
+            <div class="track"><span class="packet bg-ans animate-travel-x"></span></div>
+            <p class="text-center font-mono text-[11px] text-muted">SSH · nothing to install on the servers</p>
+            <div class="track"><span class="packet bg-mint animate-travel-x rev ad-1600"></span></div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="box py-1.5! animate-step adur-6000 ad-2000" style="--ring: var(--color-mint)"><span class="font-mono text-mint">web01</span></div>
+            <div class="box py-1.5! animate-step adur-6000 ad-3000" style="--ring: var(--color-mint)"><span class="font-mono text-mint">web02</span></div>
+            <div class="box py-1.5! animate-step adur-6000 ad-4000" style="--ring: var(--color-mint)"><span class="font-mono text-mint">db01</span></div>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+          <div class="node text-center font-normal!"><span class="text-tux">inventory</span><br>which machines</div>
+          <div class="node text-center font-normal!"><span class="text-sky">playbook</span><br>what state</div>
+          <div class="node text-center font-normal!"><span class="text-violet">modules</span><br>how to get there</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-6xl px-6 pb-24 sm:px-12 md:px-16">
+
+    <!-- 01 -->
+    <section class="section" id="why">
+      <span class="kicker">01 · The problem</span>
+      <h2>Why configuration management exists</h2>
+      <p class="lead">Typing commands into a server works until you have a second server, a colleague, or a bad day. Three things go wrong, always the same three.</p>
+      <div class="grid gap-5 xl:grid-cols-3">
+        <div class="card animate-step adur-9000" style="--ring: var(--color-rose)"><span class="tag">1 · IT DOES NOT SCALE</span><p class="mt-2">The fifteen-minute routine from the Ubuntu lesson is fifteen minutes per server. For forty servers that is a working day of copy and paste, with a typo somewhere around server twenty-three.</p></div>
+        <div class="card animate-step adur-9000 ad-3000" style="--ring: var(--color-rose)"><span class="tag">2 · SERVERS DRIFT APART</span><p class="mt-2">Someone fixes a problem on <code>web02</code> at 2 a.m. and forgets <code>web01</code>. Six months later the two "identical" servers behave differently and nobody knows why. This is <strong>configuration drift</strong>.</p></div>
+        <div class="card animate-step adur-9000 ad-6000" style="--ring: var(--color-rose)"><span class="tag">3 · NOBODY CAN REBUILD IT</span><p class="mt-2">The server works, but the knowledge of how it got that way is in one person's head and shell history. When the disk dies, so does the recipe. Such a machine is called a <strong>snowflake</strong>.</p></div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">DRIFT, AND WHAT A RUN DOES ABOUT IT</span>
+          <div class="mt-4 grid grid-cols-[4.5rem_1fr_1fr_1fr] items-center gap-2 text-center text-xs">
+            <span></span><span class="cap">nginx</span><span class="cap">ufw</span><span class="cap">ssh keys only</span>
+            <span class="font-mono text-muted">web01</span><div class="box py-1.5! text-mint">✓</div><div class="box py-1.5! text-mint">✓</div><div class="box py-1.5! text-mint">✓</div>
+            <span class="font-mono text-muted">web02</span><div class="box py-1.5! text-mint">✓</div><div class="box py-1.5! "><span class="grid place-items-center"><span class="col-start-1 row-start-1 text-rose animate-fade-out">✗ off</span><span class="col-start-1 row-start-1 text-mint animate-fade-in">✓</span></span></div><div class="box py-1.5! text-mint">✓</div>
+            <span class="font-mono text-muted">web03</span><div class="box py-1.5! text-mint">✓</div><div class="box py-1.5! text-mint">✓</div><div class="box py-1.5! "><span class="grid place-items-center"><span class="col-start-1 row-start-1 text-rose animate-fade-out ad-600">✗ passwords</span><span class="col-start-1 row-start-1 text-mint animate-fade-in ad-600">✓</span></span></div>
+          </div>
+          <div class="mt-4 flex items-center gap-3">
+            <span class="font-mono text-[11px] text-ans">ansible-playbook site.yml</span>
+            <div class="track flex-1"><span class="packet bg-ans animate-travel-x adur-8000"></span></div>
+            <span class="font-mono text-[11px] text-mint">all as described</span>
+          </div>
+          <p class="mt-3">A run compares every server with the description and changes only what differs. The two red cells are repaired; the seven green ones are left alone and reported as <em>ok</em>. Run it nightly and drift has a lifetime of one day.</p>
+        </div>
+        <div>
+          <h3>Three ideas carry the whole subject</h3>
+          <ol class="my-3 max-w-3xl space-y-2 text-[15px] text-fg-2">
+            <li class="node font-normal!"><strong class="text-ans">Desired state.</strong> You do not write "install nginx". You write "nginx <em>is</em> installed". The tool works out whether anything has to be done to make that true.</li>
+            <li class="node font-normal!"><strong class="text-sky">Idempotence.</strong> Applying the same description twice gives the same result as applying it once. The second run changes nothing and says so. This is what makes it safe to run against production every night.</li>
+            <li class="node font-normal!"><strong class="text-mint">Infrastructure as code.</strong> The description is plain text in Git. So it has history, authors, reviews and a way back, and a new server is built from the same files as the old one.</li>
+          </ol>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[28rem]">
+              <thead><tr><th></th><th>A shell script</th><th>An Ansible playbook</th></tr></thead>
+              <tbody>
+                <tr><td>Says</td><td>the steps to perform</td><td>the state that must hold</td></tr>
+                <tr><td>Second run</td><td>repeats everything; may fail or duplicate lines</td><td>changes nothing, reports <em>ok</em></td></tr>
+                <tr><td>A step fails on one host</td><td>you find out later, maybe</td><td>that host stops, the others continue, a summary names it</td></tr>
+                <tr><td>Many servers</td><td>your own loop over SSH</td><td>built in, in parallel</td></tr>
+                <tr><td>Preview</td><td>none</td><td><code>--check --diff</code> shows what would change</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="tip"><strong>Where Ansible sits.</strong> Terraform <em>creates</em> machines, networks and disks in a cloud. cloud-init does the first minute of a new machine's life. Ansible <em>configures</em> what is inside the operating system and keeps it that way. Most teams use all three (<a class="underline" href="#workflow">section 17</a>).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section class="section" id="how">
+      <span class="kicker">02 · Mental model</span>
+      <h2>How Ansible works</h2>
+      <p class="lead">Ansible has no server process and no agent on the machines it manages. It is a program on your computer that logs in over SSH, does the work and leaves. If you can <code>ssh</code> to a machine and it has Python, Ansible can manage it.</p>
+      <div class="grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div class="card">
+          <span class="tag">WHAT HAPPENS FOR ONE TASK ON ONE HOST</span>
+          <div class="mt-3 grid grid-cols-[1fr_1fr] gap-2 text-xs font-bold text-muted"><div>💻 control node</div><div class="text-right">🖥️ web01 (managed node)</div></div>
+          <ol class="mt-2 space-y-1.5 text-sm">
+            <li class="node animate-mark adur-15000 font-normal!" style="--ring: var(--color-tux)"><span class="cap text-tux">1 · read</span><br><span class="text-xs text-muted">Ansible reads the inventory (which hosts) and the playbook (which tasks), and fills in the variables for <em>this</em> host.</span></li>
+            <li class="node animate-mark adur-15000 ad-2500 font-normal!" style="--ring: var(--color-sky)"><div class="flex items-center gap-2"><span class="cap text-sky w-24 shrink-0">2 · connect →</span><div class="track flex-1"><span class="packet bg-sky animate-travel-x adur-2500"></span></div></div><span class="text-xs text-muted">An ordinary SSH login as the remote user, with your key. No special port, no daemon.</span></li>
+            <li class="node animate-mark adur-15000 ad-5000 font-normal!" style="--ring: var(--color-violet)"><div class="flex items-center gap-2"><span class="cap text-violet w-24 shrink-0">3 · module →</span><div class="track flex-1"><span class="packet bg-violet animate-travel-x adur-2500"></span></div></div><span class="text-xs text-muted">The task's <strong>module</strong>, a small Python program such as <code>apt</code>, is sent across together with its arguments.</span></li>
+            <li class="node animate-mark adur-15000 ad-7500 font-normal!" style="--ring: var(--color-ans)"><span class="cap text-ans">4 · check, then act</span><br><span class="text-xs text-muted">On web01 the module looks at the current state. Already as described? It does nothing. Otherwise it makes the change, with <code>sudo</code> if the task says <code>become</code>.</span></li>
+            <li class="node animate-mark adur-15000 ad-10000 font-normal!" style="--ring: var(--color-mint)"><div class="flex items-center gap-2"><span class="cap text-mint w-24 shrink-0">← 5 · result</span><div class="track flex-1"><span class="packet bg-mint animate-travel-x rev adur-2500"></span></div></div><span class="text-xs text-muted">The module prints one JSON answer: <em>ok</em>, <em>changed</em> or <em>failed</em>, plus details. Its temporary files are deleted.</span></li>
+            <li class="node animate-mark adur-15000 ad-12500 font-normal!" style="--ring: var(--color-muted)"><span class="cap">6 · next</span><br><span class="text-xs text-muted">The same task runs on the other hosts at the same time (five at once by default). When all have answered, Ansible moves to the next task.</span></li>
+          </ol>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">VOCABULARY</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[22rem]">
+                <tbody>
+                  <tr><td><strong>Control node</strong></td><td>Where Ansible is installed and run: your laptop or an admin server. Linux, macOS or WSL; not native Windows.</td></tr>
+                  <tr><td><strong>Managed node</strong></td><td>A server being configured. Needs SSH and Python 3, both present on Ubuntu.</td></tr>
+                  <tr><td><strong>Inventory</strong></td><td>The list of managed nodes, in groups.</td></tr>
+                  <tr><td><strong>Module</strong></td><td>A unit of work that knows one thing well: packages, files, users, services.</td></tr>
+                  <tr><td><strong>Task</strong></td><td>One call of one module with arguments, plus a name.</td></tr>
+                  <tr><td><strong>Play</strong></td><td>A list of tasks mapped to a group of hosts.</td></tr>
+                  <tr><td><strong>Playbook</strong></td><td>A YAML file with one or more plays.</td></tr>
+                  <tr><td><strong>Role</strong></td><td>A reusable folder of tasks, templates and defaults.</td></tr>
+                  <tr><td><strong>Collection</strong></td><td>A package of modules and roles, such as <code>community.general</code>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <span class="tag">PUSH, AND WHY AGENTLESS MATTERS</span>
+            <p class="mt-2">Puppet and Chef install an agent on every server that calls home on a schedule. Ansible <strong>pushes</strong>: nothing runs until you say so, and there is nothing extra to install, patch or secure on the servers. The price is that the control node must reach every server over SSH. When it cannot, the direction can be reversed (<a class="underline" href="#pull">section 16</a>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section class="section" id="install">
+      <span class="kicker">03 · Setup</span>
+      <h2>Install Ansible and prepare the servers</h2>
+      <p class="lead">One package on the control node. On each server: a user, your public key, and the right to use sudo. That is the whole installation.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <h3>On the control node</h3>
+          <div class="code"><header>Ubuntu 26.04</header><pre><span class="p">$</span> sudo apt update
+<span class="p">$</span> sudo apt install ansible
+<span class="p">$</span> ansible --version
+<span class="c">ansible [core 2.20.1]</span>
+<span class="c">  config file = None</span>
+<span class="c">  python version = 3.14.4</span>
+<span class="p">$</span> ansible-community --version
+<span class="c">Ansible community version 13.1.0</span></pre></div>
+          <div class="card">
+            <span class="tag">TWO PACKAGES, TWO VERSION NUMBERS</span>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
+              <div class="rounded-xl border border-sky/40 bg-sky/10 p-3"><p class="font-bold text-sky">ansible-core · 2.20</p><p class="mt-1 text-fg-3">The engine: the commands, the language, and the <code>ansible.builtin</code> modules (about 70: apt, copy, template, service, user…).</p></div>
+              <div class="rounded-xl border border-ans/40 bg-ans/10 p-3"><p class="font-bold text-ans">ansible · 13</p><p class="mt-1 text-fg-3">The community bundle: ansible-core plus about a hundred collections with thousands of modules (ufw, docker, mysql, AWS…).</p></div>
+            </div>
+            <p class="mt-3"><code>ansible --version</code> prints the <em>core</em> number, which confuses everyone once. On Ubuntu, <code>sudo apt install ansible</code> gives you both. A newer release than Ubuntu ships is available with <code>pipx install --include-deps ansible</code>.</p>
+          </div>
+          <h3 class="mt-6">A project folder</h3>
+          <p class="prose-p">Everything lives in one directory that you put under Git. Ansible reads <code>ansible.cfg</code> from the directory you run it in, so the project carries its own settings.</p>
+          <div class="code"><header>ansible.cfg</header><pre>[defaults]
+inventory = inventory.ini
+remote_user = ansible
+forks = 10
+interpreter_python = auto_silent
+callback_result_format = yaml
+
+[ssh_connection]
+pipelining = True</pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <tbody>
+                <tr><td><code>inventory</code></td><td>Where the host list is, so you need no <code>-i</code> on every command.</td></tr>
+                <tr><td><code>remote_user</code></td><td>The account to log in as on the servers.</td></tr>
+                <tr><td><code>forks</code></td><td>How many hosts to work on at once. Default 5.</td></tr>
+                <tr><td><code>interpreter_python = auto_silent</code></td><td>Find Python on the servers without printing a warning about it.</td></tr>
+                <tr><td><code>callback_result_format = yaml</code></td><td>Print results as readable YAML instead of one long JSON line.</td></tr>
+                <tr><td><code>pipelining</code></td><td>Fewer SSH round trips per task: noticeably faster.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="prose-p">Search order for the config file: the <code>ANSIBLE_CONFIG</code> variable, <code>./ansible.cfg</code>, <code>~/.ansible.cfg</code>, <code>/etc/ansible/ansible.cfg</code>. First one found wins, they are not merged. <code>ansible-config dump --only-changed</code> shows what is in force.</p>
+        </div>
+        <div>
+          <h3>On every managed server</h3>
+          <div class="card">
+            <span class="tag">WHAT MUST BE TRUE BEFORE THE FIRST RUN</span>
+            <ol class="mt-3 space-y-1.5 text-sm">
+              <li class="node animate-mark adur-8000 font-normal!" style="--ring: var(--color-sky)"><span class="cap text-sky">1 · a user</span> A dedicated account, here called <code>ansible</code>. Runs show up in the logs under that name.</li>
+              <li class="node animate-mark adur-8000 ad-2000 font-normal!" style="--ring: var(--color-tux)"><span class="cap text-tux">2 · your public key</span> In that user's <code>~/.ssh/authorized_keys</code>, so no password is asked.</li>
+              <li class="node animate-mark adur-8000 ad-4000 font-normal!" style="--ring: var(--color-ans)"><span class="cap text-ans">3 · sudo without a prompt</span> A run cannot stop to type a password on forty machines.</li>
+              <li class="node animate-mark adur-8000 ad-6000 font-normal!" style="--ring: var(--color-mint)"><span class="cap text-mint">4 · Python 3</span> Already there on Ubuntu Server.</li>
+            </ol>
+          </div>
+          <div class="code"><header>once per server, by hand or with cloud-init</header><pre><span class="p">$</span> sudo adduser --disabled-password --gecos "Ansible" ansible
+<span class="p">$</span> echo 'ansible ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/ansible
+<span class="p">$</span> sudo chmod 440 /etc/sudoers.d/ansible
+<span class="p">$</span> sudo visudo -cf /etc/sudoers.d/ansible<span class="c">          # parsed OK</span>
+<span class="p">$</span> sudo install -d -m 700 -o ansible -g ansible /home/ansible/.ssh
+<span class="p">$</span> echo 'ssh-ed25519 AAAA... you@laptop' | sudo tee /home/ansible/.ssh/authorized_keys
+<span class="p">$</span> sudo chown ansible:ansible /home/ansible/.ssh/authorized_keys
+<span class="p">$</span> sudo chmod 600 /home/ansible/.ssh/authorized_keys</pre></div>
+          <div class="code"><header>from the control node: prove it</header><pre><span class="p">$</span> ssh ansible@192.168.1.30 sudo whoami
+<span class="c">root</span></pre></div>
+          <div class="warn"><strong>This key is a master key.</strong> <code>NOPASSWD: ALL</code> means whoever holds the <code>ansible</code> private key is root on every server in the inventory. Give the key a passphrase and load it with <code>ssh-agent</code>, keep it off shared machines, and let only that key log in as <code>ansible</code>. Without <code>NOPASSWD</code> you can still work: add <code>-K</code> (<code>--ask-become-pass</code>) and type the sudo password once per run.</div>
+          <div class="tip"><strong>Let the machine prepare itself.</strong> The four steps are exactly what a cloud-init file does on first boot: a <code>users:</code> entry with <code>ssh_authorized_keys</code> and <code>sudo: ALL=(ALL) NOPASSWD:ALL</code>. See <a class="underline" href="../linux/ubuntu-server.html#install">Ubuntu Server, section 05</a>. On cloud images the ready-made <code>ubuntu</code> user already qualifies.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section class="section" id="inventory">
+      <span class="kicker">04 · Which machines</span>
+      <h2>The inventory</h2>
+      <p class="lead">The inventory answers "which servers?" for every command. It is a text file of host names, sorted into groups you invent: by role, by place, by stage.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="flex flex-wrap gap-2" role="tablist" aria-label="Inventory format">
+            <button type="button" class="ns-tab" role="tab" data-inv="ini" aria-selected="true">INI format</button>
+            <button type="button" class="ns-tab" role="tab" data-inv="yaml" aria-selected="false">YAML format</button>
+          </div>
+          <div data-inv-panel="ini"><div class="code"><header>inventory.ini</header><pre><span class="c"># inventory.ini — which machines exist, and how they are grouped</span>
+[web]
+web01 ansible_host=192.168.1.30
+web02 ansible_host=192.168.1.31
+
+[db]
+db01 ansible_host=192.168.1.40
+
+<span class="c"># a group made of other groups</span>
+[prod:children]
+web
+db
+
+<span class="c"># a variable for every host in a group</span>
+[web:vars]
+http_port=80</pre></div></div>
+          <div data-inv-panel="yaml" class="hidden"><div class="code"><header>inventory.yml</header><pre><span class="c"># inventory.yml — the same inventory, written as YAML</span>
+all:
+  children:
+    prod:
+      children:
+        web:
+          hosts:
+            web01:
+              ansible_host: 192.168.1.30
+            web02:
+              ansible_host: 192.168.1.31
+          vars:
+            http_port: 80
+        db:
+          hosts:
+            db01:
+              ansible_host: 192.168.1.40</pre></div></div>
+          <p class="prose-p">Both files mean exactly the same. INI is shorter for small inventories; YAML is clearer once hosts carry several variables. The name on the left (<code>web01</code>) is what Ansible calls the host everywhere; <code>ansible_host</code> is where to connect, and can be left out when the name resolves in DNS or in <code>~/.ssh/config</code>.</p>
+          <div class="code"><header>ask Ansible how it reads the file</header><pre><span class="p">$</span> ansible-inventory --graph
+<span class="c">@all:</span>
+<span class="c">  |--@ungrouped:</span>
+<span class="c">  |--@prod:</span>
+<span class="c">  |  |--@web:</span>
+<span class="c">  |  |  |--web01</span>
+<span class="c">  |  |  |--web02</span>
+<span class="c">  |  |--@db:</span>
+<span class="c">  |  |  |--db01</span>
+<span class="p">$</span> ansible-inventory --host web01
+<span class="c">{</span>
+<span class="c">    "ansible_host": "192.168.1.30",</span>
+<span class="c">    "http_port": 80</span>
+<span class="c">}</span>
+<span class="p">$</span> ansible 'prod:!db' --list-hosts<span class="c">                  # try a pattern without running anything</span>
+<span class="c">  hosts (2):</span>
+<span class="c">    web01</span>
+<span class="c">    web02</span></pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Connection variable</th><th>Sets</th></tr></thead>
+              <tbody>
+                <tr><td><code>ansible_host</code></td><td>Address or DNS name to connect to</td></tr>
+                <tr><td><code>ansible_user</code></td><td>Login name, for this host only</td></tr>
+                <tr><td><code>ansible_port</code></td><td>SSH port if not 22</td></tr>
+                <tr><td><code>ansible_ssh_private_key_file</code></td><td>Which key</td></tr>
+                <tr><td><code>ansible_connection=local</code></td><td>No SSH: run on the control node itself</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">ONE HOST, SEVERAL GROUPS</span>
+            <div class="mt-4 rounded-xl border border-dashed border-line p-3">
+              <p class="cap">all · every host, always exists</p>
+              <div class="mt-2 rounded-xl border border-violet/40 bg-violet/10 p-3 animate-step adur-9000 ad-6000" style="--ring: var(--color-violet)">
+                <p class="cap text-violet">prod · a group of groups</p>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div class="rounded-xl border border-sky/40 bg-sky/10 p-3 animate-step adur-9000" style="--ring: var(--color-sky)">
+                    <p class="cap text-sky">web</p>
+                    <div class="mt-2 space-y-1.5"><div class="box py-1.5! font-mono text-xs!">web01</div><div class="box py-1.5! font-mono text-xs!">web02</div></div>
+                  </div>
+                  <div class="rounded-xl border border-mint/40 bg-mint/10 p-3 animate-step adur-9000 ad-3000" style="--ring: var(--color-mint)">
+                    <p class="cap text-mint">db</p>
+                    <div class="mt-2 space-y-1.5"><div class="box py-1.5! font-mono text-xs!">db01</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="mt-3">A play names a <strong>pattern</strong>, and the pattern selects hosts:</p>
+            <div class="table-scroll mt-2 overflow-x-auto">
+              <table class="min-w-[20rem]">
+                <tbody>
+                  <tr><td><code>all</code></td><td>every host</td></tr>
+                  <tr><td><code>web</code></td><td>the group</td></tr>
+                  <tr><td><code>web:db</code></td><td>in either group</td></tr>
+                  <tr><td><code>prod:!db</code></td><td>in prod but not in db</td></tr>
+                  <tr><td><code>web:&amp;staging</code></td><td>in both groups</td></tr>
+                  <tr><td><code>web0*</code></td><td>by wildcard</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <span class="tag">VARIABLES BELONG IN FILES NEXT TO THE INVENTORY</span>
+            <pre class="mt-3 rounded-xl text-[12.5px]">project/
+├── inventory.ini
+├── group_vars/
+│   ├── all.yml        <span class="c"># every host</span>
+│   └── web.yml        <span class="c"># hosts in group web</span>
+└── host_vars/
+    └── web01.yml      <span class="c"># this host only</span></pre>
+            <p class="mt-3">Ansible loads these files by name, with no extra instruction. The inventory then stays a clean list, and "what is different about the web servers?" has one obvious place. The more specific file wins: host over group, group over <code>all</code>.</p>
+          </div>
+          <div class="tip"><strong>Servers that come and go.</strong> In a cloud, a hand-written list is out of date within the hour. A <em>dynamic inventory</em> plugin asks the provider instead: <code>amazon.aws.aws_ec2</code> builds groups from instance tags each time Ansible starts. The playbooks do not change.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section class="section" id="adhoc">
+      <span class="kicker">05 · First contact</span>
+      <h2>Ad-hoc commands: one module, right now</h2>
+      <p class="lead">Before writing any file you can call a single module on a group of hosts from the command line. It is the fastest way to check connectivity, look something up on every server, or do a one-off job.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="card">
+            <span class="tag">READ AN AD-HOC COMMAND</span>
+            <div class="term mt-3 flex flex-wrap gap-1 rounded-xl bg-code-bg p-3">
+              <span class="seg">ansible</span>
+              <span class="seg animate-mark adur-10000" style="--ring: var(--color-tux)">web</span>
+              <span class="seg animate-mark adur-10000 ad-2500" style="--ring: var(--color-ans)">-b</span>
+              <span class="seg animate-mark adur-10000 ad-5000" style="--ring: var(--color-sky)">-m ansible.builtin.apt</span>
+              <span class="seg animate-mark adur-10000 ad-7500" style="--ring: var(--color-mint)">-a "name=htop state=present"</span>
+            </div>
+            <ul class="mt-3 space-y-1 text-sm text-fg-3">
+              <li><strong class="text-tux">Pattern:</strong> which hosts from the inventory.</li>
+              <li><strong class="text-ans">-b</strong> (<code>--become</code>): use sudo on the server.</li>
+              <li><strong class="text-sky">-m</strong>: the module. Without it, <code>command</code> is used.</li>
+              <li><strong class="text-mint">-a</strong>: the module's arguments as <code>key=value</code>.</li>
+            </ul>
+          </div>
+          <div class="code"><header>the first command on every new inventory</header><pre><span class="p">$</span> ansible all -m ansible.builtin.ping
+<span class="c">web01 | SUCCESS =&gt;</span>
+<span class="c">    changed: false</span>
+<span class="c">    ping: pong</span>
+<span class="c">db01 | SUCCESS =&gt;</span>
+<span class="c">    changed: false</span>
+<span class="c">    ping: pong</span></pre></div>
+          <p class="prose-p"><code>ping</code> here is not ICMP. It logs in over SSH, runs a tiny Python module and expects <em>pong</em> back. Green means the whole path works: name, network, key, user, Python.</p>
+        </div>
+        <div>
+          <div class="code"><header>useful one-liners</header><pre><span class="p">$</span> ansible all -a "uptime"<span class="c">                          # any command, on every host</span>
+<span class="p">$</span> ansible web -a "df -h /"
+<span class="p">$</span> ansible all -m ansible.builtin.setup -a "filter=ansible_distribution*"<span class="c">   # facts</span>
+<span class="p">$</span> ansible web -b -m ansible.builtin.apt -a "name=htop state=present"
+<span class="p">$</span> ansible web -b -m ansible.builtin.service -a "name=nginx state=restarted"
+<span class="p">$</span> ansible all -b -m ansible.builtin.copy -a "src=motd dest=/etc/motd mode=0644"
+<span class="p">$</span> ansible all -b -m ansible.builtin.reboot<span class="c">         # reboot and wait until they are back</span>
+<span class="p">$</span> ansible all -a "uptime" -f 20<span class="c">                    # 20 hosts at a time</span>
+<span class="p">$</span> ansible-doc ansible.builtin.apt<span class="c">                  # the manual of a module, offline</span>
+<span class="p">$</span> ansible-doc -l | grep -i ufw<span class="c">                     # search the installed modules</span></pre></div>
+          <div class="tip"><strong>Colours carry meaning.</strong> <span class="text-mint font-semibold">Green</span> <em>ok</em>: already as described, nothing done. <span class="text-tux font-semibold">Yellow</span> <em>changed</em>: Ansible altered the server. <span class="text-rose font-semibold">Red</span> <em>failed</em> or <em>unreachable</em>. A second run of the same command should be all green.</div>
+          <div class="warn"><strong>Ad-hoc is for looking and for emergencies.</strong> A change made with an ad-hoc command is written down nowhere, which is the problem this whole lesson is meant to remove. If you would run it twice, put it in a playbook.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section class="section" id="playbook">
+      <span class="kicker">06 · The language</span>
+      <h2>Anatomy of a playbook</h2>
+      <p class="lead">A playbook is a YAML file that says: on these hosts, this state must hold. It is the thing you write, review, commit and run.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>first.yml</header><pre>---
+- name:<span class="k"> Base packages on every server</span>
+  hosts: all
+  become: true
+
+  tasks:
+    - name:<span class="k"> Admin tools are installed</span>
+      ansible.builtin.apt:
+        name:<span class="k"></span>
+          - htop
+          - git
+          - vim-nox
+        state: present
+        update_cache: true
+        cache_valid_time: 3600</pre></div>
+          <div class="card">
+            <span class="tag">LINE BY LINE</span>
+            <ol class="mt-3 space-y-1.5 text-sm">
+              <li class="node animate-mark adur-12000 font-normal!" style="--ring: var(--color-muted)"><code>---</code> starts a YAML document. Optional, conventional.</li>
+              <li class="node animate-mark adur-12000 ad-2000 font-normal!" style="--ring: var(--color-tux)"><code>- name:</code> A <strong>play</strong> begins. A playbook is a list of plays; the dash makes the list item. The name is printed while it runs.</li>
+              <li class="node animate-mark adur-12000 ad-4000 font-normal!" style="--ring: var(--color-sky)"><code>hosts:</code> A pattern from <a class="underline" href="#inventory">section 04</a>: where this play applies.</li>
+              <li class="node animate-mark adur-12000 ad-6000 font-normal!" style="--ring: var(--color-ans)"><code>become: true</code> Use sudo for every task in the play. It can also be set on a single task.</li>
+              <li class="node animate-mark adur-12000 ad-8000 font-normal!" style="--ring: var(--color-violet)"><code>tasks:</code> An ordered list. Each task has a <code>name</code> and exactly one module.</li>
+              <li class="node animate-mark adur-12000 ad-10000 font-normal!" style="--ring: var(--color-mint)"><code>ansible.builtin.apt:</code> The module, by its full name, with its arguments indented below.</li>
+            </ol>
+          </div>
+          <div class="tip"><strong>Name tasks as facts, not as orders.</strong> "Admin tools are installed" reads correctly whether the task reports <em>ok</em> or <em>changed</em>, and it reminds you that you are describing a state. "Install admin tools" sounds wrong on the second run, when nothing is installed.</div>
+        </div>
+        <div>
+          <div class="code"><header>run it, twice</header><pre><span class="p">$</span> ansible-playbook first.yml
+
+<span class="c">PLAY [Base packages on every server] *******************************************</span>
+
+<span class="c">TASK [Gathering Facts] *********************************************************</span>
+<span class="c">ok: [web01]</span>
+<span class="c">ok: [db01]</span>
+
+<span class="c">TASK [Admin tools are installed] ***********************************************</span>
+<span class="c">changed: [web01]</span>
+<span class="c">changed: [db01]</span>
+
+<span class="c">PLAY RECAP *********************************************************************</span>
+<span class="c">db01    : ok=2  changed=1  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0</span>
+<span class="c">web01   : ok=2  changed=1  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0</span>
+
+<span class="p">$</span> ansible-playbook first.yml<span class="c">                       # again: nothing left to do</span>
+<span class="c">db01    : ok=2  changed=0  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0</span>
+<span class="c">web01   : ok=2  changed=0  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0</span></pre></div>
+          <div class="card">
+            <span class="tag">READ THE RECAP</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[22rem]">
+                <tbody>
+                  <tr><td><code class="text-mint!">ok</code></td><td>Tasks that ran. Includes the changed ones.</td></tr>
+                  <tr><td><code>changed</code></td><td>Tasks that altered the server. On a second run this should be 0.</td></tr>
+                  <tr><td><code class="text-rose!">unreachable</code></td><td>SSH did not get in. A network or login problem, not a playbook one.</td></tr>
+                  <tr><td><code class="text-rose!">failed</code></td><td>A task failed. That host stops there; the others carry on.</td></tr>
+                  <tr><td><code>skipped</code></td><td>A <code>when:</code> condition was false.</td></tr>
+                  <tr><td><code>rescued</code> / <code>ignored</code></td><td>Failures that were handled on purpose (<a class="underline" href="#logic">section 11</a>).</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3">The first task, <em>Gathering Facts</em>, is added by Ansible itself: it collects details about each host before your tasks run (<a class="underline" href="#vars">section 08</a>).</p>
+          </div>
+          <div class="card mt-5">
+            <span class="tag">WHY THE LONG MODULE NAMES?</span>
+            <div class="term mt-3 flex flex-wrap gap-1 rounded-xl bg-code-bg p-3">
+              <span class="seg animate-mark adur-6000" style="--ring: var(--color-tux)">community</span><span class="seg">.</span>
+              <span class="seg animate-mark adur-6000 ad-2000" style="--ring: var(--color-sky)">general</span><span class="seg">.</span>
+              <span class="seg animate-mark adur-6000 ad-4000" style="--ring: var(--color-mint)">ufw</span>
+            </div>
+            <p class="mt-3 text-sm"><strong class="text-tux">namespace</strong> . <strong class="text-sky">collection</strong> . <strong class="text-mint">module</strong>. This is the fully qualified collection name, FQCN. Plain <code>apt</code> still works, but old tutorials that write <code>ufw:</code> or <code>docker_container:</code> leave you guessing which collection provides it. Write the full name; <code>ansible-doc</code> and error messages use it too.</p>
+          </div>
+        </div>
+      </div>
+      <div class="warn mt-6"><strong>YAML traps that bite Ansible users.</strong> Indent with spaces, never tabs. Quote file modes (<code>mode: "0644"</code>): unquoted, <code>0644</code> is read as a number and you get the wrong permissions. Quote any value that starts with <code>{{</code>, or YAML takes it for a dictionary. <code>yes</code>, <code>no</code>, <code>on</code>, <code>off</code> are booleans unless quoted; write <code>true</code> and <code>false</code>. The <a class="underline" href="../yaml/yaml.html">YAML lesson</a> covers the rest.</div>
+    </section>
+
+    <!-- 07 -->
+    <section class="section" id="modules">
+      <span class="kicker">07 · The language</span>
+      <h2>Modules to know</h2>
+      <p class="lead">There are thousands of modules. Ten of them do most of the work on a Linux server, and each corresponds to something you did by hand in the Ubuntu Server lesson.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Modules">
+        <button type="button" class="ns-tab" role="tab" data-mod="apt" aria-selected="true">apt</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="copy" aria-selected="false">copy</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="file" aria-selected="false">file</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="user" aria-selected="false">user, group, key</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="lineinfile" aria-selected="false">lineinfile</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="service" aria-selected="false">service</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="ufw" aria-selected="false">ufw</button>
+        <button type="button" class="ns-tab" role="tab" data-mod="command" aria-selected="false">command, shell</button>
+      </div>
+      <div class="mt-5 grid gap-5 xl:grid-cols-[1.1fr_.9fr] items-start">
+        <div>
+          <div data-mod-panel="apt"><div class="code"><header>packages · by hand: apt install, apt purge</header><pre>- name:<span class="k"> Packages are installed</span>
+  ansible.builtin.apt:
+    name:<span class="k"> [nginx, ufw, fail2ban]</span>
+    state: present
+    update_cache: true
+    cache_valid_time: 3600<span class="c">      # do not run apt update again within the hour</span>
+
+- name:<span class="k"> Telnet is gone, with its config</span>
+  ansible.builtin.apt:
+    name:<span class="k"> telnet</span>
+    state: absent
+    purge: true</pre></div>
+            <p class="prose-p"><code>state</code> is <code>present</code> (installed, any version), <code>latest</code> (upgrade if newer exists) or <code>absent</code>. Give a list of names and apt runs once for all of them. <code>upgrade: dist</code> with no name is <code>apt full-upgrade</code>. On other distributions the generic <code>ansible.builtin.package</code> picks the right tool.</p></div>
+          <div data-mod-panel="copy" class="hidden"><div class="code"><header>files from the repository to the server · by hand: scp, then chown and chmod</header><pre>- name:<span class="k"> Login banner comes from the repository</span>
+  ansible.builtin.copy:
+    src: motd<span class="c">                   # looked up in files/ next to the playbook</span>
+    dest: /etc/motd
+    owner: root
+    group: root
+    mode: "0644"
+
+- name:<span class="k"> A small file written inline</span>
+  ansible.builtin.copy:
+    content: "Managed by Ansible. Manual changes will be overwritten.\n"
+    dest: /etc/ansible-managed
+    mode: "0644"</pre></div>
+            <p class="prose-p">The file is copied only when its checksum or its owner or mode differs. <code>backup: true</code> keeps a dated copy of the file it replaces. For anything that differs per host, use <code>template</code> instead (<a class="underline" href="#templates">section 09</a>).</p></div>
+          <div data-mod-panel="file" class="hidden"><div class="code"><header>directories, links, permissions, deletion · by hand: mkdir, ln -s, chown, rm</header><pre>- name:<span class="k"> Web root exists</span>
+  ansible.builtin.file:
+    path: /var/www/acmesales.com
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name:<span class="k"> Site is enabled (a symlink)</span>
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/default
+    dest: /etc/nginx/sites-enabled/default
+    state: link
+
+- name:<span class="k"> Leftover file is removed</span>
+  ansible.builtin.file:
+    path: /tmp/old-install.log
+    state: absent</pre></div>
+            <p class="prose-p"><code>file</code> manages the entry itself, not its contents. <code>state: directory</code> creates missing parents like <code>mkdir -p</code>; <code>recurse: true</code> applies owner and mode to everything inside.</p></div>
+          <div data-mod-panel="user" class="hidden"><div class="code"><header>accounts · by hand: groupadd, adduser, usermod -aG, ssh-copy-id</header><pre>- name:<span class="k"> Group sales exists</span>
+  ansible.builtin.group:
+    name:<span class="k"> sales</span>
+
+- name:<span class="k"> Ada has an account</span>
+  ansible.builtin.user:
+    name:<span class="k"> ada</span>
+    comment: Ada Lovelace
+    shell: /bin/bash
+    groups: [sudo, sales]
+    append: true<span class="c">                # add to these groups, keep her others</span>
+
+- name:<span class="k"> Ada's public key is authorised</span>
+  ansible.posix.authorized_key:
+    user: ada
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTheLessonOnly0000000000000000000 ada@laptop"</pre></div>
+            <p class="prose-p"><code>append: true</code> is the <code>-a</code> of <code>usermod -aG</code>: without it the list <em>replaces</em> the user's groups. <code>state: absent</code> with <code>remove: true</code> deletes the account and its home. A password must be given as a hash, never in clear text.</p></div>
+          <div data-mod-panel="lineinfile" class="hidden"><div class="code"><header>one line in a file you do not own entirely · by hand: an editor, or sed</header><pre>- name:<span class="k"> Root may not log in over SSH</span>
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin\s'
+    line: PermitRootLogin no
+    validate: /usr/sbin/sshd -t -f %s<span class="c">     # refuse to save a broken file</span></pre></div>
+            <p class="prose-p">If a line matches <code>regexp</code> it is replaced, otherwise <code>line</code> is appended. Run twice, the file is the same. <code>validate</code> runs a checker on the new version first and keeps the old file if the check fails. For several lines use <code>blockinfile</code>. When you control the whole file, prefer <code>template</code> or a drop-in file: one regular expression per setting becomes unreadable quickly.</p></div>
+          <div data-mod-panel="service" class="hidden"><div class="code"><header>daemons · by hand: systemctl enable --now</header><pre>- name:<span class="k"> Service nginx is running, now and after a reboot</span>
+  ansible.builtin.service:
+    name:<span class="k"> nginx</span>
+    state: started
+    enabled: true</pre></div>
+            <p class="prose-p"><code>state</code>: <code>started</code>, <code>stopped</code>, <code>restarted</code>, <code>reloaded</code>. The first two are states and are idempotent. <code>restarted</code> and <code>reloaded</code> are actions that happen at every run, so they belong in a handler (<a class="underline" href="#handlers">section 10</a>), not in the task list. <code>ansible.builtin.systemd_service</code> adds <code>daemon_reload: true</code> for when you install a unit file.</p></div>
+          <div data-mod-panel="ufw" class="hidden"><div class="code"><header>firewall · by hand: ufw allow, ufw enable</header><pre>- name:<span class="k"> SSH is allowed before anything else</span>
+  community.general.ufw:
+    rule: allow
+    name:<span class="k"> OpenSSH</span>
+
+- name:<span class="k"> Web ports are open</span>
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["80", "443"]
+
+- name:<span class="k"> Firewall is on, incoming denied by default</span>
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming</pre></div>
+            <p class="prose-p">Order matters as much as it did by hand: the task that allows SSH comes before the task that enables the firewall, or Ansible cuts its own connection mid-run. This module is in the <code>community.general</code> collection, which the <code>ansible</code> package includes.</p></div>
+          <div data-mod-panel="command" class="hidden"><div class="code"><header>when no module fits</header><pre>- name:<span class="k"> Swap file is created once</span>
+  ansible.builtin.command:
+    cmd: fallocate -l 64M /swapfile.demo
+    creates: /swapfile.demo<span class="c">     # skip when this file already exists</span>
+
+- name:<span class="k"> Count the listening TCP sockets</span>
+  ansible.builtin.shell:
+    cmd: ss -tln | tail -n +2 | wc -l
+  register: listening
+  changed_when: false<span class="c">           # it only reads, so never report "changed"</span>
+
+- name:<span class="k"> Show the result</span>
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} has {{ listening.stdout }} listening sockets"</pre></div>
+            <p class="prose-p"><code>command</code> runs a program directly; <code>shell</code> runs a line through <code>/bin/sh</code>, so pipes, redirects and <code>$VARIABLES</code> work. Neither knows what state it is producing. You must tell Ansible, with <code>creates:</code>, <code>removes:</code> or <code>changed_when:</code>, or the task reports <em>changed</em> at every run for ever.</p></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE SAME SHAPE EVERY TIME</span>
+            <div class="mt-4 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-sky)">look<br><span class="text-xs font-normal! text-muted">what is the state now?</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-sky animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-tux)">compare<br><span class="text-xs font-normal! text-muted">with the arguments</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-mint animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-mint)">ok <span class="font-normal! text-muted">or</span> changed<br><span class="text-xs font-normal! text-muted">act only on a difference</span></div>
+            </div>
+            <p class="mt-3">That check is what a shell script lacks, and it is why you reach for a module first. <code>apt-get install</code> in a <code>shell</code> task works; the <code>apt</code> module also knows when not to.</p>
+          </div>
+          <div class="card">
+            <span class="tag">MORE THAT YOU WILL MEET</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[22rem]">
+                <tbody>
+                  <tr><td><code>ansible.builtin.template</code></td><td>A file rendered per host</td></tr>
+                  <tr><td><code>ansible.builtin.git</code></td><td>A repository checked out at a version</td></tr>
+                  <tr><td><code>ansible.builtin.get_url</code></td><td>Download a file, with checksum</td></tr>
+                  <tr><td><code>ansible.builtin.unarchive</code></td><td>Unpack a tar or zip</td></tr>
+                  <tr><td><code>ansible.builtin.cron</code></td><td>A crontab entry</td></tr>
+                  <tr><td><code>ansible.builtin.reboot</code></td><td>Reboot and wait for return</td></tr>
+                  <tr><td><code>ansible.builtin.wait_for</code></td><td>Wait for a port or a file</td></tr>
+                  <tr><td><code>ansible.builtin.uri</code></td><td>Call an HTTP endpoint, check the answer</td></tr>
+                  <tr><td><code>ansible.builtin.debug</code></td><td>Print a variable or message</td></tr>
+                  <tr><td><code>ansible.builtin.assert</code></td><td>Stop with a clear message if something is not true</td></tr>
+                  <tr><td><code>community.general.timezone</code></td><td>System time zone</td></tr>
+                  <tr><td><code>ansible.posix.sysctl</code>, <code>.mount</code></td><td>Kernel settings, fstab entries</td></tr>
+                  <tr><td><code>community.mysql.mysql_db</code>, <code>_user</code></td><td>Databases and their accounts</td></tr>
+                  <tr><td><code>community.docker.docker_container</code></td><td>Containers</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3">Look a module up before using it: <code>ansible-doc ansible.builtin.file</code> prints every argument with examples, offline.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section class="section" id="vars">
+      <span class="kicker">08 · The language</span>
+      <h2>Variables and facts</h2>
+      <p class="lead">Servers of one kind are almost the same. Variables hold the "almost": a site name, a port, a list of users. Facts are variables Ansible discovers on each host by itself.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>vars.yml</header><pre>---
+- name:<span class="k"> Variables and facts</span>
+  hosts: web
+  become: true
+
+  vars:
+    site_name: acmesales.com
+    admin_users:
+      - ada
+      - grace
+
+  tasks:
+    - name:<span class="k"> A variable, and three facts Ansible collected by itself</span>
+      ansible.builtin.debug:
+        msg: &gt;-
+          {{ site_name }} runs on {{ inventory_hostname }}:
+          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }},
+          {{ ansible_facts['processor_vcpus'] }} CPUs,
+          {{ ansible_facts['memtotal_mb'] }} MB RAM
+
+    - name:<span class="k"> Keep the output of a command</span>
+      ansible.builtin.command: nproc
+      register: nproc_out
+      changed_when: false
+
+    - name:<span class="k"> Derive a new variable from it</span>
+      ansible.builtin.set_fact:
+        worker_count: "{{ nproc_out.stdout | int * 2 }}"
+
+    - name:<span class="k"> Use it</span>
+      ansible.builtin.debug:
+        var: worker_count</pre></div>
+          <ul class="my-4 max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-fg-2">
+            <li><code>{{ name }}</code> inserts a variable's value. The syntax is Jinja2, the same language templates use.</li>
+            <li><strong>Facts</strong> live in the dictionary <code>ansible_facts</code>: operating system, addresses, memory, disks, hundreds of values per host.</li>
+            <li><code>register:</code> stores a task's result in a variable. For a command that includes <code>.stdout</code>, <code>.stderr</code> and <code>.rc</code>.</li>
+            <li><code>set_fact</code> creates a variable during the run, for that host.</li>
+            <li><code>| int</code> is a <strong>filter</strong>: it transforms the value on its left. Others you will use: <code>default('x')</code>, <code>lower</code>, <code>join(', ')</code>, <code>length</code>, <code>to_nice_yaml</code>.</li>
+          </ul>
+          <div class="code"><header>explore</header><pre><span class="p">$</span> ansible web01 -m ansible.builtin.setup | less<span class="c">                     # everything</span>
+<span class="p">$</span> ansible web01 -m ansible.builtin.setup -a "filter=ansible_mem*"<span class="c">   # a part</span>
+<span class="p">$</span> ansible web01 -m ansible.builtin.debug -a "var=hostvars[inventory_hostname]"<span class="c">   # every variable this host has</span>
+<span class="p">$</span> ansible-playbook site.yml -e "http_port=8080"<span class="c">                     # override for one run</span></pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Always available</th><th>Holds</th></tr></thead>
+              <tbody>
+                <tr><td><code>inventory_hostname</code></td><td>The host's name in the inventory</td></tr>
+                <tr><td><code>group_names</code></td><td>The groups this host is in</td></tr>
+                <tr><td><code>groups['web']</code></td><td>All hosts in a group</td></tr>
+                <tr><td><code>hostvars['db01']</code></td><td>Another host's variables and facts</td></tr>
+                <tr><td><code>ansible_facts['default_ipv4']['address']</code></td><td>The host's main address</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">WHERE A VALUE CAN COME FROM, WEAKEST FIRST</span>
+            <div class="mt-4 space-y-1.5 text-sm">
+              <div class="box py-1.5! text-left! animate-step adur-12000" style="--ring: var(--color-muted)">1 · role defaults <span class="font-normal! text-muted">· <code>roles/x/defaults/main.yml</code> · meant to be overridden</span></div>
+              <div class="box py-1.5! text-left! animate-step adur-12000 ad-2000" style="--ring: var(--color-sky)">2 · group_vars/all <span class="font-normal! text-muted">· true for every host</span></div>
+              <div class="box py-1.5! text-left! animate-step adur-12000 ad-4000" style="--ring: var(--color-sky)">3 · group_vars/&lt;group&gt; <span class="font-normal! text-muted">· true for web servers</span></div>
+              <div class="box py-1.5! text-left! animate-step adur-12000 ad-6000" style="--ring: var(--color-violet)">4 · host_vars/&lt;host&gt; <span class="font-normal! text-muted">· true for web01 only</span></div>
+              <div class="box py-1.5! text-left! animate-step adur-12000 ad-8000" style="--ring: var(--color-tux)">5 · play <code>vars:</code> and <code>vars_files:</code> <span class="font-normal! text-muted">· set in the playbook</span></div>
+              <div class="box py-1.5! text-left! animate-step adur-12000 ad-10000" style="--ring: var(--color-ans)">6 · <code>-e</code> on the command line <span class="font-normal! text-muted">· always wins</span></div>
+            </div>
+            <p class="mt-3">The full list has more than twenty levels. You need these six, and one rule: <strong>the more specific place wins</strong>. Put each variable in the least specific file that is still correct, and you rarely have to think about precedence at all.</p>
+          </div>
+          <div class="warn"><strong>An undefined variable stops the run</strong>, which is what you want: better an error than a config file with an empty port. Where a missing value is acceptable, say so: <code>{{ http_port | default(80) }}</code>.</div>
+          <div class="tip"><strong>Facts cost a few seconds per host.</strong> A play that uses none can skip them with <code>gather_facts: false</code>. Old playbooks use top-level names such as <code>ansible_distribution</code>; the <code>ansible_facts['distribution']</code> form is the current one and never collides with your own variables.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section class="section" id="templates">
+      <span class="kicker">09 · The language</span>
+      <h2>Templates: one file, a different result per host</h2>
+      <p class="lead">Configuration files differ between servers by a name, an address, a number. A template is the file with holes in it; Ansible fills the holes for each host and installs the result.</p>
+      <div class="card">
+        <span class="tag">RENDERING</span>
+        <div class="mt-4 grid grid-cols-1 items-stretch gap-2 text-sm @3xl:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+          <div class="box animate-step adur-7500 text-left!" style="--ring: var(--color-tux)">Template<br><span class="font-mono text-tux">server_name {{ site_name }};</span><br><span class="text-xs font-normal! text-muted">on the control node, in <code>templates/</code></span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-tux animate-travel-x"></span></div></div>
+          <div class="box animate-step adur-7500 ad-2500 text-left!" style="--ring: var(--color-sky)">+ this host's variables and facts<br><span class="font-mono text-sky">site_name: acmesales.com</span><br><span class="text-xs font-normal! text-muted">rendered on the control node</span></div>
+          <div class="hidden items-center @3xl:flex"><div class="track w-full"><span class="packet bg-mint animate-travel-x ad-900"></span></div></div>
+          <div class="box animate-step adur-7500 ad-5000 text-left!" style="--ring: var(--color-mint)">File on the server<br><span class="font-mono text-mint">server_name acmesales.com;</span><br><span class="text-xs font-normal! text-muted">copied only if it differs from what is there</span></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>templates/motd.j2</header><pre>{# templates/motd.j2 — this line is a comment and is not written #}
+Welcome to {{ inventory_hostname }} ({{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }})
+Role: {{ server_role | default('unassigned') }}
+{% if ansible_facts['memtotal_mb'] &lt; 2048 %}
+Note: this is a small machine ({{ ansible_facts['memtotal_mb'] }} MB).
+{% endif %}
+Administrators:
+{% for user in admin_users %}
+  - {{ user }}
+{% endfor %}
+Managed by Ansible. Do not edit by hand.</pre></div>
+          <div class="code"><header>template.yml</header><pre>---
+- name:<span class="k"> A file rendered per host</span>
+  hosts: all
+  become: true
+
+  vars:
+    admin_users: [ada, grace]
+    server_role: web
+
+  tasks:
+    - name:<span class="k"> Login banner is rendered from the template</span>
+      ansible.builtin.template:
+        src: motd.j2<span class="c">            # looked up in templates/ next to the playbook</span>
+        dest: /etc/motd
+        owner: root
+        group: root
+        mode: "0644"</pre></div>
+        </div>
+        <div>
+          <div class="code"><header>/etc/motd on web01 after the run</header><pre><span class="c">Welcome to web01 (Ubuntu 26.04)</span>
+<span class="c">Role: web</span>
+<span class="c">Note: this is a small machine (1961 MB).</span>
+<span class="c">Administrators:</span>
+<span class="c">  - ada</span>
+<span class="c">  - grace</span>
+<span class="c">Managed by Ansible. Do not edit by hand.</span></pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Jinja2</th><th>Does</th></tr></thead>
+              <tbody>
+                <tr><td><code>{{ expression }}</code></td><td>Print a value</td></tr>
+                <tr><td><code>{% if … %} … {% elif … %} … {% else %} … {% endif %}</code></td><td>Include lines conditionally</td></tr>
+                <tr><td><code>{% for x in list %} … {% endfor %}</code></td><td>Repeat lines per item</td></tr>
+                <tr><td><code>{# note #}</code></td><td>A comment that is not written to the file</td></tr>
+                <tr><td><code>{{ x | default('y') }}</code></td><td>A fallback when <code>x</code> is not defined</td></tr>
+                <tr><td><code>{{ list | join(' ') }}</code></td><td>A list on one line</td></tr>
+                <tr><td><code>{{ ansible_managed }}</code></td><td>A standard "do not edit by hand" marker</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="tip"><strong>Check the result before it is used.</strong> <code>template</code> and <code>copy</code> accept <code>validate:</code>, a command that tests the new file (<code>%s</code>) before it replaces the old one: <code>visudo -cf %s</code> for sudoers, <code>sshd -t -f %s</code> for sshd. A typo then fails the task instead of locking you out.</div>
+          <div class="warn"><strong>Keep logic out of templates.</strong> A template with six nested <code>if</code> blocks is a program nobody can test. Decide in variables (<code>group_vars</code>), and let the template only print.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section class="section" id="handlers">
+      <span class="kicker">10 · The language</span>
+      <h2>Handlers: act only when something changed</h2>
+      <p class="lead">nginx must reload when its configuration changes, and must not reload when it did not. A handler is a task that sleeps until another task, having made a change, notifies it.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>handlers.yml</header><pre>---
+- name:<span class="k"> A site whose config changes are applied safely</span>
+  hosts: web
+  become: true
+
+  vars:
+    site_name: acmesales.com
+    http_port: 80
+
+  tasks:
+    - name:<span class="k"> Package nginx is installed</span>
+      ansible.builtin.apt:
+        name:<span class="k"> nginx</span>
+        state: present
+
+    - name:<span class="k"> Site config is rendered</span>
+      ansible.builtin.template:
+        src: site.conf.j2
+        dest: "/etc/nginx/sites-available/{{ site_name }}"
+        mode: "0644"
+      notify: Reload nginx<span class="c">           # only if this task CHANGED something</span>
+
+    - name:<span class="k"> Site is enabled</span>
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ site_name }}"
+        dest: "/etc/nginx/sites-enabled/{{ site_name }}"
+        state: link
+      notify: Reload nginx
+
+    - name:<span class="k"> Service nginx is running</span>
+      ansible.builtin.service:
+        name:<span class="k"> nginx</span>
+        state: started
+        enabled: true
+
+  handlers:
+    - name:<span class="k"> Check nginx config</span>
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      listen: Reload nginx<span class="c">           # runs first: handlers run in the order written</span>
+
+    - name:<span class="k"> Reload nginx</span>
+      ansible.builtin.service:
+        name:<span class="k"> nginx</span>
+        state: reloaded</pre></div>
+          <div class="code"><header>templates/site.conf.j2 · the file the play renders</header><pre>server {
+    listen {{ http_port }};
+    server_name {{ site_name }} www.{{ site_name }};
+    root /var/www/{{ site_name }};
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}</pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">FIRST RUN, AND EVERY RUN AFTER</span>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
+              <div class="rounded-xl border border-tux/40 bg-tux/10 p-3">
+                <p class="font-bold text-tux">Config is new or edited</p>
+                <ol class="mt-2 space-y-1.5 text-fg-3">
+                  <li class="node py-1.5! font-normal! animate-mark adur-8000" style="--ring: var(--color-tux)">template → <span class="text-tux">changed</span></li>
+                  <li class="node py-1.5! font-normal! animate-mark adur-8000 ad-2000" style="--ring: var(--color-tux)">notify: Reload nginx</li>
+                  <li class="node py-1.5! font-normal! animate-mark adur-8000 ad-4000" style="--ring: var(--color-muted)">…remaining tasks…</li>
+                  <li class="node py-1.5! font-normal! animate-mark adur-8000 ad-6000" style="--ring: var(--color-ans)">handlers run: <code>nginx -t</code>, then reload, <strong>once</strong></li>
+                </ol>
+              </div>
+              <div class="rounded-xl border border-mint/40 bg-mint/10 p-3">
+                <p class="font-bold text-mint">Nothing to change</p>
+                <ol class="mt-2 space-y-1.5 text-fg-3">
+                  <li class="node py-1.5! font-normal!">template → <span class="text-mint">ok</span></li>
+                  <li class="node py-1.5! font-normal! opacity-50">no notification</li>
+                  <li class="node py-1.5! font-normal!">…remaining tasks…</li>
+                  <li class="node py-1.5! font-normal! opacity-50">no handler runs. nginx is not touched.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+          <ul class="max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-fg-2">
+            <li>Handlers run <strong>at the end of the play</strong>, after all tasks, and <strong>once</strong>, however many tasks notified them.</li>
+            <li>They run in the order they are <em>written</em> under <code>handlers:</code>, not the order they were notified.</li>
+            <li><code>listen:</code> lets several handlers answer to one name. Here the config test listens to "Reload nginx" and is written first, so a broken config stops the run before the reload.</li>
+            <li>Need the change applied mid-play, before a test task? <code>- ansible.builtin.meta: flush_handlers</code> runs the pending ones at that point.</li>
+          </ul>
+          <div class="warn"><strong>The lost handler.</strong> A task changes the config and notifies the handler, then a later task fails and the run stops. The handler never ran. On the next run the template reports <em>ok</em>, nothing notifies, and nginx keeps the old config in memory. After a failed run, either reload by hand or run again with <code>--force-handlers</code>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section class="section" id="logic">
+      <span class="kicker">11 · The language</span>
+      <h2>Conditions and loops</h2>
+      <p class="lead">Two keywords cover nearly every need: <code>when</code> decides whether a task runs on a host, <code>loop</code> repeats a task over a list.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>logic.yml</header><pre>---
+- name:<span class="k"> Conditions and loops</span>
+  hosts: all
+  become: true
+
+  vars:
+    team:
+      - { name: ada,   groups: [sudo],  state: present }
+      - { name: grace, groups: [],      state: present }
+      - { name: bob,   groups: [],      state: absent }
+
+  tasks:
+    - name:<span class="k"> Only on Ubuntu</span>
+      ansible.builtin.apt:
+        name:<span class="k"> ncdu</span>
+        state: present
+      when: ansible_facts['distribution'] == "Ubuntu"
+
+    - name:<span class="k"> Only on small machines, and only in group web</span>
+      ansible.builtin.debug:
+        msg: "Small web server: consider adding swap"
+      when:
+        - ansible_facts['memtotal_mb'] &lt; 2048
+        - "'web' in group_names"
+
+    - name:<span class="k"> One task, several items</span>
+      ansible.builtin.apt:
+        name:<span class="k"> "{{ item }}"</span>
+        state: present
+      loop:
+        - tmux
+        - tree
+
+    - name:<span class="k"> A list of records</span>
+      ansible.builtin.user:
+        name:<span class="k"> "{{ item.name }}"</span>
+        groups: "{{ item.groups }}"
+        append: true
+        state: "{{ item.state }}"
+      loop: "{{ team }}"
+      loop_control:
+        label: "{{ item.name }}"<span class="c">     # print only the name, not the whole record</span>
+
+    - name:<span class="k"> Ask first, then decide</span>
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_flag
+
+    - name:<span class="k"> Say so when a reboot is pending</span>
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} needs a reboot"
+      when: reboot_flag.stat.exists
+
+    - name:<span class="k"> Try, recover, always clean up</span>
+      block:
+        - name:<span class="k"> A step that may fail</span>
+          ansible.builtin.command: /usr/local/bin/migrate-database
+          changed_when: true
+      rescue:
+        - name:<span class="k"> Runs only if the block failed</span>
+          ansible.builtin.debug:
+            msg: "Migration failed on {{ inventory_hostname }}; leaving the old version in place"
+      always:
+        - name:<span class="k"> Runs in both cases</span>
+          ansible.builtin.debug:
+            msg: "Migration step finished"</pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">when: IS EVALUATED PER HOST</span>
+            <div class="mt-4 grid grid-cols-[5rem_1fr_auto] items-center gap-2 text-sm">
+              <span class="font-mono text-xs text-muted">web01</span><div class="box py-1.5! text-left! font-normal!">1968 MB · in web</div><span class="font-mono text-xs text-mint animate-step adur-6000 rounded px-1.5">runs</span>
+              <span class="font-mono text-xs text-muted">web02</span><div class="box py-1.5! text-left! font-normal!">7941 MB · in web</div><span class="font-mono text-xs text-muted">skipping</span>
+              <span class="font-mono text-xs text-muted">db01</span><div class="box py-1.5! text-left! font-normal!">1968 MB · in db</div><span class="font-mono text-xs text-muted">skipping</span>
+            </div>
+            <p class="mt-3">The condition is a Jinja2 expression <em>without</em> the curly braces. A list of conditions means all must be true (<code>and</code>). Useful tests: <code>is defined</code>, <code>in</code>, <code>==</code>, <code>&lt;</code>, <code>not</code>, and results of earlier tasks such as <code>result.stat.exists</code>, <code>result.rc == 0</code>, <code>result is changed</code>.</p>
+          </div>
+          <div class="card">
+            <span class="tag">loop: ONE TASK, RUN ONCE PER ITEM</span>
+            <p class="mt-2">Inside the task the current element is <code>item</code>. When items are records, reach inside with <code>item.name</code>. <code>loop_control: label:</code> keeps the output readable, and keeps keys and passwords in the records off the screen.</p>
+            <p class="mt-2">For packages, do not loop: hand the <code>apt</code> module the whole list (<code>name: [tmux, tree]</code>). One apt transaction is far faster than one per package. Older playbooks use <code>with_items:</code>, which means the same as <code>loop:</code>.</p>
+          </div>
+          <div class="card">
+            <span class="tag">block · rescue · always</span>
+            <div class="mt-3 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-sky)">block<br><span class="text-xs font-normal! text-muted">try these tasks</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-rose animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-rose)">rescue<br><span class="text-xs font-normal! text-muted">only after a failure</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-mint animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-mint)">always<br><span class="text-xs font-normal! text-muted">in both cases</span></div>
+            </div>
+            <p class="mt-3">A block also groups tasks so that one <code>when:</code>, <code>become:</code> or <code>tags:</code> applies to all of them. A host whose failure was rescued counts as <em>rescued</em> in the recap, not as failed, and continues with the play.</p>
+          </div>
+          <div class="table-scroll overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Also on any task</th><th>Effect</th></tr></thead>
+              <tbody>
+                <tr><td><code>ignore_errors: true</code></td><td>Report the failure, continue anyway. Use rarely.</td></tr>
+                <tr><td><code>failed_when: …</code></td><td>Your own definition of failure</td></tr>
+                <tr><td><code>changed_when: …</code></td><td>Your own definition of changed</td></tr>
+                <tr><td><code>until:</code> / <code>retries:</code> / <code>delay:</code></td><td>Repeat until a condition holds, for services slow to start</td></tr>
+                <tr><td><code>run_once: true</code></td><td>Only on the first host of the play</td></tr>
+                <tr><td><code>delegate_to: host</code></td><td>Run this task on another host on this host's behalf</td></tr>
+                <tr><td><code>no_log: true</code></td><td>Never print this task's arguments or result</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section class="section" id="roles">
+      <span class="kicker">12 · Organise</span>
+      <h2>Roles and collections</h2>
+      <p class="lead">One playbook file is fine for twenty tasks. At two hundred it is unreadable, and half of it is copied from the last project. A role is a folder with a fixed layout that holds everything about one job, ready to be reused.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">THE LAYOUT ANSIBLE EXPECTS</span>
+          <pre class="mt-3 rounded-xl text-[12.5px]">roles/
+└── web/
+    ├── <span class="k">tasks/main.yml</span>       <span class="c"># what to do. The only required file.</span>
+    ├── <span class="s">handlers/main.yml</span>    <span class="c"># handlers these tasks notify</span>
+    ├── <span class="p">templates/</span>           <span class="c"># *.j2 files for the template module</span>
+    ├── <span class="p">files/</span>               <span class="c"># plain files for the copy module</span>
+    ├── <span class="r">defaults/main.yml</span>    <span class="c"># variables with sensible defaults, easy to override</span>
+    ├── vars/main.yml        <span class="c"># variables the role insists on (hard to override)</span>
+    └── meta/main.yml        <span class="c"># description, and roles this one depends on</span></pre>
+          <p class="mt-3">Because the names are fixed, nothing needs to be declared. A task in the role that says <code>src: site.conf.j2</code> finds it in the role's <code>templates/</code>; <code>notify: Reload nginx</code> finds the handler in <code>handlers/main.yml</code>. Each <code>main.yml</code> is a plain list, without the <code>hosts:</code> and <code>tasks:</code> lines of a play.</p>
+          <div class="code"><header>the playbook shrinks to a table of contents</header><pre>---
+- name:<span class="k"> Every server gets the baseline</span>
+  hosts: all
+  become: true
+  roles:
+    - base
+
+- name:<span class="k"> Web servers</span>
+  hosts: web
+  become: true
+  roles:
+    - web</pre></div>
+        </div>
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">HOSTS × ROLES</span>
+            <div class="mt-4 grid grid-cols-[4.5rem_1fr_1fr_1fr] items-center gap-2 text-center text-xs">
+              <span></span><span class="cap text-sky">base</span><span class="cap text-mint">web</span><span class="cap text-violet">db</span>
+              <span class="font-mono text-muted">web01</span><div class="box py-1.5! animate-step adur-9000" style="--ring: var(--color-sky)">●</div><div class="box py-1.5! animate-step adur-9000 ad-3000" style="--ring: var(--color-mint)">●</div><div class="box py-1.5! opacity-30">–</div>
+              <span class="font-mono text-muted">web02</span><div class="box py-1.5! animate-step adur-9000" style="--ring: var(--color-sky)">●</div><div class="box py-1.5! animate-step adur-9000 ad-3000" style="--ring: var(--color-mint)">●</div><div class="box py-1.5! opacity-30">–</div>
+              <span class="font-mono text-muted">db01</span><div class="box py-1.5! animate-step adur-9000" style="--ring: var(--color-sky)">●</div><div class="box py-1.5! opacity-30">–</div><div class="box py-1.5! animate-step adur-9000 ad-6000" style="--ring: var(--color-violet)">●</div>
+            </div>
+            <p class="mt-3">The inventory puts hosts in groups; the playbook maps groups to roles. A new web server is one line in the inventory and inherits everything. A new requirement for all servers is one task in <code>base</code>.</p>
+          </div>
+          <div class="code"><header>roles and collections from elsewhere</header><pre><span class="p">$</span> ansible-galaxy role init roles/web<span class="c">               # create the empty folder structure</span>
+<span class="p">$</span> ansible-galaxy collection list<span class="c">                   # collections already installed</span>
+<span class="p">$</span> ansible-galaxy collection install community.docker
+<span class="p">$</span> ansible-galaxy role install geerlingguy.nginx<span class="c">    # a role someone else published</span>
+<span class="p">$</span> ansible-galaxy install -r requirements.yml<span class="c">       # everything a project needs, from a file</span></pre></div>
+          <div class="code"><header>requirements.yml · what this project needs, pinned</header><pre>---
+collections:
+  - name:<span class="k"> community.general</span>
+    version: "&gt;=12.0.0"
+  - name:<span class="k"> community.docker</span>
+
+roles:
+  - name:<span class="k"> geerlingguy.nginx</span>
+    version: 3.2.0</pre></div>
+          <p class="prose-p"><strong>Ansible Galaxy</strong> (galaxy.ansible.com) is the public index. A <em>collection</em> ships modules and plugins (new verbs for the language); a <em>role</em> ships tasks (sentences written with them). The <code>ansible</code> package already contains about ninety collections: check <code>ansible-galaxy collection list</code> before installing one.</p>
+          <div class="warn"><strong>A downloaded role runs as root on your servers.</strong> Read its <code>tasks/</code> before using it, prefer well-known authors, and pin a version in <code>requirements.yml</code> so that it cannot change under you. Writing your own small role is often quicker than understanding a large generic one.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section class="section" id="vault">
+      <span class="kicker">13 · Organise</span>
+      <h2>Secrets: Ansible Vault</h2>
+      <p class="lead">The repository should describe the whole server, and that includes a database password and an API token. Vault encrypts those values so the file can live in Git and still be useless to anyone without the vault password.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="card">
+            <span class="tag">ENCRYPTED AT REST, DECRYPTED ONLY IN MEMORY</span>
+            <div class="mt-4 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-rose)">in Git<br><span class="font-mono text-rose">$ANSIBLE_VAULT;1.1;AES256…</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-tux animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-tux)">+ vault password<br><span class="text-xs font-normal! text-muted">typed, or from a file outside Git</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-mint animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-mint)">during the run<br><span class="font-mono text-mint">db_password</span><br><span class="text-xs font-normal! text-muted">an ordinary variable</span></div>
+            </div>
+          </div>
+          <div class="code"><header>ansible-vault</header><pre><span class="p">$</span> ansible-vault create group_vars/web/vault.yml<span class="c">    # opens your editor, saves encrypted</span>
+<span class="p">$</span> ansible-vault edit   group_vars/web/vault.yml
+<span class="p">$</span> ansible-vault view   group_vars/web/vault.yml
+<span class="p">$</span> ansible-vault encrypt secrets.yml<span class="c">                # encrypt a file that already exists</span>
+<span class="p">$</span> ansible-vault decrypt secrets.yml
+<span class="p">$</span> ansible-vault rekey  secrets.yml<span class="c">                 # change the password</span>
+<span class="p">$</span> head -n 2 secrets.yml
+<span class="c">$ANSIBLE_VAULT;1.1;AES256</span>
+<span class="c">38646331383166333765663330353931316365336431646231643863393732656266653833313162</span>
+<span class="p">$</span> ansible-playbook site.yml --ask-vault-pass<span class="c">       # type the password</span>
+<span class="p">$</span> ansible-playbook site.yml --vault-password-file ~/.vault-pass<span class="c">   # or read it from a file (mode 600, NOT in Git)</span></pre></div>
+          <div class="warn"><strong>Lose the vault password and the secrets are gone</strong>; there is no recovery. Keep it in a password manager, share it with the team there, and never commit <code>.vault-pass</code>: add it to <code>.gitignore</code> on day one. Also remember that Git keeps history. A secret committed in clear text once must be considered leaked and be changed, even if you encrypt the file afterwards.</div>
+        </div>
+        <div>
+          <h3>The pattern that keeps files readable</h3>
+          <p class="prose-p">An encrypted file is opaque: <code>grep</code> finds nothing in it and a review shows only noise. So keep two files per group, and let the readable one point into the encrypted one.</p>
+          <pre class="my-4 max-w-3xl rounded-xl text-[12.5px]">group_vars/web/
+├── vars.yml       <span class="c"># readable:   db_user: shopapp</span>
+│                  <span class="c">#             db_password: "{{ vault_db_password }}"</span>
+└── vault.yml      <span class="c"># encrypted:  vault_db_password: s3cret-value</span></pre>
+          <p class="prose-p">Now anyone can see that a variable <code>db_password</code> exists and where it is used, and only its value is hidden. A directory named after the group works exactly like a single <code>group_vars/web.yml</code>: every file in it is loaded.</p>
+          <div class="code"><header>or encrypt a single value and paste it into a normal file</header><pre><span class="p">$</span> ansible-vault encrypt_string 's3cret-value' --name db_password
+<span class="c">db_password: !vault |</span>
+<span class="c">          $ANSIBLE_VAULT;1.1;AES256</span>
+<span class="c">          62313365396662343061393464336163383764373764613633653634306231386433626436623361</span>
+<span class="c">          ...</span></pre></div>
+          <div class="code"><header>using a secret without showing it</header><pre>- name:<span class="k"> App config holds the database password</span>
+  ansible.builtin.copy:
+    content: "password={{ db_password }}\n"
+    dest: /etc/shop/app.conf
+    owner: www-data
+    mode: "0600"
+  no_log: true</pre></div>
+          <div class="tip"><strong><code>no_log: true</code></strong> keeps a task's arguments and result out of the terminal and the logs, where a rendered password would otherwise appear in a diff or an error. Use it on every task that handles a secret. With <code>-v</code> and no <code>no_log</code>, secrets print in clear.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14 -->
+    <section class="section" id="safety">
+      <span class="kicker">14 · Organise</span>
+      <h2>Run it safely: check, diff, limit, tags</h2>
+      <p class="lead">A playbook is a loaded tool pointed at production. These flags let you look before you act, and act on a little before you act on everything.</p>
+      <div class="card">
+        <span class="tag">A ROLL-OUT YOU CAN STOP AT EVERY STEP</span>
+        <div class="mt-4 grid grid-cols-1 items-stretch gap-2 text-sm @3xl:grid-cols-5">
+          <div class="box animate-step adur-10000 text-left!" style="--ring: var(--color-muted)">1 · syntax<br><span class="text-xs font-normal! text-muted"><code>--syntax-check</code><br>does it parse?</span></div>
+          <div class="box animate-step adur-10000 ad-2000 text-left!" style="--ring: var(--color-sky)">2 · preview<br><span class="text-xs font-normal! text-muted"><code>--check --diff</code><br>what would change?</span></div>
+          <div class="box animate-step adur-10000 ad-4000 text-left!" style="--ring: var(--color-tux)">3 · one host<br><span class="text-xs font-normal! text-muted"><code>--limit web01</code><br>the canary</span></div>
+          <div class="box animate-step adur-10000 ad-6000 text-left!" style="--ring: var(--color-ans)">4 · everyone<br><span class="text-xs font-normal! text-muted">no limit; <code>serial:</code> for batches</span></div>
+          <div class="box animate-step adur-10000 ad-8000 text-left!" style="--ring: var(--color-mint)">5 · again<br><span class="text-xs font-normal! text-muted">expect <code>changed=0</code></span></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="code"><header>the flags</header><pre><span class="p">$</span> ansible-playbook site.yml --syntax-check<span class="c">         # is it valid at all?</span>
+<span class="p">$</span> ansible-playbook site.yml --list-hosts<span class="c">           # which hosts would be touched</span>
+<span class="p">$</span> ansible-playbook site.yml --list-tasks<span class="c">           # which tasks, with their tags</span>
+<span class="p">$</span> ansible-playbook site.yml --check --diff<span class="c">         # dry run: report and show changes, alter nothing</span>
+<span class="p">$</span> ansible-playbook site.yml --limit web01<span class="c">          # one host first</span>
+<span class="p">$</span> ansible-playbook site.yml --limit 'web:!web01'<span class="c">   # then the rest of the group</span>
+<span class="p">$</span> ansible-playbook site.yml --tags firewall<span class="c">        # only tasks with this tag</span>
+<span class="p">$</span> ansible-playbook site.yml --skip-tags firewall
+<span class="p">$</span> ansible-playbook site.yml --start-at-task "Site config is rendered"
+<span class="p">$</span> ansible-playbook site.yml --step<span class="c">                 # ask before every task</span>
+<span class="p">$</span> ansible-playbook site.yml -v<span class="c">                     # more detail; -vvv shows the SSH commands</span></pre></div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>In the play</th><th>Effect</th></tr></thead>
+              <tbody>
+                <tr><td><code>serial: 1</code> or <code>serial: "25%"</code></td><td>Finish the whole play on one batch of hosts before starting the next: a rolling update.</td></tr>
+                <tr><td><code>max_fail_percentage: 20</code></td><td>Abort the roll-out when too many hosts in a batch fail.</td></tr>
+                <tr><td><code>any_errors_fatal: true</code></td><td>One host fails, everyone stops.</td></tr>
+                <tr><td><code>tags: [firewall]</code> on a task, block or role</td><td>A label for <code>--tags</code> and <code>--skip-tags</code>. The tag <code>always</code> runs regardless; <code>never</code> runs only when asked for.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="code"><header>--check --diff: the change, before it is made</header><pre><span class="p">$</span> ansible-playbook handlers.yml -e http_port=8080 --check --diff
+
+<span class="c">TASK [Site config is rendered] *************************************************</span>
+<span class="c">--- before: /etc/nginx/sites-available/acmesales.com</span>
+<span class="c">+++ after: /home/you/.ansible/tmp/ansible-local-4162/tmpx1/site.conf.j2</span>
+<span class="c">@@ -1,5 +1,5 @@</span>
+<span class="c"> server {</span>
+<span class="r">-    listen 80;</span>
+<span class="p">+    listen 8080;</span>
+<span class="c">     server_name acmesales.com www.acmesales.com;</span>
+<span class="c">     root /var/www/acmesales.com;</span>
+
+<span class="c">changed: [web01]</span>
+
+<span class="c">RUNNING HANDLER [Check nginx config] *******************************************</span>
+<span class="c">skipping: [web01]</span>
+
+<span class="c">RUNNING HANDLER [Reload nginx] *************************************************</span>
+<span class="c">changed: [web01]</span></pre></div>
+          <p class="prose-p">Lines with <code>-</code> are on the server now; lines with <code>+</code> are what the run would write. Nothing was altered: the task says <em>changed</em> because it <em>would</em> change.</p>
+          <div class="warn"><strong>Check mode is a forecast, not a promise.</strong> <code>command</code> and <code>shell</code> tasks are skipped in check mode, because Ansible cannot know what they would do. Tasks that depend on an earlier change (start a service whose package would only be installed) can fail or mislead. Read a check run as "probably", and still go to one host first.</div>
+          <div class="tip"><strong><code>--diff</code> prints file contents</strong>, including rendered secrets. Protect those tasks with <code>no_log: true</code> (<a class="underline" href="#vault">section 13</a>), or leave <code>--diff</code> out when working near them.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15 -->
+    <section class="section" id="project">
+      <span class="kicker">15 · Real work</span>
+      <h2>A complete project: the web server from the Ubuntu lesson</h2>
+      <p class="lead">Everything so far, put together. This repository turns a fresh Ubuntu 26.04 machine into the hardened web server you built by hand in the Ubuntu Server lesson: admin accounts with keys, SSH locked down, firewall, fail2ban, automatic updates, nginx with a site, and a test that the site answers.</p>
+      <div class="grid gap-5 xl:grid-cols-[.85fr_1.15fr] items-start">
+        <div class="space-y-5">
+          <div class="card">
+            <span class="tag">THE REPOSITORY</span>
+            <pre class="mt-3 rounded-xl text-[12.5px]">ansible/
+├── ansible.cfg
+├── inventory.ini
+├── site.yml                 <span class="c"># groups → roles</span>
+├── local.yml                <span class="c"># for pull mode (section 16)</span>
+├── group_vars/
+│   ├── all.yml              <span class="c"># admins, networks, times</span>
+│   └── web.yml              <span class="c"># site name, port</span>
+└── roles/
+    ├── <span class="s">base/</span>                <span class="c"># every server</span>
+    │   ├── tasks/main.yml
+    │   ├── handlers/main.yml
+    │   ├── files/00-hardening.conf
+    │   └── templates/
+    │       ├── jail.local.j2
+    │       └── 52unattended-upgrades-local.j2
+    └── <span class="p">web/</span>                 <span class="c"># web servers</span>
+        ├── tasks/main.yml
+        ├── handlers/main.yml
+        └── templates/
+            ├── site.conf.j2
+            └── index.html.j2</pre>
+          </div>
+          <div class="card">
+            <span class="tag">BY HAND THEN, BY TASK NOW</span>
+            <div class="table-scroll mt-3 overflow-x-auto">
+              <table class="min-w-[22rem]">
+                <thead><tr><th>Ubuntu Server lesson</th><th>Here</th></tr></thead>
+                <tbody>
+                  <tr><td><a class="underline" href="../linux/ubuntu-server.html#firstboot">06 · first fifteen minutes</a></td><td><code>base</code>: packages, time zone, admins, keys</td></tr>
+                  <tr><td><a class="underline" href="../linux/ubuntu-server.html#users">07 · users and sudo</a></td><td><code>user</code>, <code>authorized_key</code></td></tr>
+                  <tr><td><a class="underline" href="../linux/ubuntu-server.html#security">Security · SSH, ufw, fail2ban, updates</a></td><td><code>copy</code> with <code>validate</code>, <code>ufw</code>, two templates</td></tr>
+                  <tr><td><a class="underline" href="../linux/ubuntu-server.html#web">19 · nginx site</a></td><td><code>web</code>: template, link, handler, <code>uri</code> test</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="code"><header>run it</header><pre><span class="p">$</span> ansible-playbook site.yml --syntax-check
+<span class="p">$</span> ansible-playbook site.yml --check --diff --limit web01<span class="c">     # look first</span>
+<span class="p">$</span> ansible-playbook site.yml --limit web01<span class="c">                    # one server</span>
+<span class="p">$</span> curl -H 'Host: acmesales.com' http://192.168.1.30/
+<span class="p">$</span> ansible-playbook site.yml<span class="c">                                  # all of them</span>
+<span class="p">$</span> ansible-playbook site.yml<span class="c">                                  # again: changed=0 everywhere</span></pre></div>
+          <div class="tip"><strong>The last task is a test.</strong> <code>ansible.builtin.uri</code> fetches the page with the right <code>Host</code> header and fails the run unless the site title is in the answer. A playbook that ends by proving its own result tells you at once when a change broke the site, on every server, at every run.</div>
+        </div>
+        <div>
+          <div class="flex flex-wrap gap-2" role="tablist" aria-label="Project files">
+            <button type="button" class="ns-tab" role="tab" data-prj="vars" aria-selected="true">inventory and variables</button>
+            <button type="button" class="ns-tab" role="tab" data-prj="base" aria-selected="false">roles/base/tasks</button>
+            <button type="button" class="ns-tab" role="tab" data-prj="basefiles" aria-selected="false">base: other files</button>
+            <button type="button" class="ns-tab" role="tab" data-prj="web" aria-selected="false">roles/web/tasks</button>
+            <button type="button" class="ns-tab" role="tab" data-prj="webfiles" aria-selected="false">web: other files</button>
+          </div>
+          <div data-prj-panel="vars">
+            <div class="code"><header>inventory.ini</header><pre>[web]
+web01 ansible_host=192.168.1.30
+web02 ansible_host=192.168.1.31</pre></div>
+            <div class="code"><header>site.yml</header><pre>---
+- name:<span class="k"> Every server gets the baseline</span>
+  hosts: all
+  become: true
+  roles:
+    - base
+
+- name:<span class="k"> Web servers</span>
+  hosts: web
+  become: true
+  roles:
+    - web</pre></div>
+            <div class="code"><header>group_vars/all.yml</header><pre>---
+timezone: Europe/Amsterdam
+admin_users:
+  - name:<span class="k"> ada</span>
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTheLessonOnly0000000000000000000 ada@laptop"
+  - name:<span class="k"> grace</span>
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTheLessonOnly1111111111111111111 grace@laptop"
+ssh_allow_from: 192.168.1.0/24
+fail2ban_ignoreip: "127.0.0.1/8 ::1 192.168.1.0/24"
+auto_reboot_time: "03:30"</pre></div>
+            <div class="code"><header>group_vars/web.yml</header><pre>---
+site_name: acmesales.com
+site_title: Acme Sales
+http_port: 80</pre></div>
+            <div class="code"><header>ansible.cfg</header><pre>[defaults]
+inventory = inventory.ini
+remote_user = ansible
+roles_path = roles
+interpreter_python = auto_silent
+callback_result_format = yaml
+
+[ssh_connection]
+pipelining = True</pre></div>
+          </div>
+          <div data-prj-panel="base" class="hidden">
+            <div class="code"><header>roles/base/tasks/main.yml</header><pre>---
+- name:<span class="k"> Baseline packages are installed</span>
+  ansible.builtin.apt:
+    name:<span class="k"> [ufw, fail2ban, unattended-upgrades, chrony, htop]</span>
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name:<span class="k"> Time zone is set</span>
+  community.general.timezone:
+    name:<span class="k"> "{{ timezone }}"</span>
+  tags: [time]
+
+- name:<span class="k"> Administrators have accounts</span>
+  ansible.builtin.user:
+    name:<span class="k"> "{{ item.name }}"</span>
+    shell: /bin/bash
+    groups: [sudo]
+    append: true
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name:<span class="k"> Administrators' keys are authorised</span>
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.key }}"
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name:<span class="k"> SSH accepts keys only, and no root</span>
+  ansible.builtin.copy:
+    src: 00-hardening.conf
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+
+- name:<span class="k"> SSH is allowed from the office network</span>
+  community.general.ufw:
+    rule: allow
+    name:<span class="k"> OpenSSH</span>
+    src: "{{ ssh_allow_from }}"
+  tags: [firewall]
+
+- name:<span class="k"> Firewall is on, incoming denied by default</span>
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+  tags: [firewall]
+
+- name:<span class="k"> Jail for sshd is configured</span>
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name:<span class="k"> Security updates install themselves</span>
+  ansible.builtin.template:
+    src: 52unattended-upgrades-local.j2
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-local
+    mode: "0644"
+
+- name:<span class="k"> Service fail2ban is running</span>
+  ansible.builtin.service:
+    name:<span class="k"> fail2ban</span>
+    state: started
+    enabled: true</pre></div>
+          </div>
+          <div data-prj-panel="basefiles" class="hidden">
+            <div class="code"><header>roles/base/handlers/main.yml</header><pre>---
+- name:<span class="k"> Reload ssh</span>
+  ansible.builtin.service:
+    name:<span class="k"> ssh</span>
+    state: reloaded
+
+- name:<span class="k"> Restart fail2ban</span>
+  ansible.builtin.service:
+    name:<span class="k"> fail2ban</span>
+    state: restarted</pre></div>
+            <div class="code"><header>roles/base/files/00-hardening.conf</header><pre>PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no</pre></div>
+            <div class="code"><header>roles/base/templates/jail.local.j2</header><pre><span class="c"># {{ ansible_managed }}</span>
+[DEFAULT]
+ignoreip = {{ fail2ban_ignoreip }}
+bantime  = 10m
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true</pre></div>
+            <div class="code"><header>roles/base/templates/52unattended-upgrades-local.j2</header><pre><span class="c">// {{ ansible_managed }}</span>
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ auto_reboot_time }}";</pre></div>
+          </div>
+          <div data-prj-panel="web" class="hidden">
+            <div class="code"><header>roles/web/tasks/main.yml</header><pre>---
+- name:<span class="k"> Package nginx is installed</span>
+  ansible.builtin.apt:
+    name:<span class="k"> nginx</span>
+    state: present
+
+- name:<span class="k"> Web root exists</span>
+  ansible.builtin.file:
+    path: "/var/www/{{ site_name }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name:<span class="k"> Home page is rendered</span>
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "/var/www/{{ site_name }}/index.html"
+    owner: www-data
+    group: www-data
+    mode: "0644"
+
+- name:<span class="k"> Site config is rendered</span>
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ site_name }}"
+    mode: "0644"
+  notify: Reload nginx
+
+- name:<span class="k"> Site is enabled</span>
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ site_name }}"
+    dest: "/etc/nginx/sites-enabled/{{ site_name }}"
+    state: link
+  notify: Reload nginx
+
+- name:<span class="k"> Packaged default site is disabled</span>
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name:<span class="k"> Web ports are open</span>
+  community.general.ufw:
+    rule: allow
+    name:<span class="k"> Nginx Full</span>
+  tags: [firewall]
+
+- name:<span class="k"> Service nginx is running</span>
+  ansible.builtin.service:
+    name:<span class="k"> nginx</span>
+    state: started
+    enabled: true
+
+- name:<span class="k"> Apply config changes now, before testing</span>
+  ansible.builtin.meta: flush_handlers
+
+- name:<span class="k"> The site answers</span>
+  ansible.builtin.uri:
+    url: "http://localhost:{{ http_port }}/"
+    headers:
+      Host: "{{ site_name }}"
+    return_content: true
+  register: web_home
+  failed_when: site_title not in web_home.content
+  become: false</pre></div>
+          </div>
+          <div data-prj-panel="webfiles" class="hidden">
+            <div class="code"><header>roles/web/handlers/main.yml</header><pre>---
+- name:<span class="k"> Check nginx config</span>
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: Reload nginx
+
+- name:<span class="k"> Reload nginx</span>
+  ansible.builtin.service:
+    name:<span class="k"> nginx</span>
+    state: reloaded</pre></div>
+            <div class="code"><header>roles/web/templates/site.conf.j2</header><pre><span class="c"># {{ ansible_managed }}</span>
+server {
+    listen {{ http_port }};
+    listen [::]:{{ http_port }};
+    server_name {{ site_name }} www.{{ site_name }};
+    root /var/www/{{ site_name }};
+    index index.html;
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}</pre></div>
+            <div class="code"><header>roles/web/templates/index.html.j2</header><pre>&lt;!doctype html&gt;
+&lt;title&gt;{{ site_title }}&lt;/title&gt;
+&lt;h1&gt;{{ site_title }}&lt;/h1&gt;
+&lt;p&gt;Served by {{ inventory_hostname }}, configured by Ansible.&lt;/p&gt;</pre></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-3">
+        <div class="card"><span class="tag">ORDER IS THE SAFETY</span><p class="mt-2">In <code>base</code>, keys are installed <em>before</em> passwords are switched off, and SSH is allowed <em>before</em> the firewall is enabled. Ansible runs tasks top to bottom, so the order you wrote is the order of events. Swap two tasks and the run locks itself out halfway.</p></div>
+        <div class="card"><span class="tag">VALIDATE BEFORE REPLACING</span><p class="mt-2">The SSH drop-in is copied with <code>validate: sshd -t -f %s</code>. A typo in the file fails the task and the old configuration stays. The nginx reload is preceded by <code>nginx -t</code> through a listening handler for the same reason.</p></div>
+        <div class="card"><span class="tag">WHAT IS NOT IN IT</span><p class="mt-2">TLS certificates, the database, backups. Each would be another role: <code>certbot</code>, <code>db</code>, <code>backup</code>. That is the point of the structure: the next requirement is a new folder, not a rewrite.</p></div>
+      </div>
+    </section>
+
+    <!-- 16 -->
+    <section class="section" id="pull">
+      <span class="kicker">16 · Real work</span>
+      <h2>Pull mode: servers that configure themselves</h2>
+      <p class="lead">Push needs a control node that can reach every server and knows they exist. Laptops behind NAT, and cloud servers created by an autoscaler at 3 a.m., fit neither. In pull mode each machine fetches the repository and applies it to itself.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div class="card">
+          <span class="tag">THE SAME PLAYBOOKS, THE ARROW REVERSED</span>
+          <div class="mt-4 space-y-4 text-sm">
+            <div>
+              <p class="cap text-ans">push · ansible-playbook</p>
+              <div class="mt-1 grid grid-cols-[1fr_3rem_1fr] items-center gap-2">
+                <div class="box py-1.5!">control node</div>
+                <div class="track"><span class="packet bg-ans animate-travel-x"></span></div>
+                <div class="box py-1.5!">web01 · web02 · db01</div>
+              </div>
+              <p class="mt-1 text-xs text-muted">You decide when. Needs SSH inwards and an inventory.</p>
+            </div>
+            <div>
+              <p class="cap text-mint">pull · ansible-pull</p>
+              <div class="mt-1 grid grid-cols-[1fr_3rem_1fr] items-center gap-2">
+                <div class="box py-1.5!">Git repository</div>
+                <div class="track"><span class="packet bg-mint animate-travel-x rev"></span></div>
+                <div class="box py-1.5!">each server, from cron</div>
+              </div>
+              <p class="mt-1 text-xs text-muted">Each server decides when. Needs only HTTPS outwards. No inventory, no control node.</p>
+            </div>
+          </div>
+          <div class="table-scroll mt-4 overflow-x-auto">
+            <table class="min-w-[24rem]">
+              <thead><tr><th></th><th>Push</th><th>Pull</th></tr></thead>
+              <tbody>
+                <tr><td>Ansible installed on</td><td>the control node</td><td>every machine</td></tr>
+                <tr><td>New machine joins by</td><td>a line in the inventory</td><td>running one command at first boot</td></tr>
+                <tr><td>You see results</td><td>at once, in your terminal</td><td>in a log on each machine</td></tr>
+                <tr><td>Order across machines</td><td>you control it (<code>serial</code>)</td><td>none: each runs on its own</td></tr>
+                <tr><td>Secrets</td><td>stay on the control node</td><td>every machine needs the vault password</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="code"><header>local.yml · the playbook ansible-pull looks for</header><pre>---
+<span class="c"># local.yml — what ansible-pull runs: this machine configures itself</span>
+- name:<span class="k"> Configure this machine from the repository</span>
+  hosts: localhost
+  connection: local
+  become: true
+  vars_files:
+    - group_vars/web.yml
+  roles:
+    - base
+    - web</pre></div>
+          <div class="code"><header>on the machine itself</header><pre><span class="p">$</span> sudo apt install ansible git
+<span class="p">$</span> sudo ansible-pull -U https://github.com/you/ansible.git -i localhost,<span class="c">            # runs local.yml from the repo</span>
+<span class="p">$</span> sudo ansible-pull -U https://github.com/you/ansible.git -i localhost, web.yml<span class="c">    # or a named playbook</span>
+<span class="p">$</span> sudo ansible-pull -o -U https://github.com/you/ansible.git -i localhost,<span class="c">         # -o: only if the repo changed</span></pre></div>
+          <div class="code"><header>keep it converged</header><pre><span class="c"># /etc/cron.d/ansible-pull — every 30 minutes, only when the repository has new commits</span>
+<span class="c">*/30 * * * * root ansible-pull -o -U https://github.com/you/ansible.git -i localhost, &gt;&gt; /var/log/ansible-pull.log 2&gt;&amp;1</span></pre></div>
+          <ul class="my-4 max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-fg-2">
+            <li>The play must say <code>hosts: localhost</code>. With <code>hosts: all</code> it matches nothing and ends with <em>no hosts to target</em>.</li>
+            <li><strong><code>-i localhost,</code></strong> (with the comma) gives the run an inventory of exactly one host. Without it, an <code>ansible.cfg</code> in the repository that names the push inventory makes the pull fail with the same <em>no hosts to target</em> error.</li>
+            <li>Group variables do not apply by themselves, because the machine is not in group <code>web</code> here. <code>local.yml</code> loads the file explicitly with <code>vars_files</code>.</li>
+            <li>The repository must be readable without a prompt: public, or with a read-only deploy key.</li>
+          </ul>
+          <div class="tip"><strong>The first run can come from cloud-init.</strong> Put <code>ansible-pull -U … -i localhost,</code> in the <code>runcmd:</code> of the instance's user data and a new server builds itself with no human and no control node involved. That is how an autoscaling group gets configured machines.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 17 -->
+    <section class="section" id="workflow">
+      <span class="kicker">17 · Real work</span>
+      <h2>Working with Git, and with Terraform</h2>
+      <p class="lead">The playbooks are now the definition of your servers. Treat a change to them as what it is: a change to production.</p>
+      <div class="grid gap-5 xl:grid-cols-2 items-start">
+        <div>
+          <div class="card">
+            <span class="tag">A CHANGE, FROM IDEA TO EVERY SERVER</span>
+            <div class="mt-4 grid grid-cols-1 items-stretch gap-2 text-sm @2xl:grid-cols-5">
+              <div class="box animate-step adur-10000" style="--ring: var(--color-sky)">branch<br><span class="text-xs font-normal! text-muted">edit a variable or task</span></div>
+              <div class="box animate-step adur-10000 ad-2000" style="--ring: var(--color-tux)">check<br><span class="text-xs font-normal! text-muted">lint, <code>--check --diff</code></span></div>
+              <div class="box animate-step adur-10000 ad-4000" style="--ring: var(--color-violet)">review<br><span class="text-xs font-normal! text-muted">a colleague reads the diff</span></div>
+              <div class="box animate-step adur-10000 ad-6000" style="--ring: var(--color-ans)">merge<br><span class="text-xs font-normal! text-muted">main is the truth</span></div>
+              <div class="box animate-step adur-10000 ad-8000" style="--ring: var(--color-mint)">run<br><span class="text-xs font-normal! text-muted">one host, then all</span></div>
+            </div>
+          </div>
+          <div class="code"><header>the day-to-day</header><pre><span class="p">$</span> git init ansible &amp;&amp; cd ansible
+<span class="p">$</span> printf '*.retry\n.vault-pass\n' &gt; .gitignore
+<span class="p">$</span> git add . &amp;&amp; git commit -m "Baseline and web roles"
+<span class="p">$</span> git switch -c open-port-8080
+<span class="p">$</span> nano group_vars/web.yml
+<span class="p">$</span> ansible-playbook site.yml --check --diff --limit web01
+<span class="p">$</span> git commit -am "Serve the site on 8080" &amp;&amp; git push -u origin open-port-8080
+<span class="c"># colleague reviews the pull request; after merge:</span>
+<span class="p">$</span> git switch main &amp;&amp; git pull
+<span class="p">$</span> ansible-playbook site.yml</pre></div>
+          <div class="code"><header>let a tool read it first</header><pre><span class="p">$</span> sudo apt install ansible-lint
+<span class="p">$</span> ansible-lint site.yml
+<span class="p">$</span> yamllint .</pre></div>
+          <ul class="my-4 max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-fg-2">
+            <li><strong>Never fix a server by hand and leave it.</strong> The next run puts the old state back, or worse, the fix survives on one machine only. Fix the playbook, run the playbook.</li>
+            <li><strong>Commit messages say why.</strong> "Open 8080 for the new status page" is an audit trail. "update" is not.</li>
+            <li><strong>Going back</strong> is <code>git revert</code> plus a run. Mind that reverting a commit that <em>added</em> a package does not remove the package: Ansible only does what the current files say. Removal needs a task with <code>state: absent</code>.</li>
+            <li>New to Git? Start with the <a class="underline" href="../git/git.html">Git course</a>.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="card">
+            <span class="tag">TERRAFORM CREATES, ANSIBLE CONFIGURES</span>
+            <div class="mt-4 grid grid-cols-1 items-center gap-2 text-sm sm:grid-cols-[1fr_1.5rem_1fr_1.5rem_1fr]">
+              <div class="box animate-step adur-7500" style="--ring: var(--color-violet)">Terraform<br><span class="text-xs font-normal! text-muted">VMs, networks, firewall rules, DNS</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-violet animate-travel-x"></span></div>
+              <div class="box animate-step adur-7500 ad-2500" style="--ring: var(--color-tux)">the hand-over<br><span class="text-xs font-normal! text-muted">addresses → inventory</span></div>
+              <div class="max-sm:hidden track"><span class="packet bg-ans animate-travel-x ad-900"></span></div>
+              <div class="box animate-step adur-7500 ad-5000" style="--ring: var(--color-ans)">Ansible<br><span class="text-xs font-normal! text-muted">users, packages, files, services</span></div>
+            </div>
+            <p class="mt-3">Each tool is good at its half. Terraform tracks which cloud resources exist and removes what you delete from the code; it has no idea what is inside a VM. Ansible knows the inside and has no memory of what it created. The only design question is how the list of new machines gets from one to the other.</p>
+          </div>
+          <div class="table-scroll my-4 overflow-x-auto">
+            <table class="min-w-[26rem]">
+              <thead><tr><th>Hand-over</th><th>How</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Terraform writes the inventory</strong></td><td>A <code>local_file</code> resource renders <code>inventory.ini</code> from the instances' addresses. Simple, visible, good for small setups.</td></tr>
+                <tr><td><strong>Dynamic inventory</strong></td><td>Terraform tags instances (<code>role = web</code>); Ansible's <code>aws_ec2</code> plugin builds groups from the tags at every run. No file to keep in step.</td></tr>
+                <tr><td><strong>Pull at first boot</strong></td><td>Terraform passes cloud-init user data that runs <code>ansible-pull</code>. No hand-over at all; needed for autoscaling.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code"><header>option 1, in Terraform (shown as a pattern; not run for this page)</header><pre>resource "local_file" "ansible_inventory" {
+  filename = "${path.module}/../ansible/inventory.ini"
+  content  = &lt;&lt;-EOT
+    [web]
+    %{ for vm in aws_instance.web ~}
+    ${vm.tags.Name} ansible_host=${vm.public_ip}
+    %{ endfor ~}
+  EOT
+}</pre></div>
+          <div class="code"><header>then</header><pre><span class="p">$</span> terraform apply
+<span class="p">$</span> cd ../ansible
+<span class="p">$</span> ansible all -m ansible.builtin.wait_for_connection<span class="c">   # new VMs need a minute before SSH answers</span>
+<span class="p">$</span> ansible-playbook site.yml</pre></div>
+          <p class="prose-p">Terraform itself is covered in the <a class="underline" href="../terraform/terraform-atlas.html">Terraform course</a>. Avoid Terraform's <code>remote-exec</code> and <code>local-exec</code> provisioners for configuration: they run once at creation, their result is not tracked, and HashiCorp itself calls them a last resort.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18 -->
+    <section class="section" id="trouble">
+      <span class="kicker">18 · Real work</span>
+      <h2>Troubleshooting</h2>
+      <p class="lead">Ansible's errors are long but honest. Find the host, the task name and the <code>msg</code>; the rest is detail. Most failures fall into four layers, and the message tells you which.</p>
+      <div class="card">
+        <span class="tag">WHICH LAYER FAILED?</span>
+        <div class="mt-4 grid grid-cols-1 items-stretch gap-2 text-sm @3xl:grid-cols-4">
+          <div class="box animate-step adur-10000 text-left!" style="--ring: var(--color-tux)">1 · Parsing<br><span class="text-xs font-normal! text-muted">Fails before any host is contacted. YAML indentation, a misspelt keyword, an unknown module.</span></div>
+          <div class="box animate-step adur-10000 ad-2500 text-left!" style="--ring: var(--color-sky)">2 · Connection<br><span class="text-xs font-normal! text-muted"><em>UNREACHABLE</em>. SSH: name, network, key, user. Test with plain <code>ssh</code>.</span></div>
+          <div class="box animate-step adur-10000 ad-5000 text-left!" style="--ring: var(--color-ans)">3 · Privilege<br><span class="text-xs font-normal! text-muted">Logged in, but sudo refused or asked for a password.</span></div>
+          <div class="box animate-step adur-10000 ad-7500 text-left!" style="--ring: var(--color-rose)">4 · The task<br><span class="text-xs font-normal! text-muted"><em>FAILED</em>. The module ran and reported a problem on the server. Read <code>msg</code>.</span></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 xl:grid-cols-[1.2fr_.8fr] items-start">
+        <div class="card">
+          <span class="tag">MESSAGES YOU WILL MEET</span>
+          <div class="table-scroll mt-3 overflow-x-auto">
+            <table class="min-w-[34rem]">
+              <thead><tr><th>You see</th><th>Cause, and what to do</th></tr></thead>
+              <tbody>
+                <tr><td><em>mapping values are not allowed in this context</em>, <em>did not find expected key</em></td><td>YAML. Wrong indentation, or an unquoted value containing <code>: </code>. The message gives line and column.</td></tr>
+                <tr><td><em>couldn't resolve module/action 'community.general.ufw'</em></td><td>The collection is not installed (you have ansible-core only), or the name is misspelt. <code>ansible-galaxy collection list</code>.</td></tr>
+                <tr><td><em>Could not match supplied host pattern, ignoring: web</em> … <em>no hosts matched</em></td><td>The group is not in the inventory Ansible is reading. <code>ansible-inventory --graph</code>; is <code>ansible.cfg</code> in this directory?</td></tr>
+                <tr><td><em>UNREACHABLE! … Permission denied (publickey)</em></td><td>SSH login failed. Wrong <code>remote_user</code>, key not installed, or agent not loaded. <code>ssh ansible@host</code> must work first.</td></tr>
+                <tr><td><em>Host key verification failed</em></td><td>The server is not in <code>known_hosts</code>. Connect once by hand and check the fingerprint. Do not make <code>host_key_checking = False</code> a habit.</td></tr>
+                <tr><td><em>Missing sudo password</em></td><td><code>become</code> needs a password. Add the <code>NOPASSWD</code> rule (<a class="underline" href="#install">section 03</a>) or run with <code>-K</code>.</td></tr>
+                <tr><td><em>The task includes an option with an undefined variable</em></td><td>A name in <code>{{ }}</code> has no value for this host. Typo, wrong group_vars file name, or the host is not in the group you think.</td></tr>
+                <tr><td><em>Could not get lock /var/lib/dpkg/lock-frontend</em></td><td>apt is busy, usually unattended-upgrades right after boot. Add <code>lock_timeout: 120</code> to the apt task.</td></tr>
+                <tr><td>A task is <em>changed</em> at every run</td><td>A <code>command</code> or <code>shell</code> without <code>creates:</code> or <code>changed_when:</code>, or two tasks fighting over the same file.</td></tr>
+                <tr><td>Config changed but the service still behaves the old way</td><td>The handler did not run: no <code>notify</code>, a name that does not match exactly, or an earlier run failed after the change (<a class="underline" href="#handlers">section 10</a>).</td></tr>
+                <tr><td><em>[WARNING]: Host … is using the discovered Python interpreter</em></td><td>Harmless. Silence it with <code>interpreter_python = auto_silent</code> in <code>ansible.cfg</code>.</td></tr>
+                <tr><td><em>[DEPRECATION WARNING]</em> naming a file inside a collection</td><td>Harmless for you: the collection's author must update it. Your own playbook is at fault only if the warning names your file.</td></tr>
+                <tr><td>ansible-pull: <em>leaves us with no hosts to target</em></td><td>Add <code>-i localhost,</code> and make sure the play says <code>hosts: localhost</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="code"><header>tools for looking closer</header><pre><span class="p">$</span> ansible-playbook site.yml -vvv --limit web01<span class="c">     # the SSH command line and the module's full reply</span>
+<span class="p">$</span> ansible web01 -m ansible.builtin.ping -vvv
+<span class="p">$</span> ansible-playbook site.yml --start-at-task "Service nginx is running"
+<span class="p">$</span> ansible-playbook site.yml --step
+<span class="p">$</span> ansible-config dump --only-changed<span class="c">               # which settings are really in force</span>
+<span class="p">$</span> ansible-inventory --host web01<span class="c">                   # which variables this host really has</span>
+<span class="p">$</span> ANSIBLE_KEEP_REMOTE_FILES=1 ansible web01 -m ansible.builtin.ping<span class="c">   # keep the module on the server to inspect</span></pre></div>
+          <div class="code"><header>print what a variable really holds</header><pre>- name:<span class="k"> What does Ansible think this is?</span>
+  ansible.builtin.debug:
+    var: admin_users
+
+- name:<span class="k"> Stop early, with a clear message</span>
+  ansible.builtin.assert:
+    that:
+      - http_port is defined
+      - http_port | int &gt; 0
+    fail_msg: "http_port must be set for {{ inventory_hostname }}"</pre></div>
+          <div class="tip"><strong>When a run is slow.</strong> Turn on <code>pipelining</code>, raise <code>forks</code>, give <code>apt</code> a list instead of a loop, set <code>gather_facts: false</code> on plays that use no facts, and reuse SSH connections (on by default through ControlPersist). To see where the time goes, add <code>callbacks_enabled = ansible.posix.profile_tasks</code> under <code>[defaults]</code>.</div>
+          <div class="warn"><strong>The run stopped halfway.</strong> That host is now between two states. This is normal and safe to repair: fix the cause and run again. Idempotence means the completed tasks report <em>ok</em> and the run continues from where it broke. Never try to finish by hand what the playbook started.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 19 -->
+    <section class="section" id="cheatsheet">
+      <span class="kicker">19 · Reference</span>
+      <h2>Cheat sheet</h2>
+      <p class="lead">Commands, keywords and modules by task.</p>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Cheat sheet groups">
+        <button type="button" class="ns-tab" role="tab" data-group="cli" aria-selected="true">Commands</button>
+        <button type="button" class="ns-tab" role="tab" data-group="run" aria-selected="false">Running playbooks</button>
+        <button type="button" class="ns-tab" role="tab" data-group="kw" aria-selected="false">Playbook keywords</button>
+        <button type="button" class="ns-tab" role="tab" data-group="mod" aria-selected="false">Modules</button>
+        <button type="button" class="ns-tab" role="tab" data-group="files" aria-selected="false">Files and places</button>
+      </div>
+      <div class="card mt-5">
+        <div data-panel="cli" class="grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>ansible --version</code></td><td>Core version, config file in use</td></tr>
+            <tr><td><code>ansible all -m ansible.builtin.ping</code></td><td>Can I log in and run Python everywhere?</td></tr>
+            <tr><td><code>ansible web -a "uptime"</code></td><td>A command on a group</td></tr>
+            <tr><td><code>ansible web -b -m MODULE -a "k=v"</code></td><td>One module, with sudo</td></tr>
+            <tr><td><code>ansible HOST -m ansible.builtin.setup</code></td><td>All facts of a host</td></tr>
+            <tr><td><code>ansible 'web:!web01' --list-hosts</code></td><td>Test a pattern</td></tr>
+            <tr><td><code>ansible-inventory --graph</code> · <code>--host H</code></td><td>Groups · a host's variables</td></tr>
+            <tr><td><code>ansible-config dump --only-changed</code></td><td>Settings in force</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>ansible-doc MODULE</code> · <code>ansible-doc -l</code></td><td>Manual of a module · list all</td></tr>
+            <tr><td><code>ansible-galaxy role init roles/NAME</code></td><td>New role skeleton</td></tr>
+            <tr><td><code>ansible-galaxy collection list</code></td><td>Installed collections</td></tr>
+            <tr><td><code>ansible-galaxy install -r requirements.yml</code></td><td>Install a project's dependencies</td></tr>
+            <tr><td><code>ansible-vault create|edit|view FILE</code></td><td>Work with an encrypted file</td></tr>
+            <tr><td><code>ansible-vault encrypt_string 'v' --name n</code></td><td>Encrypt one value</td></tr>
+            <tr><td><code>ansible-pull -U URL -i localhost,</code></td><td>Configure this machine from a repo</td></tr>
+            <tr><td><code>ansible-lint site.yml</code></td><td>Style and mistake checker</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="run" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>ansible-playbook site.yml</code></td><td>Run</td></tr>
+            <tr><td><code>--syntax-check</code></td><td>Parse only</td></tr>
+            <tr><td><code>--check --diff</code></td><td>Dry run, show file changes</td></tr>
+            <tr><td><code>--list-hosts</code> · <code>--list-tasks</code> · <code>--list-tags</code></td><td>What would be touched</td></tr>
+            <tr><td><code>--limit web01</code> · <code>-l 'web:!web01'</code></td><td>Only these hosts</td></tr>
+            <tr><td><code>--tags t1,t2</code> · <code>--skip-tags t</code></td><td>Only / all but these tasks</td></tr>
+            <tr><td><code>--start-at-task "name"</code> · <code>--step</code></td><td>Resume · confirm each task</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>-i FILE</code> · <code>-i host1,host2,</code></td><td>Inventory file · inline list</td></tr>
+            <tr><td><code>-e "var=value"</code> · <code>-e @file.yml</code></td><td>Extra variables, highest priority</td></tr>
+            <tr><td><code>-u USER</code> · <code>-b</code> · <code>-K</code></td><td>Remote user · sudo · ask sudo password</td></tr>
+            <tr><td><code>--ask-vault-pass</code> · <code>--vault-password-file F</code></td><td>Unlock vault data</td></tr>
+            <tr><td><code>-f 20</code></td><td>Hosts in parallel</td></tr>
+            <tr><td><code>--force-handlers</code></td><td>Run notified handlers even after a failure</td></tr>
+            <tr><td><code>-v</code> … <code>-vvvv</code></td><td>More and more detail</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="kw" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>hosts:</code></td><td>Pattern the play applies to</td></tr>
+            <tr><td><code>become: true</code> · <code>become_user:</code></td><td>sudo · as whom (default root)</td></tr>
+            <tr><td><code>gather_facts: false</code></td><td>Skip fact collection</td></tr>
+            <tr><td><code>vars:</code> · <code>vars_files:</code></td><td>Variables in the play · from files</td></tr>
+            <tr><td><code>roles:</code></td><td>Roles to apply</td></tr>
+            <tr><td><code>tasks:</code> · <code>handlers:</code></td><td>What to do · what to do on change</td></tr>
+            <tr><td><code>serial:</code> · <code>max_fail_percentage:</code></td><td>Rolling updates</td></tr>
+            <tr><td><code>import_tasks:</code> · <code>include_tasks:</code></td><td>Pull in a task file: at parse time · at run time</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>name:</code></td><td>What the task guarantees</td></tr>
+            <tr><td><code>when:</code></td><td>Run only if true (no braces)</td></tr>
+            <tr><td><code>loop:</code> · <code>loop_control: label:</code></td><td>Repeat per item · tidy output</td></tr>
+            <tr><td><code>register:</code></td><td>Keep the result in a variable</td></tr>
+            <tr><td><code>notify:</code> · <code>listen:</code></td><td>Wake a handler · answer to a name</td></tr>
+            <tr><td><code>changed_when:</code> · <code>failed_when:</code></td><td>Define changed · define failed</td></tr>
+            <tr><td><code>block:</code> · <code>rescue:</code> · <code>always:</code></td><td>Group, recover, clean up</td></tr>
+            <tr><td><code>tags:</code> · <code>no_log:</code> · <code>ignore_errors:</code></td><td>Label · hide · continue</td></tr>
+            <tr><td><code>delegate_to:</code> · <code>run_once:</code></td><td>Run elsewhere · only once</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="mod" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>ansible.builtin.apt</code></td><td><code>name</code>, <code>state</code>, <code>update_cache</code>, <code>cache_valid_time</code>, <code>upgrade</code></td></tr>
+            <tr><td><code>ansible.builtin.copy</code></td><td><code>src</code> or <code>content</code>, <code>dest</code>, <code>owner</code>, <code>mode</code>, <code>validate</code></td></tr>
+            <tr><td><code>ansible.builtin.template</code></td><td><code>src</code>, <code>dest</code>, <code>mode</code>, <code>validate</code></td></tr>
+            <tr><td><code>ansible.builtin.file</code></td><td><code>path</code>, <code>state</code>: directory, link, touch, absent</td></tr>
+            <tr><td><code>ansible.builtin.lineinfile</code></td><td><code>path</code>, <code>regexp</code>, <code>line</code>, <code>validate</code></td></tr>
+            <tr><td><code>ansible.builtin.service</code></td><td><code>name</code>, <code>state</code>, <code>enabled</code></td></tr>
+            <tr><td><code>ansible.builtin.systemd_service</code></td><td>adds <code>daemon_reload</code></td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>ansible.builtin.user</code> · <code>group</code></td><td><code>name</code>, <code>groups</code>, <code>append</code>, <code>shell</code>, <code>state</code></td></tr>
+            <tr><td><code>ansible.posix.authorized_key</code></td><td><code>user</code>, <code>key</code></td></tr>
+            <tr><td><code>community.general.ufw</code></td><td><code>rule</code>, <code>port</code>, <code>proto</code>, <code>src</code>, <code>name</code>, <code>state</code>, <code>policy</code></td></tr>
+            <tr><td><code>ansible.builtin.command</code> · <code>shell</code></td><td><code>cmd</code>, <code>creates</code>, <code>removes</code>, <code>chdir</code></td></tr>
+            <tr><td><code>ansible.builtin.debug</code> · <code>assert</code></td><td><code>msg</code> or <code>var</code> · <code>that</code>, <code>fail_msg</code></td></tr>
+            <tr><td><code>ansible.builtin.uri</code> · <code>wait_for</code></td><td>HTTP check · wait for a port</td></tr>
+            <tr><td><code>ansible.builtin.reboot</code></td><td>Reboot and wait</td></tr>
+          </tbody></table>
+        </div>
+        <div data-panel="files" class="hidden grid gap-6 xl:grid-cols-2">
+          <table><tbody>
+            <tr><td><code>ansible.cfg</code></td><td>Project settings (current directory wins)</td></tr>
+            <tr><td><code>inventory.ini</code> / <code>.yml</code></td><td>Hosts and groups</td></tr>
+            <tr><td><code>group_vars/all.yml</code>, <code>group_vars/GROUP.yml</code></td><td>Variables per group</td></tr>
+            <tr><td><code>host_vars/HOST.yml</code></td><td>Variables per host</td></tr>
+            <tr><td><code>site.yml</code></td><td>The main playbook, by convention</td></tr>
+            <tr><td><code>local.yml</code></td><td>What <code>ansible-pull</code> runs by default</td></tr>
+            <tr><td><code>requirements.yml</code></td><td>Collections and roles to install</td></tr>
+          </tbody></table>
+          <table><tbody>
+            <tr><td><code>roles/NAME/tasks/main.yml</code></td><td>A role's tasks</td></tr>
+            <tr><td><code>roles/NAME/handlers/main.yml</code></td><td>Its handlers</td></tr>
+            <tr><td><code>roles/NAME/templates/</code> · <code>files/</code></td><td>Its templates · plain files</td></tr>
+            <tr><td><code>roles/NAME/defaults/main.yml</code></td><td>Its overridable defaults</td></tr>
+            <tr><td><code>~/.ansible/collections/</code></td><td>Collections you installed yourself</td></tr>
+            <tr><td><code>~/.ansible/pull/</code></td><td>Where <code>ansible-pull</code> keeps its checkout</td></tr>
+            <tr><td><code>/etc/sudoers.d/ansible</code> (on servers)</td><td>The NOPASSWD rule</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 20 -->
+    <section class="section" id="labs">
+      <span class="kicker">20 · Practice</span>
+      <h2>Hands-on labs</h2>
+      <p class="lead">Do them in order: each one adds to the same repository, and by lab 8 you have the complete project of section 15, built by you.</p>
+      <div class="lab"><strong>Your lab.</strong> Three throwaway VMs: <code>multipass launch 26.04 --name ctl</code>, <code>--name web01</code>, <code>--name web02</code>. Install Ansible on <code>ctl</code> only. Multipass's <code>ubuntu</code> user already has sudo without a password, so you can use it as the remote user: copy the public key of <code>ctl</code> into <code>~/.ssh/authorized_keys</code> on the other two. No spare RAM? One VM is enough: add <code>ansible_connection=local</code> to its inventory line and it manages itself.</div>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card">
+          <span class="tag">LAB 1 · FIRST CONTACT</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>On <code>ctl</code>: install Ansible, <code>ssh-keygen</code>, install the key on both web VMs.</li>
+            <li>Create a project directory with <code>git init</code>, an <code>ansible.cfg</code> and an <code>inventory.ini</code> with group <code>web</code>.</li>
+            <li><code>ansible all -m ansible.builtin.ping</code> must be green twice.</li>
+            <li>With ad-hoc commands only: show the free disk space, the kernel version and the amount of RAM of every host.</li>
+            <li>Break it on purpose: a wrong <code>remote_user</code>, then a wrong address. Read the two different errors.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 2 · A FIRST PLAYBOOK, TWICE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Write <code>first.yml</code> from section 06. Run it. Note <code>changed</code> in the recap.</li>
+            <li>Run it again. What is <code>changed</code> now, and why?</li>
+            <li>Log in to <code>web02</code> and remove <code>htop</code> by hand. Run the playbook. Which host reports <em>changed</em>?</li>
+            <li>Add a task that removes the package <code>telnet</code>. Run with <code>--check</code> first.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 3 · FILES AND USERS</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Create <code>files/motd</code> and deploy it to <code>/etc/motd</code> with <code>copy</code>.</li>
+            <li>Create group <code>sales</code> and users <code>sue</code> and <code>bob</code> in it, with one task and a <code>loop</code>.</li>
+            <li>Create <code>/srv/sales</code> owned by <code>root:sales</code> with mode <code>"2770"</code>.</li>
+            <li>Remove <code>bob</code> again by changing one word. Did his home directory go too? Find the argument that decides.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 4 · VARIABLES, FACTS, A TEMPLATE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Replace the static motd with <code>templates/motd.j2</code> that prints the host name, the Ubuntu version and the main IP address.</li>
+            <li>Move the list of admins into <code>group_vars/all.yml</code> and print it in the template with a <code>for</code> loop.</li>
+            <li>Give <code>web01</code> a different <code>server_role</code> through <code>host_vars/web01.yml</code>. Check both motd files.</li>
+            <li>Override it once from the command line with <code>-e</code>. Which value won?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 5 · NGINX WITH A HANDLER</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Write <code>handlers.yml</code> from section 10 and run it. <code>curl -H 'Host: acmesales.com' web01</code>.</li>
+            <li>Run again: the handler must not appear in the output.</li>
+            <li>Change <code>http_port</code> to 8080. Preview with <code>--check --diff</code>, then run. Which handlers ran, in which order?</li>
+            <li>Put a syntax error in the template (remove a <code>;</code>). Run. Is the site still up? Why?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 6 · ROLES</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li><code>ansible-galaxy role init roles/web</code>. Move the nginx tasks, handlers and templates of lab 5 into it.</li>
+            <li>Write a <code>site.yml</code> that applies role <code>web</code> to group <code>web</code>. The result on the servers must be unchanged: <code>changed=0</code>.</li>
+            <li>Put <code>http_port: 80</code> in the role's <code>defaults/main.yml</code> and override it in <code>group_vars/web.yml</code>.</li>
+            <li>Commit. Your repository now has the shape of section 15.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 7 · A SECRET</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Turn <code>group_vars/web.yml</code> into a directory with <code>vars.yml</code> and an encrypted <code>vault.yml</code> holding <code>vault_status_password</code>.</li>
+            <li>Write the value into <code>/etc/nginx/status.secret</code> with mode <code>"0600"</code> and <code>no_log: true</code>.</li>
+            <li>Run without the vault password. Read the error. Run with <code>--ask-vault-pass</code>.</li>
+            <li><code>git diff</code> and <code>git log -p</code>: is the secret readable anywhere?</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 8 · THE BASELINE, WITHOUT LOCKING YOURSELF OUT</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Add the <code>base</code> role of section 15. Put your own lab network in <code>ssh_allow_from</code>.</li>
+            <li>Run on <code>web02</code> only, with a second SSH session to it open.</li>
+            <li>Prove each part by hand: <code>sudo ufw status</code>, <code>sudo sshd -T | grep -i passwordauth</code>, <code>sudo fail2ban-client status sshd</code>.</li>
+            <li>Now swap the two firewall tasks (enable before allow) and run against a fresh VM. What happens to the run?</li>
+            <li>Destroy <code>web02</code>, launch a new one, run <code>site.yml</code>. Time it. That number is your rebuild time.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 9 · PULL MODE</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>Push your repository to a Git host, or serve it from <code>ctl</code> over SSH.</li>
+            <li>Add <code>local.yml</code>. On a new VM install <code>ansible</code> and <code>git</code> and run <code>ansible-pull</code> with <code>-i localhost,</code>.</li>
+            <li>Leave out <code>-i localhost,</code> once and read the error.</li>
+            <li>Install the cron line, commit a change to the home page, and wait for the server to pick it up.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <span class="tag">LAB 10 · BREAK IT, READ IT, FIX IT</span>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-3">
+            <li>One at a time: indent a task with a tab; misspell <code>ansible.builtin.atp</code>; use an undefined variable; remove the <code>ansible</code> user's sudo rule on one server; stop sshd on one server.</li>
+            <li>For each, name the layer from section 18 before reading the message to the end.</li>
+            <li>Add a <code>shell</code> task without <code>changed_when</code>. Run twice. Fix it.</li>
+            <li>Run <code>ansible-lint</code> on the project and fix what it reports.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 21 -->
+    <section class="section" id="quiz">
+      <span class="kicker">21 · Quick check</span>
+      <h2>Eight questions</h2>
+      <p class="lead">Click an answer. Each one is a moment from a real run.</p>
+      <div class="grid gap-5 xl:grid-cols-2">
+        <div class="card" data-quiz="1">
+          <h3>1 · You run the same playbook a second time, straight after the first. What should the recap show?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">The same <code>changed</code> count as before: it does the work again.</button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>changed=0</code>: every task finds its state already true and reports <em>ok</em>.</button>
+            <button type="button" data-answer="c" class="quiz-opt">An error, because the packages are already installed.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="2">
+          <h3>2 · What has to be installed on a managed Ubuntu server before Ansible can configure it?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">The Ansible agent, listening on port 8140.</button>
+            <button type="button" data-answer="b" class="quiz-opt">The <code>ansible</code> package, the same as on the control node.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Nothing extra: an SSH server and Python 3, which Ubuntu Server already has.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="3">
+          <h3>3 · A task <code>ansible.builtin.shell: echo "nameserver 1.1.1.1" &gt;&gt; /etc/resolv.conf</code> is in a nightly playbook. What is wrong with it?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">It is not idempotent: every run appends another line and reports <em>changed</em>. Use <code>lineinfile</code> or a template.</button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>shell</code> cannot use redirection.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Nothing, if it runs with <code>become</code>.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="4">
+          <h3>4 · Three tasks in a play each change an nginx file and each has <code>notify: Reload nginx</code>. How often does nginx reload, and when?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">Three times, right after each task.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Once, at the end of the play.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Once, right after the first of the three.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="5">
+          <h3>5 · <code>http_port</code> is 80 in <code>group_vars/all.yml</code>, 8080 in <code>group_vars/web.yml</code>, and you run with <code>-e http_port=9000</code>. Which port does <code>web01</code> get?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">80</button>
+            <button type="button" data-answer="b" class="quiz-opt">8080</button>
+            <button type="button" data-answer="c" class="quiz-opt">9000</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="6">
+          <h3>6 · A user task has <code>groups: [docker]</code> and no <code>append</code>. Ada was in <code>sudo</code> before the run. And after?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">In both <code>sudo</code> and <code>docker</code>.</button>
+            <button type="button" data-answer="b" class="quiz-opt">Only in <code>docker</code>: without <code>append: true</code> the list replaces her supplementary groups.</button>
+            <button type="button" data-answer="c" class="quiz-opt">The task fails, because the list is incomplete.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="7">
+          <h3>7 · You must change the firewall on forty production web servers. Which is the careful sequence?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt"><code>ansible-playbook site.yml</code>, then check a few servers.</button>
+            <button type="button" data-answer="b" class="quiz-opt"><code>--check --diff</code>, then <code>--limit</code> one server and test it, then all, then once more expecting <code>changed=0</code>.</button>
+            <button type="button" data-answer="c" class="quiz-opt">Log in to each server and run the <code>ufw</code> command, to be sure.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+        <div class="card" data-quiz="8">
+          <h3>8 · The play fails at once on every host with <em>UNREACHABLE! … Permission denied (publickey)</em>. Where do you look?</h3>
+          <div class="mt-3 space-y-2">
+            <button type="button" data-answer="a" class="quiz-opt">At the SSH login: the remote user, and whether your key is installed and loaded. <code>ssh ansible@web01</code> must work first.</button>
+            <button type="button" data-answer="b" class="quiz-opt">At the sudoers file on the servers.</button>
+            <button type="button" data-answer="c" class="quiz-opt">At the YAML indentation of the first task.</button>
+          </div>
+          <p class="feedback mt-4 min-h-6 text-sm font-semibold" role="status"></p>
+        </div>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3">
+        <a href="../linux/ubuntu-server.html#scale" class="rounded-xl bg-ans px-5 py-2.5 font-bold text-on-accent hover:brightness-110">Back to Ubuntu Server →</a>
+        <a href="../terraform/terraform-atlas.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Terraform</a>
+        <a href="../docker/docker.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Docker</a>
+        <a href="../git/git.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">Git</a>
+        <a href="../index.html" class="rounded-xl border border-line px-5 py-2.5 font-semibold text-fg-2 hover:bg-panel-2">All courses</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-6 py-6 text-center text-sm text-muted">
+    <p>Ansible · Configuration management</p>
+    <p class="mx-auto mt-2 max-w-4xl text-xs">Sources: <em>Mastering Ubuntu Server</em>, fifth edition (Packt), chapter 18; the <a class="underline underline-offset-2 hover:text-heading" href="https://docs.ansible.com/ansible/latest/">Ansible documentation</a>, in particular the <a class="underline underline-offset-2 hover:text-heading" href="https://docs.ansible.com/ansible/latest/playbook_guide/index.html">playbook guide</a>, <a class="underline underline-offset-2 hover:text-heading" href="https://docs.ansible.com/ansible/latest/inventory_guide/index.html">inventory guide</a> and <a class="underline underline-offset-2 hover:text-heading" href="https://docs.ansible.com/ansible/latest/vault_guide/index.html">vault guide</a>. Playbooks, inventories and templates were run with ansible 13.1 (ansible-core 2.20.1) on Ubuntu 26.04. Sample output is shortened; addresses, names and keys are examples.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const wire = (tabSel, key, panelAttr) => {
+    const tabs = document.querySelectorAll(tabSel);
+    const panels = document.querySelectorAll(`[${panelAttr}]`);
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach(p => p.classList.toggle('hidden', p.getAttribute(panelAttr) !== tab.dataset[key]));
+    }));
+  };
+  wire('.ns-tab[data-inv]', 'inv', 'data-inv-panel');
+  wire('.ns-tab[data-mod]', 'mod', 'data-mod-panel');
+  wire('.ns-tab[data-prj]', 'prj', 'data-prj-panel');
+  wire('.ns-tab[data-group]', 'group', 'data-panel');
+
+  const answers = {
+    1: ['b', 'Correct. That is idempotence: modules compare first and act only on a difference. A non-zero count on the second run points at a task that needs fixing.', 'Not quite. Modules check the current state first. Already installed is not an error and not work: it is reported as ok, so changed is 0.'],
+    2: ['c', 'Correct. Ansible is agentless: it logs in over SSH and runs small Python programs that it brings along and removes again.', 'Not quite. There is no agent and Ansible itself is only needed on the control node. SSH and Python 3 are enough.'],
+    3: ['a', 'Correct. shell has no idea what state it creates, so it repeats. After thirty nights the file has thirty identical lines.', 'Not quite. Redirection works in shell, and become is not the issue. The task appends at every run: it is not idempotent.'],
+    4: ['b', 'Correct. Notifications are collected; each notified handler runs once, after the tasks of the play (or at a flush_handlers).', 'Not quite. Handlers do not run when notified. They are queued and run once at the end of the play.'],
+    5: ['c', 'Correct. Extra variables given with -e beat everything else. Without -e the more specific group file (8080) would win over all (80).', 'Not quite. The more specific place wins, and the command line is the most specific of all: 9000.'],
+    6: ['b', 'Correct. It is the same trap as usermod -G without -a. Always write append: true unless you mean to define the complete list.', 'Not quite. groups sets the whole list of supplementary groups unless append: true is given, so sudo is removed.'],
+    7: ['b', 'Correct. Preview, canary, everyone, verify. Each step can be stopped before the damage is forty servers wide.', 'Not quite. Running everywhere at once has no brakes, and doing it by hand brings back drift and typos. Preview, one host, then all.'],
+    8: ['a', 'Correct. UNREACHABLE is the connection layer: Ansible never got in. Nothing about sudo or YAML has been tried yet.', 'Not quite. Sudo problems appear after a successful login, and YAML errors before any host is contacted. UNREACHABLE means SSH failed.']
+  };
+  document.querySelectorAll('[data-quiz]').forEach(card => {
+    const [right, okText, noText] = answers[card.dataset.quiz];
+    const fb = card.querySelector('.feedback');
+    card.querySelectorAll('[data-answer]').forEach(btn => btn.addEventListener('click', () => {
+      card.querySelectorAll('[data-answer]').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = btn.dataset.answer === right;
+      btn.classList.add(ok ? 'right' : 'wrong');
+      fb.className = 'feedback mt-4 min-h-6 text-sm font-semibold ' + (ok ? 'text-mint' : 'text-rose');
+      fb.textContent = ok ? okText : noText;
+    }));
+  });
+
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  const open = () => { sidebar.classList.add('open'); scrim.classList.remove('hidden'); };
+  const close = () => { sidebar.classList.remove('open'); scrim.classList.add('hidden'); };
+  document.getElementById('menu').addEventListener('click', open);
+  document.getElementById('sidebar-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,button')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 't' || e.key === 'T') toggleTheme();
+  });
+
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('.theme-toggle');
+  const paintTheme = () => {
+    const dark = root.dataset.theme !== 'light';
+    themeBtns.forEach(b => { b.textContent = dark ? '☀ Light' : '☾ Dark'; b.setAttribute('aria-pressed', String(!dark)); });
+  };
+  function toggleTheme() {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem('theme', t); } catch (e) {}
+    paintTheme();
+  }
+  themeBtns.forEach(b => b.addEventListener('click', toggleTheme));
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+    try { if (localStorage.getItem('theme')) return; } catch (err) {}
+    root.dataset.theme = e.matches ? 'light' : 'dark';
+    paintTheme();
+  });
+  paintTheme();
+  sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+
+  const links = new Map([...document.querySelectorAll('#toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      const a = links.get(en.target.id);
+      if (a) { a.classList.add('active'); a.scrollIntoView({ block: 'nearest' }); }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main .section').forEach(s => spy.observe(s));
+
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    let userMoved = false;
+    const stop = () => { userMoved = true; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
+    const pin = () => { if (!userMoved) target.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    new ResizeObserver(pin).observe(document.getElementById('main'));
+    [150, 600, 1200, 2000].forEach(ms => setTimeout(pin, ms));
+    setTimeout(stop, 2200);
+  }
+})();
+</script>
+<script src="../assets/sidebar-groups.js" defer></script>
+</body>
+</html>
