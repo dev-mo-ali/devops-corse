@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7fafc">
-  <meta name="version" content="1.1.1">
+  <meta name="version" content="1.2.0">
   <meta name="description" content="Explore AWS, Terraform, Docker, Git, GitHub, environment variables, and API authentication with practical lessons, diagrams, and hands-on exercises.">
   <title>Technology Course Library</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,8 @@
     :root[data-theme=dark] .course{--ac:color-mix(in oklab,var(--accent) 60%,#fff);--tn:color-mix(in oklab,var(--accent) 22%,var(--surface))}
     body{transition:background-color .2s,color .2s}
     .theme-btn{font:600 12px 'DM Sans',sans-serif;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.theme-btn:hover{background:var(--surface-2)}.theme-btn:focus-visible{outline:3px solid var(--brand);outline-offset:3px}.header-right{display:flex;align-items:center;gap:10px}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 'DM Sans',sans-serif;min-height:100dvh;display:flex;flex-direction:column}h1,h2,.brand{font-family:'Space Grotesk',sans-serif}header{position:sticky;top:0;z-index:10;min-height:72px;padding:16px 28px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.02em}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--brand-tint);color:var(--brand)}.brand small{display:block;font:11px 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--muted);margin-top:3px}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px}main{width:100%;max-width:1180px;margin:auto;padding:64px 48px 72px;flex:1}.eyebrow{color:var(--brand);font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin:0 0 16px}h1{font-size:clamp(38px,5.4vw,68px);line-height:1.05;letter-spacing:-.045em;margin:0 0 20px;max-width:850px}.lead{font-size:21px;color:var(--muted);max-width:740px;margin:0 0 38px}.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.course{--accent:#b86a00;--tint:#fff7ed;display:flex;flex-direction:column;color:inherit;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--ac);border-radius:20px;padding:30px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s,border-color .18s}.course.terraform{--accent:#7352a6;--tint:#f2ecf9}.course.git{--accent:#d94b32;--tint:#fff0eb}.course.github{--accent:#24292f;--tint:#edf2f7}.course:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:var(--shadow-hover)}.course:focus-visible{outline:3px solid var(--ac);outline-offset:4px}.course-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.icon{display:grid;place-items:center;width:52px;height:52px;background:var(--tn);color:var(--ac);border-radius:14px;font-weight:800;font-size:18px}.course-number{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--ac)}h2{font-size:30px;letter-spacing:-.025em;line-height:1.15;margin:0 0 12px}.description{margin:0;color:var(--muted);font-size:16px;line-height:1.7}.topics{display:flex;flex-wrap:wrap;gap:7px;margin:24px 0 30px}.topics span{background:var(--tn);color:var(--ac);border-radius:999px;padding:6px 11px;font-size:12px}.open{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;border-top:1px solid var(--line);padding-top:20px;color:var(--ac);font-size:14px;font-weight:700}.open span:last-child{font-size:22px}.hint{font-size:14px;color:var(--muted);margin:28px 0 0}footer{background:var(--surface);border-top:1px solid var(--line);padding:18px 28px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 'DM Sans',sans-serif;min-height:100dvh;display:flex;flex-direction:column}h1,h2,h3,.brand{font-family:'Space Grotesk',sans-serif}header{position:sticky;top:0;z-index:10;min-height:72px;padding:16px 28px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.02em}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--brand-tint);color:var(--brand)}.brand small{display:block;font:11px 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--muted);margin-top:3px}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px}main{width:100%;max-width:1180px;margin:auto;padding:64px 48px 72px;flex:1}.eyebrow{color:var(--brand);font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin:0 0 16px}h1{font-size:clamp(38px,5.4vw,68px);line-height:1.05;letter-spacing:-.045em;margin:0 0 20px;max-width:850px}.lead{font-size:21px;color:var(--muted);max-width:740px;margin:0 0 38px}.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.course{--accent:#b86a00;--tint:#fff7ed;display:flex;flex-direction:column;color:inherit;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--ac);border-radius:20px;padding:30px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s,border-color .18s}.course.terraform{--accent:#7352a6;--tint:#f2ecf9}.course.git{--accent:#d94b32;--tint:#fff0eb}.course.github{--accent:#24292f;--tint:#edf2f7}.course:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:var(--shadow-hover)}.course:focus-visible{outline:3px solid var(--ac);outline-offset:4px}.course-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}.icon{display:grid;place-items:center;width:52px;height:52px;background:var(--tn);color:var(--ac);border-radius:14px;font-weight:800;font-size:18px}.course-number{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--ac)}h3{font-size:30px;letter-spacing:-.025em;line-height:1.15;margin:0 0 12px}.description{margin:0;color:var(--muted);font-size:16px;line-height:1.7}.topics{display:flex;flex-wrap:wrap;gap:7px;margin:24px 0 30px}.topics span{background:var(--tn);color:var(--ac);border-radius:999px;padding:6px 11px;font-size:12px}.open{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;border-top:1px solid var(--line);padding-top:20px;color:var(--ac);font-size:14px;font-weight:700}.open span:last-child{font-size:22px}.hint{font-size:14px;color:var(--muted);margin:28px 0 0}footer{background:var(--surface);border-top:1px solid var(--line);padding:18px 28px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px}
+    .group+.group{margin-top:56px}.group-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:0 0 20px;padding-bottom:12px;border-bottom:1px solid var(--line)}.group-step{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}.group-head h2{font-size:24px;letter-spacing:-.015em;margin:0}.group-head p{margin:0;color:var(--muted);font-size:14px}
     .version{font-weight:600;color:var(--brand)}
     @media(max-width:700px){main{padding:40px 22px 48px}.courses{grid-template-columns:1fr;gap:20px}.course{padding:24px}.lead{font-size:18px}header{padding:14px 20px}.tag{display:none}footer{padding:18px 22px;flex-wrap:wrap}}
     @media(prefers-reduced-motion:reduce){.course{transition:none}.course:hover{transform:none}}
@@ -42,130 +43,155 @@
     <p class="eyebrow">Explore the courses</p>
     <h1>Build your cloud<br>and development skills.</h1>
     <p class="lead">Choose a course to explore clear explanations, architecture diagrams and practical examples, at your own pace.</p>
-    <nav class="courses" aria-label="Choose a course">
-      <a class="course linux-devops" href="linux/linux.html" style="--accent:#b7791f;--tint:#fdf6e3">
-        <div class="course-top"><span class="icon" aria-hidden="true">&gt;_</span><span class="course-number">00 · START HERE · LINUX</span></div>
-        <h2>Linux</h2>
-        <p class="description">A 48-slide course that builds a working picture of Linux: kernel and user space, the shell, files, processes, storage, boot, networking and containers. Why each part exists first, then how to use it.</p>
-        <div class="topics"><span>The big picture</span><span>Shell &amp; files</span><span>Processes &amp; memory</span><span>Boot &amp; systemd</span><span>Networking</span><span>Containers</span><span>Commands cheat sheet</span></div>
-        <div class="open"><span>Open Linux slides</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course ubuntu-server" href="linux/ubuntu-server.html" style="--accent:#c2410c;--tint:#fff1e8">
-        <div class="course-top"><span class="icon" aria-hidden="true">U</span><span class="course-number">00 · LINUX · UBUNTU SERVER</span></div>
-        <h2>Ubuntu Server</h2>
-        <p class="description">Run a real server with Ubuntu Server 26.04 LTS: install it, manage users, packages, services, storage and networking, give it a job, then secure it, back it up and repair it. With animated diagrams, labs and a cheat sheet.</p>
-        <div class="topics"><span>Install &amp; first boot</span><span>Users &amp; sudo</span><span>apt &amp; snap</span><span>systemd</span><span>LVM &amp; Netplan</span><span>DNS, files, web</span><span>Security</span><span>Backups</span></div>
-        <div class="open"><span>Open Ubuntu Server lesson</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course bash" href="linux/bash.html" style="--accent:#a16207;--tint:#fdf6e3">
-        <div class="course-top"><span class="icon" aria-hidden="true">#!</span><span class="course-number">00 · LINUX · BASH SCRIPTING</span></div>
-        <h2>Bash scripting</h2>
-        <p class="description">From the first <code>#!/bin/bash</code> to a backup script you can trust: variables and quoting, exit codes, tests, loops, functions, arguments, cleanup and debugging, with every example run on Ubuntu 26.04.</p>
-        <div class="topics"><span>How a script runs</span><span>Quoting</span><span>Strict mode</span><span>Loops &amp; functions</span><span>getopts</span><span>Traps &amp; cleanup</span><span>ShellCheck</span></div>
-        <div class="open"><span>Open Bash scripting lesson</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course troubleshooting" href="linux/linux-troubleshooting.html" style="--accent:#be123c;--tint:#fff1f2">
-        <div class="course-top"><span class="icon" aria-hidden="true">!?</span><span class="course-number">00 · LINUX · TROUBLESHOOTING</span></div>
-        <h2>Troubleshooting casebook</h2>
-        <p class="description">Nineteen ways a Linux server fails, each taken apart the same way: the exact error, where to look first, why it happened, the fix and how to prevent it, after a method that works when the fault is in no list.</p>
-        <div class="topics"><span>The method</span><span>Logs &amp; strace</span><span>Disk &amp; memory</span><span>Services</span><span>Network &amp; DNS</span><span>Boot &amp; rescue</span><span>Break-it labs</span></div>
-        <div class="open"><span>Open the casebook</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course monitoring" href="linux/monitoring.html" style="--accent:#0369a1;--tint:#e0f2fe">
-        <div class="course-top"><span class="icon" aria-hidden="true">◔</span><span class="course-number">00 · LINUX · MONITORING</span></div>
-        <h2>Monitoring &amp; Alerting</h2>
-        <p class="description">Watch many servers all the time and be told when something breaks: Prometheus, PromQL, Grafana dashboards, Alertmanager, black-box probes, central logs and SLOs, with animated diagrams, labs and a cheat sheet.</p>
-        <div class="topics"><span>What to measure</span><span>Prometheus</span><span>PromQL</span><span>Grafana</span><span>Alerting</span><span>Black-box probes</span><span>Logs &amp; SLOs</span></div>
-        <div class="open"><span>Open monitoring lesson</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course aws" href="aws/aws.html">
-        <div class="course-top"><span class="icon" aria-hidden="true">AWS</span><span class="course-number">01 · CLOUD PLATFORM</span></div>
-        <h2>AWS</h2>
-        <p class="description">Understand the AWS platform and connect its core services: identity, compute, storage, networking, databases and monitoring.</p>
-        <div class="topics"><span>IAM & EC2</span><span>S3 & RDS</span><span>VPC</span><span>Monitoring</span></div>
-        <div class="open"><span>Open AWS course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course terraform" href="terraform/terraform.html">
-        <div class="course-top"><span class="icon" aria-hidden="true">TF</span><span class="course-number">02 · INFRASTRUCTURE AS CODE</span></div>
-        <h2>Terraform</h2>
-        <p class="description">Learn to write, plan and manage infrastructure with HCL, reusable modules, protected state and a guided AWS lab.</p>
-        <div class="topics"><span>HCL & workflow</span><span>State</span><span>Modules</span><span>AWS lab</span></div>
-        <div class="open"><span>Open Terraform course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course ansible" href="ansible/ansible.html" style="--accent:#b91c1c;--tint:#fdecec">
-        <div class="course-top"><span class="icon" aria-hidden="true">A</span><span class="course-number">11 · CONFIGURATION MANAGEMENT</span></div>
-        <h2>Ansible</h2>
-        <p class="description">Describe a server once in text files and apply it to one machine or five hundred: inventories, playbooks, templates, roles and Vault, ending in a complete hardened web-server project.</p>
-        <div class="topics"><span>How it works</span><span>Inventory</span><span>Playbooks &amp; modules</span><span>Templates &amp; handlers</span><span>Roles &amp; Vault</span><span>Complete project</span><span>Pull mode</span></div>
-        <div class="open"><span>Open Ansible course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course docker" href="docker/docker.html" style="--accent:#0877c9;--tint:#e9f5ff">
-        <div class="course-top"><span class="icon" aria-hidden="true">D</span><span class="course-number">03 · CONTAINERS</span></div>
-        <h2>Docker</h2>
-        <p class="description">Learn why containers help, how Linux isolates them, and when to use a container or a virtual machine.</p>
-        <div class="topics"><span>Why containers?</span><span>Images</span><span>Linux foundations</span><span>VM vs container</span><span>Commands cheat sheet</span></div>
-        <div class="open"><span>Open Docker course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course kubernetes" href="k8s/k8s.html" style="--accent:#2563eb;--tint:#eff6ff">
-        <div class="course-top"><span class="icon" aria-hidden="true">K8s</span><span class="course-number">04 · ORCHESTRATION</span></div>
-        <h2>Kubernetes (K8s)</h2>
-        <p class="description">Explore Kubernetes setup options for local learning, self-managed clusters, edge deployments, and managed cloud services.</p>
-        <div class="topics"><span>Local clusters</span><span>Self-managed</span><span>Edge</span><span>Managed cloud</span></div>
-        <div class="open"><span>Open Kubernetes page</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course yaml" href="yaml/yaml.html" style="--accent:#a21caf;--tint:#fbeafd">
-        <div class="course-top"><span class="icon" aria-hidden="true">YML</span><span class="course-number">05 · CONFIGURATION FILES</span></div>
-        <h2>YAML for DevOps</h2>
-        <p class="description">A 29-slide course on the language behind Compose, Kubernetes and CI pipelines: indentation, types, quoting, multi-line strings and anchors, with a live playground and hands-on labs.</p>
-        <div class="topics"><span>Indentation</span><span>Types &amp; quoting</span><span>Compose &amp; Kubernetes</span><span>Linting &amp; yq</span><span>Live playground</span></div>
-        <div class="open"><span>Open YAML slides</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course networking" href="networking/networking.html" style="--accent:#0f766e;--tint:#e6f6f4">
-        <div class="course-top"><span class="icon" aria-hidden="true">NET</span><span class="course-number">07 · NETWORKING</span></div>
-        <h2>Networking</h2>
-        <p class="description">Networking from the cable to the cloud: layers, Ethernet switching, VLANs, Wi-Fi, IPv4 subnetting, routing, OSPF, BGP, TCP, DNS, DHCP, NAT, HTTP and TLS, load balancers, firewalls, VPNs, packet capture and IPv6. With animated diagrams and twelve simulators and tools.</p>
-        <div class="topics"><span>Layers &amp; frames</span><span>Switching &amp; VLANs</span><span>Subnetting</span><span>Routing, OSPF &amp; BGP</span><span>TCP, DNS, DHCP</span><span>HTTP, TLS &amp; firewalls</span><span>VPN &amp; packet capture</span><span>Wi-Fi</span><span>IPv6</span><span>Simulators</span><span>Commands cheat sheet</span></div>
-        <div class="open"><span>Open Networking page</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course runtime" href="runtime.html" style="--accent:#087c80;--tint:#e5f6f3">
-        <div class="course-top"><span class="icon" aria-hidden="true">RT</span><span class="course-number">10 · DEVELOPER FOUNDATIONS</span></div>
-        <h2>What happens at runtime?</h2>
-        <p class="description">Explore language runtimes, Docker, Linux, and Kubernetes, and see how they work together to run applications.</p>
-        <div class="topics"><span>Node.js &amp; PHP</span><span>Container runtimes</span><span>Linux</span><span>Kubernetes</span></div>
-        <div class="open"><span>Open runtime lesson</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course git" href="git/git.html">
-        <div class="course-top"><span class="icon" aria-hidden="true">Git</span><span class="course-number">06 · VERSION CONTROL &amp; COLLABORATION</span></div>
-        <h2>Git &amp; GitHub</h2>
-        <p class="description">Start with version control, Git’s snapshot model, branching and history, then collaborate on GitHub with pull requests, Projects, Pages, Actions, and Issues.</p>
-        <div class="topics"><span>Snapshots</span><span>Branches</span><span>Pull requests</span><span>Actions</span><span>Organizations</span></div>
-        <div class="open"><span>Open Git &amp; GitHub course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course environment" href="environment-variables.html" style="--accent:#087f72;--tint:#e8f6f2">
-        <div class="course-top"><span class="icon" aria-hidden="true">$_</span><span class="course-number">08 · SHELL ESSENTIALS</span></div>
-        <h2>Environment Variables</h2>
-        <p class="description">Understand how programs receive settings. Practice Bash and PowerShell on Windows and Linux, from temporary values to PATH and Terraform inputs.</p>
-        <div class="topics"><span>Bash & PowerShell</span><span>Windows & Linux</span><span>PATH</span><span>Practical labs</span></div>
-        <div class="open"><span>Open environment variables course</span><span aria-hidden="true">→</span></div>
-      </a>
-      <a class="course api-auth" href="api/api-authentication.html" style="--accent:#5b21b6;--tint:#f1ebfe">
-        <div class="course-top"><span class="icon" aria-hidden="true">&#128272;</span><span class="course-number">09 &middot; API SECURITY</span></div>
-        <h2>API Authentication</h2>
-        <p class="description">API keys, Basic Auth, Bearer tokens and JWT, side by side. How each proves identity, where it lives, when to use it, how it fails, with OAuth 2.0 flows, animated diagrams, curl and Postman labs and a quiz.</p>
-        <div class="topics"><span>API Key</span><span>Basic Auth</span><span>OAuth 2.0 &amp; Bearer</span><span>JWT</span></div>
-        <div class="open"><span>Open API authentication reference</span><span aria-hidden="true">&rarr;</span></div>
-      </a>
-      <a class="course eisenhower" href="productivity/eisenhower-matrix.html" style="--accent:#2563eb;--tint:#e8efff">
-        <div class="course-top"><span class="icon" aria-hidden="true">2x2</span><span class="course-number">TOOL &middot; PLANNING</span></div>
-        <h2>Task Planner (Eisenhower Matrix)</h2>
-        <p class="description">Plan your real tasks by importance and urgency. Add, edit, drag, set due dates, and keep everything saved privately in your browser.</p>
-        <div class="topics"><span>Do now</span><span>Schedule</span><span>Delegate</span><span>Eliminate</span></div>
-        <div class="open"><span>Open task planner</span><span aria-hidden="true">&rarr;</span></div>
-      </a>
+    <nav class="groups" aria-label="Choose a course">
+      <section class="group" aria-labelledby="g-linux">
+        <div class="group-head"><span class="group-step">Step 1</span><h2 id="g-linux">Linux foundations</h2><p>The operating system everything else runs on.</p></div>
+        <div class="courses">
+          <a class="course linux-devops" href="linux/linux.html" style="--accent:#b7791f;--tint:#fdf6e3">
+            <div class="course-top"><span class="icon" aria-hidden="true">&gt;_</span><span class="course-number">01 · START HERE · LINUX</span></div>
+            <h3>Linux</h3>
+            <p class="description">A 48-slide course that builds a working picture of Linux: kernel and user space, the shell, files, processes, storage, boot, networking and containers. Why each part exists first, then how to use it.</p>
+            <div class="topics"><span>The big picture</span><span>Shell &amp; files</span><span>Processes &amp; memory</span><span>Boot &amp; systemd</span><span>Networking</span><span>Containers</span><span>Commands cheat sheet</span></div>
+            <div class="open"><span>Open Linux slides</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course bash" href="linux/bash.html" style="--accent:#a16207;--tint:#fdf6e3">
+            <div class="course-top"><span class="icon" aria-hidden="true">#!</span><span class="course-number">02 · LINUX · BASH SCRIPTING</span></div>
+            <h3>Bash scripting</h3>
+            <p class="description">From the first <code>#!/bin/bash</code> to a backup script you can trust: variables and quoting, exit codes, tests, loops, functions, arguments, cleanup and debugging, with every example run on Ubuntu 26.04.</p>
+            <div class="topics"><span>How a script runs</span><span>Quoting</span><span>Strict mode</span><span>Loops &amp; functions</span><span>getopts</span><span>Traps &amp; cleanup</span><span>ShellCheck</span></div>
+            <div class="open"><span>Open Bash scripting lesson</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course environment" href="environment-variables.html" style="--accent:#087f72;--tint:#e8f6f2">
+            <div class="course-top"><span class="icon" aria-hidden="true">$_</span><span class="course-number">03 · SHELL ESSENTIALS</span></div>
+            <h3>Environment Variables</h3>
+            <p class="description">Understand how programs receive settings. Practice Bash and PowerShell on Windows and Linux, from temporary values to PATH and Terraform inputs.</p>
+            <div class="topics"><span>Bash & PowerShell</span><span>Windows & Linux</span><span>PATH</span><span>Practical labs</span></div>
+            <div class="open"><span>Open environment variables course</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course ubuntu-server" href="linux/ubuntu-server.html" style="--accent:#c2410c;--tint:#fff1e8">
+            <div class="course-top"><span class="icon" aria-hidden="true">U</span><span class="course-number">04 · LINUX · UBUNTU SERVER</span></div>
+            <h3>Ubuntu Server</h3>
+            <p class="description">Run a real server with Ubuntu Server 26.04 LTS: install it, manage users, packages, services, storage and networking, give it a job, then secure it, back it up and repair it. With animated diagrams, labs and a cheat sheet.</p>
+            <div class="topics"><span>Install &amp; first boot</span><span>Users &amp; sudo</span><span>apt &amp; snap</span><span>systemd</span><span>LVM &amp; Netplan</span><span>DNS, files, web</span><span>Security</span><span>Backups</span></div>
+            <div class="open"><span>Open Ubuntu Server lesson</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course troubleshooting" href="linux/linux-troubleshooting.html" style="--accent:#be123c;--tint:#fff1f2">
+            <div class="course-top"><span class="icon" aria-hidden="true">!?</span><span class="course-number">05 · LINUX · TROUBLESHOOTING</span></div>
+            <h3>Troubleshooting casebook</h3>
+            <p class="description">Nineteen ways a Linux server fails, each taken apart the same way: the exact error, where to look first, why it happened, the fix and how to prevent it, after a method that works when the fault is in no list.</p>
+            <div class="topics"><span>The method</span><span>Logs &amp; strace</span><span>Disk &amp; memory</span><span>Services</span><span>Network &amp; DNS</span><span>Boot &amp; rescue</span><span>Break-it labs</span></div>
+            <div class="open"><span>Open the casebook</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course monitoring" href="linux/monitoring.html" style="--accent:#0369a1;--tint:#e0f2fe">
+            <div class="course-top"><span class="icon" aria-hidden="true">◔</span><span class="course-number">06 · LINUX · MONITORING</span></div>
+            <h3>Monitoring &amp; Alerting</h3>
+            <p class="description">Watch many servers all the time and be told when something breaks: Prometheus, PromQL, Grafana dashboards, Alertmanager, black-box probes, central logs and SLOs, with animated diagrams, labs and a cheat sheet.</p>
+            <div class="topics"><span>What to measure</span><span>Prometheus</span><span>PromQL</span><span>Grafana</span><span>Alerting</span><span>Black-box probes</span><span>Logs &amp; SLOs</span></div>
+            <div class="open"><span>Open monitoring lesson</span><span aria-hidden="true">→</span></div>
+          </a>
+        </div>
+      </section>
+      <section class="group" aria-labelledby="g-dev">
+        <div class="group-head"><span class="group-step">Step 2</span><h2 id="g-dev">Developer essentials</h2><p>Version control, config files, networks and APIs.</p></div>
+        <div class="courses">
+          <a class="course git" href="git/git.html">
+            <div class="course-top"><span class="icon" aria-hidden="true">Git</span><span class="course-number">07 · VERSION CONTROL &amp; COLLABORATION</span></div>
+            <h3>Git &amp; GitHub</h3>
+            <p class="description">Start with version control, Git’s snapshot model, branching and history, then collaborate on GitHub with pull requests, Projects, Pages, Actions, and Issues.</p>
+            <div class="topics"><span>Snapshots</span><span>Branches</span><span>Pull requests</span><span>Actions</span><span>Organizations</span></div>
+            <div class="open"><span>Open Git &amp; GitHub course</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course yaml" href="yaml/yaml.html" style="--accent:#a21caf;--tint:#fbeafd">
+            <div class="course-top"><span class="icon" aria-hidden="true">YML</span><span class="course-number">08 · CONFIGURATION FILES</span></div>
+            <h3>YAML for DevOps</h3>
+            <p class="description">A 29-slide course on the language behind Compose, Kubernetes and CI pipelines: indentation, types, quoting, multi-line strings and anchors, with a live playground and hands-on labs.</p>
+            <div class="topics"><span>Indentation</span><span>Types &amp; quoting</span><span>Compose &amp; Kubernetes</span><span>Linting &amp; yq</span><span>Live playground</span></div>
+            <div class="open"><span>Open YAML slides</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course networking" href="networking/networking.html" style="--accent:#0f766e;--tint:#e6f6f4">
+            <div class="course-top"><span class="icon" aria-hidden="true">NET</span><span class="course-number">09 · NETWORKING</span></div>
+            <h3>Networking</h3>
+            <p class="description">Networking from the cable to the cloud: layers, Ethernet switching, VLANs, Wi-Fi, IPv4 subnetting, routing, OSPF, BGP, TCP, DNS, DHCP, NAT, HTTP and TLS, load balancers, firewalls, VPNs, packet capture and IPv6. With animated diagrams and twelve simulators and tools.</p>
+            <div class="topics"><span>Layers &amp; frames</span><span>Switching &amp; VLANs</span><span>Subnetting</span><span>Routing, OSPF &amp; BGP</span><span>TCP, DNS, DHCP</span><span>HTTP, TLS &amp; firewalls</span><span>VPN &amp; packet capture</span><span>Wi-Fi</span><span>IPv6</span><span>Simulators</span><span>Commands cheat sheet</span></div>
+            <div class="open"><span>Open Networking page</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course api-auth" href="api/api-authentication.html" style="--accent:#5b21b6;--tint:#f1ebfe">
+            <div class="course-top"><span class="icon" aria-hidden="true">&#128272;</span><span class="course-number">10 · API SECURITY</span></div>
+            <h3>API Authentication</h3>
+            <p class="description">API keys, Basic Auth, Bearer tokens and JWT, side by side. How each proves identity, where it lives, when to use it, how it fails, with OAuth 2.0 flows, animated diagrams, curl and Postman labs and a quiz.</p>
+            <div class="topics"><span>API Key</span><span>Basic Auth</span><span>OAuth 2.0 &amp; Bearer</span><span>JWT</span></div>
+            <div class="open"><span>Open API authentication reference</span><span aria-hidden="true">&rarr;</span></div>
+          </a>
+        </div>
+      </section>
+      <section class="group" aria-labelledby="g-containers">
+        <div class="group-head"><span class="group-step">Step 3</span><h2 id="g-containers">Containers &amp; orchestration</h2><p>Package applications and run them at scale.</p></div>
+        <div class="courses">
+          <a class="course docker" href="docker/docker.html" style="--accent:#0877c9;--tint:#e9f5ff">
+            <div class="course-top"><span class="icon" aria-hidden="true">D</span><span class="course-number">11 · CONTAINERS</span></div>
+            <h3>Docker</h3>
+            <p class="description">Learn why containers help, how Linux isolates them, and when to use a container or a virtual machine.</p>
+            <div class="topics"><span>Why containers?</span><span>Images</span><span>Linux foundations</span><span>VM vs container</span><span>Commands cheat sheet</span></div>
+            <div class="open"><span>Open Docker course</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course kubernetes" href="k8s/k8s.html" style="--accent:#2563eb;--tint:#eff6ff">
+            <div class="course-top"><span class="icon" aria-hidden="true">K8s</span><span class="course-number">12 · ORCHESTRATION</span></div>
+            <h3>Kubernetes (K8s)</h3>
+            <p class="description">Explore Kubernetes setup options for local learning, self-managed clusters, edge deployments, and managed cloud services.</p>
+            <div class="topics"><span>Local clusters</span><span>Self-managed</span><span>Edge</span><span>Managed cloud</span></div>
+            <div class="open"><span>Open Kubernetes page</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course runtime" href="runtime.html" style="--accent:#087c80;--tint:#e5f6f3">
+            <div class="course-top"><span class="icon" aria-hidden="true">RT</span><span class="course-number">13 · HOW IT ALL RUNS</span></div>
+            <h3>What happens at runtime?</h3>
+            <p class="description">Explore language runtimes, Docker, Linux, and Kubernetes, and see how they work together to run applications.</p>
+            <div class="topics"><span>Node.js &amp; PHP</span><span>Container runtimes</span><span>Linux</span><span>Kubernetes</span></div>
+            <div class="open"><span>Open runtime lesson</span><span aria-hidden="true">→</span></div>
+          </a>
+        </div>
+      </section>
+      <section class="group" aria-labelledby="g-cloud">
+        <div class="group-head"><span class="group-step">Step 4</span><h2 id="g-cloud">Cloud &amp; automation</h2><p>Build and configure infrastructure with code.</p></div>
+        <div class="courses">
+          <a class="course aws" href="aws/aws.html">
+            <div class="course-top"><span class="icon" aria-hidden="true">AWS</span><span class="course-number">14 · CLOUD PLATFORM</span></div>
+            <h3>AWS</h3>
+            <p class="description">Understand the AWS platform and connect its core services: identity, compute, storage, networking, databases and monitoring.</p>
+            <div class="topics"><span>IAM & EC2</span><span>S3 & RDS</span><span>VPC</span><span>Monitoring</span></div>
+            <div class="open"><span>Open AWS course</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course terraform" href="terraform/terraform.html">
+            <div class="course-top"><span class="icon" aria-hidden="true">TF</span><span class="course-number">15 · INFRASTRUCTURE AS CODE</span></div>
+            <h3>Terraform</h3>
+            <p class="description">Learn to write, plan and manage infrastructure with HCL, reusable modules, protected state and a guided AWS lab.</p>
+            <div class="topics"><span>HCL & workflow</span><span>State</span><span>Modules</span><span>AWS lab</span></div>
+            <div class="open"><span>Open Terraform course</span><span aria-hidden="true">→</span></div>
+          </a>
+          <a class="course ansible" href="ansible/ansible.html" style="--accent:#b91c1c;--tint:#fdecec">
+            <div class="course-top"><span class="icon" aria-hidden="true">A</span><span class="course-number">16 · CONFIGURATION MANAGEMENT</span></div>
+            <h3>Ansible</h3>
+            <p class="description">Describe a server once in text files and apply it to one machine or five hundred: inventories, playbooks, templates, roles and Vault, ending in a complete hardened web-server project.</p>
+            <div class="topics"><span>How it works</span><span>Inventory</span><span>Playbooks &amp; modules</span><span>Templates &amp; handlers</span><span>Roles &amp; Vault</span><span>Complete project</span><span>Pull mode</span></div>
+            <div class="open"><span>Open Ansible course</span><span aria-hidden="true">→</span></div>
+          </a>
+        </div>
+      </section>
+      <section class="group" aria-labelledby="g-tools">
+        <div class="group-head"><span class="group-step">Extra</span><h2 id="g-tools">Tools</h2><p>Planning helpers for your study and work.</p></div>
+        <div class="courses">
+          <a class="course eisenhower" href="productivity/eisenhower-matrix.html" style="--accent:#2563eb;--tint:#e8efff">
+            <div class="course-top"><span class="icon" aria-hidden="true">2x2</span><span class="course-number">TOOL &middot; PLANNING</span></div>
+            <h3>Task Planner (Eisenhower Matrix)</h3>
+            <p class="description">Plan your real tasks by importance and urgency. Add, edit, drag, set due dates, and keep everything saved privately in your browser.</p>
+            <div class="topics"><span>Do now</span><span>Schedule</span><span>Delegate</span><span>Eliminate</span></div>
+            <div class="open"><span>Open task planner</span><span aria-hidden="true">&rarr;</span></div>
+          </a>
+        </div>
+      </section>
     </nav>
-    <p class="hint">Choose any course to start. Git &amp; GitHub provides a useful foundation for keeping track of your work in the AWS and Terraform courses.</p>
+    <p class="hint">Choose any course to start. The steps build on each other, but every course stands on its own. Git &amp; GitHub is a useful foundation for keeping track of your work in the later courses.</p>
   </main>
-  <footer><span>Cloud & Development · Learning collection · <span class="version" title="Site version">v1.1.1</span> · Updated <time datetime="2026-12-15">15 Dec 2026</time></span><span>Linux · AWS · Terraform · Docker · Kubernetes · YAML · Networking · Git · GitHub · Environment variables · API authentication</span></footer>
+  <footer><span>Cloud & Development · Learning collection · <span class="version" title="Site version">v1.2.0</span> · Updated <time datetime="2026-12-25">25 Dec 2026</time></span><span>Linux · Bash · Git · YAML · Networking · APIs · Docker · Kubernetes · AWS · Terraform · Ansible</span></footer>
 <script>
 (() => {
   // Light / dark theme: persisted choice (shared with the course pages), otherwise follows the system setting
