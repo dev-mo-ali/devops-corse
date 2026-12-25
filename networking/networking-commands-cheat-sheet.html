@@ -1,0 +1,2565 @@
+<!doctype html>
+<html lang="en" data-course="networking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Networking commands cheat sheet sorted by the question you are asking: addresses, ARP, ping and traceroute, routing, DNS, ports, HTTP and TLS, packet capture, firewalls and IPv6 on Linux, Windows and macOS, plus Cisco IOS and AWS VPC commands, with copyable examples, animated diagrams and three practice labs.">
+  <title>Networking Commands — Cheat Sheet</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script>
+    // Before first paint: the theme (saved choice, else the system preference) and the saved operating system filter.
+    (() => { const r = document.documentElement; let t = 'light', os = 'all'; try { const s = localStorage.getItem('theme'); t = (s === 'light' || s === 'dark') ? s : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const o = localStorage.getItem('net-sheet-os'); if (['linux', 'windows', 'macos'].includes(o)) os = o; } catch (e) {} r.dataset.theme = t; r.dataset.show = os; r.classList.add('js'); })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/course.css">
+  <style>
+    :root { --accent-l: #0f766e; --red-tint: color-mix(in oklab, var(--red) 12%, var(--panel)); --green-tint: color-mix(in oklab, var(--green) 12%, var(--panel)); }
+    html { scroll-behavior: smooth; }
+    /* every command family carries its colour in --accent-l */
+    .family { --accent: var(--accent-l); --accent-tint: color-mix(in oklab, var(--accent-l) 12%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 35%, var(--line)); }
+    :root[data-theme="dark"] .family { --accent: color-mix(in oklab, var(--accent-l) 62%, #fff); --accent-tint: color-mix(in oklab, var(--accent-l) 22%, var(--panel)); --accent-line: color-mix(in oklab, var(--accent-l) 45%, var(--line)); }
+    .sheet .table-wrap { margin: 16px 0; }
+    .sheet td { font-size: 14px; line-height: 1.55; }
+    .sheet table.nw td:first-child, .sheet table.nw2 td:nth-child(2) { white-space: nowrap; }
+    .sheet .callout { margin: 16px 0; }
+    .sheet .callout.warn { border-left-color: var(--red); background: var(--red-tint); }
+    .sheet :is(p, li, td, figcaption) code { overflow-wrap: anywhere; }
+    .sheet table.nwc td code { white-space: nowrap; }
+    .toc-link.dim { opacity: .35; }
+    [hidden] { display: none !important; }
+    /* operating system filter: blocks, table columns and notes marked with data-os */
+    :root[data-show="linux"] :is([data-os="windows"], [data-os="macos"]),
+    :root[data-show="windows"] :is([data-os="linux"], [data-os="macos"], [data-os="unix"]),
+    :root[data-show="macos"] :is([data-os="linux"], [data-os="windows"]) { display: none !important; }
+    /* diagrams: a figure is its own container, parts stay hidden until it scrolls into view, loops rest while it is off screen */
+    .dg { container-type: inline-size; }
+    .js .dg:not([data-seen]) :is(.nd, .arl, .chip, .zone) { opacity: 0; }
+    .js .dg:not([data-seen]) .bar > i { transform: scaleX(0); }
+    .dg:not([data-run]) *, .dg:not([data-run]) *::after { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .dg *, .dg *::after { animation: none !important; } .js .dg :is(.nd, .arl, .chip, .zone) { opacity: 1 !important; } .js .dg .bar > i { transform: none !important; } .wire > i { display: none; } }
+    @media print {
+      .searchbar, .cp, .lab-reset, .lab input { display: none !important; }
+      .cb, pre.cmds, pre.code { background: #f3f4f6 !important; color: #111 !important; border-color: #d1d5db !important; }
+      .cb-label, .cmt { background: transparent !important; color: #555 !important; }
+      .cmd code, .cmd .flag, .cmd .str, .os-tag { color: #111 !important; }
+      .sec { break-inside: avoid; box-shadow: none !important; }
+      .dg :is(.nd, .arl, .chip, .zone) { opacity: 1 !important; }
+      .dg *, .dg *::after { animation: none !important; }
+      .bar > i { transform: none !important; }
+    }
+  </style>
+  <!-- Page components and diagram primitives, built from Tailwind v4 utilities on the shared light / dark tokens. -->
+  <style type="text/tailwindcss">
+    /* Tailwind v4 animations used by the diagrams (animate-rise, animate-flow, animate-travel, …) */
+    @theme {
+      --animate-rise: rise .6s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-grow: grow 1s cubic-bezier(.2, .7, .2, 1) backwards;
+      --animate-flow: flow 1.8s ease-in-out infinite;
+      --animate-travel: travel 2.4s linear infinite;
+      --animate-turn3: turn3 3.6s ease-in-out infinite;
+      --animate-turn4: turn4 4.8s ease-in-out infinite;
+      --animate-turn5: turn5 6s ease-in-out infinite;
+      --animate-turn6: turn6 7.2s ease-in-out infinite;
+      --animate-blink: blink 1.1s steps(1, end) infinite;
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes grow { from { transform: scaleX(0); } }
+      @keyframes flow { 0%, 100% { opacity: .35; transform: translateX(-3px); } 50% { opacity: 1; transform: translateX(3px); } }
+      /* a packet that crosses a wire */
+      @keyframes travel { 0% { left: 0; opacity: 0; } 12%, 88% { opacity: 1; } 100% { left: calc(100% - .5rem); opacity: 0; } }
+      /* rings that light up one after the other: each part is visible for one slot of the cycle */
+      @keyframes turn3 { 0%, 34%, 100% { opacity: 0; } 6%, 26% { opacity: 1; } }
+      @keyframes turn4 { 0%, 25%, 100% { opacity: 0; } 5%, 20% { opacity: 1; } }
+      @keyframes turn5 { 0%, 20%, 100% { opacity: 0; } 4%, 16% { opacity: 1; } }
+      @keyframes turn6 { 0%, 16.6%, 100% { opacity: 0; } 3%, 13.5% { opacity: 1; } }
+      @keyframes blink { 50% { opacity: 0; } }
+    }
+    @layer components {
+      .sheet p { @apply my-3 leading-relaxed text-(--text-2); }
+      .sheet p code, .sheet li code, .sheet td code, .sheet h3 code, .sheet h4 code, .sheet figcaption code, .sheet .alias code, .sheet .nd code, .sheet .chip code { @apply rounded-md bg-(--accent-tint) px-1.5 py-0.5 font-mono text-[.86em] font-medium text-(--accent); }
+      .fam-head { @apply mt-16 mb-5 flex scroll-mt-32 items-start gap-4; }
+      .fam-badge { @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-(--accent-tint) font-mono text-lg font-extrabold text-(--accent); }
+      .fam-kicker { @apply m-0! font-mono text-xs font-bold tracking-[.12em] text-(--accent) uppercase; }
+      .fam-head h2 { @apply text-3xl leading-tight font-extrabold tracking-tight text-(--heading) sm:text-4xl; }
+      .fam-desc { @apply mt-1! mb-0! max-w-2xl text-(--muted)!; }
+      .secs { @apply flex flex-col gap-4; }
+      .sec { @apply scroll-mt-32 rounded-2xl border border-(--line) bg-(--panel) p-5 shadow-sm sm:p-7; }
+      .sec > h3 { @apply flex flex-wrap items-center gap-x-3 gap-y-2 text-xl leading-snug font-extrabold tracking-tight text-(--heading); }
+      .sec h4 { @apply mt-6 mb-1 text-[15px] font-bold text-(--heading); }
+      .sn { @apply rounded-lg bg-(--accent-tint) px-2 py-0.5 font-mono text-xs font-bold text-(--accent); }
+      .alias { @apply my-3 inline-flex flex-wrap items-center gap-2 rounded-full border border-(--line) bg-(--panel-2) py-1 pr-3 pl-3 text-xs font-semibold text-(--muted); }
+      .sheet ul.list { @apply my-3 list-disc space-y-1 pl-6 text-(--text-2); }
+
+      /* code: rendered from <pre class="cmds"> (one copy button per command) and <pre class="code"> */
+      pre.cmds, pre.code { @apply my-4 overflow-x-auto rounded-xl bg-[#0f172a] p-4 font-mono text-[13px] leading-relaxed text-slate-100; }
+      .cb { @apply my-4 overflow-hidden rounded-xl border border-[#1e293b] bg-[#0f172a] text-[13px] leading-relaxed text-slate-100; }
+      /* no uppercase here: labels hold file paths and command names, and both are case-sensitive */
+      .cb-label { @apply flex items-center justify-between gap-3 bg-[#1e293b] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wide text-slate-400; }
+      .cb-label, .cb-label > span { @apply min-w-0 [overflow-wrap:anywhere]; }
+      .cb-body { @apply py-2; }
+      .cb-body pre { @apply overflow-x-auto px-4 py-1 font-mono [font-variant-ligatures:none]; }
+      .cmt { @apply px-4 pt-2 font-mono text-xs text-slate-400; }
+      .cmd { @apply flex items-start gap-3 px-4 py-1 hover:bg-white/5; }
+      .cmd code { @apply min-w-0 flex-1 font-mono break-words whitespace-pre-wrap [font-variant-ligatures:none]; }
+      .cmd .flag { @apply text-sky-300; }
+      .cmd .str { @apply text-amber-200; }
+      .cmd.hit { @apply bg-amber-300/15; }
+      .cp { @apply shrink-0 cursor-pointer rounded-md border border-slate-600 px-2 py-0.5 font-sans text-[11px]! leading-5! font-semibold! text-slate-300 hover:bg-slate-700; }
+      /* which system a block is for */
+      .os-tag { @apply font-bold; }
+      .os-linux { @apply text-amber-300; }
+      .os-windows { @apply text-sky-300; }
+      .os-macos { @apply text-slate-200; }
+      .os-unix { @apply text-lime-300; }
+      .os-cisco { @apply text-emerald-300; }
+      .os-aws { @apply text-orange-300; }
+      .os-btn { @apply cursor-pointer rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs! leading-4! font-semibold! text-(--muted)! hover:border-(--accent); }
+      .os-btn[aria-pressed="true"] { @apply border-(--accent) bg-(--accent-tint) text-(--accent)!; }
+
+      /* practice labs */
+      .lab { @apply my-4 overflow-hidden rounded-xl border border-(--accent-line) bg-(--panel); }
+      .lab-head { @apply flex flex-wrap items-center justify-between gap-3 bg-(--accent-tint) px-4 py-3; }
+      .lab-title { @apply text-sm font-extrabold text-(--heading); }
+      .lab-count { @apply font-mono text-xs font-bold text-(--accent); }
+      .lab-bar { @apply h-1.5 bg-(--panel-2); }
+      .lab-bar > i { @apply block h-full bg-(--accent) transition-all; }
+      .lab li { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--line) px-4 py-2.5 text-sm text-(--text-2); }
+      .lab li.done .lab-text { @apply text-(--muted) line-through; }
+      .lab-text { @apply min-w-0 flex-1 basis-56; }
+      .lab li > code { @apply rounded-md border border-[#1e293b] bg-[#0f172a] px-2 py-1 font-mono text-xs break-all text-slate-100 [font-variant-ligatures:none]; }
+      .lab li .cp { @apply border-(--line) text-(--muted) hover:bg-(--panel-2); }
+      .lab-reset { @apply cursor-pointer rounded-md border border-(--accent-line) px-2.5 py-1 text-xs! leading-4! font-semibold! text-(--accent) hover:bg-(--panel); }
+
+      /* diagrams */
+      .dg { @apply my-5 rounded-2xl border border-(--accent-line) bg-(--panel-2) p-4 sm:p-5; }
+      .dg-cap { @apply mt-4 text-xs leading-relaxed text-(--muted); }
+      .dg-label { @apply block text-[10px] font-extrabold tracking-[.14em] text-(--muted) uppercase; }
+      .dg-line { @apply mt-2 block overflow-x-auto rounded-lg bg-[#0f172a] px-3 py-2 font-mono text-[13px] whitespace-nowrap text-slate-100 [font-variant-ligatures:none]; }
+      .nd { @apply relative flex min-w-0 flex-1 flex-col justify-center rounded-xl border border-(--line) bg-(--panel) px-3 py-2.5 text-center break-words; }
+      a.nd { @apply no-underline hover:border-(--accent); }
+      .nd.text-left { @apply justify-start; }
+      .nd-t { @apply block text-[13px] leading-tight font-bold text-(--heading); }
+      .nd-s { @apply mt-1 block text-[11px] leading-snug text-(--muted); }
+      .nd-accent { @apply border-(--accent) bg-(--accent-tint); }
+      .nd-bad { @apply border-(--red) bg-(--red-tint); }
+      .nd-good { @apply border-(--green) bg-(--green-tint); }
+      .zone { @apply flex min-w-0 flex-1 flex-col gap-2 rounded-xl border border-dashed border-(--accent) p-3; }
+      .arl { @apply flex shrink-0 flex-col items-center self-center text-center font-mono text-[10px] font-bold text-(--accent); }
+      .chip { @apply rounded-full border border-(--line) bg-(--panel) px-3 py-1 text-xs text-(--text-2); }
+      /* a row follows the width of the figure, not of the window: stacked when narrow, side by side when wide */
+      .row-c { @apply flex flex-col gap-2 @2xl:flex-row @2xl:items-stretch; }
+
+      /* diagram animation. Entrance: each part rises in turn (--i is its position, set by the script) once the figure is in view. */
+      .dg[data-seen] :is(.nd, .arl, .chip, .zone) { @apply animate-rise; animation-delay: calc(var(--i, 0) * 80ms); }
+      .dg[data-seen] .bar > i { @apply animate-grow; animation-delay: calc(var(--i, 0) * 80ms + 250ms); }
+      /* arrows drift in the direction of travel, one after the other */
+      .ar { @apply inline-block rotate-90 text-lg leading-none font-extrabold text-(--accent) @2xl:rotate-0 animate-flow; animation-delay: calc(var(--i, 0) * 120ms); }
+      /* a wire with a packet on it. .back sends the packet the other way, .good and .bad colour it. */
+      .wire { @apply relative my-1 inline-block h-3 w-10 shrink-0; }
+      .wire::before { content: ""; @apply absolute inset-x-0 top-1/2 h-px bg-(--accent); }
+      .wire::after { content: ""; @apply absolute top-1/2 right-0 size-1.5 -translate-y-1/2 rotate-45 border-t border-r border-(--accent); }
+      .wire > i { @apply absolute top-1/2 left-0 size-2 -translate-y-1/2 rounded-full bg-(--accent) animate-travel; animation-delay: calc(var(--d, 0) * 1ms); }
+      .wire.back { @apply rotate-180; }
+      /* in a row that stacks, the wires stand upright next to each other while the row is narrow */
+      .row-c > .arl { @apply flex-row gap-2 @2xl:flex-col @2xl:gap-0; }
+      .row-c .wire { @apply my-0 size-10 rotate-90 @2xl:my-1 @2xl:h-3 @2xl:w-10 @2xl:rotate-0; }
+      .row-c .wire.back { @apply rotate-[270deg] @2xl:rotate-180; }
+      .wire.good > i { @apply bg-(--green); }
+      .wire.bad > i { @apply bg-(--red); }
+      .wire.lost > i { @apply bg-(--muted); animation-name: travel-lost; }
+      /* status dot with a ping ring */
+      .dot { @apply relative mr-1 inline-block size-2 rounded-full bg-(--green) align-middle; }
+      .dot::after { content: ""; @apply absolute inset-0 animate-ping rounded-full bg-(--green); }
+      .dot-bad, .dot-bad::after { @apply bg-(--red); }
+      .dot-wait { @apply animate-pulse bg-(--muted); }
+      .dot-wait::after { @apply hidden; }
+      /* rings that light up in turn (--k is the slot). Five parts by default; .of3, .of4 and .of6 for other rows. */
+      .scan { @apply pointer-events-none absolute -inset-px rounded-xl border-2 border-(--accent) opacity-0 animate-turn5; animation-delay: calc(var(--k, 0) * 1.2s); }
+      .scan.of3 { @apply animate-turn3; }
+      .scan.of4 { @apply animate-turn4; }
+      .scan.of6 { @apply animate-turn6; }
+      /* terminal cursor */
+      .cur { @apply ml-0.5 inline-block h-[1.1em] w-[.55em] translate-y-[.15em] bg-(--accent) animate-blink; }
+      /* bars that grow when the figure comes into view */
+      .bar { @apply mt-1 block h-2 overflow-hidden rounded-full bg-(--panel); }
+      .bar > i { @apply block h-full origin-left rounded-full bg-(--accent); }
+    }
+    /* a packet that is dropped half way: it fades out in the middle of the wire */
+    @keyframes travel-lost { 0% { left: 0; opacity: 0; } 12%, 40% { opacity: 1; } 55%, 100% { left: 45%; opacity: 0; } }
+  </style>
+</head>
+<body>
+<button type="button" class="theme-toggle" title="Toggle light / dark (t)" aria-pressed="false">☾ Dark</button>
+<aside id="sidebar" aria-label="Cheat sheet navigation">
+  <div class="sb-head">
+    <div class="sb-mark">$_</div>
+    <div style="min-width:0">
+      <p class="sb-title">Networking Commands</p>
+      <p class="sb-sub">Cheat sheet · Linux · Windows · macOS · Cisco</p>
+    </div>
+    <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
+  </div>
+  <a class="sb-link" href="../index.html"><span aria-hidden="true">←</span> All courses</a>
+  <a class="sb-link accent-link" href="networking.html"><span aria-hidden="true">▤</span> Networking course</a>
+  <nav class="sb-nav" id="toc" aria-label="Sections">
+    <div id="sheet-toc"></div>
+    <p class="toc-part">Related</p>
+    <a class="toc-link" href="networking.html#journey"><span class="n">▶</span><span class="t">Packet journey simulator</span></a>
+    <a class="toc-link" href="networking.html#subnet"><span class="n">/n</span><span class="t">Subnet calculator</span></a>
+    <a class="toc-link" href="../linux/linux-networking.html"><span class="n">⇄</span><span class="t">Linux network namespaces</span></a>
+    <a class="toc-link" href="../linux/ssh.html"><span class="n">⌘</span><span class="t">SSH</span></a>
+    <a class="toc-link" href="../linux/linux-commands-cheat-sheet.html"><span class="n">&gt;_</span><span class="t">Linux commands cheat sheet</span></a>
+    <a class="toc-link" href="../docker/docker-commands-cheat-sheet.html#networks"><span class="n">&gt;_</span><span class="t">Docker network commands</span></a>
+  </nav>
+  <div class="sb-foot"><kbd>/</kbd> search · <kbd>o</kbd> sidebar · <kbd>t</kbd> theme</div>
+</aside>
+<div id="scrim"></div>
+
+<main class="hub sheet" id="top">
+<div class="mx-auto max-w-[1060px] px-5 pb-36 sm:px-8 lg:px-12">
+
+  <!-- hero -->
+  <header class="pt-14 sm:pt-20">
+    <p class="eyebrow">Networking · Reference</p>
+    <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight text-(--heading) sm:text-6xl">Networking commands, sorted by the question.</h1>
+    <p class="lead mt-5!">Every network problem is one of a few questions: do I have an address, can I reach my gateway, can I reach the other side, does the name resolve, does the port answer? Each family below takes one question and gives the command for it on <strong>Linux</strong>, <strong>Windows</strong> and <strong>macOS</strong>. Then come the commands for a Cisco router or switch and for an AWS VPC.</p>
+    <nav class="mt-6 flex flex-wrap gap-2" id="family-chips" aria-label="Command families"></nav>
+  </header>
+
+  <!-- search and operating system filter -->
+  <div class="searchbar sticky top-0 z-20 -mx-5 mt-8 border-y border-(--line) bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+    <div class="flex items-center gap-3 pr-24 sm:pr-28">
+      <input id="search" type="search" placeholder="Search a command, option, or task…  (press /)" aria-label="Search the cheat sheet" class="h-11 min-w-0 flex-1 rounded-xl border border-(--line) bg-(--panel) px-4 text-sm text-(--text) outline-none placeholder:text-(--muted) focus:border-(--accent)">
+      <span id="count" class="hidden text-xs whitespace-nowrap text-(--muted) sm:block" aria-live="polite"></span>
+    </div>
+    <div class="mt-2 flex flex-wrap items-center gap-1.5" id="os-filter" role="group" aria-label="Show commands for one operating system">
+      <span class="mr-1 hidden text-xs font-semibold text-(--muted) sm:inline">Show commands for</span>
+      <button type="button" class="os-btn" data-show="all">All<span class="hidden sm:inline"> systems</span></button>
+      <button type="button" class="os-btn" data-show="linux">Linux</button>
+      <button type="button" class="os-btn" data-show="windows">Windows</button>
+      <button type="button" class="os-btn" data-show="macos">macOS</button>
+    </div>
+  </div>
+  <p id="empty" class="mt-10 rounded-2xl border border-dashed border-(--line) p-10 text-center text-(--muted)!" hidden>No section matches. Try a shorter word, such as <code>ping</code> or <code>dns</code>.</p>
+
+  <!-- ============================== 00 START ============================== -->
+  <section class="family" id="start" style="--accent-l:#0f766e" data-name="Start here">
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">ip · ipconfig · ifconfig · show</p><h2>Start here</h2><p class="fam-desc">The five questions that find almost every fault, the same task on four command lines, the tools to install, and a one-minute check.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="start-ladder" data-t="The five questions">
+        <h3><span class="sn">1</span> The five questions</h3>
+        <p>Ask them in this order. Each answer that is "yes" proves everything before it, and the first "no" tells you where to look. Click a box to jump to its commands.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <a class="nd" href="#addr"><i class="scan" style="--k:0"></i><span class="nd-t">1 · My own settings</span><span class="nd-s">Do I have an address, a mask, a gateway and a DNS server?</span></a>
+            <span class="arl"><b class="ar">→</b></span>
+            <a class="nd" href="#l2"><i class="scan" style="--k:1"></i><span class="nd-t">2 · My gateway</span><span class="nd-s">Does the router on my own network answer?</span></a>
+            <span class="arl"><b class="ar">→</b></span>
+            <a class="nd" href="#reach"><i class="scan" style="--k:2"></i><span class="nd-t">3 · The far address</span><span class="nd-s">Does a packet get there and back?</span></a>
+            <span class="arl"><b class="ar">→</b></span>
+            <a class="nd" href="#dns"><i class="scan" style="--k:3"></i><span class="nd-t">4 · The name</span><span class="nd-s">Does DNS return the address I expect?</span></a>
+            <span class="arl"><b class="ar">→</b></span>
+            <a class="nd nd-good" href="#ports"><i class="scan" style="--k:4"></i><span class="nd-t">5 · The port</span><span class="nd-s">Is the service listening, and does a firewall let me in?</span></a>
+          </div>
+          <figcaption class="dg-cap">If all five answers are "yes" and the application still fails, the network has done its job: continue with <a href="#http">HTTP and TLS</a>. The full method is in the course, under <a href="networking.html#trouble">Troubleshooting</a>.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="start-map" data-t="Same task, three systems">
+        <h3><span class="sn">2</span> The same task on three systems</h3>
+        <p>The ideas are the same everywhere, only the spelling changes. Use the buttons under the search box to show one system only.</p>
+        <div class="table-wrap"><table class="nwc"><thead><tr><th>Task</th><th data-os="linux">Linux</th><th data-os="windows">Windows</th><th data-os="macos">macOS</th></tr></thead><tbody>
+          <tr><td>My addresses</td><td><code>ip -br addr</code></td><td><code>ipconfig /all</code></td><td><code>ifconfig</code></td></tr>
+          <tr><td>Link state and MAC address</td><td><code>ip -br link</code></td><td><code>Get-NetAdapter</code></td><td><code>ifconfig en0</code></td></tr>
+          <tr><td>Neighbour (ARP) table</td><td><code>ip neigh</code></td><td><code>arp -a</code></td><td><code>arp -an</code></td></tr>
+          <tr><td>Routing table</td><td><code>ip route</code></td><td><code>route print</code></td><td><code>netstat -rn</code></td></tr>
+          <tr><td>Route to one address</td><td><code>ip route get 1.1.1.1</code></td><td><code>Find-NetRoute -RemoteIPAddress 1.1.1.1</code></td><td><code>route -n get 1.1.1.1</code></td></tr>
+          <tr><td>Ping four times</td><td><code>ping -c 4 1.1.1.1</code></td><td><code>ping -n 4 1.1.1.1</code></td><td><code>ping -c 4 1.1.1.1</code></td></tr>
+          <tr><td>Path to a host</td><td><code>traceroute -n 1.1.1.1</code></td><td><code>tracert -d 1.1.1.1</code></td><td><code>traceroute -n 1.1.1.1</code></td></tr>
+          <tr><td>DNS question</td><td><code>dig example.com</code></td><td><code>Resolve-DnsName example.com</code></td><td><code>dig example.com</code></td></tr>
+          <tr><td>DNS servers in use</td><td><code>resolvectl status</code></td><td><code>Get-DnsClientServerAddress</code></td><td><code>scutil --dns</code></td></tr>
+          <tr><td>Empty the DNS cache</td><td><code>sudo resolvectl flush-caches</code></td><td><code>ipconfig /flushdns</code></td><td><code>sudo dscacheutil -flushcache</code></td></tr>
+          <tr><td>Listening ports</td><td><code>sudo ss -tulpn</code></td><td><code>netstat -ano</code></td><td><code>sudo lsof -nP -iTCP -sTCP:LISTEN</code></td></tr>
+          <tr><td>Test a TCP port</td><td><code>nc -zv example.com 443</code></td><td><code>Test-NetConnection example.com -Port 443</code></td><td><code>nc -zv example.com 443</code></td></tr>
+          <tr><td>HTTP response headers</td><td><code>curl -I https://example.com</code></td><td><code>curl.exe -I https://example.com</code></td><td><code>curl -I https://example.com</code></td></tr>
+          <tr><td>New DHCP lease</td><td><code>sudo networkctl renew eth0</code></td><td><code>ipconfig /renew</code></td><td><code>sudo ipconfig set en0 DHCP</code></td></tr>
+          <tr><td>Capture packets</td><td><code>sudo tcpdump -i eth0 -n</code></td><td><code>pktmon</code> or Wireshark</td><td><code>sudo tcpdump -i en0 -n</code></td></tr>
+        </tbody></table></div>
+        <p>On a router or switch the same questions are answered by <code>show</code> commands. See <a href="#cisco">Cisco IOS</a>.</p>
+      </section>
+
+      <section class="sec" id="start-tools" data-t="Shells and tools">
+        <h3><span class="sn">3</span> Shells, tools and the syntax key</h3>
+        <p>Most commands on this page are installed already. These lines add the rest.</p>
+<pre class="cmds" data-os="linux" data-label="Ubuntu and Debian">
+sudo apt update
+sudo apt install iproute2 iputils-ping iputils-tracepath traceroute mtr-tiny bind9-dnsutils netcat-openbsd curl openssl tcpdump ipcalc
+</pre>
+<pre class="cmds" data-os="macos" data-label="Homebrew, for the three tools macOS does not ship">
+brew install mtr nmap ipcalc
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>System</th><th>Where to type</th><th>Good to know</th></tr></thead><tbody>
+          <tr data-os="linux"><td>Linux</td><td>Any terminal, Bash</td><td><code>sudo</code> in front of a command runs it as root. Interface names look like <code>eth0</code>, <code>ens5</code>, <code>enp3s0</code> or <code>wlan0</code>: use the name that <code>ip -br addr</code> prints</td></tr>
+          <tr data-os="windows"><td>Windows</td><td>PowerShell (Windows Terminal)</td><td>Commands marked <b>administrator</b> need a terminal opened with "Run as administrator". In Windows PowerShell 5.1 <code>curl</code> is an alias for another command, so the Windows examples say <code>curl.exe</code>. Interfaces are called <code>Wi-Fi</code> and <code>Ethernet</code></td></tr>
+          <tr data-os="macos"><td>macOS</td><td>Terminal, zsh</td><td>Wi-Fi is usually <code>en0</code>. Many commands are the BSD versions, so some options differ from Linux</td></tr>
+          <tr><td>Cisco IOS</td><td>Console cable or SSH</td><td>The prompt shows the mode, and the mode decides which commands exist. See <a href="#ios-modes">Modes and help</a></td></tr>
+        </tbody></table></div>
+        <p><strong>Syntax key:</strong> <code>&lt;value&gt;</code> means replace it with your own value, without the angle brackets. <code>192.168.1.25</code> is the example host, <code>192.168.1.1</code> its gateway, and <code>eth0</code> its interface. <code>192.0.2.x</code>, <code>198.51.100.x</code> and <code>203.0.113.x</code> are addresses reserved for documentation, so they never answer. Lines that start with <code>#</code> are comments.</p>
+      </section>
+
+      <section class="sec" id="start-workflow" data-t="One-minute check">
+        <h3><span class="sn">4</span> One-minute check</h3>
+        <p>The five questions as commands. Each line is a separate command, and none of them changes anything. Replace <code>192.168.1.1</code> with your own gateway.</p>
+<pre class="cmds" data-os="linux">
+# 1 · My address, mask and interface
+ip -br addr
+# 1 · My gateway and my DNS servers
+ip route show default
+resolvectl status
+# 2 · Does the gateway answer?
+ping -c 3 192.168.1.1
+# 3 · Does an address on the internet answer?
+ping -c 3 1.1.1.1
+# 4 · Does a name resolve?
+dig +short example.com
+# 5 · Does the port answer?
+nc -zv example.com 443
+# And the application itself
+curl -I https://example.com
+</pre>
+<pre class="cmds" data-os="windows">
+# 1 · Address, mask, gateway and DNS servers in one list
+ipconfig /all
+# 2 · Does the gateway answer?
+ping -n 3 192.168.1.1
+# 3 · Does an address on the internet answer?
+ping -n 3 1.1.1.1
+# 4 · Does a name resolve?
+Resolve-DnsName example.com
+# 5 · Does the port answer?
+Test-NetConnection example.com -Port 443
+# And the application itself
+curl.exe -I https://example.com
+</pre>
+<pre class="cmds" data-os="macos">
+# 1 · My address and mask, my gateway, my DNS servers
+ifconfig en0
+route -n get default
+scutil --dns
+# 2 · Does the gateway answer?
+ping -c 3 192.168.1.1
+# 3 · Does an address on the internet answer?
+ping -c 3 1.1.1.1
+# 4 · Does a name resolve?
+dig +short example.com
+# 5 · Does the port answer?
+nc -zv example.com 443
+# And the application itself
+curl -I https://example.com
+</pre>
+        <div class="callout"><p><b>Step 3 works but step 4 fails?</b> Then the network is fine and DNS is the problem. This is the most common fault of all, and it looks like "the internet is down".</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 01 ADDRESSES ============================== -->
+  <section class="family" id="addr" style="--accent-l:#7c3aed" data-name="Addresses and interfaces">
+    <header class="fam-head"><span class="fam-badge">01</span><div><p class="fam-kicker">ip addr · ipconfig · ifconfig · ipcalc</p><h2>Addresses and interfaces</h2><p class="fam-desc">Question 1: my own settings. Which addresses does this machine have, is the link up, where did the address come from, and which subnet is it in?</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="addr-show" data-t="Show my addresses">
+        <h3><span class="sn">1</span> Show my addresses <code>ip addr</code> <code>ipconfig</code> <code>ifconfig</code></h3>
+<pre class="cmds" data-os="linux">
+# One line per interface: name, state, addresses
+ip -br addr
+# The same with colours
+ip -c -br addr
+# The full details
+ip addr show
+# One interface only
+ip addr show dev eth0
+# IPv4 only, and only addresses that are usable beyond this machine
+ip -br -4 addr show scope global
+# Just the addresses
+hostname -I
+</pre>
+<pre class="cmds" data-os="windows">
+# Address, mask and gateway of every adapter
+ipconfig
+# With MAC address, DHCP server, lease times and DNS servers
+ipconfig /all
+# The PowerShell view: one block per connected adapter
+Get-NetIPConfiguration
+# A table of IPv4 addresses with their prefix length
+Get-NetIPAddress -AddressFamily IPv4 | Format-Table InterfaceAlias, IPAddress, PrefixLength
+</pre>
+<pre class="cmds" data-os="macos">
+# Every interface
+ifconfig
+# One interface. en0 is usually Wi-Fi
+ifconfig en0
+# Just the IPv4 address of en0
+ipconfig getifaddr en0
+# Address, mask and router of a network service, by its name in System Settings
+networksetup -getinfo Wi-Fi
+</pre>
+        <h4>Read one line of <code>ip addr</code></h4>
+        <figure class="dg">
+          <code class="dg-line">inet 192.168.1.25/24 brd 192.168.1.255 scope global dynamic eth0</code>
+          <div class="row-c mt-3">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t font-mono">inet</span><span class="nd-s">IPv4. <b>inet6</b> is IPv6</span></div>
+            <div class="nd nd-accent"><i class="scan" style="--k:1"></i><span class="nd-t font-mono">192.168.1.25/24</span><span class="nd-s">address and prefix: the first 24 bits name the network</span></div>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t font-mono">brd 192.168.1.255</span><span class="nd-s">broadcast address of that subnet</span></div>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t font-mono">scope global</span><span class="nd-s">valid everywhere. <b>link</b>: this wire only. <b>host</b>: this machine only</span></div>
+            <div class="nd"><i class="scan" style="--k:4"></i><span class="nd-t font-mono">dynamic</span><span class="nd-s">handed out by DHCP, so it has a lease time</span></div>
+          </div>
+          <figcaption class="dg-cap">Windows prints the same facts as "IPv4 Address", "Subnet Mask" and "DHCP Enabled". macOS prints the mask in hexadecimal: <code>netmask 0xffffff00</code> is 255.255.255.0, which is /24.</figcaption>
+        </figure>
+        <h4>Addresses that tell you something</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>You see</th><th>It means</th></tr></thead><tbody>
+          <tr><td><code>127.0.0.1</code></td><td>Loopback: this machine talking to itself. Always there</td></tr>
+          <tr><td><code>169.254.x.x</code></td><td>The machine asked for an address by DHCP and nobody answered, so it chose one itself. See <a href="#addr-dhcp">DHCP lease</a></td></tr>
+          <tr><td><code>10.x.x.x</code> · <code>172.16–31.x.x</code> · <code>192.168.x.x</code></td><td>Private addresses. They reach the internet only through NAT</td></tr>
+          <tr><td><code>100.64–127.x.x</code></td><td>Shared address space: your provider does NAT for many customers</td></tr>
+          <tr><td>No IPv4 address at all</td><td>The interface is down, or it has no configuration</td></tr>
+        </tbody></table></div>
+        <h4>My public address</h4>
+        <p>The address the internet sees is the outside address of your NAT router, not the one on your interface. Ask a server what it saw:</p>
+<pre class="cmds" data-os="unix">
+curl https://checkip.amazonaws.com
+</pre>
+<pre class="cmds" data-os="windows">
+curl.exe https://checkip.amazonaws.com
+</pre>
+      </section>
+
+      <section class="sec" id="addr-link" data-t="Link state and MAC">
+        <h3><span class="sn">2</span> Link state, MAC address and counters</h3>
+        <p>No link, no network. Check this first when an interface has no address or loses packets.</p>
+<pre class="cmds" data-os="linux">
+# Name, state and MAC address of every interface
+ip -br link
+# One interface, with the MTU
+ip link show dev eth0
+# Packets, errors and drops, received (RX) and sent (TX)
+ip -s link show dev eth0
+# Speed, duplex and "Link detected" of a wired interface
+sudo ethtool eth0
+</pre>
+<pre class="cmds" data-os="windows">
+# Name, status, MAC address and link speed
+Get-NetAdapter
+Get-NetAdapter | Format-Table Name, Status, LinkSpeed, MacAddress
+# MAC addresses only
+getmac /v
+# Bytes and packets, received and sent
+Get-NetAdapterStatistics
+# Errors and discards for the whole machine
+netstat -e
+</pre>
+<pre class="cmds" data-os="macos">
+# "status: active" means the link is up. The line "ether" is the MAC address
+ifconfig en0
+# Which port is en0, en1, …?
+networksetup -listallhardwareports
+# Packets and errors per interface
+netstat -ib
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>In <code>ip link</code></th><th>Meaning</th><th>Look at</th></tr></thead><tbody>
+          <tr><td><code>UP,LOWER_UP</code> · <code>state UP</code></td><td>Switched on, and a signal is present</td><td></td></tr>
+          <tr><td><code>NO-CARRIER</code> · <code>state DOWN</code></td><td>Switched on, but no signal</td><td>Cable, switch port, Wi-Fi connection</td></tr>
+          <tr><td>No <code>UP</code> in the flags</td><td>Switched off by the administrator</td><td><code>sudo ip link set dev eth0 up</code></td></tr>
+          <tr><td>RX or TX <code>errors</code> that keep growing</td><td>Frames arrive damaged</td><td>Cable, or a speed and duplex mismatch</td></tr>
+        </tbody></table></div>
+        <h4>Switch an interface off and on</h4>
+<pre class="cmds" data-os="linux">
+sudo ip link set dev eth0 down
+sudo ip link set dev eth0 up
+</pre>
+<pre class="cmds" data-os="windows" data-label="administrator">
+Disable-NetAdapter -Name "Ethernet"
+Enable-NetAdapter -Name "Ethernet"
+</pre>
+<pre class="cmds" data-os="macos">
+sudo ifconfig en0 down
+sudo ifconfig en0 up
+</pre>
+        <div class="callout warn"><p><b>Not on the interface you are connected through.</b> If you are logged in over SSH or Remote Desktop and you switch that interface off, the session ends and you cannot switch it on again.</p></div>
+      </section>
+
+      <section class="sec" id="addr-dhcp" data-t="DHCP lease">
+        <h3><span class="sn">3</span> DHCP lease: see it, renew it</h3>
+        <p>DHCP hands a machine its four settings: address, mask, default gateway and DNS server. The exchange has four messages.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t">1 · Discover</span><span class="nd-s">Client, to everyone: "Is there a DHCP server?"</span></div>
+            <span class="arl"><i class="wire"><i></i></i></span>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:1"></i><span class="nd-t">2 · Offer</span><span class="nd-s">Server: "You can have 192.168.1.25"</span></div>
+            <span class="arl"><i class="wire back"><i style="--d:600"></i></i></span>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t">3 · Request</span><span class="nd-s">Client, to everyone: "I take 192.168.1.25"</span></div>
+            <span class="arl"><i class="wire"><i style="--d:1200"></i></i></span>
+            <div class="nd nd-good"><i class="scan of4" style="--k:3"></i><span class="nd-t">4 · Acknowledge</span><span class="nd-s">Server: "Yours for 24 hours, gateway .1, DNS .1"</span></div>
+          </div>
+          <figcaption class="dg-cap">Client port UDP 68, server port UDP 67. The client asks again when half of the lease time has passed. More in the course: <a href="networking.html#services">DHCP and DNS</a>.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux" data-label="Ubuntu Server (systemd-networkd)">
+# Address, gateway, DNS and where they came from
+networkctl status eth0
+# Ask the DHCP server again
+sudo networkctl renew eth0
+</pre>
+<pre class="cmds" data-os="linux" data-label="Ubuntu Desktop (NetworkManager)">
+# What the DHCP server sent: lease time, router, DNS servers
+nmcli -f DHCP4 device show wlan0
+# Apply the connection again, which asks for a new lease
+sudo nmcli device reapply wlan0
+</pre>
+<pre class="cmds" data-os="windows">
+# "DHCP Server", "Lease Obtained" and "Lease Expires" are in this list
+ipconfig /all
+# Give the address back, then ask for a new one
+ipconfig /release
+ipconfig /renew
+</pre>
+<pre class="cmds" data-os="macos">
+# The last DHCP answer: server, lease time, router, DNS servers
+ipconfig getpacket en0
+# Ask the DHCP server again
+sudo ipconfig set en0 DHCP
+</pre>
+        <div class="callout"><p><b>An address that starts with 169.254</b> means no DHCP server answered. Check the link first, then the Wi-Fi password or VLAN, then whether the DHCP server is running and still has free addresses.</p></div>
+      </section>
+
+      <section class="sec" id="addr-subnet" data-t="Subnet maths">
+        <h3><span class="sn">4</span> Subnet maths <code>ipcalc</code></h3>
+        <p>Given an address and a prefix, which network is it in, what is the first and last host, and what is the broadcast address?</p>
+        <figure class="dg">
+          <span class="dg-label">192.168.1.130/26 in binary</span>
+          <div class="mt-3 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+            <div class="nd"><span class="nd-t font-mono">11000000</span><span class="nd-s">192 · network</span></div>
+            <div class="nd"><span class="nd-t font-mono">10101000</span><span class="nd-s">168 · network</span></div>
+            <div class="nd"><span class="nd-t font-mono">00000001</span><span class="nd-s">1 · network</span></div>
+            <div class="nd nd-accent"><span class="nd-t font-mono">10<span class="text-(--accent)">000010</span></span><span class="nd-s">130 · two network bits, six host bits</span></div>
+          </div>
+          <span class="bar mt-4"><i class="w-[81.25%]"></i></span>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <span class="chip"><b>26 network bits</b> the same for every host in the subnet</span>
+            <span class="chip"><b>6 host bits</b> 2<sup>6</sup> = 64 addresses, 62 for hosts</span>
+            <span class="chip"><b>Network</b> 192.168.1.128 · <b>Broadcast</b> 192.168.1.191</span>
+          </div>
+        </figure>
+<pre class="cmds" data-os="unix">
+# From an address and a prefix
+ipcalc 192.168.1.130/26
+# From an address and a mask
+ipcalc 10.1.1.10 255.255.255.0
+# Split a block into subnets for 500, 100 and 50 hosts
+ipcalc 10.0.0.0/16 --split 500 100 50
+</pre>
+<pre class="code" data-label="ipcalc 192.168.1.130/26 · output">
+Address:   192.168.1.130        11000000.10101000.00000001.10 000010
+Netmask:   255.255.255.192 = 26 11111111.11111111.11111111.11 000000
+Wildcard:  0.0.0.63             00000000.00000000.00000000.00 111111
+=>
+Network:   192.168.1.128/26     11000000.10101000.00000001.10 000000
+HostMin:   192.168.1.129        11000000.10101000.00000001.10 000001
+HostMax:   192.168.1.190        11000000.10101000.00000001.10 111110
+Broadcast: 192.168.1.191        11000000.10101000.00000001.10 111111
+Hosts/Net: 62                    Class C, Private Internet
+</pre>
+        <p>No <code>ipcalc</code>? Python can do it on every system. It prints the network, the mask, the broadcast address and the number of hosts.</p>
+<pre class="cmds" data-os="unix">
+python3 -c "import ipaddress; n = ipaddress.ip_network('192.168.1.130/26', strict=False); print(n, n.netmask, n.broadcast_address, n.num_addresses - 2)"
+</pre>
+<pre class="cmds" data-os="windows">
+python -c "import ipaddress; n = ipaddress.ip_network('192.168.1.130/26', strict=False); print(n, n.netmask, n.broadcast_address, n.num_addresses - 2)"
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Prefix</th><th>Mask</th><th>Addresses</th><th>Hosts</th><th>Typical use</th></tr></thead><tbody>
+          <tr><td><code>/8</code></td><td>255.0.0.0</td><td>16 777 216</td><td>16 777 214</td><td>The whole of 10.0.0.0</td></tr>
+          <tr><td><code>/16</code></td><td>255.255.0.0</td><td>65 536</td><td>65 534</td><td>An AWS VPC</td></tr>
+          <tr><td><code>/20</code></td><td>255.255.240.0</td><td>4 096</td><td>4 094</td><td>A large subnet</td></tr>
+          <tr><td><code>/24</code></td><td>255.255.255.0</td><td>256</td><td>254</td><td>A home or office LAN</td></tr>
+          <tr><td><code>/25</code></td><td>255.255.255.128</td><td>128</td><td>126</td><td>Half of a /24</td></tr>
+          <tr><td><code>/26</code></td><td>255.255.255.192</td><td>64</td><td>62</td><td>A quarter of a /24</td></tr>
+          <tr><td><code>/27</code></td><td>255.255.255.224</td><td>32</td><td>30</td><td>A small department</td></tr>
+          <tr><td><code>/28</code></td><td>255.255.255.240</td><td>16</td><td>14</td><td>The smallest AWS subnet</td></tr>
+          <tr><td><code>/30</code></td><td>255.255.255.252</td><td>4</td><td>2</td><td>A link between two routers</td></tr>
+          <tr><td><code>/32</code></td><td>255.255.255.255</td><td>1</td><td>1</td><td>One single address, in a route or a firewall rule</td></tr>
+        </tbody></table></div>
+        <p>Hosts = addresses − 2, because the first address names the network and the last one is the broadcast address. AWS keeps five addresses of every subnet for itself. To practise by hand, use the <a href="networking.html#subnet">subnet calculator</a> and the <a href="networking.html#design">subnetting drill</a> in the course.</p>
+      </section>
+
+      <section class="sec" id="addr-set" data-t="Set an address by hand">
+        <h3><span class="sn">5</span> Set an address by hand</h3>
+        <p>For a lab, or to reach a device that has no DHCP server yet. On Linux and macOS these commands last until the next reboot.</p>
+<pre class="cmds" data-os="linux">
+# Add an address to an interface
+sudo ip addr add 192.168.1.50/24 dev eth0
+# Remove it again
+sudo ip addr del 192.168.1.50/24 dev eth0
+# Set or change the default gateway
+sudo ip route replace default via 192.168.1.1
+</pre>
+<pre class="cmds" data-os="windows" data-label="administrator">
+# A fixed address, mask and gateway
+netsh interface ipv4 set address name="Ethernet" static 192.168.1.50 255.255.255.0 192.168.1.1
+# A fixed DNS server
+netsh interface ipv4 set dnsservers name="Ethernet" static 1.1.1.1
+# Back to DHCP, for the address and for DNS
+netsh interface ipv4 set address name="Ethernet" source=dhcp
+netsh interface ipv4 set dnsservers name="Ethernet" source=dhcp
+</pre>
+<pre class="cmds" data-os="macos">
+# Add a second address to en0, until the next reboot
+sudo ifconfig en0 alias 192.168.1.50 255.255.255.0
+# Remove it again
+sudo ifconfig en0 -alias 192.168.1.50
+# A fixed address that stays: address, mask, router
+networksetup -setmanual Wi-Fi 192.168.1.50 255.255.255.0 192.168.1.1
+# Back to DHCP
+networksetup -setdhcp Wi-Fi
+</pre>
+        <div class="callout warn"><p><b>You can cut yourself off.</b> Changing the address or the gateway of the interface you are connected through ends your session. On a remote machine, add the new address first, connect to it, and only then remove the old one.</p></div>
+        <p>A Linux server keeps its address in a configuration file, not in commands. On Ubuntu that file belongs to Netplan: see <a href="../linux/linux-commands-cheat-sheet.html#srv-net">Name, address and DNS</a> in the Linux cheat sheet.</p>
+      </section>
+
+      <section class="sec" id="addr-wifi" data-t="Wi-Fi">
+        <h3><span class="sn">6</span> Wi-Fi: which network, how strong</h3>
+<pre class="cmds" data-os="windows">
+# The connection now: SSID, access point (BSSID), band, channel, signal, speed
+netsh wlan show interfaces
+# Every network in range, with its access points and channels
+netsh wlan show networks mode=bssid
+# Networks this computer has saved
+netsh wlan show profiles
+</pre>
+<pre class="cmds" data-os="linux">
+# Networks in range: channel, rate, signal, security
+nmcli device wifi list
+# The connection now: access point, frequency, signal in dBm, bit rate
+iw dev wlan0 link
+# Connect. --ask reads the password without putting it in the history
+nmcli --ask device wifi connect "MyNetwork"
+</pre>
+<pre class="cmds" data-os="macos">
+# Which network is en0 connected to?
+networksetup -getairportnetwork en0
+# Signal (RSSI), noise, channel and speed
+sudo wdutil info
+# The same, with all networks in range. Takes a few seconds
+system_profiler SPAirPortDataType
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Signal (RSSI)</th><th>Windows shows</th><th>Good for</th></tr></thead><tbody>
+          <tr><td>−30 to −55 dBm</td><td>90 to 100 %</td><td>Everything</td></tr>
+          <tr><td>−55 to −67 dBm</td><td>65 to 90 %</td><td>Video calls and streaming</td></tr>
+          <tr><td>−67 to −75 dBm</td><td>50 to 65 %</td><td>Web and mail. Calls start to break up</td></tr>
+          <tr><td>Below −80 dBm</td><td>Under 40 %</td><td>Connections drop</td></tr>
+        </tbody></table></div>
+        <p>The numbers are negative, so −50 is stronger than −70. The percentage on Windows is a rough translation by the driver. The <b>BSSID</b> is the MAC address of the access point you are connected to. If it changes while you walk, you have roamed to another access point. More in the course: <a href="networking.html#wifi">Wi-Fi</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 02 NEIGHBOURS ============================== -->
+  <section class="family" id="l2" style="--accent-l:#b45309" data-name="Neighbours and ARP">
+    <header class="fam-head"><span class="fam-badge">02</span><div><p class="fam-kicker">ip neigh · arp · arping</p><h2>Neighbours and ARP</h2><p class="fam-desc">Question 2: my gateway. Inside one network, frames are delivered by MAC address. The neighbour table shows which MAC address belongs to which IP address.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="l2-arp" data-t="How ARP fills the table">
+        <h3><span class="sn">1</span> How ARP fills the table</h3>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t">Your host</span><span class="nd-s">192.168.1.25 wants to send to 192.168.1.1 and has no MAC address for it</span></div>
+            <span class="arl"><i>request</i><i class="wire"><i></i></i><i>to everyone</i></span>
+            <div class="nd nd-accent"><span class="nd-t">Every host on the network</span><span class="nd-s">"Who has 192.168.1.1? Tell 192.168.1.25", sent to ff:ff:ff:ff:ff:ff</span></div>
+            <span class="arl"><i>reply</i><i class="wire back good"><i style="--d:1200"></i></i><i>to you only</i></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>The gateway</span><span class="nd-s">"192.168.1.1 is at b4:3a:e2:8d:68:af"</span></div>
+          </div>
+          <figcaption class="dg-cap">The answer goes into the neighbour table and is reused for a few minutes. ARP never crosses a router: for an address in another network, your host asks for the MAC address of its gateway instead. IPv6 does the same job with <a href="#v6-show">neighbour discovery</a>.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="l2-table" data-t="Read the neighbour table">
+        <h3><span class="sn">2</span> Read the neighbour table <code>ip neigh</code> <code>arp -a</code></h3>
+<pre class="cmds" data-os="linux">
+# IP address, interface, MAC address, state
+ip neigh
+# One interface only
+ip neigh show dev eth0
+</pre>
+<pre class="cmds" data-os="windows">
+# Per interface: IP address, MAC address, dynamic or static
+arp -a
+# The PowerShell view, without the multicast entries
+Get-NetNeighbor -AddressFamily IPv4 -State Reachable, Stale
+</pre>
+<pre class="cmds" data-os="macos">
+# -n skips the name lookups, so the list appears at once
+arp -an
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>State on Linux</th><th>On Windows</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>REACHABLE</code></td><td>Reachable</td><td>Confirmed a moment ago</td></tr>
+          <tr><td><code>STALE</code></td><td>Stale</td><td>Known, not confirmed lately. It is checked again at the next use. Normal</td></tr>
+          <tr><td><code>DELAY</code> · <code>PROBE</code></td><td>Delay · Probe</td><td>Being checked right now</td></tr>
+          <tr><td><code>INCOMPLETE</code></td><td>Incomplete</td><td>Asked, no answer yet</td></tr>
+          <tr><td><code>FAILED</code></td><td>Unreachable</td><td>Asked several times, no answer: the host is off, or it is not in this network or VLAN</td></tr>
+          <tr><td><code>PERMANENT</code></td><td>Permanent · static</td><td>Entered by hand, or a fixed multicast entry</td></tr>
+        </tbody></table></div>
+        <p>The first six hex digits of a MAC address name the maker of the network card. Search for them to learn who built a device. An address that starts with <code>01:00:5e</code> is multicast, and <code>ff:ff:ff:ff:ff:ff</code> is broadcast. Two IP addresses with the same MAC address usually mean one device with two addresses, or a router answering for others.</p>
+      </section>
+
+      <section class="sec" id="l2-test" data-t="Clear and probe">
+        <h3><span class="sn">3</span> Clear the cache, probe a neighbour <code>arping</code></h3>
+<pre class="cmds" data-os="linux">
+# Forget every neighbour on eth0. The next packet asks again
+sudo ip neigh flush dev eth0
+# Forget one neighbour
+sudo ip neigh del 192.168.1.1 dev eth0
+# Ask for a MAC address directly. Works even when the host blocks ping
+sudo arping -c 3 -I eth0 192.168.1.1
+# Is an address free? No reply means nobody uses it
+sudo arping -D -c 3 -I eth0 192.168.1.50
+</pre>
+<pre class="cmds" data-os="windows" data-label="administrator">
+# Forget one neighbour
+arp -d 192.168.1.1
+# Forget all of them
+netsh interface ip delete arpcache
+</pre>
+<pre class="cmds" data-os="macos">
+# Forget one neighbour
+sudo arp -d 192.168.1.1
+# Forget all of them
+sudo arp -a -d
+</pre>
+        <div class="callout"><p><b>"Destination Host Unreachable" from your own address</b> is ARP failing: the host asked "who has this address?" and no one replied. The problem is on your own network: the device is off, the cable or Wi-Fi is down, or the two machines are in different VLANs.</p></div>
+      </section>
+
+      <section class="sec" id="l2-scan" data-t="Who is on my network">
+        <h3><span class="sn">4</span> Who is on my network? <code>nmap -sn</code></h3>
+        <p>The neighbour table lists only the hosts this machine has talked to. To find all of them, ask every address in the subnet once.</p>
+<pre class="cmds" data-os="linux">
+# Which hosts answer in 192.168.1.0/24? No ports are scanned
+sudo nmap -sn 192.168.1.0/24
+# Then the neighbour table has every host that answered
+ip neigh
+</pre>
+<pre class="cmds" data-os="windows">
+# Which hosts answer in 192.168.1.0/24? No ports are scanned
+nmap -sn 192.168.1.0/24
+# Then the neighbour table has every host that answered
+arp -a
+</pre>
+<pre class="cmds" data-os="macos">
+# Which hosts answer in 192.168.1.0/24? No ports are scanned
+sudo nmap -sn 192.168.1.0/24
+# Then the neighbour table has every host that answered
+arp -an
+</pre>
+        <p><code>nmap</code> needs installing: <code>sudo apt install nmap</code>, <code>brew install nmap</code>, or the installer from nmap.org on Windows. On your own subnet it finds hosts by ARP, so it also sees devices that block ping.</p>
+        <div class="callout warn"><p><b>Scan only networks you run</b> or have written permission to test. A scan of someone else's network can break their rules or the law, and intrusion detection will notice it.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 03 REACHABILITY ============================== -->
+  <section class="family" id="reach" style="--accent-l:#2563eb" data-name="Ping and traceroute">
+    <header class="fam-head"><span class="fam-badge">03</span><div><p class="fam-kicker">ping · traceroute · tracert · mtr</p><h2>Ping and traceroute</h2><p class="fam-desc">Question 3: the far address. Does a packet get there and back, which routers does it pass, where is it lost, and how large can it be?</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="reach-ping" data-t="ping">
+        <h3><span class="sn">1</span> Send a test packet <code>ping</code></h3>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t">Your host</span><span class="nd-s">sends an ICMP echo request with TTL 64 and starts a clock</span></div>
+            <span class="arl"><i>request</i><i class="wire"><i></i></i><i class="wire back good"><i style="--d:1200"></i></i><i>reply</i></span>
+            <div class="nd nd-accent"><span class="nd-t">Each router on the path</span><span class="nd-s">looks up the destination and takes 1 from the TTL</span></div>
+            <span class="arl"><i>request</i><i class="wire"><i style="--d:600"></i></i><i class="wire back good"><i style="--d:1800"></i></i><i>reply</i></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Destination</span><span class="nd-s">sends an echo reply back to the source address</span></div>
+          </div>
+          <figcaption class="dg-cap">A reply proves three things: there is a route to the destination, there is a route back, and nothing in between drops ICMP. The time is the round trip.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux">
+# Four packets, then stop. Without -c, ping runs until Ctrl+C
+ping -c 4 1.1.1.1
+# By name: this tests DNS as well
+ping -c 4 example.com
+# Force IPv4 or IPv6
+ping -4 -c 4 example.com
+ping -6 -c 4 example.com
+# Wait at most 1 second for each reply
+ping -c 2 -W 1 192.0.2.1
+# Five packets a second, to see loss quickly
+ping -c 20 -i 0.2 1.1.1.1
+# Send from one interface or source address
+ping -c 4 -I eth0 1.1.1.1
+</pre>
+<pre class="cmds" data-os="windows">
+# Four packets. This is also the default
+ping -n 4 1.1.1.1
+# Until Ctrl+C
+ping -t 1.1.1.1
+# Force IPv4 or IPv6
+ping -4 example.com
+ping -6 example.com
+# Wait at most 1000 milliseconds for each reply
+ping -n 2 -w 1000 192.0.2.1
+# Send from one source address
+ping -S 192.168.1.25 1.1.1.1
+# The PowerShell versions
+Test-Connection 1.1.1.1 -Count 4
+Test-NetConnection 1.1.1.1
+</pre>
+<pre class="cmds" data-os="macos">
+# Four packets, then stop
+ping -c 4 1.1.1.1
+ping -c 4 example.com
+# IPv6 has its own command
+ping6 -c 4 example.com
+# Wait at most 1000 milliseconds for each reply
+ping -c 2 -W 1000 192.0.2.1
+# Five packets a second
+ping -c 20 -i 0.2 1.1.1.1
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th data-os="linux">Linux</th><th data-os="windows">Windows</th><th data-os="macos">macOS</th></tr></thead><tbody>
+          <tr><td>Number of packets</td><td><code>-c 4</code></td><td><code>-n 4</code></td><td><code>-c 4</code></td></tr>
+          <tr><td>Until stopped</td><td>the default</td><td><code>-t</code></td><td>the default</td></tr>
+          <tr><td>Wait for a reply</td><td><code>-W</code> seconds</td><td><code>-w</code> milliseconds</td><td><code>-W</code> milliseconds</td></tr>
+          <tr><td>Starting TTL</td><td><code>-t 5</code></td><td><code>-i 5</code></td><td><code>-m 5</code></td></tr>
+          <tr><td>Payload size in bytes</td><td><code>-s 1472</code></td><td><code>-l 1472</code></td><td><code>-s 1472</code></td></tr>
+          <tr><td>Do not fragment</td><td><code>-M do</code></td><td><code>-f</code></td><td><code>-D</code></td></tr>
+          <tr><td>Source</td><td><code>-I eth0</code></td><td><code>-S 192.168.1.25</code></td><td><code>-S 192.168.1.25</code></td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>The same letter, another meaning.</b> <code>-t</code> is "until stopped" on Windows and "TTL" on Linux. <code>-i</code> is "interval" on Linux and macOS and "TTL" on Windows.</p></div>
+      </section>
+
+      <section class="sec" id="reach-read" data-t="Read the result">
+        <h3><span class="sn">2</span> Read the result</h3>
+        <div class="table-wrap"><table><thead><tr><th>ping prints</th><th>Meaning</th><th>Look at</th></tr></thead><tbody>
+          <tr><td><code>64 bytes from … ttl=58 time=15 ms</code><br><code>Reply from … time=15ms TTL=58</code></td><td>It works. The sender started at 64 (Linux, macOS), 128 (Windows) or 255 (network devices), so TTL 58 means six routers on the way back</td><td></td></tr>
+          <tr><td>Nothing, then <code>100% packet loss</code><br><code>Request timed out.</code></td><td>The request or the reply was dropped without a word</td><td>A firewall, no route back, or the host is off. Use <a href="#reach-trace">traceroute</a> to see how far packets get</td></tr>
+          <tr><td><code>Destination Host Unreachable</code>, from your own address</td><td>ARP got no answer for the next hop</td><td>Your own network: <a href="#l2-table">neighbour table</a>, cable, VLAN</td></tr>
+          <tr><td><code>Destination Net Unreachable</code>, from a router</td><td>That router has no route to the destination</td><td>The routing table of the router that answered</td></tr>
+          <tr><td><code>Network is unreachable</code><br><code>General failure.</code> · <code>transmit failed</code></td><td>Your own machine has no route, so nothing was sent</td><td>Your address and default gateway: <a href="#route-show">routing table</a></td></tr>
+          <tr><td><code>Name or service not known</code><br><code>could not find host</code></td><td>The name did not resolve. No packet was sent</td><td><a href="#dns">DNS</a></td></tr>
+          <tr><td><code>Time to live exceeded</code><br><code>TTL expired in transit.</code></td><td>The TTL reached 0 before the destination</td><td>A routing loop: two routers send the packet to each other</td></tr>
+          <tr><td><code>Message too long</code><br><code>Packet needs to be fragmented but DF set.</code></td><td>The packet is larger than a link on the path allows</td><td><a href="#reach-mtu">Packet size and MTU</a></td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>No reply does not prove the host is down.</b> Windows blocks incoming ping on public networks, and many servers and cloud firewalls drop it on purpose. When ping fails, test the port the service really uses: <a href="#ports-test">Is a remote port open?</a></p></div>
+      </section>
+
+      <section class="sec" id="reach-trace" data-t="traceroute">
+        <h3><span class="sn">3</span> Show the routers on the path <code>traceroute</code> <code>tracert</code></h3>
+        <p>Traceroute sends packets with TTL 1, then 2, then 3. Each router that takes the TTL to 0 throws the packet away and reports back, and so gives away its address.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t">Your host</span><span class="nd-s">sends three probes for each TTL</span></div>
+            <span class="arl"><i>TTL 1</i><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of3" style="--k:0"></i><span class="nd-t">Hop 1 · your gateway</span><span class="nd-s">TTL 1 dies here: "time exceeded"</span></div>
+            <span class="arl"><i>TTL 2</i><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of3" style="--k:1"></i><span class="nd-t">Hop 2 · provider router</span><span class="nd-s">TTL 2 dies here: "time exceeded"</span></div>
+            <span class="arl"><i>TTL 3</i><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan of3" style="--k:2"></i><span class="nd-t">Destination</span><span class="nd-s">TTL 3 arrives, and the destination itself answers</span></div>
+          </div>
+          <figcaption class="dg-cap">Each line of the output is one hop, with three round-trip times. The path back can be a different one, and traceroute does not show it.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux">
+# -n prints addresses, not names, so there is no waiting for DNS
+traceroute -n 1.1.1.1
+# With ICMP probes, as Windows does. Often gets further than the default UDP
+sudo traceroute -n -I 1.1.1.1
+# With TCP to port 443: passes firewalls that allow web traffic only
+sudo traceroute -n -T -p 443 example.com
+# Stop after 15 hops
+traceroute -n -m 15 example.com
+# Installed by default, needs no root, and reports the path MTU
+tracepath -n 1.1.1.1
+</pre>
+<pre class="cmds" data-os="windows">
+# -d prints addresses, not names
+tracert -d 1.1.1.1
+# Stop after 15 hops
+tracert -d -h 15 example.com
+# The PowerShell version
+Test-NetConnection 1.1.1.1 -TraceRoute
+</pre>
+<pre class="cmds" data-os="macos">
+traceroute -n 1.1.1.1
+# With ICMP probes
+sudo traceroute -n -I 1.1.1.1
+# Stop after 15 hops
+traceroute -n -m 15 example.com
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>You see</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>* * *</code> on one line, answers again on the next lines</td><td>That router does not send "time exceeded" messages. It still forwards. Not a fault</td></tr>
+          <tr><td><code>* * *</code> from one line to the end</td><td>Packets stop after the last hop that answered, or the destination blocks the probes. Try another probe type</td></tr>
+          <tr><td>The time jumps at one hop and stays high</td><td>The delay is on the link in front of that hop: a long cable, such as an ocean, or a busy line</td></tr>
+          <tr><td>High time at one hop only</td><td>That router is slow to answer probes. It forwards normal traffic at full speed</td></tr>
+          <tr><td>The same two addresses again and again</td><td>A routing loop</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="reach-mtr" data-t="Loss per hop">
+        <h3><span class="sn">4</span> Loss and delay per hop <code>mtr</code> <code>pathping</code></h3>
+        <p>For a problem that comes and goes. These tools run traceroute again and again and count, for every hop, how many probes were lost.</p>
+<pre class="cmds" data-os="unix">
+# A report of 20 rounds: -r report, -w wide, -n no names. On macOS put sudo in front
+mtr -rwn -c 20 1.1.1.1
+# With TCP to port 443
+sudo mtr -rwn -c 20 -T -P 443 example.com
+# The live view. Press q to quit
+mtr -n 1.1.1.1
+</pre>
+<pre class="cmds" data-os="windows">
+# Traces the path, then measures every hop. Takes a few minutes
+pathping -n 1.1.1.1
+# Faster: 20 probes per hop, not 100
+pathping -n -q 20 1.1.1.1
+</pre>
+<pre class="code" data-label="mtr -rwn -c 5 1.1.1.1 · example output">
+HOST: laptop        Loss%   Snt   Last   Avg  Best  Wrst StDev
+  1.|-- 192.168.1.1    0.0%     5    1.1   1.2   0.9   1.8   0.3
+  2.|-- 198.51.100.1  40.0%     5    9.8  10.4   9.1  12.0   1.1
+  3.|-- 203.0.113.77   0.0%     5   12.3  12.9  11.8  14.6   1.0
+  4.|-- 1.1.1.1        0.0%     5   13.0  13.4  12.2  15.1   1.1
+</pre>
+        <p>Read the last line first. Hop 2 loses 40 % of the probes, but the hops behind it lose nothing, so hop 2 only limits how many probes it answers. Loss is real when it starts at one hop and <b>continues to the last line</b>.</p>
+      </section>
+
+      <section class="sec" id="reach-mtu" data-t="Packet size and MTU">
+        <h3><span class="sn">5</span> Packet size and MTU</h3>
+        <p>Every link has a largest packet it carries: its MTU. Send a ping that may not be cut into pieces, and make it larger until it fails.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">20</span><span class="nd-s">IP header</span></div>
+            <span class="arl"><b>+</b></span>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">8</span><span class="nd-s">ICMP header</span></div>
+            <span class="arl"><b>+</b></span>
+            <div class="nd nd-accent flex-[3]"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">1472</span><span class="nd-s">payload: the number you give to ping</span></div>
+            <span class="arl"><b>=</b></span>
+            <div class="nd nd-good"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">1500</span><span class="nd-s">the MTU of Ethernet</span></div>
+          </div>
+          <figcaption class="dg-cap">1472 passes on plain Ethernet and 1473 does not. If 1472 already fails, a link on the path has a smaller MTU: subtract and try again.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux">
+# Largest packet that fits a 1500-byte MTU, with "do not fragment" set
+ping -c 2 -M do -s 1472 1.1.1.1
+# One byte more: "Message too long"
+ping -c 2 -M do -s 1473 1.1.1.1
+# The MTU of my own interface
+ip link show dev eth0
+# The smallest MTU on the path, found for you
+tracepath -n 1.1.1.1
+</pre>
+<pre class="cmds" data-os="windows">
+# -f sets "do not fragment", -l is the payload size
+ping -n 2 -f -l 1472 1.1.1.1
+ping -n 2 -f -l 1473 1.1.1.1
+# The MTU of every interface
+netsh interface ipv4 show subinterfaces
+</pre>
+<pre class="cmds" data-os="macos">
+# -D sets "do not fragment", -s is the payload size
+ping -c 2 -D -s 1472 1.1.1.1
+ping -c 2 -D -s 1473 1.1.1.1
+# The MTU of en0
+networksetup -getMTU en0
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Link</th><th>MTU</th><th>Largest ping payload</th></tr></thead><tbody>
+          <tr><td>Ethernet, Wi-Fi</td><td>1500</td><td>1472</td></tr>
+          <tr><td>PPPoE, on many DSL and fibre lines</td><td>1492</td><td>1464</td></tr>
+          <tr><td>VXLAN overlay, such as a Docker Swarm overlay network</td><td>1450</td><td>1422</td></tr>
+          <tr><td>WireGuard VPN</td><td>1420</td><td>1392</td></tr>
+          <tr><td>Inside an AWS VPC (jumbo frames)</td><td>9001</td><td>8973</td></tr>
+          <tr><td>Smallest MTU that IPv6 allows</td><td>1280</td><td>1232, because the IPv6 header is 40 bytes</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>The sign of an MTU problem:</b> small things work and large things hang. Ping, DNS and the SSH login are fine, but a web page stops loading half way or a file copy freezes at the start. A tunnel or VPN on the path has a smaller MTU, and a firewall drops the ICMP message that should report it.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 04 ROUTING ============================== -->
+  <section class="family" id="route" style="--accent-l:#0d8478" data-name="Routing table">
+    <header class="fam-head"><span class="fam-badge">04</span><div><p class="fam-kicker">ip route · route print · netstat -rn · wg</p><h2>Routing table</h2><p class="fam-desc">Still question 3. Every host and every router has a routing table, and it answers one thing: for this destination, which neighbour gets the packet? A VPN tunnel is one more answer in that table.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="route-show" data-t="Show the routing table">
+        <h3><span class="sn">1</span> Show the routing table <code>ip route</code> <code>route print</code></h3>
+<pre class="cmds" data-os="linux">
+# The IPv4 routing table
+ip route
+# Only the default route: "via" is your gateway
+ip route show default
+# The IPv6 routing table
+ip -6 route
+</pre>
+<pre class="cmds" data-os="windows">
+# The IPv4 routing table. 0.0.0.0 with mask 0.0.0.0 is the default route
+route print -4
+# The PowerShell view
+Get-NetRoute -AddressFamily IPv4
+# Only the default route: NextHop is your gateway
+Get-NetRoute -DestinationPrefix 0.0.0.0/0
+</pre>
+<pre class="cmds" data-os="macos">
+# The IPv4 routing table. The line "default" names your gateway
+netstat -rn -f inet
+# Only the default route
+route -n get default
+</pre>
+        <h4>Read one route</h4>
+        <figure class="dg">
+          <code class="dg-line">10.2.2.0/24 via 192.168.1.254 dev eth0 proto static metric 100</code>
+          <div class="row-c mt-3">
+            <div class="nd nd-accent"><i class="scan" style="--k:0"></i><span class="nd-t font-mono">10.2.2.0/24</span><span class="nd-s">destination: every address that starts with these 24 bits</span></div>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t font-mono">via 192.168.1.254</span><span class="nd-s">next hop: the router that gets the packet</span></div>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t font-mono">dev eth0</span><span class="nd-s">the interface it leaves through</span></div>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t font-mono">proto static</span><span class="nd-s">who added it: kernel, dhcp, static, or a routing protocol</span></div>
+            <div class="nd"><i class="scan" style="--k:4"></i><span class="nd-t font-mono">metric 100</span><span class="nd-s">between two equal routes, the lower number wins</span></div>
+          </div>
+        </figure>
+        <div class="table-wrap"><table><thead><tr><th>Kind of route</th><th data-os="linux">On Linux</th><th data-os="windows">On Windows</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>Connected</td><td><code>192.168.1.0/24 dev eth0 scope link</code></td><td>Gateway <code>On-link</code></td><td>My own network. No router needed: ask ARP and send directly</td></tr>
+          <tr><td>Default</td><td><code>default via 192.168.1.1</code></td><td><code>0.0.0.0</code> mask <code>0.0.0.0</code></td><td>Everything no other route matches goes to the gateway</td></tr>
+          <tr><td>Static</td><td><code>10.2.2.0/24 via 192.168.1.254</code></td><td>Under "Persistent Routes" if saved</td><td>Added by hand, for a network behind another router</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="route-get" data-t="Which route wins">
+        <h3><span class="sn">2</span> Which route wins? <code>ip route get</code></h3>
+        <p>Do not work it out by eye. Ask the system which route it would use for one destination.</p>
+        <figure class="dg">
+          <span class="dg-label">A packet for 10.2.2.20 meets three routes that match</span>
+          <div class="mt-3 flex flex-col gap-2">
+            <div class="nd text-left"><i class="scan of3" style="--k:0"></i><span class="nd-t font-mono">default via 192.168.1.1</span><span class="nd-s">matches 0 bits. It matches every destination</span></div>
+            <div class="nd text-left"><i class="scan of3" style="--k:1"></i><span class="nd-t font-mono">10.0.0.0/8 via 192.168.1.253</span><span class="nd-s">matches the first 8 bits</span></div>
+            <div class="nd nd-good text-left"><i class="scan of3" style="--k:2"></i><span class="nd-t font-mono"><span class="dot"></span>10.2.2.0/24 via 192.168.1.254</span><span class="nd-s">matches the first 24 bits: the longest prefix, so this route is used</span></div>
+          </div>
+          <figcaption class="dg-cap">The most specific route wins, wherever it stands in the table. Only between routes of the same length does the metric decide.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux">
+# Which next hop, interface and source address for this destination?
+ip route get 10.2.2.20
+ip route get 1.1.1.1
+</pre>
+<pre class="cmds" data-os="windows">
+# The first block is the source address, the second is the route that was chosen
+Find-NetRoute -RemoteIPAddress 10.2.2.20
+</pre>
+<pre class="cmds" data-os="macos">
+route -n get 10.2.2.20
+</pre>
+        <p>More in the course: <a href="networking.html#router">How a router forwards</a>.</p>
+      </section>
+
+      <section class="sec" id="route-static" data-t="Add a static route">
+        <h3><span class="sn">3</span> Add and remove a static route</h3>
+        <p>"To reach 10.2.2.0/24, give the packet to 192.168.1.254." The next hop must be an address on a network you are connected to.</p>
+<pre class="cmds" data-os="linux">
+# Add. Gone after a reboot
+sudo ip route add 10.2.2.0/24 via 192.168.1.254
+# Check it
+ip route show 10.2.2.0/24
+# Remove
+sudo ip route del 10.2.2.0/24
+</pre>
+<pre class="cmds" data-os="windows" data-label="administrator">
+# Add. Gone after a reboot
+route add 10.2.2.0 mask 255.255.255.0 192.168.1.254
+# Add and keep after a reboot
+route -p add 10.2.2.0 mask 255.255.255.0 192.168.1.254
+# Remove
+route delete 10.2.2.0
+</pre>
+<pre class="cmds" data-os="macos">
+# Add. Gone after a reboot
+sudo route -n add -net 10.2.2.0/24 192.168.1.254
+# Remove
+sudo route -n delete -net 10.2.2.0/24
+</pre>
+        <div class="callout"><p><b>A route works only if the answer finds its way back.</b> The other network needs a route to yours as well. A ping that leaves and never returns is very often a missing return route.</p></div>
+      </section>
+
+      <section class="sec" id="route-forward" data-t="Is this host a router">
+        <h3><span class="sn">4</span> Is this machine a router?</h3>
+        <p>A normal host drops packets that are not for itself. A router passes them on. On Linux one kernel setting makes the difference, and Docker switches it on.</p>
+<pre class="cmds" data-os="linux">
+# 1 means this machine forwards packets between its interfaces
+sysctl net.ipv4.ip_forward
+# Switch forwarding on, until the next reboot
+sudo sysctl -w net.ipv4.ip_forward=1
+</pre>
+<pre class="cmds" data-os="windows">
+Get-NetIPInterface -AddressFamily IPv4 | Format-Table InterfaceAlias, Forwarding
+</pre>
+<pre class="cmds" data-os="macos">
+sysctl net.inet.ip.forwarding
+</pre>
+      </section>
+      <section class="sec" id="route-vpn" data-t="VPN tunnel: WireGuard">
+        <h3><span class="sn">5</span> A VPN tunnel is one more interface <code>wg</code></h3>
+        <p>A VPN puts your packet inside another packet. To the system it is an interface with an address and a route, so every command of this family works on it.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t">Site A</span><span class="nd-s">interface <b>wg0</b>, 10.8.0.1<br>public address 203.0.113.5</span></div>
+            <span class="arl"><i class="wire"><i></i></i></span>
+            <div class="zone flex-[2]">
+              <span class="dg-label">On the internet: UDP port 51820, 203.0.113.5 → 198.51.100.20</span>
+              <div class="nd nd-accent"><span class="nd-t">Encrypted</span><span class="nd-s">the original packet, 10.8.0.1 → 10.8.0.2, with its data</span></div>
+            </div>
+            <span class="arl"><i class="wire"><i style="--d:1200"></i></i></span>
+            <div class="nd nd-good"><span class="nd-t"><span class="dot"></span>Site B</span><span class="nd-s">interface <b>wg0</b>, 10.8.0.2<br>public address 198.51.100.20</span></div>
+          </div>
+          <figcaption class="dg-cap">The outer header needs room, so the tunnel interface has an MTU of 1420, not 1500. See <a href="#reach-mtu">Packet size and MTU</a>.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux" data-label="WireGuard, from the package wireguard-tools">
+# Is the tunnel up? Look for "latest handshake" under the peer
+sudo wg show
+# Start or stop the tunnel described in /etc/wireguard/wg0.conf
+sudo wg-quick up wg0
+sudo wg-quick down wg0
+# The tunnel as an interface: address, MTU, and the route into it
+ip addr show dev wg0
+ip route get 10.8.0.2
+# A key pair. The private key never leaves this machine
+wg genkey | tee private.key | wg pubkey &gt; public.key
+# On the real interface you see only encrypted UDP. On wg0 you see the packets inside
+sudo tcpdump -i eth0 -n udp port 51820
+sudo tcpdump -i wg0 -n
+</pre>
+        <div class="table-wrap"><table><thead><tr><th><code>wg show</code> prints</th><th>Meaning</th><th>Look at</th></tr></thead><tbody>
+          <tr><td><code>latest handshake: 4 seconds ago</code></td><td>The two sides have agreed on keys. The tunnel is up</td><td></td></tr>
+          <tr><td>No <code>latest handshake</code> line</td><td>The other side never answered</td><td>The <code>endpoint</code> address and port, a firewall that blocks UDP 51820, a wrong public key</td></tr>
+          <tr><td>A handshake, but <code>0 B received</code> or pings fail</td><td>The tunnel is up and carries nothing</td><td><code>allowed ips</code>: the address you ping must be listed for that peer, on both sides</td></tr>
+          <tr><td>Small packets pass, large transfers hang</td><td>MTU</td><td><a href="#reach-mtu">Packet size and MTU</a></td></tr>
+        </tbody></table></div>
+        <p>On Windows and macOS, WireGuard is an application with its own window. Build a tunnel between two namespaces step by step in the course: <a href="networking.html#vpn">VPNs and tunnels</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 05 DNS ============================== -->
+  <section class="family" id="dns" style="--accent-l:#c02675" data-name="DNS">
+    <header class="fam-head"><span class="fam-badge">05</span><div><p class="fam-kicker">dig · nslookup · Resolve-DnsName</p><h2>DNS</h2><p class="fam-desc">Question 4: the name. Ask DNS yourself, choose which server you ask, read its answer, and find out why your machine sees something else.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="dns-path" data-t="Where an answer comes from">
+        <h3><span class="sn">1</span> Where an answer comes from</h3>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t">1 · A program</span><span class="nd-s">asks the operating system for <b>www.example.com</b></span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t">2 · Hosts file and cache</span><span class="nd-s">an entry here is used at once, and DNS is never asked</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan" style="--k:2"></i><span class="nd-t">3 · Resolver</span><span class="nd-s">your router, your provider, or 1.1.1.1. It does the searching and caches the result</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:3"></i><span class="nd-t">4 · Root and .com servers</span><span class="nd-s">"I do not know, ask the servers of example.com"</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan" style="--k:4"></i><span class="nd-t">5 · Authoritative server</span><span class="nd-s">holds the real record, and says how long it may be cached: the TTL</span></div>
+          </div>
+          <figcaption class="dg-cap">A wrong answer comes from one of these places. The commands below let you ask each of them directly.</figcaption>
+        </figure>
+      </section>
+
+      <section class="sec" id="dns-ask" data-t="Ask a question">
+        <h3><span class="sn">2</span> Ask a question <code>dig</code> <code>Resolve-DnsName</code> <code>nslookup</code></h3>
+<pre class="cmds" data-os="unix">
+# Just the answer
+dig +short example.com
+# The full answer, with status, TTL and the server that replied
+dig example.com
+# Only the answer lines, with their TTL
+dig +noall +answer example.com
+# Another record type: put it after the name
+dig example.com AAAA +short
+dig gmail.com MX +short
+# A shorter tool for a quick look
+host example.com
+</pre>
+<pre class="cmds" data-os="windows">
+# Address records, with their TTL
+Resolve-DnsName example.com
+# Another record type
+Resolve-DnsName example.com -Type AAAA
+Resolve-DnsName gmail.com -Type MX
+</pre>
+<pre class="cmds" data-label="nslookup works on all three systems">
+nslookup example.com
+nslookup -type=MX gmail.com
+</pre>
+        <div class="table-wrap"><table class="nwc"><thead><tr><th>Type</th><th>Holds</th><th data-os="unix">dig</th><th data-os="windows">PowerShell</th></tr></thead><tbody>
+          <tr><td><b>A</b></td><td>The IPv4 address of a name</td><td><code>dig example.com A</code></td><td><code>Resolve-DnsName example.com -Type A</code></td></tr>
+          <tr><td><b>AAAA</b></td><td>The IPv6 address of a name</td><td><code>dig example.com AAAA</code></td><td><code>Resolve-DnsName example.com -Type AAAA</code></td></tr>
+          <tr><td><b>CNAME</b></td><td>This name is another name for that one</td><td><code>dig www.github.com CNAME</code></td><td><code>Resolve-DnsName www.github.com -Type CNAME</code></td></tr>
+          <tr><td><b>MX</b></td><td>The mail servers of a domain, with a priority</td><td><code>dig gmail.com MX</code></td><td><code>Resolve-DnsName gmail.com -Type MX</code></td></tr>
+          <tr><td><b>NS</b></td><td>The authoritative name servers of a domain</td><td><code>dig example.com NS</code></td><td><code>Resolve-DnsName example.com -Type NS</code></td></tr>
+          <tr><td><b>TXT</b></td><td>Free text: mail rules (SPF), proof of ownership</td><td><code>dig example.com TXT</code></td><td><code>Resolve-DnsName example.com -Type TXT</code></td></tr>
+          <tr><td><b>SOA</b></td><td>Who runs the zone, and its serial number</td><td><code>dig example.com SOA</code></td><td><code>Resolve-DnsName example.com -Type SOA</code></td></tr>
+          <tr><td><b>PTR</b></td><td>The name of an address: the reverse question</td><td><code>dig -x 1.1.1.1</code></td><td><code>Resolve-DnsName 1.1.1.1</code></td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="dns-server" data-t="Choose the server">
+        <h3><span class="sn">3</span> Choose the server, follow the delegation</h3>
+        <p>"It works for me but not for them" is usually two resolvers with two different cached answers. Ask each one.</p>
+<pre class="cmds" data-os="unix">
+# Ask one resolver directly, not the one in your settings
+dig @1.1.1.1 example.com +short
+dig @8.8.8.8 example.com +short
+# Which servers hold the real records?
+dig example.com NS +short
+# Ask one of them, with no searching on your behalf: the answer without any cache
+dig @&lt;name-server&gt; example.com +norecurse
+# Walk down from the root servers yourself, step by step
+dig +trace example.com
+</pre>
+<pre class="cmds" data-os="windows">
+# Ask one resolver directly
+Resolve-DnsName example.com -Server 1.1.1.1
+Resolve-DnsName example.com -Server 8.8.8.8
+# Which servers hold the real records?
+Resolve-DnsName example.com -Type NS
+</pre>
+<pre class="code" data-label="dig example.com · the parts to read">
+;; ->>HEADER&lt;&lt;- opcode: QUERY, status: NOERROR, id: 44627
+;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 0
+
+;; ANSWER SECTION:
+example.com.        227    IN    A    104.20.23.154
+example.com.        227    IN    A    172.66.147.243
+
+;; Query time: 19 msec
+;; SERVER: 192.168.1.1#53(192.168.1.1) (UDP)
+</pre>
+        <p>In the answer section, <code>227</code> is the TTL: this resolver will keep the answer for 227 more seconds. <code>SERVER</code> is the resolver that replied. The <code>status</code> is the first thing to read:</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Status</th><th>Meaning</th><th>Look at</th></tr></thead><tbody>
+          <tr><td><code>NOERROR</code>, with answers</td><td>The name exists and has this record</td><td></td></tr>
+          <tr><td><code>NOERROR</code>, <code>ANSWER: 0</code></td><td>The name exists, but has no record of the type you asked for</td><td>Ask for another type, for example A in place of AAAA</td></tr>
+          <tr><td><code>NXDOMAIN</code></td><td>The name does not exist</td><td>Spelling, or the record was never created</td></tr>
+          <tr><td><code>SERVFAIL</code></td><td>The resolver could not get an answer</td><td>The domain's name servers are down or misconfigured. Try <code>dig +trace</code></td></tr>
+          <tr><td><code>REFUSED</code></td><td>This server does not answer you, or does not serve this zone</td><td>You asked the wrong server</td></tr>
+          <tr><td><code>timed out</code></td><td>No reply at all</td><td>The resolver address, and whether port 53 is blocked</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="dns-local" data-t="Resolver, cache, hosts file">
+        <h3><span class="sn">4</span> My resolver, my cache, my hosts file</h3>
+<pre class="cmds" data-os="linux">
+# Which DNS servers does each interface use?
+resolvectl status
+# Resolve a name the way programs do, with the hosts file and the cache
+resolvectl query example.com
+getent hosts example.com
+# Empty the cache
+sudo resolvectl flush-caches
+# Names defined on this machine
+cat /etc/hosts
+</pre>
+<pre class="cmds" data-os="windows">
+# Which DNS servers does each adapter use?
+Get-DnsClientServerAddress -AddressFamily IPv4
+# What is in the cache? Some Windows versions ask for an administrator terminal
+Get-DnsClientCache
+ipconfig /displaydns
+# Empty the cache
+ipconfig /flushdns
+# Names defined on this machine
+Get-Content C:\Windows\System32\drivers\etc\hosts
+# Ask DNS only, without the hosts file and other name services
+Resolve-DnsName example.com -DnsOnly
+</pre>
+<pre class="cmds" data-os="macos">
+# Which DNS servers are in use? Look at "resolver #1"
+scutil --dns
+# Resolve a name the way programs do, with the hosts file and the cache
+dscacheutil -q host -a name example.com
+# Empty the cache: both commands
+sudo dscacheutil -flushcache
+sudo killall -HUP mDNSResponder
+# Names defined on this machine
+cat /etc/hosts
+</pre>
+        <div class="callout"><p><b><code>dig</code> and <code>nslookup</code> skip the hosts file and the local cache.</b> <code>ping</code>, <code>curl</code> and your browser use them. If <code>dig</code> returns one address and <code>ping</code> uses another, look in the hosts file, then empty the cache.</p></div>
+        <p>On Ubuntu, <code>/etc/resolv.conf</code> often shows <code>nameserver 127.0.0.53</code>. That is the local cache of systemd-resolved, not the real server. <code>resolvectl status</code> shows the servers behind it. Browsers also keep their own cache, and may send their questions over HTTPS to a resolver of their own choice.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 06 PORTS ============================== -->
+  <section class="family" id="ports" style="--accent-l:#4338ca" data-name="Ports and connections">
+    <header class="fam-head"><span class="fam-badge">06</span><div><p class="fam-kicker">ss · netstat · nc · Test-NetConnection</p><h2>Ports and connections</h2><p class="fam-desc">Question 5: the port. Which program listens where, is a port on another machine open, and what do "refused" and "timed out" tell you?</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="ports-listen" data-t="What is listening">
+        <h3><span class="sn">1</span> What is listening? <code>ss</code> <code>netstat</code></h3>
+<pre class="cmds" data-os="linux">
+# Every listening port, TCP and UDP, with the program behind it
+sudo ss -tulpn
+# TCP only
+sudo ss -tlnp
+</pre>
+<pre class="cmds" data-os="windows">
+# Listening ports with the process ID (PID) in the last column
+netstat -ano | findstr LISTENING
+# The PowerShell view, sorted by port
+Get-NetTCPConnection -State Listen | Sort-Object LocalPort | Format-Table LocalAddress, LocalPort, OwningProcess
+# With program names. Needs an administrator terminal
+netstat -abno
+</pre>
+<pre class="cmds" data-os="macos">
+# Listening TCP ports with the program and its PID
+sudo lsof -nP -iTCP -sTCP:LISTEN
+# Without program names, no sudo needed
+netstat -an -p tcp | grep LISTEN
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th><code>ss</code> option</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>-t</code> / <code>-u</code></td><td>TCP / UDP sockets</td></tr>
+          <tr><td><code>-l</code></td><td>Only sockets that wait for new connections</td></tr>
+          <tr><td><code>-p</code></td><td>Show the process. Needs <code>sudo</code> for other users' programs</td></tr>
+          <tr><td><code>-n</code></td><td>Numbers, not names: <code>:22</code> and not <code>:ssh</code></td></tr>
+        </tbody></table></div>
+        <h4>The local address decides who can connect</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Listening on</th><th>Reachable from</th></tr></thead><tbody>
+          <tr><td><code>127.0.0.1:5432</code></td><td>This machine only. From anywhere else the port looks closed</td></tr>
+          <tr><td><code>0.0.0.0:80</code></td><td>Every IPv4 address of this machine, so other machines too</td></tr>
+          <tr><td><code>[::]:80</code> or <code>*:80</code></td><td>Every IPv6 address, and usually every IPv4 address as well</td></tr>
+          <tr><td><code>192.168.1.25:8080</code></td><td>Only through that one address</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="ports-who" data-t="Who owns a port">
+        <h3><span class="sn">2</span> Which program owns a port?</h3>
+        <p>For "address already in use", or for a port you did not expect to be open.</p>
+<pre class="cmds" data-os="linux">
+# The program that listens on port 80
+sudo ss -tlnp "sport = :80"
+sudo lsof -i :80
+</pre>
+<pre class="cmds" data-os="windows">
+# The process ID that listens on port 135, which is always open on Windows
+Get-NetTCPConnection -LocalPort 135 -State Listen
+# The program behind it
+Get-Process -Id (Get-NetTCPConnection -LocalPort 135 -State Listen)[0].OwningProcess
+# The same for a PID you read from netstat -ano
+tasklist /fi "PID eq 1234"
+</pre>
+<pre class="cmds" data-os="macos">
+sudo lsof -nP -i :80
+</pre>
+      </section>
+
+      <section class="sec" id="ports-test" data-t="Is a remote port open">
+        <h3><span class="sn">3</span> Is a remote port open? <code>nc</code> <code>Test-NetConnection</code></h3>
+        <p>Try to open a TCP connection and watch what comes back. There are three outcomes, and each one points somewhere else.</p>
+        <figure class="dg">
+          <div class="grid gap-3 @2xl:grid-cols-3">
+            <div class="zone">
+              <span class="dg-label">Open</span>
+              <div class="flex items-center justify-between gap-2"><span class="nd-t">You</span><span class="arl"><i>SYN</i><i class="wire"><i></i></i><i class="wire back good"><i style="--d:1200"></i></i><i>SYN-ACK</i></span><span class="nd-t"><span class="dot"></span>:443</span></div>
+              <span class="nd-s"><b>succeeded</b> · <b>TcpTestSucceeded : True</b><br>The path, the firewalls and the program are all fine.</span>
+            </div>
+            <div class="zone">
+              <span class="dg-label">Refused</span>
+              <div class="flex items-center justify-between gap-2"><span class="nd-t">You</span><span class="arl"><i>SYN</i><i class="wire"><i></i></i><i class="wire back bad"><i style="--d:1200"></i></i><i>RST</i></span><span class="nd-t"><span class="dot dot-bad"></span>:81</span></div>
+              <span class="nd-s"><b>Connection refused</b>, at once<br>The host is reachable, but no program listens on that port.</span>
+            </div>
+            <div class="zone">
+              <span class="dg-label">Timed out</span>
+              <div class="flex items-center justify-between gap-2"><span class="nd-t">You</span><span class="arl"><i>SYN</i><i class="wire lost"><i></i></i><i class="wire lost"><i style="--d:1200"></i></i><i>no answer</i></span><span class="nd-t"><span class="dot dot-wait"></span>:81</span></div>
+              <span class="nd-s"><b>timed out</b>, after seconds of waiting<br>The packet was dropped: a firewall, a wrong address, or the host is off.</span>
+            </div>
+          </div>
+          <figcaption class="dg-cap">"Refused" is good news about the network: your packet arrived and something answered. "Timed out" means it did not arrive, or the answer was not allowed back.</figcaption>
+        </figure>
+<pre class="cmds" data-os="linux">
+# -z only test, -v say what happened
+nc -zv example.com 443
+# Give up after 3 seconds
+nc -zv -w 3 example.com 81
+# Without nc: Bash can open the connection itself
+timeout 3 bash -c "&lt;/dev/tcp/example.com/443" &amp;&amp; echo open
+</pre>
+<pre class="cmds" data-os="windows">
+# Resolves the name, then tries the port
+Test-NetConnection example.com -Port 443
+# Only True or False, for scripts
+Test-NetConnection example.com -Port 443 -InformationLevel Quiet
+</pre>
+<pre class="cmds" data-os="macos">
+nc -zv example.com 443
+# Give up after 3 seconds
+nc -zv -G 3 example.com 81
+</pre>
+        <p>A UDP port cannot be tested this way, because UDP has no handshake: silence can mean "open" or "dropped". Test the service itself, for example DNS with <code>dig @server</code>. When a port times out, the next step is to find out which firewall drops it: <a href="#fw-method">Is it the firewall?</a></p>
+      </section>
+
+      <section class="sec" id="ports-conn" data-t="Connections and TCP states">
+        <h3><span class="sn">4</span> Live connections and TCP states</h3>
+        <figure class="dg">
+          <span class="dg-label">A TCP connection opens with three packets</span>
+          <div class="mt-3 flex flex-col gap-2">
+            <div class="nd text-left"><i class="scan of3" style="--k:0"></i><span class="nd-t font-mono">1 · SYN →</span><span class="nd-s">Client: "I want to talk." Its state is <b>SYN-SENT</b></span></div>
+            <div class="nd text-left"><i class="scan of3" style="--k:1"></i><span class="nd-t font-mono">2 · ← SYN-ACK</span><span class="nd-s">Server: "Heard you. I want to talk too." Its state is <b>SYN-RECV</b></span></div>
+            <div class="nd nd-good text-left"><i class="scan of3" style="--k:2"></i><span class="nd-t font-mono">3 · ACK →</span><span class="nd-s">Client: "Heard you." Both sides are now <b>ESTABLISHED</b>, and data can flow</span></div>
+          </div>
+        </figure>
+<pre class="cmds" data-os="linux">
+# Every TCP connection, with numbers
+ss -tn
+# Only connections that are open now
+ss -tn state established
+# Only connections to one address
+ss -tn dst 1.1.1.1
+# With the program behind each connection
+sudo ss -tnp
+# A count of sockets per state
+ss -s
+</pre>
+<pre class="cmds" data-os="windows">
+# Open connections with the process ID
+Get-NetTCPConnection -State Established
+# The classic view
+netstat -ano -p tcp
+</pre>
+<pre class="cmds" data-os="macos">
+netstat -an -p tcp
+# With the program behind each connection
+lsof -nP -iTCP -sTCP:ESTABLISHED
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>State</th><th>Meaning</th><th>Many of them means</th></tr></thead><tbody>
+          <tr><td><code>LISTEN</code></td><td>A program waits for connections</td><td></td></tr>
+          <tr><td><code>SYN-SENT</code></td><td>I sent a SYN and wait for the answer</td><td>My outgoing connections are dropped: a firewall, or the server is down</td></tr>
+          <tr><td><code>ESTAB</code></td><td>Open, data can flow</td><td>A busy server. Normal</td></tr>
+          <tr><td><code>CLOSE-WAIT</code></td><td>The other side closed, my program has not closed yet</td><td>A program that forgets to close its connections</td></tr>
+          <tr><td><code>TIME-WAIT</code></td><td>Closed, kept for a short while to catch late packets</td><td>Many short connections. Normal</td></tr>
+        </tbody></table></div>
+        <p>Read a connection as two pairs: <code>192.168.1.25:51734</code> is your address with a random high port, and <code>104.20.23.154:443</code> is the server with the port of its service. More in the course: <a href="networking.html#tcp">TCP, UDP and ports</a>.</p>
+      </section>
+
+      <section class="sec" id="ports-known" data-t="Well-known ports">
+        <h3><span class="sn">5</span> Well-known ports</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Port</th><th>Service</th><th>Port</th><th>Service</th></tr></thead><tbody>
+          <tr><td><code>22</code> TCP</td><td>SSH</td><td><code>443</code> TCP · UDP</td><td>HTTPS. UDP for HTTP/3</td></tr>
+          <tr><td><code>25</code> · <code>587</code> TCP</td><td>Mail between servers · mail from a client</td><td><code>445</code> TCP</td><td>Windows file sharing (SMB)</td></tr>
+          <tr><td><code>53</code> UDP · TCP</td><td>DNS</td><td><code>3306</code> TCP</td><td>MySQL, MariaDB</td></tr>
+          <tr><td><code>67</code> · <code>68</code> UDP</td><td>DHCP server · client</td><td><code>3389</code> TCP</td><td>Remote Desktop (RDP)</td></tr>
+          <tr><td><code>80</code> TCP</td><td>HTTP</td><td><code>5432</code> TCP</td><td>PostgreSQL</td></tr>
+          <tr><td><code>123</code> UDP</td><td>Time (NTP)</td><td><code>6379</code> TCP</td><td>Redis</td></tr>
+          <tr><td><code>179</code> TCP</td><td>BGP</td><td><code>6443</code> TCP</td><td>Kubernetes API server</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-os="unix">
+# Which service has port 443? Which port has ssh?
+grep -w 443 /etc/services
+grep -w ssh /etc/services
+</pre>
+<pre class="cmds" data-os="windows">
+findstr /c:" 443/" C:\Windows\System32\drivers\etc\services
+</pre>
+        <p>Ports 0 to 1023 are the well-known ports, and on Linux only root may listen on them. The source port of an outgoing connection is taken from a high range: 32768 to 60999 on Linux, 49152 to 65535 on Windows and macOS. A firewall rule for return traffic must allow that range.</p>
+      </section>
+
+      <section class="sec" id="ports-serve" data-t="A test listener">
+        <h3><span class="sn">6</span> A test listener</h3>
+        <p>To find out whether the network or the application is at fault, replace the application by the simplest listener there is. If this one can be reached, the network is fine.</p>
+<pre class="cmds" data-os="unix">
+# On the server: listen on TCP port 8080 and print what arrives
+nc -l 8080
+# On the client: connect, type a line, press Enter. Ctrl+C ends both sides
+nc -v &lt;server-address&gt; 8080
+</pre>
+<pre class="cmds" data-os="unix" data-label="a small web server, with Python">
+# On the server
+python3 -m http.server 8000
+# On the client
+curl -I http://&lt;server-address&gt;:8000/
+</pre>
+<pre class="cmds" data-os="windows" data-label="a small web server, with Python">
+# On the server
+python -m http.server 8000
+# On the client
+curl.exe -I http://&lt;server-address&gt;:8000/
+</pre>
+        <div class="callout warn"><p><b>The Python web server shows the current directory</b> to everyone who can reach the port. Start it in an empty directory, and stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd> when the test is done.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 07 HTTP AND TLS ============================== -->
+  <section class="family" id="http" style="--accent-l:#c2410c" data-name="HTTP and TLS">
+    <header class="fam-head"><span class="fam-badge">07</span><div><p class="fam-kicker">curl · openssl s_client</p><h2>HTTP and TLS</h2><p class="fam-desc">The port is open and it still fails. Now look at the conversation itself: the status code, the redirects, where the time goes, and the certificate.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="http-curl" data-t="Status, headers, redirects">
+        <h3><span class="sn">1</span> Status, headers and redirects <code>curl</code></h3>
+<pre class="cmds" data-os="unix">
+# Response headers only. The first line is the status
+curl -I https://example.com
+# Just the status code
+curl -sS -o /dev/null -w "%{http_code}\n" https://example.com
+# Follow redirects and show the headers of every step
+curl -sIL http://github.com
+# The whole conversation: DNS, connection, TLS, request (&gt;) and response (&lt;)
+curl -v https://example.com
+# Force IPv4 or IPv6
+curl -4 -I https://example.com
+curl -6 -I https://example.com
+# Do not wait for ever: 5 seconds to connect, 10 in total
+curl -I --connect-timeout 5 --max-time 10 https://example.com
+</pre>
+<pre class="cmds" data-os="windows" data-label="curl.exe, and NUL in place of /dev/null">
+# Response headers only. The first line is the status
+curl.exe -I https://example.com
+# Just the status code
+curl.exe -sS -o NUL -w "%{http_code}\n" https://example.com
+# Follow redirects and show the headers of every step
+curl.exe -sIL http://github.com
+# The whole conversation: DNS, connection, TLS, request (&gt;) and response (&lt;)
+curl.exe -v https://example.com
+# Force IPv4 or IPv6
+curl.exe -4 -I https://example.com
+curl.exe -6 -I https://example.com
+# Do not wait for ever: 5 seconds to connect, 10 in total
+curl.exe -I --connect-timeout 5 --max-time 10 https://example.com
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Status</th><th>Meaning</th><th>Who has to act</th></tr></thead><tbody>
+          <tr><td><code>200</code></td><td>OK</td><td></td></tr>
+          <tr><td><code>301</code> · <code>302</code> · <code>308</code></td><td>Moved: go to the address in the <code>Location</code> header</td><td>The client follows. <code>curl</code> needs <code>-L</code></td></tr>
+          <tr><td><code>401</code> · <code>403</code></td><td>Not logged in · logged in but not allowed</td><td>Client: credentials, permissions</td></tr>
+          <tr><td><code>404</code></td><td>The server is fine, the path does not exist</td><td>Client: the URL</td></tr>
+          <tr><td><code>429</code></td><td>Too many requests</td><td>Client: slow down</td></tr>
+          <tr><td><code>500</code></td><td>The application crashed on this request</td><td>Server: application logs</td></tr>
+          <tr><td><code>502</code></td><td>A proxy or load balancer got a bad answer from the server behind it</td><td>Server: is the backend running?</td></tr>
+          <tr><td><code>503</code></td><td>No healthy server behind the load balancer, or overload</td><td>Server: health checks</td></tr>
+          <tr><td><code>504</code></td><td>The server behind the proxy took too long</td><td>Server: slow backend, or a firewall between proxy and backend</td></tr>
+        </tbody></table></div>
+        <h4>When curl itself fails</h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>curl says</th><th>Failed at</th><th>Go to</th></tr></thead><tbody>
+          <tr><td><code>(6) Could not resolve host</code></td><td>DNS</td><td><a href="#dns">DNS</a></td></tr>
+          <tr><td><code>(7) Failed to connect</code></td><td>TCP: refused, or no route</td><td><a href="#ports-test">Is a remote port open?</a></td></tr>
+          <tr><td><code>(28) Connection timed out</code></td><td>TCP: packets dropped</td><td><a href="#fw-method">Is it the firewall?</a></td></tr>
+          <tr><td><code>(35)</code> TLS connect error</td><td>The TLS handshake</td><td><a href="#http-tls">TLS certificate</a></td></tr>
+          <tr><td><code>(60)</code> certificate problem</td><td>The certificate is not trusted</td><td><a href="#http-tls">TLS certificate</a></td></tr>
+          <tr><td><code>(52) Empty reply from server</code></td><td>The server closed without answering</td><td>HTTP sent to an HTTPS port, or a crashed backend</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="http-time" data-t="Where the time goes">
+        <h3><span class="sn">2</span> Where does the time go? <code>curl -w</code></h3>
+        <p>"The site is slow" has five possible places. <code>curl</code> can time each one.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t">1 · DNS</span><span class="nd-s font-mono">time_namelookup</span><span class="nd-s">the name becomes an address</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t">2 · TCP</span><span class="nd-s font-mono">time_connect</span><span class="nd-s">the handshake: one round trip</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t">3 · TLS</span><span class="nd-s font-mono">time_appconnect</span><span class="nd-s">certificate and keys</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan" style="--k:3"></i><span class="nd-t">4 · Server works</span><span class="nd-s font-mono">time_starttransfer</span><span class="nd-s">until the first byte of the answer</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan" style="--k:4"></i><span class="nd-t">5 · Download</span><span class="nd-s font-mono">time_total</span><span class="nd-s">until the last byte</span></div>
+          </div>
+          <figcaption class="dg-cap">Every number is counted from the start, so the time of one step is the difference between two neighbours.</figcaption>
+        </figure>
+<pre class="cmds" data-os="unix">
+curl -sS -o /dev/null -w "dns %{time_namelookup}s  tcp %{time_connect}s  tls %{time_appconnect}s  first byte %{time_starttransfer}s  total %{time_total}s\n" https://example.com
+</pre>
+<pre class="cmds" data-os="windows">
+curl.exe -sS -o NUL -w "dns %{time_namelookup}s  tcp %{time_connect}s  tls %{time_appconnect}s  first byte %{time_starttransfer}s  total %{time_total}s\n" https://example.com
+</pre>
+<pre class="code" data-label="example output">
+dns 0.010073s  tcp 0.011158s  tls 0.047930s  first byte 0.061823s  total 0.061949s
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Large number</th><th>The slow part is</th></tr></thead><tbody>
+          <tr><td><code>dns</code></td><td>The resolver. Compare with <code>dig @1.1.1.1</code></td></tr>
+          <tr><td><code>tcp</code> − <code>dns</code></td><td>Distance or a slow line: this is one round trip to the server</td></tr>
+          <tr><td><code>tls</code> − <code>tcp</code></td><td>The TLS handshake: one or two more round trips</td></tr>
+          <tr><td><code>first byte</code> − <code>tls</code></td><td>The server: application, database, a cold start</td></tr>
+          <tr><td><code>total</code> − <code>first byte</code></td><td>A large response on a slow line</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="http-resolve" data-t="Test one server behind a name">
+        <h3><span class="sn">3</span> Test one server behind a name <code>curl --resolve</code></h3>
+        <p>Send the request for a name to an address you choose, without touching DNS. Use it to check a new server before the DNS record points to it, or one server behind a load balancer.</p>
+<pre class="cmds" data-os="unix">
+# Use this address for example.com:443. The name is still sent, so TLS and virtual hosts work
+curl -sI --resolve example.com:443:&lt;ip-address&gt; https://example.com
+# Send the connection to another host name, such as one backend
+curl -sI --connect-to example.com:443:&lt;other-host&gt;:443 https://example.com
+# For plain HTTP: connect to the address and set the Host header by hand
+curl -sI -H "Host: example.com" http://&lt;ip-address&gt;/
+</pre>
+<pre class="cmds" data-os="windows">
+# Use this address for example.com:443. The name is still sent, so TLS and virtual hosts work
+curl.exe -sI --resolve example.com:443:&lt;ip-address&gt; https://example.com
+# Send the connection to another host name, such as one backend
+curl.exe -sI --connect-to example.com:443:&lt;other-host&gt;:443 https://example.com
+# For plain HTTP: connect to the address and set the Host header by hand
+curl.exe -sI -H "Host: example.com" http://&lt;ip-address&gt;/
+</pre>
+        <div class="callout warn"><p><b><code>curl -k</code> switches off the certificate check.</b> It is fine for one look at a test server whose certificate you already know. Never put it in a script: the connection is still encrypted, but you no longer know with whom.</p></div>
+      </section>
+
+      <section class="sec" id="http-tls" data-t="TLS certificate">
+        <h3><span class="sn">4</span> Read the TLS certificate <code>openssl s_client</code></h3>
+<pre class="cmds" data-os="unix">
+# Who is the certificate for, who signed it, and when does it end?
+openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -subject -issuer -dates
+# Every name the certificate is valid for
+openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -ext subjectAltName
+# The TLS version and cipher both sides agreed on, and "Verification: OK"
+openssl s_client -connect example.com:443 -servername example.com -brief &lt;/dev/null
+# Does the server still accept TLS 1.2?
+openssl s_client -connect example.com:443 -servername example.com -tls1_2 -brief &lt;/dev/null
+# The whole chain the server sends
+openssl s_client -connect example.com:443 -servername example.com -showcerts &lt;/dev/null
+</pre>
+<pre class="cmds" data-os="windows">
+# Subject, issuer and dates of the certificate, without extra tools. One line
+$tcp = [Net.Sockets.TcpClient]::new("example.com", 443); $ssl = [Net.Security.SslStream]::new($tcp.GetStream()); $ssl.AuthenticateAsClient("example.com"); [Security.Cryptography.X509Certificates.X509Certificate2]$ssl.RemoteCertificate | Format-List Subject, Issuer, NotBefore, NotAfter; $tcp.Close()
+</pre>
+<pre class="code" data-label="output of the first command">
+subject=CN=example.com
+issuer=C=US, O=SSL Corporation, CN=Cloudflare TLS Issuing ECC CA 3
+notBefore=Nov 24 23:48:34 2026 GMT
+notAfter=Feb 22 23:53:08 2027 GMT
+</pre>
+        <p><code>-servername</code> sends the name inside the handshake (SNI), so a server with many sites returns the right certificate. <code>&lt;/dev/null</code> ends the session at once. macOS ships LibreSSL in place of OpenSSL: if it rejects <code>-brief</code> or <code>-ext</code>, install OpenSSL with <code>brew install openssl</code>.</p>
+        <div class="table-wrap"><table><thead><tr><th>Error</th><th>Meaning</th><th>Fix, on the server</th></tr></thead><tbody>
+          <tr><td><code>certificate has expired</code></td><td>Today is after <code>notAfter</code></td><td>Renew the certificate, and automate the renewal</td></tr>
+          <tr><td><code>no alternative certificate subject name matches</code> · hostname mismatch</td><td>The certificate is for another name</td><td>Get a certificate for this name, or fix which site answers for it</td></tr>
+          <tr><td><code>unable to get local issuer certificate</code></td><td>The chain is not complete, or it ends at a private CA</td><td>Send the intermediate certificate with your own (the "full chain" file)</td></tr>
+          <tr><td><code>self-signed certificate</code></td><td>Nobody your system trusts has signed it</td><td>Use a public CA, or install your own CA on the clients</td></tr>
+          <tr><td><code>wrong version number</code></td><td>The port answered with plain HTTP, not TLS</td><td>Wrong port, or TLS is not switched on there</td></tr>
+          <tr><td><code>alert protocol version</code> · handshake failure</td><td>Client and server share no TLS version or cipher</td><td>Enable TLS 1.2 and 1.3</td></tr>
+        </tbody></table></div>
+        <p>More in the course: <a href="networking.html#http">HTTP and TLS</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 08 CAPTURE ============================== -->
+  <section class="family" id="capture" style="--accent-l:#52607a" data-name="Capture packets">
+    <header class="fam-head"><span class="fam-badge">08</span><div><p class="fam-kicker">tcpdump · Wireshark · pktmon</p><h2>Capture packets</h2><p class="fam-desc">When two sides tell different stories, look at the packets. A capture shows what was really sent, what came back, and what never arrived.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="cap-basics" data-t="tcpdump basics">
+        <h3><span class="sn">1</span> Capture with <code>tcpdump</code></h3>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><span class="nd-t">Network interface</span><span class="nd-s">every packet that enters or leaves <b>eth0</b></span></div>
+            <span class="arl"><i>all packets</i><i class="wire"><i></i></i></span>
+            <div class="nd nd-accent"><span class="nd-t">Capture filter</span><span class="nd-s font-mono">tcp port 443</span><span class="nd-s">keeps only the packets that match</span></div>
+            <span class="arl"><i>a few</i><i class="wire good"><i style="--d:1200"></i></i></span>
+            <div class="nd nd-good"><span class="nd-t">Screen or file</span><span class="nd-s">one line per packet<i class="cur"></i> or a <b>.pcap</b> file to open in Wireshark</span></div>
+          </div>
+          <figcaption class="dg-cap">Always give a filter. Without one, a busy server prints thousands of lines a second, and a capture over SSH captures its own output.</figcaption>
+        </figure>
+<pre class="cmds" data-os="unix">
+# Which interfaces can I capture on?
+sudo tcpdump -D
+# Everything on one interface. -n prints numbers, not names. Stop with Ctrl+C
+sudo tcpdump -i eth0 -n
+# Stop after 20 packets
+sudo tcpdump -i eth0 -n -c 20
+# Only DNS, on every interface
+sudo tcpdump -i any -n port 53
+# Show the MAC addresses too: who really sent this frame?
+sudo tcpdump -i eth0 -n -e arp
+# Show the content as text, for plain HTTP
+sudo tcpdump -i eth0 -n -A tcp port 80
+# Write to a file, then read it back
+sudo tcpdump -i eth0 -n -w capture.pcap tcp port 443
+tcpdump -n -r capture.pcap
+</pre>
+        <p data-os="macos">On macOS the Wi-Fi interface is <code>en0</code>, not <code>eth0</code>.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>-i eth0</code> · <code>-i any</code></td><td>The interface to listen on · all of them</td></tr>
+          <tr><td><code>-n</code></td><td>Do not turn addresses and ports into names. Faster, and no extra DNS traffic in your capture</td></tr>
+          <tr><td><code>-c 20</code></td><td>Stop after 20 packets</td></tr>
+          <tr><td><code>-e</code></td><td>Print the Ethernet header: source and destination MAC address</td></tr>
+          <tr><td><code>-A</code> · <code>-X</code></td><td>Print the content as text · as hex and text</td></tr>
+          <tr><td><code>-w file</code> · <code>-r file</code></td><td>Write packets to a file · read them from a file</td></tr>
+          <tr><td><code>-v</code> · <code>-vv</code></td><td>More detail per packet: TTL, flags, checksums</td></tr>
+        </tbody></table></div>
+        <h4 data-os="windows">On Windows: <code>pktmon</code>, or Wireshark</h4>
+<pre class="cmds" data-os="windows" data-label="administrator">
+# Capture only packets of port 443
+pktmon filter add web -p 443
+# Start. --pkt-size 0 keeps whole packets
+pktmon start --capture --pkt-size 0 --file-name capture.etl
+# Stop, and turn the log into a file Wireshark can open
+pktmon stop
+pktmon etl2pcap capture.etl --out capture.pcapng
+# Remove the filter again
+pktmon filter remove
+</pre>
+        <div class="callout warn"><p><b>Capture only where you are allowed to.</b> A capture holds everything that was not encrypted: passwords, cookies, mail. Treat the file like a password file, and delete it when you are done.</p></div>
+      </section>
+
+      <section class="sec" id="cap-filters" data-t="Capture filters">
+        <h3><span class="sn">2</span> Capture filters</h3>
+        <p>The words after the options choose what is captured. Combine them with <code>and</code>, <code>or</code> and <code>not</code>.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Filter</th><th>Captures</th></tr></thead><tbody>
+          <tr><td><code>host 192.168.1.10</code></td><td>Packets from or to this address</td></tr>
+          <tr><td><code>src host 192.168.1.10</code> · <code>dst host …</code></td><td>Only from it · only to it</td></tr>
+          <tr><td><code>net 10.1.1.0/24</code></td><td>Packets from or to this subnet</td></tr>
+          <tr><td><code>port 443</code></td><td>TCP or UDP, source or destination port 443</td></tr>
+          <tr><td><code>tcp port 22</code> · <code>udp port 53</code></td><td>One protocol and one port</td></tr>
+          <tr><td><code>portrange 8000-8100</code></td><td>A range of ports</td></tr>
+          <tr><td><code>icmp</code> · <code>arp</code> · <code>ip6</code></td><td>One protocol</td></tr>
+          <tr><td><code>not port 22</code></td><td>Everything but SSH. Use it when you capture over an SSH session</td></tr>
+          <tr><td><code>host 1.1.1.1 and tcp port 443</code></td><td>Both conditions</td></tr>
+          <tr><td><code>"tcp[tcpflags] &amp; tcp-syn != 0"</code></td><td>Only packets with the SYN flag: the start of every connection</td></tr>
+          <tr><td><code>"tcp[tcpflags] &amp; tcp-rst != 0"</code></td><td>Only resets: connections that were refused or cut</td></tr>
+          <tr><td><code>ether host aa:bb:cc:dd:ee:ff</code></td><td>Frames from or to one MAC address</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-os="unix">
+# Who tries to connect to my web server? Only the first packet of each connection
+sudo tcpdump -i eth0 -n "tcp port 443 and tcp[tcpflags] &amp; tcp-syn != 0"
+# All traffic of one client, without my own SSH session
+sudo tcpdump -i eth0 -n host 203.0.113.9 and not port 22
+</pre>
+        <p>Put a filter in quotes when it contains <code>&amp;</code>, brackets or parentheses, or the shell reads them first.</p>
+      </section>
+
+      <section class="sec" id="cap-read" data-t="Read the output">
+        <h3><span class="sn">3</span> Read the output</h3>
+        <p>One line per packet: time, source address and port, destination address and port, TCP flags, and the amount of data.</p>
+<pre class="code" data-label="sudo tcpdump -i eth0 -n tcp port 80 · one HTTP request, shortened">
+11:14:03.253 IP 172.17.0.4.33428 > 104.20.23.154.80: Flags [S], seq 1053076381, length 0
+11:14:03.254 IP 104.20.23.154.80 > 172.17.0.4.33428: Flags [S.], seq 311973496, ack 1053076382, length 0
+11:14:03.254 IP 172.17.0.4.33428 > 104.20.23.154.80: Flags [.], ack 1, length 0
+11:14:03.254 IP 172.17.0.4.33428 > 104.20.23.154.80: Flags [P.], seq 1:76, ack 1, length 75: HTTP: GET / HTTP/1.1
+11:14:03.294 IP 104.20.23.154.80 > 172.17.0.4.33428: Flags [P.], seq 1:938, ack 76, length 937: HTTP: HTTP/1.1 200 OK
+11:14:03.294 IP 172.17.0.4.33428 > 104.20.23.154.80: Flags [F.], seq 76, ack 938, length 0
+11:14:03.327 IP 104.20.23.154.80 > 172.17.0.4.33428: Flags [F.], seq 938, ack 77, length 0
+11:14:03.327 IP 172.17.0.4.33428 > 104.20.23.154.80: Flags [.], ack 939, length 0
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Flags</th><th>Name</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>[S]</code></td><td>SYN</td><td>"I want to open a connection"</td></tr>
+          <tr><td><code>[S.]</code></td><td>SYN-ACK</td><td>"Agreed, and I want to open one too." The dot is ACK</td></tr>
+          <tr><td><code>[.]</code></td><td>ACK</td><td>"Received up to here", with no data</td></tr>
+          <tr><td><code>[P.]</code></td><td>PSH-ACK</td><td>Data, to be handed to the program at once</td></tr>
+          <tr><td><code>[F.]</code></td><td>FIN-ACK</td><td>"I have nothing more to send"</td></tr>
+          <tr><td><code>[R]</code> · <code>[R.]</code></td><td>RST</td><td>"No": the port is closed, or the connection is cut</td></tr>
+        </tbody></table></div>
+        <h4>Three patterns worth knowing</h4>
+        <div class="table-wrap"><table><thead><tr><th>In the capture</th><th>It means</th></tr></thead><tbody>
+          <tr><td>The same <code>[S]</code> again after 1, 2 and 4 seconds, and no answer</td><td>The SYN is dropped somewhere, or the answer is. This is the "timed out" of <a href="#ports-test">the port test</a></td></tr>
+          <tr><td><code>[S]</code> answered by <code>[R.]</code></td><td>The host is there and the port is closed: "connection refused"</td></tr>
+          <tr><td>On the server: the <code>[S]</code> arrives and the server sends no <code>[S.]</code></td><td>The server's own firewall drops it, or nothing listens on that address</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="cap-wireshark" data-t="Wireshark display filters">
+        <h3><span class="sn">4</span> Wireshark display filters</h3>
+        <p>Wireshark reads the same <code>.pcap</code> files and has its own filter language for looking at what was captured. Type these in the filter bar.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Display filter</th><th>Shows</th></tr></thead><tbody>
+          <tr><td><code>ip.addr == 192.168.1.10</code></td><td>Packets from or to this address</td></tr>
+          <tr><td><code>tcp.port == 443</code></td><td>Packets with this TCP port on either side</td></tr>
+          <tr><td><code>dns</code> · <code>arp</code> · <code>icmp</code> · <code>dhcp</code></td><td>One protocol</td></tr>
+          <tr><td><code>http.request</code></td><td>Only HTTP requests</td></tr>
+          <tr><td><code>tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0</code></td><td>The first packet of every connection</td></tr>
+          <tr><td><code>tcp.flags.reset == 1</code></td><td>Resets</td></tr>
+          <tr><td><code>tcp.analysis.retransmission</code></td><td>Packets that had to be sent again: a sign of loss</td></tr>
+          <tr><td><code>tls.handshake.type == 1</code></td><td>TLS "Client Hello" packets. They show the server name (SNI) in clear text</td></tr>
+          <tr><td><code>eth.addr == aa:bb:cc:dd:ee:ff</code></td><td>Frames from or to one MAC address</td></tr>
+          <tr><td><code>!(arp || dns)</code></td><td>Everything but these</td></tr>
+        </tbody></table></div>
+        <div class="callout"><p><b>Two filter languages.</b> A capture filter (<code>tcp port 443</code>) decides what is recorded, and <code>tcpdump</code> uses it. A display filter (<code>tcp.port == 443</code>) decides what is shown, and only Wireshark understands it. In Wireshark, right-click a packet and choose "Follow → TCP Stream" to see one whole conversation.</p></div>
+        <p>More in the course, with a capture you can step through: <a href="networking.html#capture">Packet capture</a>.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 09 FIREWALLS ============================== -->
+  <section class="family" id="fw" style="--accent-l:#b91c1c" data-name="Firewalls">
+    <header class="fam-head"><span class="fam-badge">09</span><div><p class="fam-kicker">ufw · nft · Get-NetFirewallRule · pfctl</p><h2>Firewalls</h2><p class="fam-desc">A port that times out is usually a firewall. See which rules exist, add one, and find out which of several firewalls on the path is the one that drops your packet.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="fw-order" data-t="How rules are read">
+        <h3><span class="sn">1</span> How rules are read</h3>
+        <figure class="dg">
+          <span class="dg-label">A packet arrives: TCP from 203.0.113.9 to port 443</span>
+          <div class="mt-3 flex flex-col gap-2">
+            <div class="nd text-left"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">1 · allow answers to connections I opened</span><span class="nd-s">no match: this packet starts a new connection</span></div>
+            <div class="nd text-left"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">2 · allow tcp 22 from 10.0.0.0/8</span><span class="nd-s">no match: other port, other source</span></div>
+            <div class="nd nd-good text-left"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono"><span class="dot"></span>3 · allow tcp 443 from anywhere</span><span class="nd-s">match: the packet is let in, and reading stops here</span></div>
+            <div class="nd nd-bad text-left"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">4 · deny everything else</span><span class="nd-s">never reached by this packet</span></div>
+          </div>
+          <figcaption class="dg-cap">Most firewalls read their rules from the top and stop at the first match. So the order matters: a wide "deny" above a narrow "allow" hides it.</figcaption>
+        </figure>
+        <div class="table-wrap"><table><thead><tr><th>Firewall</th><th>How rules are read</th><th>Remembers connections?</th></tr></thead><tbody>
+          <tr><td>Linux: <code>ufw</code>, nftables, iptables</td><td>Top to bottom, first match wins</td><td>Yes: answers come back in automatically</td></tr>
+          <tr><td>Cisco access list</td><td>Top to bottom, first match wins. An invisible "deny everything" stands at the end</td><td>No</td></tr>
+          <tr><td>Windows Defender Firewall</td><td>No order. A block rule beats an allow rule. Incoming traffic without a rule is blocked</td><td>Yes</td></tr>
+          <tr><td>AWS security group</td><td>No order. Only "allow" rules exist, and the rest is denied</td><td>Yes</td></tr>
+          <tr><td>AWS network ACL</td><td>By rule number, lowest first, first match wins</td><td>No: the answer needs a rule of its own</td></tr>
+        </tbody></table></div>
+        <p>More in the course: <a href="networking.html#firewall">Firewalls</a>, with a simulator.</p>
+      </section>
+
+      <section class="sec" id="fw-linux" data-t="Linux firewall">
+        <h3><span class="sn">2</span> Linux <code>ufw</code> <code>nft</code> <code>iptables</code></h3>
+<pre class="cmds" data-os="linux" data-label="ufw, the Ubuntu front end">
+# Is the firewall on, and what are the rules?
+sudo ufw status verbose
+# Open a port for everyone
+sudo ufw allow 443/tcp
+# Open a port for one network only
+sudo ufw allow from 203.0.113.0/24 to any port 22 proto tcp
+# List the rules with numbers, then delete rule 3
+sudo ufw status numbered
+sudo ufw delete 3
+</pre>
+<pre class="cmds" data-os="linux" data-label="the rules the kernel really uses">
+# Everything, in the modern format
+sudo nft list ruleset
+# The classic view, with packet counters per rule
+sudo iptables -L -n -v --line-numbers
+# The NAT rules: port forwarding and masquerading
+sudo iptables -t nat -L -n -v
+# As the commands that would create them
+sudo iptables -S
+</pre>
+        <div class="callout warn"><p><b>Allow SSH before you switch the firewall on</b> (<code>sudo ufw allow OpenSSH</code>, then <code>sudo ufw enable</code>), or a remote machine locks you out. And know that Docker writes its own rules: a port published with <code>-p</code> is reachable even when <code>ufw</code> does not allow it.</p></div>
+        <p>The packet counters in <code>iptables -L -v</code> are a debugging tool: send a test packet, list again, and see which rule counted it. For rate limits and more, see <a href="../linux/linux-commands-cheat-sheet.html#sec-fw">Firewall in depth</a> in the Linux cheat sheet.</p>
+      </section>
+
+      <section class="sec" id="fw-windows" data-t="Windows and macOS firewall">
+        <h3><span class="sn">3</span> Windows and macOS</h3>
+<pre class="cmds" data-os="windows">
+# Is the firewall on? One line per profile
+Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+# Which profile does my network use: Public, Private or Domain?
+Get-NetConnectionProfile
+# Rules that let traffic in
+Get-NetFirewallRule -Enabled True -Direction Inbound -Action Allow | Format-Table DisplayName, Profile
+# Rules that name port 3389. No output means there is none
+Get-NetFirewallPortFilter | Where-Object LocalPort -eq 3389 | Get-NetFirewallRule | Format-Table DisplayName, Enabled, Direction, Action
+</pre>
+<pre class="cmds" data-os="windows" data-label="administrator">
+# Let TCP port 8080 in
+New-NetFirewallRule -DisplayName "Allow web 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
+# Let other machines ping this one
+New-NetFirewallRule -DisplayName "Allow ping" -Direction Inbound -Protocol ICMPv4 -IcmpType 8 -Action Allow
+# Remove a rule by its name
+Remove-NetFirewallRule -DisplayName "Allow web 8080"
+</pre>
+        <p data-os="windows">A Windows machine on a network marked "Public" does not answer ping and accepts almost nothing. That is the firewall doing its work, not a broken network.</p>
+<pre class="cmds" data-os="macos">
+# Is the application firewall on?
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+# Which programs may accept connections?
+/usr/libexec/ApplicationFirewall/socketfilterfw --listapps
+# The packet filter: is it enabled, and which rules are loaded?
+sudo pfctl -s info
+sudo pfctl -s rules
+</pre>
+      </section>
+
+      <section class="sec" id="fw-method" data-t="Is it the firewall">
+        <h3><span class="sn">4</span> Is it the firewall, and which one?</h3>
+        <p>Between a client and a program there are often three or four firewalls. Test from the server outwards. The place where "works" turns into "timed out" is the firewall to look at.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd nd-good"><i class="scan of4" style="--k:0"></i><span class="nd-t">1 · The program</span><span class="nd-s">Is it listening, and on which address?</span><span class="nd-s font-mono">ss -tlnp</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:1"></i><span class="nd-t">2 · From the server itself</span><span class="nd-s">No firewall is involved yet</span><span class="nd-s font-mono">curl -I http://127.0.0.1:8080</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t">3 · From the same subnet</span><span class="nd-s">Now the host firewall is in the way</span><span class="nd-s font-mono">nc -zv 10.0.1.10 8080</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t">4 · From outside</span><span class="nd-s">Now the network firewall, the security group and NAT too</span><span class="nd-s font-mono">nc -zv 203.0.113.10 8080</span></div>
+          </div>
+          <figcaption class="dg-cap">Step 2 works and step 3 fails: the host firewall, or the program listens on 127.0.0.1 only. Step 3 works and step 4 fails: a firewall or security group in front of the machine.</figcaption>
+        </figure>
+        <p>Still not clear? Watch the port on the server while you test from the client:</p>
+<pre class="cmds" data-os="linux">
+sudo tcpdump -i eth0 -n tcp port 8080
+</pre>
+        <div class="table-wrap"><table><thead><tr><th>On the server you see</th><th>The packet is stopped by</th></tr></thead><tbody>
+          <tr><td>Nothing at all</td><td>Something in front of the server: a network firewall, a security group, a wrong address or a missing route</td></tr>
+          <tr><td>The <code>[S]</code> arrives, no answer leaves</td><td>The server's own firewall</td></tr>
+          <tr><td>The <code>[S]</code> arrives, <code>[R.]</code> leaves</td><td>No firewall. No program listens on that port and address</td></tr>
+          <tr><td><code>[S]</code> arrives, <code>[S.]</code> leaves, and the client still times out</td><td>The way back: a missing return route, or a firewall that does not remember connections</td></tr>
+        </tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 10 IPV6 ============================== -->
+  <section class="family" id="ipv6" style="--accent-l:#0369a1" data-name="IPv6">
+    <header class="fam-head"><span class="fam-badge">10</span><div><p class="fam-kicker">ip -6 · ping -6 · ndp</p><h2>IPv6</h2><p class="fam-desc">The same five questions with longer addresses. Most commands take <code>-6</code>, and a few have a name of their own.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="v6-show" data-t="Addresses, routes, neighbours">
+        <h3><span class="sn">1</span> Addresses, routes and neighbours</h3>
+<pre class="cmds" data-os="linux">
+# IPv6 addresses
+ip -6 addr
+# IPv6 routing table. "default via fe80::…" is the router
+ip -6 route
+# IPv6 neighbours: the job ARP does for IPv4
+ip -6 neigh
+</pre>
+<pre class="cmds" data-os="windows">
+Get-NetIPAddress -AddressFamily IPv6 | Format-Table InterfaceAlias, IPAddress, PrefixLength
+Get-NetRoute -AddressFamily IPv6
+Get-NetNeighbor -AddressFamily IPv6
+</pre>
+<pre class="cmds" data-os="macos">
+ifconfig en0 inet6
+netstat -rn -f inet6
+ndp -an
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Address starts with</th><th>Kind</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>::1</code></td><td>Loopback</td><td>This machine, like 127.0.0.1</td></tr>
+          <tr><td><code>fe80:</code></td><td>Link-local</td><td>Every interface has one. Valid on its own link only, never routed</td></tr>
+          <tr><td><code>2</code> or <code>3</code></td><td>Global</td><td>A public address, reachable from the internet if the firewall allows it</td></tr>
+          <tr><td><code>fd</code></td><td>Unique local</td><td>Private, like 10.0.0.0/8</td></tr>
+          <tr><td><code>ff02::1</code> · <code>ff02::2</code></td><td>Multicast</td><td>All hosts on this link · all routers on this link</td></tr>
+          <tr><td><code>2001:db8:</code></td><td>Documentation</td><td>For examples only, like 192.0.2.x</td></tr>
+        </tbody></table></div>
+        <p>One interface normally has several IPv6 addresses at once: a link-local one, a global one, and often a temporary global one that changes every day for privacy. More in the course: <a href="networking.html#ipv6">IPv6 in one lesson</a>.</p>
+      </section>
+
+      <section class="sec" id="v6-test" data-t="Test over IPv6">
+        <h3><span class="sn">2</span> Test over IPv6</h3>
+<pre class="cmds" data-os="linux">
+ping -6 -c 4 example.com
+# A link-local address needs the interface after a percent sign
+ping -c 4 fe80::1%eth0
+# Path, DNS and HTTP over IPv6
+traceroute -6 -n example.com
+dig example.com AAAA +short
+curl -6 -I https://example.com
+# An IPv6 address in a URL goes in square brackets
+curl -g -I "http://[2001:db8::10]:8080/"
+</pre>
+<pre class="cmds" data-os="windows">
+ping -6 example.com
+# A link-local address needs the interface index after a percent sign. Get-NetAdapter shows it as ifIndex
+ping fe80::1%7
+tracert -6 -d example.com
+Resolve-DnsName example.com -Type AAAA
+curl.exe -6 -I https://example.com
+</pre>
+<pre class="cmds" data-os="macos">
+ping6 -c 4 example.com
+ping6 -c 4 fe80::1%en0
+traceroute6 -n example.com
+dig example.com AAAA +short
+curl -6 -I https://example.com
+</pre>
+        <div class="callout"><p><b>Never block all of ICMPv6.</b> IPv6 has no ARP and no broadcast. Finding neighbours, finding the router and reporting "packet too big" are all done with ICMPv6 messages, so a firewall that drops them breaks IPv6 completely.</p></div>
+        <p>When a site works for some people and not for others, compare the two protocols: <code>curl -4 -I</code> against <code>curl -6 -I</code>. A machine with a broken IPv6 route tries IPv6 first, waits, and only then falls back to IPv4.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 11 CISCO IOS ============================== -->
+  <section class="family" id="cisco" style="--accent-l:#047857" data-name="Cisco IOS">
+    <header class="fam-head"><span class="fam-badge">11</span><div><p class="fam-kicker">show · configure terminal · copy run start</p><h2>Cisco IOS</h2><p class="fam-desc">The command line of Cisco routers and switches, and of Packet Tracer. The examples use the network of the course simulator: R1 with LAN 10.1.1.0/24, R2 with LAN 10.2.2.0/24, and the link 10.0.12.0/30 between them.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="ios-modes" data-t="Modes and help">
+        <h3><span class="sn">1</span> Modes and help</h3>
+        <p>The prompt tells you which mode you are in, and each mode has its own commands. A <code>show</code> command typed in the wrong mode is the most common beginner error.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan of4" style="--k:0"></i><span class="nd-t font-mono">R1&gt;</span><span class="nd-s"><b>User mode.</b> Look, but only a little</span></div>
+            <span class="arl"><i>enable</i><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan of4" style="--k:1"></i><span class="nd-t font-mono">R1#</span><span class="nd-s"><b>Privileged mode.</b> Every show command, ping, copy, reload</span></div>
+            <span class="arl"><i>configure terminal</i><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:2"></i><span class="nd-t font-mono">R1(config)#</span><span class="nd-s"><b>Global configuration.</b> Settings for the whole device</span></div>
+            <span class="arl"><i>interface g0/1</i><b class="ar">→</b></span>
+            <div class="nd"><i class="scan of4" style="--k:3"></i><span class="nd-t font-mono">R1(config-if)#</span><span class="nd-s"><b>Sub-mode.</b> One interface, line, VLAN or routing process</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="chip"><b>exit</b> one mode back</span>
+            <span class="chip"><b>end</b> or <b>Ctrl+Z</b> straight back to privileged mode</span>
+            <span class="chip"><b>do show …</b> a show command from inside a configuration mode</span>
+          </div>
+        </figure>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Key or word</th><th>What it does</th></tr></thead><tbody>
+          <tr><td><kbd>?</kbd></td><td>List what is possible at this point: <code>show ?</code>, <code>show ip ?</code></td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Complete the word</td></tr>
+          <tr><td>Abbreviations</td><td>Any short form that is not ambiguous works: <code>sh ip int br</code>, <code>conf t</code>, <code>copy run start</code></td></tr>
+          <tr><td><code>no</code> in front</td><td>Remove a configuration line: <code>no ip route 10.2.2.0 255.255.255.0 10.0.12.2</code></td></tr>
+          <tr><td><kbd>Space</kbd> / <kbd>Enter</kbd> / <kbd>q</kbd></td><td>At <code>--More--</code>: next page / next line / stop</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>6</kbd></td><td>Stop a ping or traceroute that keeps running</td></tr>
+          <tr><td><code>terminal length 0</code></td><td>Print long output without stopping at each page</td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="ios-l2" data-t="Look at layer 2">
+        <h3><span class="sn">2</span> Look at layer 2: ports, MAC addresses, VLANs</h3>
+        <p>On a switch, in privileged mode.</p>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Shows</th></tr></thead><tbody>
+          <tr><td><code>show interfaces status</code></td><td>Every port: connected or not, VLAN, duplex, speed</td></tr>
+          <tr><td><code>show mac address-table dynamic</code></td><td>Which MAC address was learned on which port</td></tr>
+          <tr><td><code>show vlan brief</code></td><td>The VLANs and their access ports</td></tr>
+          <tr><td><code>show interfaces trunk</code></td><td>Trunk ports, the native VLAN and the VLANs allowed on each</td></tr>
+          <tr><td><code>show interfaces g0/1 switchport</code></td><td>One port: access or trunk, and which VLAN</td></tr>
+          <tr><td><code>show spanning-tree vlan 10</code></td><td>The root bridge, and the role and state of every port</td></tr>
+          <tr><td><code>show etherchannel summary</code></td><td>Bundles of ports and their members</td></tr>
+          <tr><td><code>show cdp neighbors detail</code></td><td>The Cisco devices on the other end of each cable, with their addresses</td></tr>
+          <tr><td><code>show port-security interface g0/1</code></td><td>Whether port security has closed the port, and why</td></tr>
+        </tbody></table></div>
+        <p>The same question as <code>ip neigh</code> on a host, asked of a switch: "where is this MAC address?" is <code>show mac address-table</code>. More in the course: <a href="networking.html#switch">How a switch thinks</a>.</p>
+      </section>
+
+      <section class="sec" id="ios-l3" data-t="Look at layer 3">
+        <h3><span class="sn">3</span> Look at layer 3: addresses and routes</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Command</th><th>Shows</th></tr></thead><tbody>
+          <tr><td><code>show ip interface brief</code></td><td>Every interface: address, and status / protocol up or down</td></tr>
+          <tr><td><code>show interfaces g0/0</code></td><td>One interface in detail: errors, duplex, speed, load</td></tr>
+          <tr><td><code>show ip route</code></td><td>The routing table</td></tr>
+          <tr><td><code>show ip route 10.2.2.20</code></td><td>The one route that would be used for this address</td></tr>
+          <tr><td><code>show ip arp</code></td><td>IP address to MAC address of the neighbours</td></tr>
+          <tr><td><code>show ip protocols</code></td><td>Which routing protocols run, and for which networks</td></tr>
+          <tr><td><code>show ip ospf neighbor</code></td><td>OSPF neighbours and their state. <code>FULL</code> is good</td></tr>
+          <tr><td><code>show ip bgp summary</code></td><td>BGP neighbours, and how many prefixes each one sent</td></tr>
+          <tr><td><code>show ip nat translations</code></td><td>The NAT table: inside address to outside address</td></tr>
+          <tr><td><code>show access-lists</code></td><td>Every ACL line with the number of packets that matched it</td></tr>
+          <tr><td><code>show ip dhcp binding</code></td><td>Addresses the DHCP server has handed out</td></tr>
+          <tr><td><code>show ipv6 interface brief</code> · <code>show ipv6 route</code></td><td>The same for IPv6</td></tr>
+          <tr><td><code>show running-config</code> · <code>show startup-config</code></td><td>The configuration in use · the one loaded at the next boot</td></tr>
+          <tr><td><code>show version</code></td><td>Model, IOS version, uptime, and why the device last restarted</td></tr>
+        </tbody></table></div>
+        <h4>Read <code>show ip interface brief</code> and <code>show ip route</code></h4>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Status</th><th>Protocol</th><th>Meaning</th><th>Look at</th></tr></thead><tbody>
+          <tr><td>administratively down</td><td>down</td><td>The interface has the <code>shutdown</code> command</td><td><code>no shutdown</code></td></tr>
+          <tr><td>down</td><td>down</td><td>Layer 1: no signal</td><td>Cable, the device on the other end</td></tr>
+          <tr><td>up</td><td>down</td><td>Layer 2: signal, but the two ends do not understand each other</td><td>Encapsulation, port security</td></tr>
+          <tr><td>up</td><td>up</td><td>Working</td><td></td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Route code</th><th>Came from</th><th>Route code</th><th>Came from</th></tr></thead><tbody>
+          <tr><td><code>C</code></td><td>Connected: the subnet of an interface that is up</td><td><code>S</code> · <code>S*</code></td><td>Static · the static default route</td></tr>
+          <tr><td><code>L</code></td><td>Local: the router's own address</td><td><code>O</code></td><td>OSPF</td></tr>
+          <tr><td><code>B</code></td><td>BGP</td><td><code>D</code></td><td>EIGRP</td></tr>
+        </tbody></table></div>
+        <p>In <code>O 10.2.2.0/24 [110/2] via 10.0.12.2</code>, the first number in the brackets is the administrative distance (how far the source is trusted, lower wins) and the second is the metric of the routing protocol.</p>
+      </section>
+
+      <section class="sec" id="ios-base" data-t="First configuration">
+        <h3><span class="sn">4</span> First configuration: name, passwords, SSH</h3>
+        <p>Type <code>enable</code> and <code>configure terminal</code> first. Lines that start with <code>!</code> are comments, and IOS ignores them.</p>
+<pre class="code" data-os="cisco" data-label="a new switch, from global configuration mode">
+hostname SW1
+! Protects privileged mode. Stored as a hash
+enable secret &lt;a-long-passphrase&gt;
+username admin secret &lt;another-passphrase&gt;
+! SSH needs a domain name and a key pair
+ip domain name example.com
+crypto key generate rsa modulus 2048
+ip ssh version 2
+! Remote logins: local users only, SSH only, no Telnet
+line vty 0 15
+ login local
+ transport input ssh
+! A layer 2 switch needs an address only so that you can manage it
+interface vlan 1
+ ip address 10.1.1.2 255.255.255.0
+ no shutdown
+ip default-gateway 10.1.1.1
+end
+</pre>
+        <p>Older IOS versions, and some devices in Packet Tracer, spell the fourth command <code>ip domain-name example.com</code>. If a command is refused, type <kbd>?</kbd> at that point to see what the device accepts. More in the course: <a href="networking.html#cli">The Cisco command line</a>.</p>
+      </section>
+
+      <section class="sec" id="ios-vlan" data-t="VLANs and trunks">
+        <h3><span class="sn">5</span> VLANs, trunks and routing between VLANs</h3>
+<pre class="code" data-os="cisco" data-label="switch · two VLANs, an access port, a trunk">
+vlan 10
+ name SALES
+vlan 20
+ name ENGINEERING
+! Access port: one VLAN, for a PC
+interface gigabitEthernet 0/1
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+! Trunk: carries several VLANs to another switch or to the router
+interface gigabitEthernet 0/24
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20
+end
+</pre>
+<pre class="code" data-os="cisco" data-label="router · one sub-interface per VLAN (router on a stick)">
+interface gigabitEthernet 0/0
+ no shutdown
+interface gigabitEthernet 0/0.10
+ encapsulation dot1Q 10
+ ip address 10.1.10.1 255.255.255.0
+interface gigabitEthernet 0/0.20
+ encapsulation dot1Q 20
+ ip address 10.1.20.1 255.255.255.0
+end
+</pre>
+<pre class="cmds" data-os="cisco" data-label="check">
+show vlan brief
+show interfaces trunk
+</pre>
+        <p>Some switch models ask for <code>switchport trunk encapsulation dot1q</code> before <code>switchport mode trunk</code>. More in the course: <a href="networking.html#vlan">VLANs and trunks</a> and <a href="networking.html#intervlan">Routing between VLANs</a>.</p>
+      </section>
+
+      <section class="sec" id="ios-route" data-t="Addresses, routes, OSPF">
+        <h3><span class="sn">6</span> Addresses, static routes and OSPF</h3>
+<pre class="code" data-os="cisco" data-label="R1 · interface addresses and static routes">
+interface gigabitEthernet 0/0
+ description LAN 1
+ ip address 10.1.1.1 255.255.255.0
+ no shutdown
+interface gigabitEthernet 0/1
+ description link to R2
+ ip address 10.0.12.1 255.255.255.252
+ no shutdown
+! Static route: network, mask, next hop
+ip route 10.2.2.0 255.255.255.0 10.0.12.2
+! Default route: everything else goes to the provider
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+end
+</pre>
+<pre class="code" data-os="cisco" data-label="R1 · the same network with OSPF in place of the static route">
+no ip route 10.2.2.0 255.255.255.0 10.0.12.2
+router ospf 1
+ router-id 1.1.1.1
+ ! network, wildcard mask, area. The wildcard is the mask turned around
+ network 10.1.1.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ ! Send no OSPF hellos into the LAN: there is no router there
+ passive-interface gigabitEthernet 0/0
+end
+</pre>
+<pre class="cmds" data-os="cisco" data-label="check">
+show ip route
+show ip ospf neighbor
+ping 10.2.2.20
+</pre>
+        <p>R2 needs the mirror image: a route back to 10.1.1.0/24, or OSPF on its two networks. More in the course: <a href="networking.html#routes">Where routes come from</a> and <a href="networking.html#ospf">OSPF</a>.</p>
+      </section>
+
+      <section class="sec" id="ios-services" data-t="DHCP, NAT, access lists">
+        <h3><span class="sn">7</span> DHCP, NAT and access lists</h3>
+<pre class="code" data-os="cisco" data-label="R1 · DHCP server for LAN 1">
+! Addresses the server must not hand out: the router and the fixed hosts
+ip dhcp excluded-address 10.1.1.1 10.1.1.20
+ip dhcp pool LAN1
+ network 10.1.1.0 255.255.255.0
+ default-router 10.1.1.1
+ dns-server 1.1.1.1
+end
+</pre>
+<pre class="code" data-os="cisco" data-label="R1 · NAT: the whole LAN shares the address of the outside interface">
+access-list 1 permit 10.1.1.0 0.0.0.255
+ip nat inside source list 1 interface gigabitEthernet 0/2 overload
+interface gigabitEthernet 0/0
+ ip nat inside
+interface gigabitEthernet 0/2
+ ip nat outside
+end
+</pre>
+<pre class="code" data-os="cisco" data-label="R2 · access list in front of LAN 2: only HTTPS may reach the server">
+ip access-list extended TO-LAN2
+ ! New connections: only HTTPS to the server
+ permit tcp any host 10.2.2.20 eq 443
+ ! Answers to TCP connections that hosts in LAN 2 opened themselves
+ permit tcp any 10.2.2.0 0.0.0.255 established
+ ! Everything else is dropped and counted
+ deny ip any any log
+! "out" filters what R2 sends into LAN 2
+interface gigabitEthernet 0/0
+ ip access-group TO-LAN2 out
+end
+</pre>
+<pre class="cmds" data-os="cisco" data-label="check">
+show ip dhcp binding
+show ip nat translations
+show access-lists
+</pre>
+        <p>An access list does not remember connections, so the answers need a line of their own: that is what <code>established</code> does for TCP. With this list, <code>ping</code> to the server stops working, which is correct: only port 443 was allowed.</p>
+        <div class="callout warn"><p><b>An access list can lock you out.</b> Every list ends with an invisible "deny everything", and it takes effect the moment you apply it to an interface. On a remote device, type <code>reload in 10</code> first. If you lose the connection, the device restarts in ten minutes with the old configuration. If all is well, type <code>reload cancel</code>.</p></div>
+      </section>
+
+      <section class="sec" id="ios-save" data-t="Save, filter, test">
+        <h3><span class="sn">8</span> Save, filter and test</h3>
+<pre class="cmds" data-os="cisco">
+# Save the running configuration, or it is gone after a restart
+copy running-config startup-config
+# Only one part of a long output
+show running-config | section ospf
+show running-config | include ip route
+show running-config interface gigabitEthernet 0/1
+show ip interface brief | exclude unassigned
+# Test from the device
+ping 10.2.2.20
+# Test with the LAN address as source: this proves the route back as well
+ping 10.2.2.20 source 10.1.1.1
+traceroute 10.2.2.20
+# Watch OSPF events as they happen, then switch every debug off
+debug ip ospf adj
+undebug all
+</pre>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>Ping prints</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>!!!!!</code></td><td>Five replies</td></tr>
+          <tr><td><code>.!!!!</code></td><td>The first packet was lost while ARP found the next hop. Normal for a first ping</td></tr>
+          <tr><td><code>.....</code></td><td>No reply in time: no route there, no route back, or a filter</td></tr>
+          <tr><td><code>U.U.U</code></td><td>A router on the way answered "destination unreachable": it has no route</td></tr>
+        </tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 12 AWS ============================== -->
+  <section class="family" id="aws" style="--accent-l:#b7791f" data-name="AWS VPC">
+    <header class="fam-head"><span class="fam-badge">12</span><div><p class="fam-kicker">aws ec2 describe-…</p><h2>AWS VPC</h2><p class="fam-desc">A cloud network has no cables and no switch to log in to. You read its routing tables and firewalls with the AWS CLI, and then ask the same five questions.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="aws-look" data-t="Look at a VPC">
+        <h3><span class="sn">1</span> Look at a VPC</h3>
+        <div class="table-wrap"><table class="nw"><thead><tr><th>On this page</th><th>In AWS</th><th>Good to know</th></tr></thead><tbody>
+          <tr><td>Network and subnet</td><td>VPC and subnet</td><td>A subnet lives in one Availability Zone. AWS keeps five of its addresses</td></tr>
+          <tr><td>Routing table</td><td>Route table</td><td>One per subnet. A subnet is "public" when its table sends 0.0.0.0/0 to an internet gateway</td></tr>
+          <tr><td>Default gateway</td><td>The first address of the subnet</td><td>AWS runs the router. You only edit the route table</td></tr>
+          <tr><td>NAT router</td><td>NAT gateway</td><td>Lets private subnets open connections to the internet, not the other way round</td></tr>
+          <tr><td>Host firewall</td><td>Security group</td><td>On the network interface. Remembers connections, allow rules only</td></tr>
+          <tr><td>Router access list</td><td>Network ACL</td><td>On the subnet. Does not remember connections, read by rule number</td></tr>
+        </tbody></table></div>
+<pre class="cmds" data-os="aws">
+# Every VPC with its address range
+aws ec2 describe-vpcs --query "Vpcs[].[VpcId,CidrBlock,IsDefault]" --output table
+# The subnets of one VPC: range, zone, free addresses
+aws ec2 describe-subnets --filters Name=vpc-id,Values=&lt;vpc-id&gt; --query "Subnets[].[SubnetId,CidrBlock,AvailabilityZone,AvailableIpAddressCount]" --output table
+# The routes: destination, then the gateway or NAT gateway it goes to
+aws ec2 describe-route-tables --filters Name=vpc-id,Values=&lt;vpc-id&gt; --query "RouteTables[].Routes[].[DestinationCidrBlock,GatewayId,NatGatewayId,State]" --output text
+# Is an internet gateway attached?
+aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values=&lt;vpc-id&gt;
+# NAT gateways. This command spells its option --filter
+aws ec2 describe-nat-gateways --filter Name=vpc-id,Values=&lt;vpc-id&gt;
+</pre>
+        <p>These commands only read. They need the AWS CLI with credentials and a region set up. More in the course: <a href="networking.html#cloud">The same ideas in AWS</a>.</p>
+      </section>
+
+      <section class="sec" id="aws-reach" data-t="Reach an instance">
+        <h3><span class="sn">2</span> Why can I not reach my instance?</h3>
+        <p>A packet from the internet passes five gates before it meets your program. Check them in this order.</p>
+        <figure class="dg">
+          <div class="row-c">
+            <div class="nd"><i class="scan" style="--k:0"></i><span class="nd-t">1 · Public address</span><span class="nd-s">Does the instance have one, and is an internet gateway attached to the VPC?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:1"></i><span class="nd-t">2 · Route table</span><span class="nd-s">Does the subnet send 0.0.0.0/0 to the internet gateway?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd"><i class="scan" style="--k:2"></i><span class="nd-t">3 · Network ACL</span><span class="nd-s">Does it allow the port in, and the answer out?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-accent"><i class="scan" style="--k:3"></i><span class="nd-t">4 · Security group</span><span class="nd-s">Is there an inbound rule for this port and your address?</span></div>
+            <span class="arl"><b class="ar">→</b></span>
+            <div class="nd nd-good"><i class="scan" style="--k:4"></i><span class="nd-t">5 · The instance</span><span class="nd-s">Host firewall off or open, and a program listening on 0.0.0.0?</span></div>
+          </div>
+          <figcaption class="dg-cap">Gates 1 to 4 are read with the commands below. Gate 5 is checked on the instance itself, with <a href="#ports-listen">ss</a> and <a href="#fw-linux">ufw</a>.</figcaption>
+        </figure>
+<pre class="cmds" data-os="aws">
+# 1 · State, private address, public address and subnet of the instance
+aws ec2 describe-instances --instance-ids &lt;instance-id&gt; --query "Reservations[].Instances[].[State.Name,PrivateIpAddress,PublicIpAddress,SubnetId]" --output text
+# 2 · The route table of that subnet. No output means the subnet uses the main route table of the VPC
+aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=&lt;subnet-id&gt; --query "RouteTables[].Routes[].[DestinationCidrBlock,GatewayId,NatGatewayId]" --output text
+# 3 · The network ACL of that subnet
+aws ec2 describe-network-acls --filters Name=association.subnet-id,Values=&lt;subnet-id&gt;
+# 4 · The rules of the security group: direction, protocol, ports, source
+aws ec2 describe-security-group-rules --filters Name=group-id,Values=&lt;security-group-id&gt; --query "SecurityGroupRules[].[IsEgress,IpProtocol,FromPort,ToPort,CidrIpv4]" --output text
+</pre>
+        <h4>Let AWS trace the path</h4>
+        <p>Reachability Analyzer reads the configuration and names the gate that blocks the path. It sends no packets, and each analysis is billed.</p>
+<pre class="cmds" data-os="aws">
+# Describe the path: from the internet gateway to the instance, TCP port 443
+aws ec2 create-network-insights-path --source &lt;internet-gateway-id&gt; --destination &lt;instance-id&gt; --protocol TCP --destination-port 443
+# Analyse it, with the path ID from the answer above
+aws ec2 start-network-insights-analysis --network-insights-path-id &lt;path-id&gt;
+# Read the result: was a path found?
+aws ec2 describe-network-insights-analyses --network-insights-analysis-ids &lt;analysis-id&gt; --query "NetworkInsightsAnalyses[].[Status,NetworkPathFound]" --output text
+</pre>
+        <div class="callout"><p><b>A timeout to an EC2 instance is almost always the security group.</b> It drops what it does not allow, without an answer. "Connection refused" means the packet passed every AWS gate and reached the instance, where no program listens on that port.</p></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================== 13 PRACTISE ============================== -->
+  <section class="family" id="practice" style="--accent-l:#4d7c0f" data-name="Fix and practise">
+    <header class="fam-head"><span class="fam-badge">13</span><div><p class="fam-kicker">symptom → command · labs</p><h2>Fix and practise</h2><p class="fam-desc">From what you see to the first command to type, then three labs that walk the five questions on your own computer and in Packet Tracer.</p></div></header>
+    <div class="secs">
+
+      <section class="sec" id="fix-table" data-t="From symptom to command">
+        <h3><span class="sn">1</span> From symptom to command</h3>
+        <div class="table-wrap"><table class="nwc min-w-[52rem]"><thead><tr><th>What you see</th><th>Most likely</th><th data-os="unix">First command · Linux and macOS</th><th data-os="windows">First command · Windows</th></tr></thead><tbody>
+          <tr><td>No address, or one that starts with 169.254</td><td>DHCP got no answer</td><td><code>ip -br addr</code><br><a href="#addr-dhcp">DHCP lease</a></td><td><code>ipconfig /all</code><br><code>ipconfig /renew</code></td></tr>
+          <tr><td>Address is fine, the gateway does not answer</td><td>Layer 2: Wi-Fi, cable, VLAN</td><td><code>ip neigh</code><br><a href="#l2-table">Neighbour table</a></td><td><code>arp -a</code></td></tr>
+          <tr><td>Gateway answers, 1.1.1.1 does not</td><td>Routing or the provider</td><td><code>traceroute -n 1.1.1.1</code><br><a href="#reach-trace">traceroute</a></td><td><code>tracert -d 1.1.1.1</code></td></tr>
+          <tr><td>1.1.1.1 answers, names do not</td><td>DNS</td><td><code>dig @1.1.1.1 example.com</code><br><a href="#dns-server">Choose the server</a></td><td><code>Resolve-DnsName example.com -Server 1.1.1.1</code></td></tr>
+          <tr><td>The name resolves, the port times out</td><td>A firewall or security group</td><td><code>nc -zv -w 3 example.com 443</code><br><a href="#fw-method">Is it the firewall?</a></td><td><code>Test-NetConnection example.com -Port 443</code></td></tr>
+          <tr><td>"Connection refused"</td><td>No program listens there</td><td><code>sudo ss -tlnp</code> on the server<br><a href="#ports-listen">What is listening?</a></td><td><code>netstat -ano | findstr LISTENING</code> on the server</td></tr>
+          <tr><td>The port is open, HTTPS gives an error</td><td>Certificate or TLS version</td><td><code>curl -v https://example.com</code><br><a href="#http-tls">TLS certificate</a></td><td><code>curl.exe -v https://example.com</code></td></tr>
+          <tr><td>Small things work, large transfers hang</td><td>MTU</td><td><code>ping -M do -s 1472 1.1.1.1</code><br><a href="#reach-mtu">Packet size and MTU</a></td><td><code>ping -f -l 1472 1.1.1.1</code></td></tr>
+          <tr><td>It works, but slowly or with gaps</td><td>Packet loss or a slow step</td><td><code>mtr -rwn -c 20 example.com</code><br><a href="#http-time">Where does the time go?</a></td><td><code>pathping -n example.com</code></td></tr>
+          <tr><td>It works for me, not for others</td><td>Different DNS answers, or IPv4 against IPv6</td><td><code>dig @8.8.8.8 example.com</code><br><code>curl -6 -I https://example.com</code></td><td><code>Resolve-DnsName example.com -Server 8.8.8.8</code></td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="sec" id="lab-linux" data-t="Lab · Linux" data-os="linux">
+        <h3><span class="sn">2</span> Practice lab · follow one request on Linux</h3>
+        <p>Run these in order on an Ubuntu machine or virtual machine. Before each step, say what you expect to see. Tick each step as you go; progress is saved in this browser.</p>
+        <ol class="lab" data-lab="linux" data-title="Follow one request · Linux">
+          <li>Find your address and interface <code>ip -br addr</code></li>
+          <li>Find your default gateway <code>ip route show default</code></li>
+          <li>Ping the gateway, whatever its address is <code>ping -c 3 $(ip route show default | awk '{print $3}')</code></li>
+          <li>Read the gateway's MAC address <code>ip neigh</code></li>
+          <li>Ping an address on the internet <code>ping -c 3 1.1.1.1</code></li>
+          <li>Ask which route was used <code>ip route get 1.1.1.1</code></li>
+          <li>Count the routers on the way <code>tracepath -n 1.1.1.1</code></li>
+          <li>Resolve a name <code>dig +short example.com</code></li>
+          <li>Ask another resolver and compare <code>dig @1.1.1.1 +short example.com</code></li>
+          <li>Test an open port <code>nc -zv example.com 443</code></li>
+          <li>Test a closed port: refused, or timed out? <code>nc -zv -w 3 example.com 81</code></li>
+          <li>Read the response headers <code>curl -I https://example.com</code></li>
+          <li>Time the five steps <code>curl -sS -o /dev/null -w "dns %{time_namelookup}s tcp %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" https://example.com</code></li>
+          <li>See which ports your own machine listens on <code>sudo ss -tulpn</code></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="lab-windows" data-t="Lab · Windows" data-os="windows">
+        <h3><span class="sn">3</span> Practice lab · follow one request on Windows</h3>
+        <p>The same walk in PowerShell. No step needs an administrator terminal.</p>
+        <ol class="lab" data-lab="windows" data-title="Follow one request · Windows">
+          <li>Find your address, mask, gateway and DNS server <code>ipconfig /all</code></li>
+          <li>Find your default route <code>Get-NetRoute -DestinationPrefix 0.0.0.0/0</code></li>
+          <li>Ping the gateway, whatever its address is <code>ping -n 3 (Get-NetRoute -DestinationPrefix 0.0.0.0/0)[0].NextHop</code></li>
+          <li>Read the gateway's MAC address <code>arp -a</code></li>
+          <li>Ping an address on the internet <code>ping -n 3 1.1.1.1</code></li>
+          <li>Ask which route was used <code>Find-NetRoute -RemoteIPAddress 1.1.1.1</code></li>
+          <li>Count the routers on the way <code>tracert -d 1.1.1.1</code></li>
+          <li>Resolve a name <code>Resolve-DnsName example.com</code></li>
+          <li>Ask another resolver and compare <code>Resolve-DnsName example.com -Server 1.1.1.1</code></li>
+          <li>Test an open port <code>Test-NetConnection example.com -Port 443</code></li>
+          <li>Test a closed port: how long does it wait? <code>Test-NetConnection example.com -Port 81</code></li>
+          <li>Read the response headers <code>curl.exe -I https://example.com</code></li>
+          <li>Time the five steps <code>curl.exe -sS -o NUL -w "dns %{time_namelookup}s tcp %{time_connect}s tls %{time_appconnect}s total %{time_total}s\n" https://example.com</code></li>
+          <li>See which ports your own machine listens on <code>netstat -ano | findstr LISTENING</code></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="lab-cisco" data-t="Lab · Packet Tracer">
+        <h3><span class="sn">4</span> Practice lab · the course network in Packet Tracer</h3>
+        <p>Build the network of the <a href="networking.html#journey">packet journey simulator</a> in Cisco Packet Tracer: PC A (10.1.1.10), switch SW1, routers R1 and R2, switch SW2 and a server (10.2.2.20). Give the interfaces the addresses from <a href="#ios-route">Addresses, static routes and OSPF</a>, then work on R1 in privileged mode.</p>
+        <ol class="lab" data-lab="cisco" data-title="The course network · on R1">
+          <li>Are both interfaces up / up? <code>show ip interface brief</code></li>
+          <li>Which networks does R1 know before you add routes? <code>show ip route</code></li>
+          <li>Ping the server. It fails: why? <code>ping 10.2.2.20</code></li>
+          <li>After adding the static route on R1 and the route back on R2, look again <code>show ip route</code></li>
+          <li>Ask for the one route to the server <code>show ip route 10.2.2.20</code></li>
+          <li>Ping again, from the LAN address <code>ping 10.2.2.20 source 10.1.1.1</code></li>
+          <li>Whose MAC address does R1 use for the next hop? <code>show ip arp</code></li>
+          <li>See the path hop by hop <code>traceroute 10.2.2.20</code></li>
+          <li>On SW1: which port leads to PC A? <code>show mac address-table dynamic</code></li>
+          <li>Find your static route in the configuration <code>show running-config | include ip route</code></li>
+          <li>Save your work <code>copy running-config startup-config</code></li>
+        </ol>
+        <p>Then replace the static routes with OSPF and repeat steps 2 to 6. More labs, with questions to answer, are in the course: <a href="networking.html#labs">Labs on your own computer</a>.</p>
+        <p>References: <a href="https://man7.org/linux/man-pages/man8/ip.8.html" target="_blank" rel="noopener noreferrer">ip(8) ↗</a> · <a href="https://learn.microsoft.com/en-us/powershell/module/nettcpip/" target="_blank" rel="noopener noreferrer">PowerShell NetTCPIP ↗</a> · <a href="https://curl.se/docs/manpage.html" target="_blank" rel="noopener noreferrer">curl ↗</a> · <a href="https://www.tcpdump.org/manpages/pcap-filter.7.html" target="_blank" rel="noopener noreferrer">capture filters ↗</a> · <a href="https://www.wireshark.org/docs/dfref/" target="_blank" rel="noopener noreferrer">Wireshark display filters ↗</a></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-(--line) pt-6 text-xs leading-relaxed text-(--muted)">
+    Educational quick reference. Linux commands are written for Ubuntu LTS releases and Bash, Windows commands for PowerShell on Windows 10 and 11; outputs are illustrative and shortened. Options differ between systems and versions, so check <code>man</code> or <code>--help</code> when a command is refused. Scan and capture only on networks you run or are allowed to test.
+  </footer>
+</div>
+</main>
+
+<nav id="hud" aria-label="Page tools">
+  <button type="button" data-sidebar-toggle aria-label="Toggle navigation" title="Toggle sidebar (o)">☰</button>
+  <button type="button" id="hud-search" title="Search (/)">⌕ Search</button>
+  <button type="button" id="hud-top" title="Back to top">↑ Top</button>
+</nav>
+
+<script src="../assets/course.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // light highlighting: quoted strings, then options
+  const hl = s => esc(s).replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>').replace(/(^|\s)(--?[A-Za-z0-9][\w-]*)/g, '$1<span class="flag">$2</span>');
+
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { const t = el('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw Error(); }
+      btn.textContent = 'Copied ✓';
+    } catch { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+  const copyBtn = (text, label) => { const b = el('button', 'cp', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', 'Copy ' + (label || 'command')); b.addEventListener('click', () => copy(text, b)); return b; };
+
+  // ---------- which system a block is for: data-os on the <pre> becomes a coloured tag in its label ----------
+  const OS = { linux: 'Linux', windows: 'Windows · PowerShell', macos: 'macOS', unix: 'Linux · macOS', cisco: 'Cisco IOS', aws: 'AWS CLI' };
+  const labelOf = pre => {
+    const os = pre.dataset.os, text = pre.dataset.label;
+    if (!os && !text) return null;
+    const s = el('span');
+    if (os) s.append(el('span', 'os-tag os-' + os, OS[os]));
+    if (text) s.append((os ? ' · ' : '') + text);
+    return s;
+  };
+  // a table column whose heading carries data-os: mark every cell of that column, so the filter can hide it
+  $$('table').forEach(t => $$('thead th', t).forEach((th, i) => {
+    if (th.dataset.os) $$('tbody tr', t).forEach(tr => { if (tr.children[i]) tr.children[i].dataset.os = th.dataset.os; });
+  }));
+
+  // ---------- <pre class="cmds">: one row and one copy button per command ----------
+  $$('pre.cmds').forEach(pre => {
+    const lines = pre.textContent.replace(/^\n+|\s+$/g, '').split('\n');
+    const box = el('div', 'cb'); if (pre.dataset.os) box.dataset.os = pre.dataset.os;
+    const label = labelOf(pre); if (label) { const head = el('div', 'cb-label'); head.append(label); box.append(head); }
+    const body = el('div', 'cb-body');
+    lines.forEach(line => {
+      if (!line.trim()) { const gap = el('div'); gap.style.height = '8px'; body.append(gap); return; }
+      if (/^\s*#/.test(line)) { body.append(el('div', 'cmt', line.trim())); return; }
+      const row = el('div', 'cmd'); const code = el('code'); code.innerHTML = hl(line);
+      row.dataset.text = line.toLowerCase();
+      row.append(code, copyBtn(line, line));
+      body.append(row);
+    });
+    box.append(body); pre.replaceWith(box);
+  });
+
+  // ---------- <pre class="code">: configuration and example output, one copy button ----------
+  $$('pre.code').forEach(pre => {
+    const text = pre.textContent.replace(/^\n+|\s+$/g, '');
+    const box = el('div', 'cb'); if (pre.dataset.os) box.dataset.os = pre.dataset.os;
+    const head = el('div', 'cb-label'); head.append(labelOf(pre) || el('span', '', 'Code'), copyBtn(text, pre.dataset.label));
+    const body = el('div', 'cb-body'); const p = el('pre'); p.textContent = text; body.append(p);
+    box.append(head, body); pre.replaceWith(box);
+  });
+
+  // ---------- practice labs: checklist with saved progress ----------
+  $$('ol.lab').forEach(ol => {
+    const key = 'net-sheet-lab-' + ol.dataset.lab;
+    let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => { try { localStorage.setItem(key, JSON.stringify([...done])); } catch {} };
+    const items = $$('li', ol);
+    const head = el('div', 'lab-head'); const count = el('span', 'lab-count');
+    const reset = el('button', 'lab-reset', 'Reset lab'); reset.type = 'button';
+    const left = el('div'); left.append(el('span', 'lab-title', ol.dataset.title || 'Lab'));
+    const right = el('div', 'flex items-center gap-3'); right.append(count, reset);
+    head.append(left, right);
+    const bar = el('div', 'lab-bar'); const fill = el('i'); bar.append(fill);
+    const paint = () => {
+      items.forEach((li, i) => { li.classList.toggle('done', done.has(i)); li.querySelector('input').checked = done.has(i); });
+      count.textContent = done.size + ' / ' + items.length + ' completed'; fill.style.width = (done.size / items.length * 100) + '%';
+    };
+    items.forEach((li, i) => {
+      const code = li.querySelector('code'); const cmd = code.textContent;
+      const text = el('span', 'lab-text', (i + 1) + '. ' + li.firstChild.textContent.trim());
+      const box = el('input'); box.type = 'checkbox'; box.className = 'size-4 shrink-0 cursor-pointer accent-(--accent)'; box.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      box.addEventListener('change', () => { box.checked ? done.add(i) : done.delete(i); save(); paint(); });
+      li.textContent = ''; li.append(box, text, code, copyBtn(cmd, 'step ' + (i + 1)));
+    });
+    reset.addEventListener('click', () => { done.clear(); save(); paint(); });
+    ol.prepend(head, bar); paint();
+  });
+
+  // ---------- diagrams: number the parts for the staggered entrance, animate only while in view ----------
+  const figs = $$('.dg');
+  figs.forEach(f => $$('.nd, .arl, .chip, .zone', f).forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14))));
+  if ('IntersectionObserver' in window) {
+    const stage = new IntersectionObserver(entries => entries.forEach(e => {
+      e.target.toggleAttribute('data-run', e.isIntersecting);
+      if (e.isIntersecting) e.target.setAttribute('data-seen', '');
+    }), { threshold: .1 });
+    figs.forEach(f => stage.observe(f));
+  } else figs.forEach(f => { f.setAttribute('data-seen', ''); f.setAttribute('data-run', ''); });
+
+  // ---------- sidebar table of contents + family chips ----------
+  const toc = $('#sheet-toc'), chips = $('#family-chips');
+  const families = $$('.family'), secs = $$('.sec'), links = new Map();
+  families.forEach(f => {
+    const part = el('p', 'toc-part', f.dataset.name); toc.append(part); f._part = part;
+    const chip = el('a', 'chip no-underline hover:border-(--accent) hover:text-(--accent)', f.dataset.name); chip.href = '#' + f.id; chips.append(chip);
+    $$('.sec', f).forEach((s, i) => {
+      const a = el('a', 'toc-link'); a.href = '#' + s.id; if (s.dataset.os) a.dataset.os = s.dataset.os;
+      a.append(el('span', 'n', String(i + 1).padStart(2, '0')), el('span', 't', s.dataset.t || s.querySelector('h3').textContent));
+      a.addEventListener('click', () => { const c = $('[data-sidebar-close]'); if (c && !matchMedia('(min-width: 64rem)').matches) c.click(); });
+      toc.append(a); links.set(s, a);
+    });
+  });
+  // highlight the section in view
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.remove('active'));
+    const a = links.get(e.target); a.classList.add('active'); a.scrollIntoView({ block: 'nearest' });
+  }), { rootMargin: '-20% 0px -70% 0px' });
+  secs.forEach(s => spy.observe(s));
+
+  // ---------- search, and the operating system filter ----------
+  const root = document.documentElement;
+  const search = $('#search'), countEl = $('#count'), empty = $('#empty'), osBtns = $$('#os-filter .os-btn');
+  // what the filter hides in each mode: the same lists as in the style sheet
+  const HIDDEN = { all: '', linux: '[data-os="windows"], [data-os="macos"]', windows: '[data-os="linux"], [data-os="macos"], [data-os="unix"]', macos: '[data-os="linux"], [data-os="windows"]' };
+  const mode = () => (root.dataset.show in HIDDEN ? root.dataset.show : 'all');
+  // the text of a section as it is shown now: without the Copy buttons and without the blocks of other systems
+  const textOf = s => {
+    const m = mode(), cache = s._text || (s._text = {});
+    if (cache[m] == null) {
+      const c = s.cloneNode(true);
+      c.querySelectorAll('.cp' + (HIDDEN[m] ? ', ' + HIDDEN[m] : '')).forEach(n => n.remove());
+      cache[m] = c.textContent.toLowerCase();
+    }
+    return cache[m];
+  };
+  function filter() {
+    const q = search.value.trim().toLowerCase(), m = mode(); let shown = 0, total = 0;
+    secs.forEach(s => {
+      const mine = !HIDDEN[m] || !s.matches(HIDDEN[m]);          // a whole section can belong to one system
+      const hit = mine && (!q || textOf(s).includes(q));
+      s.hidden = !hit; links.get(s).classList.toggle('dim', !hit && mine);
+      if (mine) total++; if (hit) shown++;
+    });
+    families.forEach(f => { const any = $$('.sec', f).some(s => !s.hidden); f.hidden = !any; });
+    $$('.cmd').forEach(r => r.classList.toggle('hit', !!q && r.dataset.text.includes(q)));
+    empty.hidden = shown > 0;
+    countEl.textContent = q ? shown + ' of ' + total + ' sections' : total + ' sections';
+  }
+  function setOs(v) {
+    root.dataset.show = v; try { localStorage.setItem('net-sheet-os', v); } catch {}
+    osBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === v)));
+    filter();
+  }
+  osBtns.forEach(b => b.addEventListener('click', () => setOs(b.dataset.show)));
+  search.addEventListener('input', filter);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.target.closest('input,textarea')) { e.preventDefault(); search.focus(); }
+    if (e.key === 'Escape' && document.activeElement === search) { search.value = ''; filter(); search.blur(); }
+  });
+  $('#hud-search').addEventListener('click', () => { search.focus(); search.scrollIntoView({ block: 'center' }); });
+  $('#hud-top').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  // a link inside the page may point at a section that the search or the system filter hides: show everything first
+  document.addEventListener('click', e => {
+    const a = e.target.closest('main a[href^="#"]'); if (!a) return;
+    const target = document.getElementById(a.getAttribute('href').slice(1));
+    if (target && target.closest('[hidden]')) { search.value = ''; filter(); }
+    if (target && getComputedStyle(target).display === 'none') setOs('all');
+  });
+  // a search and a system can be shared as a link: networking-commands-cheat-sheet.html?q=dns&os=windows
+  const params = new URLSearchParams(location.search);
+  if (params.get('q')) search.value = params.get('q');
+  setOs(params.get('os') in HIDDEN ? params.get('os') : mode());
+})();
+</script>
+<script src="../assets/sidebar-groups.js" defer></script>
+</body>
+</html>
