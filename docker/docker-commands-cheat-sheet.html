@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Docker commands cheat sheet written with full commands: every docker image and docker container subcommand, plus networks, volumes, Compose and cleanup, with copyable examples and two practice labs.">
+  <meta name="description" content="Docker commands cheat sheet written with full commands: every docker image and docker container subcommand, plus networks, volumes, Compose and cleanup, with copyable examples and three practice labs.">
   <title>Docker Commands — Cheat Sheet</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <script>
@@ -115,7 +115,6 @@
   <nav class="sb-nav" id="toc" aria-label="Sections">
     <div id="sheet-toc"></div>
     <p class="toc-part">Related</p>
-    <a class="toc-link" href="docker-commands.html"><span class="n">&gt;_</span><span class="t">Docker commands · lessons</span></a>
     <a class="toc-link" href="docker-hands-on-training.html"><span class="n">▶</span><span class="t">Hands-on training</span></a>
     <a class="toc-link" href="docker-architecture.html"><span class="n">⬡</span><span class="t">Docker architecture</span></a>
     <a class="toc-link" href="docker-exit-codes.html"><span class="n">$?</span><span class="t">Exit codes reference</span></a>
@@ -147,7 +146,7 @@
 
   <!-- ============================== 00 START ============================== -->
   <section class="family" id="start" style="--accent-l:#0877c9" data-name="Start here">
-    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">docker</p><h2>Start here</h2><p class="fam-desc">How a Docker command is built, how to check your installation, and one complete run.</p></div></header>
+    <header class="fam-head"><span class="fam-badge">00</span><div><p class="fam-kicker">docker</p><h2>Start here</h2><p class="fam-desc">How a Docker command is built, how to check your installation, one complete run, and a guided first-session lab.</p></div></header>
     <div class="secs">
 
       <section class="sec" id="start-anatomy" data-t="Command structure">
@@ -213,6 +212,39 @@ docker container stop web
 docker container rm web
 </pre>
         <p>Open <code>http://localhost:8080</code> after step 2. Binding to <code>127.0.0.1</code> keeps the example reachable from your machine only.</p>
+      </section>
+
+      <section class="sec" id="start-lab" data-t="Guided lab">
+        <h3><span class="sn">4</span> Guided lab · run, inspect, build</h3>
+        <p>A first session from start to finish: run Nginx, look inside it, stop and start it, then build and run an image of your own. Run the steps in order in PowerShell with Docker Desktop in Linux container mode. Ports <code>8081</code> and <code>8082</code> must be free. Tick each step as you go; progress is saved in this browser.</p>
+        <p>Before step 12, create a practice folder with these two files and open PowerShell in it. Save the Dockerfile without a <code>.txt</code> extension.</p>
+<pre class="code" data-label="index.html">
+&lt;h1&gt;Hello from Docker&lt;/h1&gt;
+</pre>
+<pre class="code" data-label="Dockerfile">
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+</pre>
+        <ol class="lab" data-lab="start" data-title="Guided first-session lab">
+          <li>Check that the client and the Engine both answer <code>docker version</code></li>
+          <li>Download the image <code>docker image pull nginx:alpine</code></li>
+          <li>Run Nginx in the background on 127.0.0.1:8081 <code>docker container run -d --name commands-web -p 127.0.0.1:8081:80 nginx:alpine</code></li>
+          <li>Confirm it is running, then open http://127.0.0.1:8081 <code>docker container ls</code></li>
+          <li>Refresh the page, then read the last 20 log lines <code>docker container logs --tail 20 commands-web</code></li>
+          <li>Check the published port <code>docker container port commands-web</code></li>
+          <li>Take one resource-usage snapshot <code>docker container stats --no-stream commands-web</code></li>
+          <li>Open a shell, run ls /usr/share/nginx/html, then type exit <code>docker container exec -it commands-web sh</code></li>
+          <li>Stop the container; the page no longer loads <code>docker container stop commands-web</code></li>
+          <li>Find the stopped container in the full list <code>docker container ls -a</code></li>
+          <li>Start the same container again and refresh the page <code>docker container start commands-web</code></li>
+          <li>Build your own image from the practice folder <code>docker image build -t commands-site:1 .</code></li>
+          <li>Run it on 127.0.0.1:8082 and open that page <code>docker container run -d --name commands-site-web -p 127.0.0.1:8082:80 commands-site:1</code></li>
+          <li>Stop and remove both containers <code>docker container rm -f commands-web commands-site-web</code></li>
+          <li>Remove your image; nginx:alpine stays <code>docker image rm commands-site:1</code></li>
+          <li>Check Docker disk usage <code>docker system df</code></li>
+        </ol>
+        <div class="callout"><p><b>Name already in use?</b> A stopped container still owns its name, so running step 3 a second time fails. Start the existing container with <code>docker container start commands-web</code>, or remove it first.</p></div>
+        <div class="callout"><p><b>Container missing from the list?</b> <code>docker container ls</code> shows only running containers. Add <code>-a</code> to include stopped ones, then read the container's logs to see why it stopped.</p></div>
       </section>
     </div>
   </section>
