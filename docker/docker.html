@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Docker course: why containers, servers and virtual machines, Linux namespaces and cgroups, what Docker is, installation, architecture, images, containers, networking, storage, a to-do list project built with docker commands, images saved from a container with docker commit, Dockerfiles, registries, the same project with an image of your own, Docker Compose, Docker Swarm, security, local AI models with Docker Model Runner, and WebAssembly.">
+  <meta name="description" content="Docker course: why containers, servers and virtual machines, Linux namespaces and cgroups, what Docker is, installation, architecture, images, containers, networking, storage, a to-do list project built with docker commands, images saved from a container with docker commit, Dockerfiles, build arguments and environment variables, registries, the same project with an image of your own, Docker Compose, Docker Swarm, security, local AI models with Docker Model Runner, and WebAssembly.">
   <title>Docker — Course</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <script>
@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">22 topics · 174 slides</p>
+      <p class="sb-sub">23 topics · 184 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -135,7 +135,7 @@
 <section class="slide course-cover" id="course-topics" data-part="Start here" data-title="Course overview">
   <p class="eyebrow">Docker · Course overview</p>
   <h1>Docker, from the first server to a cluster</h1>
-  <p class="lead">Twenty-two topics in order. The first three explain why containers exist and which Linux features make them possible. The next fourteen teach Docker itself: images, containers, networking, storage, a first project, an image saved from a container, Dockerfiles, registries, the project again with your own image, Compose, and Swarm. The next three go further: security, local AI models, and WebAssembly. The last two cover Docker offline and DinD/DooD.</p>
+  <p class="lead">Twenty-three topics in order. The first three explain why containers exist and which Linux features make them possible. The next fifteen teach Docker itself: images, containers, networking, storage, a first project, an image saved from a container, Dockerfiles, build arguments and variables, registries, the project again with your own image, Compose, and Swarm. The next three go further: security, local AI models, and WebAssembly. The last two cover Docker offline and DinD/DooD.</p>
   <nav class="course-topics" aria-label="Choose a Docker topic">
     <h2>Foundations</h2>
     <a class="topic-link" href="#why-containers" style="--card-l:#9d315e"><small>TOPIC 01</small><strong>Why containers?</strong><span>The setup problem, the shipping-container idea, and the words image, container, and registry.</span><em>Open topic →</em></a>
@@ -153,16 +153,17 @@
     <h2>Build, share, and run at scale</h2>
     <a class="topic-link" href="#image-from-container" style="--card-l:#a21caf"><small>TOPIC 12</small><strong>Image from a container</strong><span>Save the current state of a container as a new image with docker commit, and see why a Dockerfile is the better way.</span><em>Open topic →</em></a>
     <a class="topic-link" href="#dockerfile" style="--card-l:#4655a7"><small>TOPIC 13</small><strong>Dockerfile</strong><span>Instructions, layers, the build cache, multi-stage builds, and good practices.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#image-registry" style="--card-l:#6f44a3"><small>TOPIC 14</small><strong>Image registry</strong><span>Docker Hub, tag and push, private registries such as Amazon ECR, and your own registry.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#todo-app-v2" style="--card-l:#047857"><small>TOPIC 15 · ASSIGNMENT</small><strong>To-do list app · version 2</strong><span>The same app with an image of your own: write the Dockerfile, push the image to your repository, and run it from there.</span><em>Open assignment →</em></a>
-    <a class="topic-link" href="#docker-compose" style="--card-l:#ad3c61"><small>TOPIC 16</small><strong>Docker Compose</strong><span>Describe a multi-container app in one YAML file and manage it with one command.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-swarm" style="--card-l:#156f82"><small>TOPIC 17</small><strong>Docker Swarm</strong><span>Clusters, services, replicas, rolling updates, stacks, the routing mesh, and secrets.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#variables" style="--card-l:#4d7c0f"><small>TOPIC 14</small><strong>Parameters, arguments, and variables</strong><span>Build arguments and environment variables: ARG, ENV, -e, and env files, and why none of them is a place for a password.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#image-registry" style="--card-l:#6f44a3"><small>TOPIC 15</small><strong>Image registry</strong><span>Docker Hub, tag and push, private registries such as Amazon ECR, and your own registry.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#todo-app-v2" style="--card-l:#047857"><small>TOPIC 16 · ASSIGNMENT</small><strong>To-do list app · version 2</strong><span>The same app with an image of your own: write the Dockerfile, push the image to your repository, and run it from there.</span><em>Open assignment →</em></a>
+    <a class="topic-link" href="#docker-compose" style="--card-l:#ad3c61"><small>TOPIC 17</small><strong>Docker Compose</strong><span>Describe a multi-container app in one YAML file and manage it with one command.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-swarm" style="--card-l:#156f82"><small>TOPIC 18</small><strong>Docker Swarm</strong><span>Clusters, services, replicas, rolling updates, stacks, the routing mesh, and secrets.</span><em>Open topic →</em></a>
     <h2>Going further</h2>
-    <a class="topic-link" href="#docker-security" style="--card-l:#8a2f3e"><small>TOPIC 18</small><strong>Docker security</strong><span>Capabilities, seccomp, non-root, image scanning, signing, and what a swarm secures for you.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-ai" style="--card-l:#1d4ed8"><small>TOPIC 19</small><strong>Docker and AI</strong><span>Run language models locally with Docker Model Runner and call them from Compose apps.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-wasm" style="--card-l:#5b3fa8"><small>TOPIC 20</small><strong>Docker and Wasm</strong><span>WebAssembly as the third wave: build a Wasm app and run it as a container.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-offline" style="--card-l:#475569"><small>TOPIC 21</small><strong>Docker offline</strong><span>Content coming soon.</span><em>Open topic →</em></a>
-    <a class="topic-link" href="#docker-dind-dood" style="--card-l:#0f766e"><small>TOPIC 22</small><strong>DinD and DooD</strong><span>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-security" style="--card-l:#8a2f3e"><small>TOPIC 19</small><strong>Docker security</strong><span>Capabilities, seccomp, non-root, image scanning, signing, and what a swarm secures for you.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-ai" style="--card-l:#1d4ed8"><small>TOPIC 20</small><strong>Docker and AI</strong><span>Run language models locally with Docker Model Runner and call them from Compose apps.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-wasm" style="--card-l:#5b3fa8"><small>TOPIC 21</small><strong>Docker and Wasm</strong><span>WebAssembly as the third wave: build a Wasm app and run it as a container.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-offline" style="--card-l:#475569"><small>TOPIC 22</small><strong>Docker offline</strong><span>Content coming soon.</span><em>Open topic →</em></a>
+    <a class="topic-link" href="#docker-dind-dood" style="--card-l:#0f766e"><small>TOPIC 23</small><strong>DinD and DooD</strong><span>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</span><em>Open topic →</em></a>
     <h2>Interactive simulators</h2>
     <a class="topic-link" href="docker-simulator.html" style="--card-l:#0369a1"><small>SIMULATOR</small><strong>Docker: the full picture</strong><span>One running container with all its parts: build, lifecycle, config, isolation, limits, security, logs, and health.</span><em>Open simulator →</em></a>
     <a class="topic-link" href="docker-engine-simulator.html" style="--card-l:#7041b5"><small>SIMULATOR</small><strong>Docker Engine</strong><span>Follow one docker run through dockerd, containerd, the shim, and runc to a running process.</span><em>Open simulator →</em></a>
@@ -1376,7 +1377,7 @@ pstree -p $(pgrep -f containerd-shim | head -n 1)</code></pre></div>
     <tr><td><code>/var/lib/docker/volumes/&lt;name&gt;/_data</code></td><td>The files of a volume (Topic 10).</td></tr>
     <tr><td><code>/var/lib/docker/network/files/local-kv.db</code></td><td>Networks and the IP addresses given to containers (Topic 09).</td></tr>
     <tr><td><code>/var/lib/docker/buildkit/</code></td><td>The build cache (Topic 13).</td></tr>
-    <tr><td><code>/var/lib/docker/swarm/</code></td><td>Swarm state and node certificates (Topic 17).</td></tr>
+    <tr><td><code>/var/lib/docker/swarm/</code></td><td>Swarm state and node certificates (Topic 18).</td></tr>
     <tr><th colspan="2">KERNEL VIEWS OF ONE CONTAINER</th></tr>
     <tr><td><code>/sys/fs/cgroup/system.slice/docker-&lt;id&gt;.scope/</code></td><td>The cgroup of the container: <code>memory.max</code>, <code>cpu.max</code>, <code>pids.current</code>.</td></tr>
     <tr><td><code>/proc/&lt;pid&gt;/ns/</code></td><td>The namespaces of the container process.</td></tr>
@@ -2143,7 +2144,7 @@ docker container prune             # remove every stopped container (asks first)
     <tr><td><code>bridge</code></td><td>A private virtual switch on <strong>one</strong> host. The default.</td><td>Containers on a single machine: development, small apps, Compose.</td></tr>
     <tr><td><code>host</code></td><td>No isolation: the container uses the host's network stack directly.</td><td>Maximum network speed, or apps that need many ports. Linux only.</td></tr>
     <tr><td><code>none</code></td><td>No network at all, only a loopback interface.</td><td>Batch jobs that must not touch the network.</td></tr>
-    <tr><td><code>overlay</code></td><td>One virtual network that spans <strong>many</strong> hosts.</td><td>Docker Swarm clusters (Topic 17).</td></tr>
+    <tr><td><code>overlay</code></td><td>One virtual network that spans <strong>many</strong> hosts.</td><td>Docker Swarm clusters (Topic 18).</td></tr>
     <tr><td><code>macvlan</code></td><td>Gives a container its own MAC and IP address on the physical network.</td><td>Connecting containers to existing VLANs and legacy systems.</td></tr>
     <tr><td><code>ipvlan</code></td><td>The same, but the containers share the MAC address of the host.</td><td>Networks that limit the number of MAC addresses on a port.</td></tr>
   </tbody></table></div>
@@ -2350,7 +2351,7 @@ docker network rm backend</code></pre></div>
     <div class="mini"><span class="mini-label">BLOCKED</span><h3>Traffic to and from outside</h3><p>No internet access, not even to call an API or download a package. Docker accepts <code>-p</code> but publishes nothing.</p></div>
     <div class="mini"><span class="mini-label">USE IT FOR</span><h3>Back-end services</h3><p>Databases, caches, and queues that only other containers need to reach.</p></div>
   </div>
-  <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 16) the same option is <code>internal: true</code> under the network.</p></div>
+  <div class="callout"><p><strong>Give one container a way out:</strong> attach it to a second, normal network with <code>docker network connect frontend app</code>. Then <code>app</code> reaches both sides and <code>db</code> stays hidden. In a Compose file (Topic 17) the same option is <code>internal: true</code> under the network.</p></div>
   <p>An internal network is closed to the outside world, not to the Docker host itself: on a Linux host, a process on the host can still reach these containers by IP address. The gateway mode <code>isolated</code> on the next slide closes that door too.</p>
   <p class="slide-detail-link">Practise: <a href="docker-labs.html#lab-tiers" target="_blank" rel="noopener">Lab 14 · Three tiers on two networks ↗</a></p>
 </section>
@@ -2498,7 +2499,7 @@ docker rm -f web</code></pre></div>
       <div class="nd nd-solid"><span class="nd-t">Overlay network · 10.0.0.0/24</span><span class="nd-s">a VXLAN tunnel through the networks below</span></div>
       <div class="nd"><span class="nd-t">Underlay · the real networks and routers between the hosts</span></div>
     </div>
-    <figcaption class="dg-cap">Overlay networks need Swarm mode. You will create one in Topic 17.</figcaption>
+    <figcaption class="dg-cap">Overlay networks need Swarm mode. You will create one in Topic 18.</figcaption>
   </figure>
 </section>
 
@@ -2838,7 +2839,7 @@ docker system df                                # what still uses disk space</co
     <div class="mini"><span class="mini-label">RULE 2</span><h3>Your tasks must survive</h3><p>Recreate the database container and show that your tasks are still there.</p></div>
     <div class="mini"><span class="mini-label">RULE 3</span><h3>Docker CLI only</h3><p>No Dockerfile and no Docker Compose. You type <code>docker</code> commands in a terminal.</p></div>
   </div>
-  <div class="callout"><p><strong>Why “version 1”?</strong> In this version you use <code>docker</code> commands only. <a href="#todo-app-v2">Version 2</a> (Topic 15) builds the web image with a Dockerfile and keeps it in your own repository.</p></div>
+  <div class="callout"><p><strong>Why “version 1”?</strong> In this version you use <code>docker</code> commands only. <a href="#todo-app-v2">Version 2</a> (Topic 16) builds the web image with a Dockerfile and keeps it in your own repository.</p></div>
   <div class="path" aria-label="Topic path"><span>Requirements</span><b aria-hidden="true">→</b><span>Choose images</span><b aria-hidden="true">→</b><span>Order of work</span><b aria-hidden="true">→</b><span>Acceptance test</span><b aria-hidden="true">→</b><span>Help</span></div>
 </section>
 
@@ -2994,7 +2995,7 @@ docker logs todo-web                # is there an error about the database?</cod
     <tr><td>You changed the password, and the database still wants the old one</td><td>The database image reads its variables only on the first start, when the volume is empty.</td><td>Start again with an empty volume: remove <code>todo-db</code>, then <code>docker volume rm todo-data</code>. This deletes the tasks.</td></tr>
     <tr><td>The browser cannot open <code>localhost:8080</code></td><td><code>-p</code> is missing, or its right side is not the port of the web app.</td><td><code>docker port todo-web</code></td></tr>
     <tr><td><code>port is already allocated</code></td><td>Another container or program uses host port 8080.</td><td>Find it with <code>docker ps</code> and stop it.</td></tr>
-    <tr><td><code>todo-web</code> is <code>Exited</code>, and its log says <code>permission denied</code></td><td>The app in the image runs as a normal user, not as root, and may not create a directory that it needs. Vikunja does this.</td><td>For this class, add <code>--user 0</code> to the <code>todo-web</code> command. Topic 18 explains why you avoid root outside a classroom.</td></tr>
+    <tr><td><code>todo-web</code> is <code>Exited</code>, and its log says <code>permission denied</code></td><td>The app in the image runs as a normal user, not as root, and may not create a directory that it needs. Vikunja does this.</td><td>For this class, add <code>--user 0</code> to the <code>todo-web</code> command. Topic 19 explains why you avoid root outside a classroom.</td></tr>
     <tr><td>The tasks are gone after check 6</td><td>The volume is mounted at the wrong path, so the database wrote its files somewhere else.</td><td>Check 4 of the acceptance test, and the data directory on the page of the image.</td></tr>
   </tbody></table></div>
   <details><summary>Hint · the facts for one pair of images</summary>
@@ -3013,7 +3014,7 @@ docker run -d --name todo-web --network todo-net -p 8080:80 -e DATABASE_URL=post
 docker volume rm todo-data           # this deletes your tasks
 docker network rm todo-net</code></pre></div>
   <h3>What comes next</h3>
-  <p>You typed long commands in the right order, and you had to keep them in a file to repeat them. The next topics remove that work. A <strong>Dockerfile</strong> (Topic 13) builds your own image for the web app, and <strong>Docker Compose</strong> (Topic 16) describes the network, the volume, and both containers in one file. You come back to this app in <a href="#todo-app-v2">version 2</a> (Topic 15), with an image that you build yourself.</p>
+  <p>You typed long commands in the right order, and you had to keep them in a file to repeat them. The next topics remove that work. A <strong>Dockerfile</strong> (Topic 13) builds your own image for the web app, and <strong>Docker Compose</strong> (Topic 17) describes the network, the volume, and both containers in one file. You come back to this app in <a href="#todo-app-v2">version 2</a> (Topic 16), with an image that you build yourself.</p>
   <p class="source">References: <a href="https://docs.docker.com/engine/network/drivers/bridge/" target="_blank" rel="noopener noreferrer">Docker · Bridge network driver</a> · <a href="https://docs.docker.com/engine/storage/volumes/" target="_blank" rel="noopener noreferrer">Volumes</a> · Docker Hub pages of <a href="https://hub.docker.com/_/postgres" target="_blank" rel="noopener noreferrer">postgres</a>, <a href="https://hub.docker.com/_/mariadb" target="_blank" rel="noopener noreferrer">mariadb</a>, <a href="https://hub.docker.com/r/kanboard/kanboard" target="_blank" rel="noopener noreferrer">kanboard/kanboard</a>, and <a href="https://hub.docker.com/r/vikunja/vikunja" target="_blank" rel="noopener noreferrer">vikunja/vikunja</a></p>
 </section>
 
@@ -3178,7 +3179,7 @@ docker inspect --format '{{.Config.ExposedPorts}}' my-nginx:v2    # map[80/tcp:{
     <div class="list-card good"><h3>Good uses of commit</h3><ul><li>Keep the state of a broken container, to debug it later</li><li>Try an idea quickly, before you write the Dockerfile</li><li>Take a snapshot of a test container before a risky change</li></ul></div>
     <div class="list-card caution"><h3>Not for your real images</h3><ul><li>Nobody can see how the image was made</li><li>Nobody can repeat it: for a newer base image you do every step by hand again</li><li>It also saves what you did not want: logs, caches, temporary files, and perhaps a password</li></ul></div>
   </div>
-  <p>This is why <a href="#todo-app-v2">version 2 of the to-do app</a> (Topic 15) does not accept an image made with <code>docker commit</code>.</p>
+  <p>This is why <a href="#todo-app-v2">version 2 of the to-do app</a> (Topic 16) does not accept an image made with <code>docker commit</code>.</p>
   <div class="codebox"><div class="code-label">CLEAN UP</div><pre><code>docker rm -f web2
 docker image rm my-nginx:v1 my-nginx:v2</code></pre></div>
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
@@ -3214,7 +3215,7 @@ docker image rm my-nginx:v1 my-nginx:v2</code></pre></div>
       <span class="arl"><span>docker run</span><span class="ar">→</span></span>
       <div class="nd nd-good"><span class="nd-t">5 · Container</span></div>
     </div>
-    <figcaption class="dg-cap">This topic covers steps 1 to 3 and 5. Topic 14 covers the registry.</figcaption>
+    <figcaption class="dg-cap">This topic covers steps 1 to 3 and 5. Topic 15 covers the registry.</figcaption>
   </figure>
   <p class="slide-detail-link"><a href="docker-simulator.html#build" target="_blank" rel="noopener">Build simulator ↗</a> · <a href="dockerfile-deep-dive.html" target="_blank" rel="noopener">Dockerfile deep dive and reference ↗</a></p>
 </section>
@@ -3282,8 +3283,8 @@ curl http://127.0.0.1:8081                # &lt;h1&gt;Hello from my own image&lt
     <tr><td><code>WORKDIR</code></td><td>Sets the working directory for the following instructions and for the container.</td><td><code>WORKDIR /app</code></td></tr>
     <tr><td><code>COPY</code></td><td>Copies files from the build context into the image.</td><td><code>COPY . .</code></td></tr>
     <tr><td><code>RUN</code></td><td>Runs a command <strong>during the build</strong>, for example to install packages.</td><td><code>RUN npm ci</code></td></tr>
-    <tr><td><code>ENV</code></td><td>Sets an environment variable in the image.</td><td><code>ENV NODE_ENV=production</code></td></tr>
-    <tr><td><code>ARG</code></td><td>Defines a variable that exists only during the build.</td><td><code>ARG VERSION=1.0</code></td></tr>
+    <tr><td><code>ENV</code></td><td>Sets an environment variable in the image. See <a href="#vars-env">Topic 14</a>.</td><td><code>ENV NODE_ENV=production</code></td></tr>
+    <tr><td><code>ARG</code></td><td>Defines a variable that exists only during the build. See <a href="#vars-arg">Topic 14</a>.</td><td><code>ARG VERSION=1.0</code></td></tr>
     <tr><td><code>EXPOSE</code></td><td>Documents the port the app listens on. It does not publish it.</td><td><code>EXPOSE 8080</code></td></tr>
     <tr><td><code>USER</code></td><td>Sets the user for the following instructions and for the container.</td><td><code>USER node</code></td></tr>
     <tr><td><code>CMD</code></td><td>The default command when a container starts. Easy to override.</td><td><code>CMD ["node", "app.js"]</code></td></tr>
@@ -3626,9 +3627,383 @@ docker buildx build \
   <p class="source">References: <a href="https://docs.docker.com/reference/dockerfile/" target="_blank" rel="noopener noreferrer">Dockerfile reference</a> · <a href="https://docs.docker.com/build/building/best-practices/" target="_blank" rel="noopener noreferrer">Build best practices</a> · <a href="https://docs.docker.com/build/building/multi-stage/" target="_blank" rel="noopener noreferrer">Multi-stage builds</a> · <a href="https://docs.docker.com/build/cache/" target="_blank" rel="noopener noreferrer">Build cache</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 8</p>
 </section>
 
-<!-- ================= TOPIC 14 · IMAGE REGISTRY ================= -->
-<section class="slide module-intro" id="image-registry" style="--accent-l:#6f44a3" data-part="Topic 14 · Image registry" data-title="Image registry">
+<!-- ================= TOPIC 14 · PARAMETERS, ARGUMENTS, VARIABLES ================= -->
+<section class="slide module-intro" id="variables" style="--accent-l:#4d7c0f" data-part="Topic 14 · Parameters, arguments, variables" data-title="Parameters, arguments, variables">
   <p class="eyebrow">Docker course · Topic 14</p>
+  <h2>Parameters, arguments, and variables</h2>
+  <p>The Dockerfile from Topic 13 builds one image. But the app must run on your laptop, on a test server, and in production, and each place needs other settings: another database, another log level, another mode. If you write these values into the image, you need a new image for every place.</p>
+  <p>The missing piece is a way to give values to an image <strong>from outside</strong>. Docker has two: <strong>build arguments</strong>, which you pass to <code>docker build</code>, and <strong>environment variables</strong>, which you pass to <code>docker run</code>.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="nd nd-solid sig"><span class="nd-t">One image</span><span class="nd-s">built once, tested once</span></div>
+      <span class="arl"><span>docker run -e …</span><span class="ar sig-ar-x [animation-delay:.8s]">→</span></span>
+      <div class="col">
+        <div class="nd sig [animation-delay:1.6s]"><span class="nd-t">Container on your laptop</span><span class="nd-s font-mono">APP_MODE=development · LOG_LEVEL=debug</span></div>
+        <div class="nd sig [animation-delay:2.4s]"><span class="nd-t">Container on the test server</span><span class="nd-s font-mono">APP_MODE=test · LOG_LEVEL=info</span></div>
+        <div class="nd nd-good sig [animation-delay:3.2s]"><span class="nd-t">Container in production</span><span class="nd-s font-mono">APP_MODE=production · LOG_LEVEL=warn</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The image stays the same. Only the settings change. If you build a second image for production, you test one image and ship another.</figcaption>
+  </figure>
+  <p>You have used this already: in Topic 11 the database got its password with <code>-e POSTGRES_PASSWORD=…</code>. This topic explains what that option does, what <code>ARG</code> and <code>ENV</code> do in a Dockerfile, and which of them to use when.</p>
+  <p class="slide-detail-link"><a href="dockerfile-deep-dive.html#arg-env" target="_blank" rel="noopener">ARG and ENV in the Dockerfile deep dive ↗</a></p>
+</section>
+
+<section class="slide topic" id="vars-three-words" style="--accent-l:#4d7c0f" data-title="Three words">
+  <p class="kicker">Topic 14 · Vocabulary</p>
+  <h2>Three words from programming</h2>
+  <p>People mix these words up, so here is what each one means. The example is a small JavaScript function.</p>
+  <div class="codebox"><div class="code-label">ONE FUNCTION, THREE WORDS</div><pre class="[font-variant-ligatures:none]!"><code>function greet(name) {            // name is a parameter
+  const text = "Hello " + name;   // text is a variable
+  return text;
+}
+
+greet("Sara");                    // "Sara" is an argument</code></pre></div>
+  <div class="table-scroll"><table class="min-w-[40rem]"><thead><tr><th>Word</th><th>Meaning</th><th>In Docker</th></tr></thead><tbody>
+    <tr><td><strong>Parameter</strong></td><td>A name in a <em>definition</em>. It is an empty place that waits for a value.</td><td><code>ARG APP_VERSION</code> in a Dockerfile. An option that a command accepts, such as <code>--name</code>.</td></tr>
+    <tr><td><strong>Argument</strong></td><td>The <em>value</em> you pass when you call the function.</td><td><code>--build-arg APP_VERSION=2.0</code>. The image name. Everything you write after the image name.</td></tr>
+    <tr><td><strong>Variable</strong></td><td>A name that <em>keeps</em> a value while the program runs.</td><td>An environment variable in a container, set with <code>ENV</code> or <code>-e</code>.</td></tr>
+  </tbody></table></div>
+  <p>Think of the Dockerfile as the function and of <code>docker build</code> as the call. The <code>ARG</code> line declares the parameter. The option <code>--build-arg</code> passes the argument.</p>
+  <figure class="dg">
+    <span class="dg-label">One command, piece by piece</span>
+    <div class="row font-mono">
+      <div class="nd sig"><span class="nd-t">docker build</span><span class="nd-s font-sans">the command</span></div>
+      <div class="nd nd-accent sig [animation-delay:1s]"><span class="nd-t">--build-arg</span><span class="nd-s font-sans">an option of the command</span></div>
+      <div class="nd nd-solid sig [animation-delay:2s]"><span class="nd-t [overflow-wrap:anywhere]">APP_VERSION=2.0</span><span class="nd-s font-sans">the argument: a name and its value</span></div>
+      <div class="nd sig [animation-delay:3s]"><span class="nd-t">.</span><span class="nd-s font-sans">one more argument: the build context</span></div>
+    </div>
+    <span class="dg-label mt-5">docker run has three places, and the order matters</span>
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">1 · Options · for Docker</span>
+        <div class="nd sig [animation-delay:.5s]"><span class="nd-t font-mono">-e LOG_LEVEL=debug</span><span class="nd-s">also <span class="font-mono">--name</span>, <span class="font-mono">-p</span>, <span class="font-mono">-v</span></span></div>
+      </div>
+      <div class="zone">
+        <span class="zone-t">2 · Image</span>
+        <div class="nd nd-solid sig [animation-delay:1.5s]"><span class="nd-t font-mono">vars-demo:1</span></div>
+      </div>
+      <div class="zone">
+        <span class="zone-t">3 · Command · for the container</span>
+        <div class="nd sig [animation-delay:2.5s]"><span class="nd-t font-mono">env</span><span class="nd-s">replaces <span class="font-mono">CMD</span> (Topic 13)</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Docker reads options only <em>before</em> the image name. Everything after the image name goes to the container.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">A COMMON MISTAKE · THE OPTION COMES AFTER THE IMAGE NAME</div><pre class="[font-variant-ligatures:none]!"><code>docker run --rm vars-demo:1 -e LOG_LEVEL=debug
+# docker: Error response from daemon: … exec: "-e": executable file not found in $PATH</code></pre></div>
+  <p>Docker took <code>-e</code> for the program to start in the container. The image <code>vars-demo:1</code> is built on the slide <a href="#vars-env">ENV</a>.</p>
+  <div class="callout"><p><strong>The names are not exact.</strong> Docker calls <code>ARG</code> a “build argument”, although the line in the Dockerfile works like a parameter. The Docker documentation calls <code>ARG</code> and <code>ENV</code> together “build variables”. Do not worry about the word. Ask the question on the next slide.</p></div>
+</section>
+
+<section class="slide topic" id="vars-two-moments" style="--accent-l:#4d7c0f" data-title="Build time and run time">
+  <p class="kicker">Topic 14 · The main idea</p>
+  <h2>Two moments: build time and run time</h2>
+  <p>A value has a lifetime. Two commands mark the two moments in which you can pass a value. <code>docker build</code> runs once and makes the image. <code>docker run</code> runs many times, on many machines, and each time makes a container.</p>
+  <figure class="dg">
+    <div class="[display:grid] grid-cols-[repeat(3,minmax(0,1fr))] gap-2 sm:grid-cols-[10rem_1fr_1fr_1fr]">
+      <span class="hidden sm:block"></span>
+      <span class="dg-label mb-0 self-end text-center">1 · docker build</span>
+      <span class="dg-label mb-0 self-end text-center">2 · the image</span>
+      <span class="dg-label mb-0 self-end text-center">3 · docker run</span>
+
+      <div class="nd nd-solid col-span-3 sm:col-span-1"><span class="nd-t font-mono">ARG</span><span class="nd-s">build argument</span></div>
+      <div class="nd nd-accent sig"><span class="nd-t">lives here</span><span class="nd-s">from its line to the end of the stage</span></div>
+      <div class="nd nd-dash"><span class="nd-t">not a variable</span><span class="nd-s">but its value is in the history</span></div>
+      <div class="nd nd-dash"><span class="nd-t">does not exist</span></div>
+
+      <div class="nd nd-solid col-span-3 sm:col-span-1"><span class="nd-t font-mono">ENV</span><span class="nd-s">variable in the image</span></div>
+      <div class="nd nd-accent sig [animation-delay:1.2s]"><span class="nd-t">lives here</span><span class="nd-s"><span class="font-mono">RUN</span> steps after its line can read it</span></div>
+      <div class="nd nd-accent sig [animation-delay:2s]"><span class="nd-t">saved</span><span class="nd-s">as the default value</span></div>
+      <div class="nd nd-good sig [animation-delay:2.8s]"><span class="nd-t">the app reads it</span></div>
+
+      <div class="nd nd-solid col-span-3 sm:col-span-1"><span class="nd-t font-mono whitespace-nowrap">-e · --env-file</span><span class="nd-s">variable from outside</span></div>
+      <div class="nd nd-dash"><span class="nd-t">not yet</span></div>
+      <div class="nd nd-dash"><span class="nd-t">not in the image</span></div>
+      <div class="nd nd-good sig [animation-delay:4s]"><span class="nd-t">set here</span><span class="nd-s">replaces the default from <span class="font-mono">ENV</span></span></div>
+    </div>
+    <figcaption class="dg-cap">Time runs from left to right. <span class="font-mono">ARG</span> ends when the build ends. <span class="font-mono">ENV</span> travels with the image into every container.</figcaption>
+  </figure>
+  <div class="grid">
+    <div class="mini"><span class="mini-label">BUILD TIME</span><h3>Values that shape the image</h3><p>The version of the base image, the version number of your app, a switch that turns a build step on or off. They are needed while the image is made, and not later. Use <code>ARG</code>.</p></div>
+    <div class="mini"><span class="mini-label">RUN TIME</span><h3>Values that shape the behaviour</h3><p>The address of the database, the log level, the mode, a port. They differ from machine to machine. Put a safe default in the image with <code>ENV</code>, and replace it with <code>-e</code>.</p></div>
+  </div>
+  <div class="callout"><p><strong>Ask one question:</strong> who needs the value, the build or the running app? The build: <code>ARG</code>. The running app: <code>ENV</code> and <code>-e</code>. Both: <code>ARG</code> and <code>ENV</code> together, shown on the slide <a href="#vars-arg-env">ARG and ENV together</a>.</p></div>
+</section>
+
+<section class="slide topic" id="vars-env" style="--accent-l:#4d7c0f" data-title="ENV">
+  <p class="kicker">Topic 14 · Run time</p>
+  <h2><code>ENV</code>: a default value stored in the image</h2>
+  <p>An <strong>environment variable</strong> is a name with a text value that the operating system gives to a process when it starts. A container is a process (Topic 03), so every container has such a list. The app reads from it: <code>process.env.LOG_LEVEL</code> in Node.js, <code>os.environ["LOG_LEVEL"]</code> in Python.</p>
+  <div class="codebox"><div class="code-label">EVERY CONTAINER HAS A LIST</div><pre class="[font-variant-ligatures:none]!"><code>docker run --rm alpine:3.22 env
+# PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# HOSTNAME=802b7c7a3e21
+# HOME=/root</code></pre></div>
+  <p>The instruction <code>ENV</code> adds your own variables to that list and saves them in the image.</p>
+  <div class="codebox"><div class="code-label">1 · SAVE THIS AS Dockerfile IN A NEW FOLDER NAMED vars-demo</div><pre class="[font-variant-ligatures:none]!"><code>FROM alpine:3.22
+ENV APP_MODE=production LOG_LEVEL=info
+CMD ["sh", "-c", "echo mode=$APP_MODE log=$LOG_LEVEL"]</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · BUILD, RUN, LOOK</div><pre class="[font-variant-ligatures:none]!"><code>docker build -t vars-demo:1 .
+docker run --rm vars-demo:1                        # mode=production log=info
+docker run --rm -e LOG_LEVEL=debug vars-demo:1     # mode=production log=debug
+docker run --rm vars-demo:1                        # mode=production log=info   the image did not change
+docker image inspect --format "{{json .Config.Env}}" vars-demo:1
+# ["PATH=/usr/local/sbin:…","APP_MODE=production","LOG_LEVEL=info"]</code></pre></div>
+  <figure class="dg">
+    <div class="row">
+      <div class="nd nd-accent sig"><span class="nd-t font-mono">ENV LOG_LEVEL=info</span><span class="nd-s">a line in the Dockerfile</span></div>
+      <span class="arl"><span>docker build</span><span class="ar sig-ar-x [animation-delay:.8s]">→</span></span>
+      <div class="nd nd-solid sig [animation-delay:1.6s]"><span class="nd-t">Image</span><span class="nd-s">metadata: <span class="font-mono">LOG_LEVEL=info</span></span></div>
+      <span class="arl"><span>docker run</span><span class="ar sig-ar-x [animation-delay:2.4s]">→</span></span>
+      <div class="col">
+        <div class="nd sig [animation-delay:3.2s]"><span class="nd-t">Container 1</span><span class="nd-s font-mono [overflow-wrap:anywhere]">LOG_LEVEL=info</span></div>
+        <div class="nd nd-good sig [animation-delay:4s]"><span class="nd-t">Container 2 · started with <span class="font-mono">-e</span></span><span class="nd-s font-mono [overflow-wrap:anywhere]">LOG_LEVEL=debug</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Every container gets a copy of the list. <span class="font-mono">-e</span> changes the copy of one container, and never the image.</figcaption>
+  </figure>
+  <p><code>ENV</code> adds no layer. It is metadata, as you saw on the slide <a href="#dockerfile-layers">Which instructions create layers?</a> The example starts a shell with <code>sh -c</code>, because only a shell replaces <code>$APP_MODE</code> with its value. A real app reads the variable itself and keeps the plain form <code>CMD ["node", "app.js"]</code>.</p>
+  <h3>Four mistakes, tested</h3>
+  <div class="table-scroll"><table class="min-w-[44rem]"><thead><tr><th>You write</th><th>What happens</th><th>Write this</th></tr></thead><tbody>
+    <tr><td><code>ENV APP_TITLE=Class demo</code></td><td>The build stops: <code>Syntax error - can't find = in "demo". Must be of the form: name=value</code></td><td><code>ENV APP_TITLE="Class demo"</code><br>Docker removes the quotes.</td></tr>
+    <tr><td><code>ENV APP_TITLE Class demo</code></td><td>The old form without <code>=</code>. It still works, and the build warns: <code>LegacyKeyValueFormat</code>.</td><td><code>ENV APP_TITLE="Class demo"</code></td></tr>
+    <tr><td><code>ENV HOUR=7 SIGN="Open at $HOUR"</code></td><td><code>SIGN</code> is <code>Open at </code>. A variable is not known yet on the line that sets it.</td><td>Two <code>ENV</code> lines, <code>HOUR</code> first.</td></tr>
+    <tr><td><code>CMD ["echo", "mode=$APP_MODE"]</code></td><td>The container prints <code>mode=$APP_MODE</code>. The exec form starts no shell.</td><td><code>CMD ["sh", "-c", "echo mode=$APP_MODE"]</code></td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="slide topic" id="vars-run" style="--accent-l:#4d7c0f" data-title="-e and --env-file">
+  <p class="kicker">Topic 14 · Run time</p>
+  <h2>Set variables when the container starts</h2>
+  <p>The image holds the defaults. The person who starts the container decides the real values. <code>docker run</code> has three ways to pass them.</p>
+  <div class="table-scroll"><table class="min-w-[40rem]"><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody>
+    <tr><td class="whitespace-nowrap"><code>-e NAME=value</code><br><code>--env NAME=value</code></td><td>Sets one variable. Repeat the option for more.</td></tr>
+    <tr><td class="whitespace-nowrap"><code>-e NAME</code></td><td>No value: Docker copies the variable from the shell in which you type the command. If it is not set there, the container does not get it.</td></tr>
+    <tr><td class="whitespace-nowrap"><code>--env-file dev.env</code></td><td>Reads a file with one <code>NAME=value</code> per line. Repeat the option for more files. If two files set the same name, the later file wins.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">1 · SAVE THIS AS dev.env IN THE FOLDER vars-demo</div><pre class="[font-variant-ligatures:none]!"><code># settings for my laptop
+APP_MODE=development
+LOG_LEVEL=debug</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · RUN THE SAME IMAGE WITH OTHER SETTINGS</div><pre class="[font-variant-ligatures:none]!"><code>docker run --rm vars-demo:1                                        # mode=production log=info
+docker run --rm --env-file dev.env vars-demo:1                     # mode=development log=debug
+docker run --rm --env-file dev.env -e LOG_LEVEL=error vars-demo:1  # mode=development log=error</code></pre></div>
+  <figure class="dg">
+    <span class="dg-label text-center">Three sources for one name · the highest one wins</span>
+    <div class="col">
+      <div class="nd nd-good sig"><span class="nd-t">1 · <span class="font-mono">-e LOG_LEVEL=error</span></span><span class="nd-s">on the command line · wins, wherever you put it among the options</span></div>
+      <span class="arv sig-ar [animation-delay:1s]">↓</span>
+      <div class="nd nd-accent sig [animation-delay:2s]"><span class="nd-t">2 · <span class="font-mono">--env-file dev.env</span></span><span class="nd-s">used when <span class="font-mono">-e</span> does not set the name</span></div>
+      <span class="arv sig-ar [animation-delay:3s]">↓</span>
+      <div class="nd sig [animation-delay:4s]"><span class="nd-t">3 · <span class="font-mono">ENV LOG_LEVEL=info</span></span><span class="nd-s">in the image · the default when nobody sets the name</span></div>
+    </div>
+    <figcaption class="dg-cap">The value closest to the person who starts the container wins.</figcaption>
+  </figure>
+  <h3>How <code>docker run</code> reads an env file</h3>
+  <p>The file is not a shell script. Docker takes everything after the first <code>=</code> as the value, character by character.</p>
+  <div class="table-scroll"><table class="min-w-[36rem]"><thead><tr><th>Line in the file</th><th>The container gets</th></tr></thead><tbody>
+    <tr><td><code># settings</code></td><td>Nothing. A line that starts with <code>#</code> is a comment.</td></tr>
+    <tr><td><code>APP_TITLE="Class demo"</code></td><td><code>"Class demo"</code>, with the quotes.</td></tr>
+    <tr><td><code>LOG_LEVEL=info # for now</code></td><td><code>info # for now</code>. A comment after a value is part of the value.</td></tr>
+    <tr><td><code>DATA_DIR=${HOME}</code></td><td><code>${HOME}</code>, as written. Nothing is replaced.</td></tr>
+    <tr><td><code>LOG_LEVEL</code></td><td>The value from your shell, as with <code>-e LOG_LEVEL</code>.</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>Keep env files plain:</strong> <code>NAME=value</code>, no quotes, no spaces around <code>=</code>, comments on their own lines. Docker Compose reads the same file with other rules, see the slide <a href="#compose-variables">Variables in Compose</a> in Topic 17.</p></div>
+  <div class="codebox"><div class="code-label">CHECK WHAT A CONTAINER REALLY GOT</div><pre class="[font-variant-ligatures:none]!"><code>docker run -d --name vars-check --env-file dev.env vars-demo:1 sleep 300
+docker exec vars-check env                                  # the list as the app sees it
+docker inspect --format "{{json .Config.Env}}" vars-check   # the same list, from outside
+docker rm -f vars-check</code></pre></div>
+  <p>A missing or misspelled variable is one of the most common reasons why a container does not work. Look at the list first. Keep env files out of Git and out of the image: add them to <code>.gitignore</code> and to <code>.dockerignore</code>.</p>
+</section>
+
+<section class="slide topic" id="vars-arg" style="--accent-l:#4d7c0f" data-title="ARG">
+  <p class="kicker">Topic 14 · Build time</p>
+  <h2><code>ARG</code>: a parameter of the build</h2>
+  <p>Sometimes the <em>build</em> needs a value: which version of the base image, which version number to write into the image. <code>ARG</code> declares such a parameter in the Dockerfile, with or without a default. <code>--build-arg</code> passes the value.</p>
+  <div class="codebox"><div class="code-label">1 · SAVE THIS AS Dockerfile IN A NEW FOLDER NAMED arg-demo</div><pre class="[font-variant-ligatures:none]!"><code>ARG ALPINE_VERSION=3.22
+FROM alpine:${ALPINE_VERSION}
+ARG APP_VERSION=1.0
+RUN echo "$APP_VERSION" &gt; /version.txt
+CMD ["cat", "/version.txt"]</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · ONE DOCKERFILE, THREE IMAGES</div><pre class="[font-variant-ligatures:none]!"><code>docker build -t arg-demo:1 .
+docker run --rm arg-demo:1                         # 1.0    the default
+
+docker build --build-arg APP_VERSION=2.0 -t arg-demo:2 .
+docker run --rm arg-demo:2                         # 2.0
+docker run --rm arg-demo:2 env                     # PATH, HOSTNAME, HOME: no APP_VERSION
+
+docker build --build-arg ALPINE_VERSION=3.21 -t arg-demo:old .
+docker run --rm arg-demo:old cat etc/alpine-release    # 3.21.…   another base image</code></pre></div>
+  <p>The value <code>2.0</code> reached the image only because a <code>RUN</code> step wrote it into a file. The variable itself is gone when the build ends. An <code>ARG</code> without a default that nobody passes is empty text, and the build does not stop.</p>
+  <h3>Where an <code>ARG</code> is known</h3>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone sm:self-center">
+        <span class="zone-t">Before the first FROM</span>
+        <div class="nd nd-accent sig"><span class="nd-t font-mono">ARG ALPINE_VERSION=3.22</span><span class="nd-s">known in <span class="font-mono">FROM</span> lines only</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:.8s]">→</span>
+      <div class="zone">
+        <span class="zone-t">Inside the stage</span>
+        <div class="nd nd-good sig [animation-delay:1.6s]"><span class="nd-t font-mono">FROM alpine:${ALPINE_VERSION}</span><span class="nd-s">works: <span class="font-mono">alpine:3.22</span></span></div>
+        <div class="nd nd-bad sig [animation-delay:2.4s]"><span class="nd-t font-mono">RUN echo "base $ALPINE_VERSION"</span><span class="nd-s">prints <span class="font-mono">base</span> and nothing more</span></div>
+        <div class="nd nd-accent sig [animation-delay:3.2s]"><span class="nd-t font-mono">ARG ALPINE_VERSION</span><span class="nd-s">name it again, without a value</span></div>
+        <div class="nd nd-good sig [animation-delay:4s]"><span class="nd-t font-mono">RUN echo "base $ALPINE_VERSION"</span><span class="nd-s">prints <span class="font-mono">base 3.22</span></span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Each <span class="font-mono">FROM</span> starts a new stage with an empty list of build arguments.</figcaption>
+  </figure>
+  <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>Where you write the <code>ARG</code> line</th><th>Where the value is known</th></tr></thead><tbody>
+    <tr><td>Before the first <code>FROM</code></td><td>In <code>FROM</code> lines. Inside a stage only after a second line <code>ARG NAME</code>.</td></tr>
+    <tr><td>Inside a stage</td><td>From that line to the end of the stage, and in stages that start <code>FROM</code> this stage.</td></tr>
+    <tr><td>In another, unrelated stage</td><td>Not known. Write the <code>ARG</code> line again in that stage.</td></tr>
+  </tbody></table></div>
+  <h3>Arguments that Docker fills in for you</h3>
+  <p>BuildKit sets some build arguments by itself. For a multi-platform build (Topic 13), <code>TARGETOS</code>, <code>TARGETARCH</code>, <code>TARGETPLATFORM</code>, and <code>BUILDPLATFORM</code> tell the Dockerfile which platform it builds for. Write <code>ARG TARGETARCH</code> in the stage, and <code>$TARGETARCH</code> is <code>amd64</code> or <code>arm64</code>. The proxy arguments <code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>, and <code>NO_PROXY</code> need no <code>ARG</code> line at all.</p>
+</section>
+
+<section class="slide topic" id="vars-arg-env" style="--accent-l:#4d7c0f" data-title="ARG and ENV together">
+  <p class="kicker">Topic 14 · Both moments</p>
+  <h2><code>ARG</code> and <code>ENV</code> together</h2>
+  <p>The version number of your app is known at build time, but the running app should show it too. An <code>ARG</code> alone is gone at run time. An <code>ENV</code> alone cannot be set from the <code>docker build</code> command. So the <code>ARG</code> hands its value to an <code>ENV</code>.</p>
+  <div class="codebox"><div class="code-label">1 · CHANGE THE Dockerfile IN THE FOLDER vars-demo</div><pre class="[font-variant-ligatures:none]!"><code>FROM alpine:3.22
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+ENV APP_MODE=production LOG_LEVEL=info
+CMD ["sh", "-c", "echo version=$APP_VERSION mode=$APP_MODE log=$LOG_LEVEL"]</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · THE BUILD SETS THE DEFAULT OF THE VARIABLE</div><pre class="[font-variant-ligatures:none]!"><code>docker build --build-arg APP_VERSION=2.0 -t vars-demo:2 .
+docker run --rm vars-demo:2                        # version=2.0 mode=production log=info
+docker image inspect --format "{{json .Config.Env}}" vars-demo:2
+# ["PATH=…","APP_VERSION=2.0","APP_MODE=production","LOG_LEVEL=info"]</code></pre></div>
+  <figure class="dg">
+    <div class="col">
+      <div class="nd sig"><span class="nd-t font-mono">--build-arg APP_VERSION=2.0</span><span class="nd-s">the argument, on the command line</span></div>
+      <span class="arv sig-ar [animation-delay:.8s]">↓</span>
+      <div class="nd nd-accent sig [animation-delay:1.6s]"><span class="nd-t font-mono">ARG APP_VERSION=dev</span><span class="nd-s">the parameter · its value is now <span class="font-mono">2.0</span> · build time only</span></div>
+      <span class="arv sig-ar [animation-delay:2.4s]">↓</span>
+      <div class="nd nd-solid sig [animation-delay:3.2s]"><span class="nd-t font-mono">ENV APP_VERSION=$APP_VERSION</span><span class="nd-s">saved in the image as <span class="font-mono">2.0</span></span></div>
+      <span class="arv sig-ar [animation-delay:4s]">↓</span>
+      <div class="nd nd-good sig [animation-delay:4.8s]"><span class="nd-t">Container</span><span class="nd-s">the app reads <span class="font-mono">APP_VERSION</span> at run time</span></div>
+    </div>
+    <figcaption class="dg-cap">The value crosses from build time to run time because <span class="font-mono">ENV</span> copies it.</figcaption>
+  </figure>
+  <p>When an <code>ARG</code> and an <code>ENV</code> have the same name, the <code>ENV</code> wins in the instructions after it.</p>
+  <div class="table-scroll"><table class="min-w-[42rem]"><thead><tr><th></th><th><code>ARG</code></th><th><code>ENV</code></th></tr></thead><tbody>
+    <tr><td><strong>In the Dockerfile</strong></td><td><code>ARG APP_VERSION=1.0</code></td><td><code>ENV LOG_LEVEL=info</code></td></tr>
+    <tr><td><strong>Value from outside</strong></td><td><code>docker build --build-arg APP_VERSION=2.0</code></td><td><code>docker run -e LOG_LEVEL=debug</code></td></tr>
+    <tr><td><strong>Known during the build</strong></td><td>Yes, after its line.</td><td>Yes, after its line.</td></tr>
+    <tr><td><strong>Known in the container</strong></td><td>No.</td><td>Yes.</td></tr>
+    <tr><td><strong>Usable in <code>FROM</code></strong></td><td>Yes, when it stands before the first <code>FROM</code>.</td><td>No.</td></tr>
+    <tr><td><strong>A new value needs</strong></td><td>A new build.</td><td>Only a new container.</td></tr>
+    <tr><td><strong>Typical use</strong></td><td>Base image version, app version, a build switch.</td><td>Mode, log level, addresses, ports.</td></tr>
+    <tr><td><strong>For passwords</strong></td><td>No.</td><td>No. See the next slide.</td></tr>
+  </tbody></table></div>
+  <h3>Build arguments and the build cache</h3>
+  <p>Every <code>RUN</code> step after an <code>ARG</code> line receives the argument, whether it uses it or not. A new value is therefore a cache miss at the first <code>RUN</code> after that line, and all later steps run again.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <span class="dg-label text-center">Build again · same value</span>
+        <div class="nd nd-good"><span class="nd-t font-mono">RUN install tools</span><span class="nd-s">cached</span></div>
+        <div class="nd nd-dash"><span class="nd-t font-mono">ARG APP_VERSION=1.0</span></div>
+        <div class="nd nd-good"><span class="nd-t font-mono">RUN step without the version</span><span class="nd-s">cached</span></div>
+        <div class="nd nd-good"><span class="nd-t font-mono">RUN step with $APP_VERSION</span><span class="nd-s">cached</span></div>
+      </div>
+      <div class="col">
+        <span class="dg-label text-center">Build again · --build-arg APP_VERSION=2.0</span>
+        <div class="nd nd-good sig"><span class="nd-t font-mono">RUN install tools</span><span class="nd-s">cached: it stands before the <span class="font-mono">ARG</span> line</span></div>
+        <div class="nd nd-dash sig [animation-delay:1s]"><span class="nd-t font-mono">ARG APP_VERSION=1.0</span></div>
+        <div class="nd nd-bad sig [animation-delay:2s]"><span class="nd-t font-mono">RUN step without the version</span><span class="nd-s">runs again, although it does not use the value</span></div>
+        <div class="nd nd-bad sig [animation-delay:3s]"><span class="nd-t font-mono">RUN step with $APP_VERSION</span><span class="nd-s">runs again</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">Write an <span class="font-mono">ARG</span> line as late as possible: directly before the first step that needs it.</figcaption>
+  </figure>
+</section>
+
+<section class="slide topic" id="vars-secrets" style="--accent-l:#4d7c0f" data-title="Not for secrets">
+  <p class="kicker">Topic 14 · Security</p>
+  <h2>Neither one is a safe place for a password</h2>
+  <p>“<code>ARG</code> is gone after the build” sounds safe. It is not. The variable is gone, but the value stays in the record of the build, and everyone who has the image can read it.</p>
+  <div class="codebox"><div class="code-label">1 · A NEW FOLDER NAMED leak-demo · Dockerfile</div><pre class="[font-variant-ligatures:none]!"><code>FROM alpine:3.22
+ARG API_TOKEN
+RUN echo "download something with the token" &amp;&amp; test -n "$API_TOKEN"</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · BUILD, THEN READ THE TOKEN OUT OF THE IMAGE</div><pre class="[font-variant-ligatures:none]!"><code>docker build --build-arg API_TOKEN=s3cret-123 -t leak-demo:1 .
+#  - SecretsUsedInArgOrEnv: Do not use ARG or ENV instructions for sensitive data (ARG "API_TOKEN") (line 2)
+
+docker history --no-trunc --format "{{.CreatedBy}}" leak-demo:1
+# RUN |1 API_TOKEN=s3cret-123 /bin/sh -c echo "download something with the token" &amp;&amp; test -n "$API_TOKEN" # buildkit
+# ARG API_TOKEN=s3cret-123
+# CMD ["/bin/sh"]                      this line and the next one come from the base image
+# ADD alpine-minirootfs-… / # buildkit</code></pre></div>
+  <p>Docker itself warns during the build. With <code>ENV DB_PASSWORD=…</code> you get the same warning, and <code>docker image inspect</code> shows the password to everyone who pulls the image.</p>
+  <figure class="dg">
+    <span class="dg-label text-center">Where does a password go?</span>
+    <div class="g3">
+      <div class="nd nd-bad sig"><span class="nd-t"><span class="font-mono">ARG</span> or <span class="font-mono">ENV</span> in the Dockerfile</span><span class="nd-s">Stored in the image. Everyone who pulls the image can read it. Never.</span></div>
+      <div class="nd nd-accent sig [animation-delay:1.5s]"><span class="nd-t"><span class="font-mono">-e</span> or <span class="font-mono">--env-file</span> at run time</span><span class="nd-s">Not in the image. Everyone who may run <span class="font-mono">docker inspect</span> on that host can read it. Fine for class and for development.</span></div>
+      <div class="nd nd-good sig [animation-delay:3s]"><span class="nd-t">A secret</span><span class="nd-s">Handed over as a file in <span class="font-mono">/run/secrets</span>. Not in the image, not in <span class="font-mono">docker inspect</span>. For production.</span></div>
+    </div>
+    <figcaption class="dg-cap">From left to right, fewer people can read the value.</figcaption>
+  </figure>
+  <h3>A secret that only the build needs</h3>
+  <p>A token for a private package server is needed during one <code>RUN</code> step and never again. A <strong>build secret</strong> is mounted as a file for that one step. It is in no layer and in no history.</p>
+  <div class="codebox"><div class="code-label">1 · A NEW FOLDER NAMED secret-demo · Dockerfile</div><pre class="[font-variant-ligatures:none]!"><code>FROM alpine:3.22
+RUN --mount=type=secret,id=api_token wc -c /run/secrets/api_token</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · SAVE ANY TEXT AS token.txt IN THE SAME FOLDER, THEN BUILD</div><pre class="[font-variant-ligatures:none]!"><code>docker build --progress=plain --secret id=api_token,src=token.txt -t secret-demo:1 .
+# … 10 /run/secrets/api_token          the step can read the file
+
+docker history --no-trunc --format "{{.CreatedBy}}" secret-demo:1
+# RUN /bin/sh -c wc -c /run/secrets/api_token # buildkit
+# CMD ["/bin/sh"]
+# ADD alpine-minirootfs-… / # buildkit</code></pre></div>
+  <p>The history shows the command and not the token, and a container from this image has no <code>/run/secrets</code> folder. The number is the size of your file.</p>
+  <p>For a password that the <em>running</em> app needs, this course uses <code>-e</code>. In production the platform hands it over as a secret: Swarm secrets in <a href="#swarm-secrets">Topic 18</a>, Kubernetes Secrets, or a service such as AWS Secrets Manager.</p>
+  <p class="slide-detail-link"><a href="dockerfile-deep-dive.html#secrets" target="_blank" rel="noopener">Build secrets in the Dockerfile deep dive ↗</a></p>
+</section>
+
+<section class="slide topic" id="vars-review" style="--accent-l:#4d7c0f" data-title="Lab and review">
+  <p class="kicker">Topic 14 · Review</p>
+  <h2>Lab and review</h2>
+  <div class="table-scroll"><table class="min-w-[40rem]"><thead><tr><th>You want to</th><th>Use</th></tr></thead><tbody>
+    <tr><td>Choose the version of the base image when you build</td><td><code>ARG</code> before <code>FROM</code>, and <code>--build-arg</code></td></tr>
+    <tr><td>Write a version number or a commit ID into the image</td><td><code>ARG</code>, and <code>ENV</code> if the running app must read it</td></tr>
+    <tr><td>Give the app a default setting</td><td><code>ENV</code></td></tr>
+    <tr><td>Change a setting for one container</td><td><code>-e</code></td></tr>
+    <tr><td>Keep the settings of one environment together</td><td><code>--env-file</code></td></tr>
+    <tr><td>Use a token during one build step</td><td><code>--secret</code> and <code>RUN --mount=type=secret</code></td></tr>
+    <tr><td>Give the running app a password</td><td><code>-e</code> in class, a secret in production</td></tr>
+  </tbody></table></div>
+  <h3>Lab · say the output before you press Enter</h3>
+  <p>You need the image <code>vars-demo:2</code> and the file <code>dev.env</code> from the slides before. Work in the folder <code>vars-demo</code>. Write down what you expect, run the command, and open the answer.</p>
+  <details><summary><code>docker run --rm -e APP_VERSION=3.0 vars-demo:2</code></summary><p><code>version=3.0 mode=production log=info</code>. The build wrote <code>2.0</code> into an <code>ENV</code>, and an <code>ENV</code> is only a default. This changes the label, not the software in the image.</p></details>
+  <details><summary><code>docker run --rm --env-file dev.env -e APP_MODE=test vars-demo:2</code></summary><p><code>version=2.0 mode=test log=debug</code>. The file sets <code>APP_MODE</code> and <code>LOG_LEVEL</code>, and <code>-e</code> wins over the file for <code>APP_MODE</code>.</p></details>
+  <details><summary><code>docker run --rm vars-demo:2 -e LOG_LEVEL=debug</code></summary><p>An error: <code>exec: "-e": executable file not found in $PATH</code>. The option stands after the image name, so Docker passes it to the container as the command.</p></details>
+  <details><summary><code>docker build --build-arg LOG_LEVEL=debug -t vars-demo:3 .</code>, then <code>docker run --rm vars-demo:3</code></summary><p><code>version=dev mode=production log=info</code>. The Dockerfile has no line <code>ARG LOG_LEVEL</code>, so the argument has no effect, and a build argument cannot set an <code>ENV</code> by itself. The version is <code>dev</code>, because this build passed no <code>APP_VERSION</code>.</p></details>
+  <h3>Check your understanding</h3>
+  <details><summary>Your app must connect to another database on the test server. Do you need a new image?</summary><p>No. The address is a run-time value. Start the same image with another <code>-e DB_HOST=…</code> or with another env file. This is the reason why settings belong outside the image.</p></details>
+  <details><summary>Why does <code>RUN echo $ALPINE_VERSION</code> print an empty line, although the Dockerfile starts with <code>ARG ALPINE_VERSION=3.22</code>?</summary><p>An <code>ARG</code> before the first <code>FROM</code> is known in <code>FROM</code> lines only. Inside the stage, add the line <code>ARG ALPINE_VERSION</code> without a value.</p></details>
+  <details><summary>A colleague says: “I pass the token with <code>--build-arg</code>, so it is not in the image.” Is that right?</summary><p>No. <code>docker history</code> shows the value of every build argument that a <code>RUN</code> step received. Use a build secret.</p></details>
+  <details><summary>You changed <code>--build-arg APP_VERSION</code>, and now the slow install step runs again in every build. How do you fix that?</summary><p>Move the <code>ARG</code> line below the install step. Only <code>RUN</code> steps after the <code>ARG</code> line depend on its value.</p></details>
+  <div class="table-scroll"><table><thead><tr><th>Command or instruction</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>ENV NAME=value</code></td><td>Saves a variable in the image, as a default for every container.</td></tr>
+    <tr><td><code>ARG NAME=default</code></td><td>Declares a build argument, known during the build only.</td></tr>
+    <tr><td><code>docker build --build-arg NAME=value …</code></td><td>Passes a value for an <code>ARG</code>.</td></tr>
+    <tr><td><code>docker run -e NAME=value …</code></td><td>Sets a variable for one container.</td></tr>
+    <tr><td><code>docker run --env-file file.env …</code></td><td>Sets all variables from a file.</td></tr>
+    <tr><td><code>docker exec NAME env</code></td><td>Lists the variables of a running container.</td></tr>
+    <tr><td><code>docker image inspect --format "{{json .Config.Env}}" IMAGE</code></td><td>Lists the variables stored in an image.</td></tr>
+    <tr><td><code>docker history --no-trunc IMAGE</code></td><td>Shows the build steps, with the values of the build arguments.</td></tr>
+    <tr><td><code>docker build --secret id=NAME,src=FILE …</code></td><td>Hands a file to the build as a secret.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">CLEAN UP</div><pre class="[font-variant-ligatures:none]!"><code>docker rmi vars-demo:1 vars-demo:2 vars-demo:3 arg-demo:1 arg-demo:2 arg-demo:old leak-demo:1 secret-demo:1</code></pre></div>
+  <h3>What comes next</h3>
+  <p>In Topic 16 your own to-do app gets the address and the password of its database with four <code>-e</code> options. In Topic 17, Docker Compose writes build arguments and variables into one file: see the slide <a href="#compose-variables">Variables in Compose</a>.</p>
+  <p class="source">References: <a href="https://docs.docker.com/build/building/variables/" target="_blank" rel="noopener noreferrer">Docker · Build variables</a> · <a href="https://docs.docker.com/build/building/secrets/" target="_blank" rel="noopener noreferrer">Build secrets</a> · <a href="https://docs.docker.com/reference/dockerfile/#arg" target="_blank" rel="noopener noreferrer">Dockerfile reference · ARG</a> and <a href="https://docs.docker.com/reference/dockerfile/#env" target="_blank" rel="noopener noreferrer">ENV</a> · <a href="https://www.docker.com/blog/docker-best-practices-using-arg-and-env-in-your-dockerfiles/" target="_blank" rel="noopener noreferrer">Docker blog · Using ARG and ENV in your Dockerfiles</a> · Further reading: <a href="https://devblogs.dewiride.com/blog/how-to-set-an-environment-variable-in-a-dockerfile-with-env" target="_blank" rel="noopener noreferrer">Dewiride · ENV in a Dockerfile</a> · <a href="https://cloudgags.in/learn/docker/environment-variables/" target="_blank" rel="noopener noreferrer">CloudGags · -e and --env-file</a> · <a href="https://grasp.study/courses/47487c01-0b8c-4d63-a833-56430903a60c/modules/182b3106-b5f0-488e-8b9b-b9c9ed99d218/lessons/31b88d2e-bfee-40a7-bf77-9db9b74facfd" target="_blank" rel="noopener noreferrer">Grasp · ENV vs. ARG</a> · <a href="https://www.warp.dev/terminus/docker-env-file" target="_blank" rel="noopener noreferrer">Warp · .env files</a> · <a href="https://oneuptime.com/blog/post/2026-01-06-docker-build-args-env-variables/view" target="_blank" rel="noopener noreferrer">OneUptime · Build args and environment variables</a> · <a href="https://dev.to/idsulik/docker-arg-vs-env-understanding-build-time-and-runtime-variables-473c" target="_blank" rel="noopener noreferrer">dev.to · ARG vs ENV</a> · <a href="https://www.geeksforgeeks.org/devops/env-vs-arg/" target="_blank" rel="noopener noreferrer">GeeksforGeeks · ARG and ENV</a>. The outputs on these slides were recorded with Docker Engine 29.10.</p>
+</section>
+
+<!-- ================= TOPIC 15 · IMAGE REGISTRY ================= -->
+<section class="slide module-intro" id="image-registry" style="--accent-l:#6f44a3" data-part="Topic 15 · Image registry" data-title="Image registry">
+  <p class="eyebrow">Docker course · Topic 15</p>
   <h2>Image registry: share your images</h2>
   <p>An image on your laptop helps nobody else. A <strong>registry</strong> is the central place where images are stored, so that teammates, CI systems, and production servers can pull the same image.</p>
   <figure class="dg">
@@ -3644,7 +4019,7 @@ docker buildx build \
 </section>
 
 <section class="slide topic" id="registry-structure" style="--accent-l:#6f44a3" data-title="Registry, repository, tag">
-  <p class="kicker">Topic 14 · Structure</p>
+  <p class="kicker">Topic 15 · Structure</p>
   <h2>Registry → repository → tag</h2>
   <p>A <strong>registry</strong> holds many <strong>repositories</strong>. A repository holds the versions of <em>one</em> image, and each version is marked with a <strong>tag</strong>.</p>
   <figure class="dg">
@@ -3669,7 +4044,7 @@ docker buildx build \
 </section>
 
 <section class="slide topic" id="registry-vocabulary" style="--accent-l:#6f44a3" data-title="Registry, repository, store, inventory">
-  <p class="kicker">Topic 14 · Vocabulary</p>
+  <p class="kicker">Topic 15 · Vocabulary</p>
   <h2>Registry, repository, store, inventory</h2>
   <p>Four words that sound alike. Three of them <strong>hold</strong> things. The fourth is only a <strong>list</strong> of things.</p>
   <figure class="dg">
@@ -3724,7 +4099,7 @@ docker info -f '{{.DockerRootDir}}' # where Docker keeps its data on this host</
 </section>
 
 <section class="slide topic" id="registry-docker-hub" style="--accent-l:#6f44a3" data-title="Docker Hub">
-  <p class="kicker">Topic 14 · Docker Hub</p>
+  <p class="kicker">Topic 15 · Docker Hub</p>
   <h2>Docker Hub: official and unofficial repositories</h2>
   <div class="grid three">
     <div class="mini"><span class="mini-label">DOCKER OFFICIAL IMAGE</span><h3>Top level</h3><p>Reviewed and maintained with the software's vendor. The name has no user part: <code>nginx</code>, <code>redis</code>, <code>postgres</code>, <code>alpine</code>.</p></div>
@@ -3744,7 +4119,7 @@ docker info -f '{{.DockerRootDir}}' # where Docker keeps its data on this host</
 </section>
 
 <section class="slide topic" id="registry-push" style="--accent-l:#6f44a3" data-title="Tag and push">
-  <p class="kicker">Topic 14 · Lab</p>
+  <p class="kicker">Topic 15 · Lab</p>
   <h2>Push your image to Docker Hub</h2>
   <p>You need a free account from <a href="https://hub.docker.com" target="_blank" rel="noopener noreferrer">hub.docker.com</a>. Replace <code>yourname</code> with your Docker ID. The image <code>class-site:1</code> comes from Topic 13.</p>
   <figure class="dg">
@@ -3781,7 +4156,7 @@ docker rm -f from-hub</code></pre></div>
 </section>
 
 <section class="slide topic" id="registry-transfer" style="--accent-l:#6f44a3" data-title="What push and pull transfer">
-  <p class="kicker">Topic 14 · Under the hood</p>
+  <p class="kicker">Topic 15 · Under the hood</p>
   <h2>What travels during a push and a pull?</h2>
   <p>Docker does not send the image as one file. It sends the <strong>manifest</strong> and then only the <strong>layers the other side does not have yet</strong>.</p>
   <div class="codebox"><div class="code-label">EXAMPLE OUTPUT OF docker push</div><pre><code>The push refers to repository [docker.io/yourname/class-site]
@@ -3812,7 +4187,7 @@ docker pull yourname/class-site@sha256:24dd040fa06b…    # exactly this build, 
 </section>
 
 <section class="slide topic" id="registry-ecr" style="--accent-l:#6f44a3" data-title="Private registries · Amazon ECR">
-  <p class="kicker">Topic 14 · Private registries</p>
+  <p class="kicker">Topic 15 · Private registries</p>
   <h2>Private registries and Amazon ECR</h2>
   <p>Company code usually belongs in a <strong>private</strong> registry, close to where it runs. In AWS that is Amazon Elastic Container Registry (ECR). The workflow is the same three steps; only the login and the address change.</p>
   <div class="codebox"><div class="code-label">AWS CLI + DOCKER · REPLACE THE ACCOUNT ID AND REGION</div><pre><code># 1 · Create a repository (once)
@@ -3843,7 +4218,7 @@ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/class-site:1</code></pr
 </section>
 
 <section class="slide topic" id="registry-own" style="--accent-l:#6f44a3" data-title="Run your own registry">
-  <p class="kicker">Topic 14 · Lab</p>
+  <p class="kicker">Topic 15 · Lab</p>
   <h2>Run your own registry in a container</h2>
   <p>A registry is just a web service, and there is an official image for it. This lab makes the idea concrete: you run a registry, push to it, and ask it what it holds.</p>
   <div class="codebox"><div class="code-label">LAB · A LOCAL REGISTRY ON PORT 5000</div><pre><code>docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2
@@ -3863,7 +4238,7 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
 </section>
 
 <section class="slide topic" id="registry-review" style="--accent-l:#6f44a3" data-title="Registry commands · review">
-  <p class="kicker">Topic 14 · Review</p>
+  <p class="kicker">Topic 15 · Review</p>
   <h2>Registry commands and key points</h2>
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
     <tr><td><code>docker login [registry]</code></td><td>Store credentials for a registry. Docker Hub if no address is given.</td></tr>
@@ -3883,9 +4258,9 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-registry/" target="_blank" rel="noopener noreferrer">Docker · What is a registry?</a> · <a href="https://docs.docker.com/docker-hub/" target="_blank" rel="noopener noreferrer">Docker Hub</a> · <a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html" target="_blank" rel="noopener noreferrer">Amazon ECR · Pushing a Docker image</a> · <a href="https://distribution.github.io/distribution/" target="_blank" rel="noopener noreferrer">CNCF Distribution registry</a></p>
 </section>
 
-<!-- ================= TOPIC 15 · TO-DO LIST APP, VERSION 2 (ASSIGNMENT) ================= -->
-<section class="slide module-intro" id="todo-app-v2" style="--accent-l:#047857" data-part="Topic 15 · To-do list app v2" data-title="To-do list app · version 2">
-  <p class="eyebrow">Topic 15 · Assignment</p>
+<!-- ================= TOPIC 16 · TO-DO LIST APP, VERSION 2 (ASSIGNMENT) ================= -->
+<section class="slide module-intro" id="todo-app-v2" style="--accent-l:#047857" data-part="Topic 16 · To-do list app v2" data-title="To-do list app · version 2">
+  <p class="eyebrow">Topic 16 · Assignment</p>
   <h2>To-do list app, version 2</h2>
   <p>In version 1 you ran a web image that somebody else built. Now you build the image yourself with a Dockerfile, push it to your own repository, and run the app from there.</p>
   <figure class="dg">
@@ -3943,12 +4318,12 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
 </section>
 
 <section class="slide topic" id="todo-v2-requirements" style="--accent-l:#047857" data-title="What you have to build">
-  <p class="kicker">Topic 15 · Requirements</p>
+  <p class="kicker">Topic 16 · Requirements</p>
   <h2>One image of your own, the rest as before</h2>
   <p>The names are fixed again. Only the first part of the repository name is yours: your Docker ID on Docker Hub, or the address of your own registry.</p>
   <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>What</th><th>Name</th><th>What it must do</th></tr></thead><tbody>
     <tr><td><strong>Build folder</strong></td><td class="whitespace-nowrap"><code>todo-app</code></td><td>Holds the source code, your <code>Dockerfile</code>, and a <code>.dockerignore</code> file.</td></tr>
-    <tr><td><strong>Repository</strong></td><td class="whitespace-nowrap"><code>yourname/todo-web</code></td><td>Your repository for the web image, on Docker Hub or in your own registry (Topic 14).</td></tr>
+    <tr><td><strong>Repository</strong></td><td class="whitespace-nowrap"><code>yourname/todo-web</code></td><td>Your repository for the web image, on Docker Hub or in your own registry (Topic 15).</td></tr>
     <tr><td><strong>Tag</strong></td><td class="whitespace-nowrap"><code>2.0</code></td><td>Every image gets a version number as its tag. The tag <code>latest</code> is not used.</td></tr>
     <tr><td><strong>Web container</strong></td><td class="whitespace-nowrap"><code>todo-web</code></td><td>Started from the image in your repository. It runs on <code>todo-net</code>, and its port is published on host port <code>8080</code>.</td></tr>
     <tr><td><strong>Database, network, volume</strong></td><td class="whitespace-nowrap"><code>todo-db</code><br><code>todo-net</code><br><code>todo-data</code></td><td>As in version 1: the database has no published port and keeps its files in the volume.</td></tr>
@@ -3961,7 +4336,7 @@ docker rmi localhost:5000/class-site:1</code></pre></div>
 </section>
 
 <section class="slide topic" id="todo-v2-app" style="--accent-l:#047857" data-title="The source code">
-  <p class="kicker">Topic 15 · The source code</p>
+  <p class="kicker">Topic 16 · The source code</p>
   <h2>The app that you containerize</h2>
   <p>To build an image you need the source code of an app. Use the small Node.js app on this slide, or an app of your own in any language. Create a folder named <code>todo-app</code> and save these two files in it.</p>
   <div class="codebox"><div class="code-label">todo-app/package.json</div><pre class="[font-variant-ligatures:none]!"><code>{
@@ -4051,7 +4426,7 @@ process.on('SIGTERM', () =&gt; process.exit(0));   // stop at once on "docker st
 </section>
 
 <section class="slide topic" id="todo-v2-plan" style="--accent-l:#047857" data-title="Order of work">
-  <p class="kicker">Topic 15 · Plan</p>
+  <p class="kicker">Topic 16 · Plan</p>
   <h2>Write, build, test, push, run</h2>
   <figure class="dg @container">
     <div class="flex flex-col items-stretch gap-2 @min-[50rem]:flex-row">
@@ -4068,10 +4443,10 @@ process.on('SIGTERM', () =&gt; process.exit(0));   // stop at once on "docker st
     <figcaption class="dg-cap">Test the image on your own machine before you push it. An image in a repository is meant to work.</figcaption>
   </figure>
   <h3>The full name of your image</h3>
-  <p>The name of an image is its address (Topic 14), so it decides where <code>docker push</code> sends the image. Choose one registry and use its full name in every command.</p>
+  <p>The name of an image is its address (Topic 15), so it decides where <code>docker push</code> sends the image. Choose one registry and use its full name in every command.</p>
   <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>Registry</th><th>Full image name</th><th>Before you push</th></tr></thead><tbody>
     <tr><td><strong>Docker Hub</strong></td><td class="whitespace-nowrap"><code>yourname/todo-web:2.0</code></td><td>Run <code>docker login</code>. Replace <code>yourname</code> with your Docker ID.</td></tr>
-    <tr><td><strong>Your own registry</strong><br>from Topic 14</td><td class="whitespace-nowrap"><code>localhost:5000/todo-web:2.0</code></td><td>The <code>registry</code> container must run. There is no login.</td></tr>
+    <tr><td><strong>Your own registry</strong><br>from Topic 15</td><td class="whitespace-nowrap"><code>localhost:5000/todo-web:2.0</code></td><td>The <code>registry</code> container must run. There is no login.</td></tr>
   </tbody></table></div>
   <div class="codebox"><div class="code-label">COMMAND SKELETON · REPLACE EVERYTHING IN &lt;…&gt;</div><pre class="[font-variant-ligatures:none]!"><code>cd todo-app
 docker build -t &lt;full image name&gt; .
@@ -4100,7 +4475,7 @@ docker push &lt;full image name&gt;</code></pre></div>
 </section>
 
 <section class="slide topic" id="todo-v2-test" style="--accent-l:#047857" data-title="Acceptance test">
-  <p class="kicker">Topic 15 · Acceptance test</p>
+  <p class="kicker">Topic 16 · Acceptance test</p>
   <h2>Run it from your repository, then ship version 2.1</h2>
   <p>Two things prove that your work is complete. The app starts on a machine that has no local copy of your image. And a new version of the app replaces the old one without the loss of a single task.</p>
   <figure class="dg">
@@ -4136,7 +4511,7 @@ docker push &lt;full image name&gt;</code></pre></div>
 </section>
 
 <section class="slide topic" id="todo-v2-help" style="--accent-l:#047857" data-title="Help, solution, clean up">
-  <p class="kicker">Topic 15 · Help</p>
+  <p class="kicker">Topic 16 · Help</p>
   <h2>If something does not work</h2>
   <p>A failed build prints the failing step and its output. A container that stops tells you why in <code>docker logs todo-web</code>. The page itself shows database errors as plain text.</p>
   <div class="table-scroll"><table class="min-w-[42rem]"><thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead><tbody>
@@ -4194,13 +4569,13 @@ docker network rm todo-net
 docker rmi yourname/todo-web:2.0 yourname/todo-web:2.1        # the local copies only</code></pre></div>
   <p>The images in your repository stay where they are. If you used your own registry, remove it with <code>docker rm -f -v registry</code>.</p>
   <h3>What comes next</h3>
-  <p>The image is now your own, but you still start the app with long <code>docker run</code> commands in the right order. <strong>Docker Compose</strong> (Topic 16) writes the network, the volume, and both containers into one file, and starts all of them with one command.</p>
+  <p>The image is now your own, but you still start the app with long <code>docker run</code> commands in the right order. <strong>Docker Compose</strong> (Topic 17) writes the network, the volume, and both containers into one file, and starts all of them with one command.</p>
   <p class="source">References: <a href="https://docs.docker.com/reference/dockerfile/" target="_blank" rel="noopener noreferrer">Dockerfile reference</a> · <a href="https://docs.docker.com/build/building/best-practices/" target="_blank" rel="noopener noreferrer">Build best practices</a> · <a href="https://docs.docker.com/docker-hub/repos/" target="_blank" rel="noopener noreferrer">Docker Hub · Repositories</a> · <a href="https://hub.docker.com/_/node" target="_blank" rel="noopener noreferrer">node</a> and <a href="https://hub.docker.com/_/postgres" target="_blank" rel="noopener noreferrer">postgres</a> on Docker Hub · <a href="https://node-postgres.com/" target="_blank" rel="noopener noreferrer">node-postgres</a></p>
 </section>
 
-<!-- ================= TOPIC 16 · DOCKER COMPOSE ================= -->
-<section class="slide module-intro" id="docker-compose" style="--accent-l:#ad3c61" data-part="Topic 16 · Docker Compose" data-title="Docker Compose">
-  <p class="eyebrow">Docker course · Topic 16</p>
+<!-- ================= TOPIC 17 · DOCKER COMPOSE ================= -->
+<section class="slide module-intro" id="docker-compose" style="--accent-l:#ad3c61" data-part="Topic 17 · Docker Compose" data-title="Docker Compose">
+  <p class="eyebrow">Docker course · Topic 17</p>
   <h2>Docker Compose: many containers, one file</h2>
   <p>Modern applications are built from several small services: a web frontend, an API, a database, a cache. Starting each one with a long <code>docker run</code> command, in the right order, on the right network, is slow and easy to get wrong. <strong>Docker Compose</strong> lets you describe the whole application in one YAML file and manage it with one command.</p>
   <figure class="dg">
@@ -4224,7 +4599,7 @@ docker rmi yourname/todo-web:2.0 yourname/todo-web:2.1        # the local copies
 </section>
 
 <section class="slide topic" id="compose-background" style="--accent-l:#ad3c61" data-title="What Compose is">
-  <p class="kicker">Topic 16 · Basics</p>
+  <p class="kicker">Topic 17 · Basics</p>
   <h2>What Compose is, and how to check it</h2>
   <p>Compose began as a separate tool called <em>Fig</em>, made by a company named Orchard Labs. Docker bought the company, renamed the tool Docker Compose, and later built it into the main CLI. Today it is a plugin that ships with Docker Desktop and with the <code>docker-compose-plugin</code> package you installed in Topic 05.</p>
   <div class="codebox"><div class="code-label">CHECK COMPOSE</div><pre><code>docker compose version
@@ -4232,14 +4607,14 @@ docker rmi yourname/todo-web:2.0 yourname/todo-web:2.1        # the local copies
   <div class="grid three">
     <div class="mini"><span class="mini-label">THE FILE</span><h3><code>compose.yaml</code></h3><p>A YAML file in your project folder. Older projects call it <code>docker-compose.yml</code>; both names work.</p></div>
     <div class="mini"><span class="mini-label">THE COMMAND</span><h3><code>docker compose</code></h3><p>Two words. The old separate program <code>docker-compose</code>, with a hyphen, is retired.</p></div>
-    <div class="mini"><span class="mini-label">THE SCOPE</span><h3>One host</h3><p>Compose manages containers on a single Docker host. For many hosts you need an orchestrator (Topic 17).</p></div>
+    <div class="mini"><span class="mini-label">THE SCOPE</span><h3>One host</h3><p>Compose manages containers on a single Docker host. For many hosts you need an orchestrator (Topic 18).</p></div>
   </div>
   <p>The format is an open standard, the <a href="https://compose-spec.io/" target="_blank" rel="noopener noreferrer">Compose Specification</a>. Treat the Compose file like source code and keep it in Git with the rest of the project.</p>
   <div class="callout"><p><strong>YAML reminder:</strong> indentation matters, and it must be spaces, not tabs. A key and its value are separated by a colon and a space. List items start with a dash.</p></div>
 </section>
 
 <section class="slide topic" id="compose-app" style="--accent-l:#ad3c61" data-title="The sample app">
-  <p class="kicker">Topic 16 · The app</p>
+  <p class="kicker">Topic 17 · The app</p>
   <h2>The sample app: a page counter</h2>
   <p>The app has two services. <code>web</code> is a small Python web server. Every time someone opens the page, it increases a number stored in <code>redis</code>, a fast key-value database.</p>
   <figure class="dg">
@@ -4290,7 +4665,7 @@ CMD ["python", "app.py"]</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-file" style="--accent-l:#ad3c61" data-title="The Compose file">
-  <p class="kicker">Topic 16 · The file</p>
+  <p class="kicker">Topic 17 · The file</p>
   <h2>Anatomy of a Compose file</h2>
   <div class="codebox"><div class="code-label">compose.yaml · IN THE SAME FOLDER</div><pre><code>services:
   web:
@@ -4328,7 +4703,7 @@ volumes:
 </section>
 
 <section class="slide topic" id="compose-up" style="--accent-l:#ad3c61" data-title="Deploy with compose up">
-  <p class="kicker">Topic 16 · Deploy</p>
+  <p class="kicker">Topic 17 · Deploy</p>
   <h2>Start the whole app with one command</h2>
   <div class="codebox"><div class="code-label">RUN FROM THE counter-app FOLDER</div><pre><code>docker compose up --detach</code></pre></div>
   <div class="codebox"><div class="code-label">EXAMPLE OUTPUT</div><pre><code>[+] Building 12.4s (10/10) FINISHED
@@ -4357,7 +4732,7 @@ docker images</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-discovery" style="--accent-l:#ad3c61" data-title="Service names are DNS names">
-  <p class="kicker">Topic 16 · Networking</p>
+  <p class="kicker">Topic 17 · Networking</p>
   <h2>Services find each other by name</h2>
   <p>Look at <code>app.py</code> again: it connects to the host <code>redis</code>. There is no IP address anywhere. Compose puts both services on a user-defined network, and Docker's DNS (Topic 09) resolves the <strong>service name</strong>.</p>
   <figure class="dg">
@@ -4380,7 +4755,7 @@ docker compose exec redis redis-cli get hits     # the number the web page shows
 </section>
 
 <section class="slide topic" id="compose-manage" style="--accent-l:#ad3c61" data-title="Manage the app">
-  <p class="kicker">Topic 16 · Manage</p>
+  <p class="kicker">Topic 17 · Manage</p>
   <h2>Manage the app's lifecycle</h2>
   <div class="codebox"><div class="code-label">LOOK</div><pre><code>docker compose ps              # the containers of this project and their ports
 docker compose logs            # output of all services
@@ -4406,7 +4781,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="compose-keys" style="--accent-l:#ad3c61" data-title="More Compose keys">
-  <p class="kicker">Topic 16 · Going further</p>
+  <p class="kicker">Topic 17 · Going further</p>
   <h2>Keys you will need in real projects</h2>
   <div class="codebox"><div class="code-label">compose.yaml · EXTRACT</div><pre><code>services:
   web:
@@ -4433,7 +4808,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
       retries: 5</code></pre></div>
   <div class="table-scroll"><table><thead><tr><th>Key</th><th>Use</th></tr></thead><tbody>
     <tr><td><code>image</code> / <code>build</code></td><td>Use an existing image, or build one from a Dockerfile. With both, Compose builds and gives the image that name.</td></tr>
-    <tr><td><code>environment</code> / <code>env_file</code></td><td>Pass configuration. Keep real passwords out of the Compose file and out of Git.</td></tr>
+    <tr><td><code>environment</code> / <code>env_file</code></td><td>Pass configuration. Keep real passwords out of the Compose file and out of Git. The next slide shows both.</td></tr>
     <tr><td><code>depends_on</code></td><td>Start order. With <code>condition: service_healthy</code> it waits for the health check.</td></tr>
     <tr><td><code>healthcheck</code></td><td>A command that tells Docker whether the service works.</td></tr>
     <tr><td><code>restart</code></td><td>The restart policy from Topic 08.</td></tr>
@@ -4462,8 +4837,76 @@ curl http://localhost:5001         # the count continues</code></pre></div>
   <p>Check the final configuration, with all variables filled in, with <code>docker compose config</code>.</p>
 </section>
 
+<section class="slide topic" id="compose-variables" style="--accent-l:#ad3c61" data-title="Variables in Compose">
+  <p class="kicker">Topic 17 · Variables</p>
+  <h2>Build arguments and variables in a Compose file</h2>
+  <p>Topic 14 passed values with <code>--build-arg</code>, <code>-e</code>, and <code>--env-file</code>. Long commands are easy to get wrong. In a Compose file each of these options is a key, and one more feature is new: Compose can fill in <code>${…}</code> places in the file itself.</p>
+  <div class="codebox"><div class="code-label">1 · compose.yaml · IN THE FOLDER vars-demo FROM TOPIC 14</div><pre class="[font-variant-ligatures:none]!"><code>services:
+  web:
+    build:
+      context: .
+      args:
+        APP_VERSION: "2.1"          # --build-arg: for the ARG line in the Dockerfile
+    image: vars-demo:${TAG:-dev}    # ${…}: Compose fills this in before it starts anything
+    environment:
+      LOG_LEVEL: debug              # -e: a variable in the container
+    env_file:
+      - web.env                     # --env-file: many variables from a file</code></pre></div>
+  <div class="codebox"><div class="code-label">2 · web.env · SAME FOLDER</div><pre class="[font-variant-ligatures:none]!"><code>APP_MODE=development
+LOG_LEVEL=warn</code></pre></div>
+  <div class="codebox"><div class="code-label">3 · .env · SAME FOLDER · THE NAME STARTS WITH A DOT</div><pre class="[font-variant-ligatures:none]!"><code>TAG=2.1</code></pre></div>
+  <div class="codebox"><div class="code-label">4 · LOOK FIRST, THEN BUILD AND RUN</div><pre class="[font-variant-ligatures:none]!"><code>docker compose config                          # the file with every ${…} filled in: image: vars-demo:2.1
+docker compose build
+docker compose run --rm web                    # version=2.1 mode=development log=debug
+docker compose run --rm -e LOG_LEVEL=error web # version=2.1 mode=development log=error</code></pre></div>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <div class="nd sig"><span class="nd-t font-mono">.env</span><span class="nd-s">read by Compose · <span class="font-mono">TAG=2.1</span></span></div>
+        <span class="arl"><span>fills ${TAG}</span><span class="arv sig-ar [animation-delay:.8s]">↓</span></span>
+        <div class="nd nd-solid sig [animation-delay:1.6s]"><span class="nd-t font-mono">compose.yaml</span><span class="nd-s">the plan for the app</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:2.4s]">→</span>
+      <div class="col">
+        <div class="nd nd-accent sig [animation-delay:3.2s]"><span class="nd-t font-mono">build: args:</span><span class="nd-s">goes to the build · <span class="font-mono">ARG</span> in the Dockerfile</span></div>
+        <div class="nd nd-good sig [animation-delay:4s]"><span class="nd-t font-mono">environment: · env_file:</span><span class="nd-s">go into the container · the app reads them</span></div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The file <span class="font-mono">.env</span> is for Compose. The container does not get <span class="font-mono">TAG</span>, unless you also name it under <span class="font-mono">environment</span> or <span class="font-mono">env_file</span>.</figcaption>
+  </figure>
+  <div class="callout"><p><strong>Two files, two jobs.</strong> Compose reads <code>.env</code> in the project folder by itself and uses it to fill in <code>${…}</code> in <code>compose.yaml</code>. A file under <code>env_file</code> goes into the container. A variable that is set in your shell wins over the same name in <code>.env</code>.</p></div>
+  <h3>When the same name is set in more than one place</h3>
+  <figure class="dg">
+    <div class="col">
+      <div class="nd nd-good sig"><span class="nd-t">1 · <span class="font-mono">docker compose run -e</span></span><span class="nd-s">on the command line · wins</span></div>
+      <span class="arv sig-ar [animation-delay:.8s]">↓</span>
+      <div class="nd nd-accent sig [animation-delay:1.6s]"><span class="nd-t">2 · <span class="font-mono">environment</span></span><span class="nd-s">in <span class="font-mono">compose.yaml</span> · here <span class="font-mono">LOG_LEVEL: debug</span></span></div>
+      <span class="arv sig-ar [animation-delay:2.4s]">↓</span>
+      <div class="nd sig [animation-delay:3.2s]"><span class="nd-t">3 · <span class="font-mono">env_file</span></span><span class="nd-s">here <span class="font-mono">LOG_LEVEL=warn</span>, which lost against number 2</span></div>
+      <span class="arv sig-ar [animation-delay:4s]">↓</span>
+      <div class="nd nd-dash sig [animation-delay:4.8s]"><span class="nd-t">4 · <span class="font-mono">ENV</span> in the image</span><span class="nd-s">the default when Compose sets nothing</span></div>
+    </div>
+    <figcaption class="dg-cap">The same rule as in Topic 14: the image holds the defaults, and the value closest to you wins.</figcaption>
+  </figure>
+  <div class="table-scroll"><table class="min-w-[38rem]"><thead><tr><th>In <code>compose.yaml</code></th><th>Compose writes</th></tr></thead><tbody>
+    <tr><td><code>${TAG}</code></td><td>The value of <code>TAG</code>. If it is not set: nothing, and a warning.</td></tr>
+    <tr><td><code>${TAG:-dev}</code></td><td>The value of <code>TAG</code>. If it is not set or empty: <code>dev</code>.</td></tr>
+    <tr><td><code>${DB_PASSWORD:?set DB_PASSWORD first}</code></td><td>The value. If it is not set or empty, Compose stops with your message.</td></tr>
+  </tbody></table></div>
+  <h3>One env file, two readers</h3>
+  <p>Compose reads an env file with more rules than <code>docker run --env-file</code>. The same line can give two results.</p>
+  <div class="table-scroll"><table class="min-w-[40rem]"><thead><tr><th>Line in the file</th><th><code>docker run --env-file</code></th><th>Compose <code>env_file</code></th></tr></thead><tbody>
+    <tr><td><code>APP_TITLE="Class demo"</code></td><td><code>"Class demo"</code></td><td><code>Class demo</code></td></tr>
+    <tr><td><code>LOG_LEVEL=info # for now</code></td><td><code>info # for now</code></td><td><code>info</code></td></tr>
+    <tr><td><code>IMAGE_TAG=${TAG}</code></td><td><code>${TAG}</code></td><td><code>2.1</code></td></tr>
+  </tbody></table></div>
+  <p>A file with plain <code>NAME=value</code> lines gives the same result with both. The same warning as in Topic 14 holds here: a password under <code>environment</code> is readable with <code>docker inspect</code>, and a Compose file with passwords does not belong in Git.</p>
+  <div class="codebox"><div class="code-label">CLEAN UP</div><pre class="[font-variant-ligatures:none]!"><code>docker compose down --rmi all</code></pre></div>
+  <p class="source">References: <a href="https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/" target="_blank" rel="noopener noreferrer">Compose · Set environment variables</a> · <a href="https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/" target="_blank" rel="noopener noreferrer">Precedence</a> · <a href="https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/" target="_blank" rel="noopener noreferrer">Interpolation</a>. The outputs were recorded with Docker Compose 5.8.</p>
+</section>
+
 <section class="slide topic" id="compose-review" style="--accent-l:#ad3c61" data-title="Compose commands · review">
-  <p class="kicker">Topic 16 · Review</p>
+  <p class="kicker">Topic 17 · Review</p>
   <h2>Clean up and review</h2>
   <div class="codebox"><div class="code-label">REMOVE THE SAMPLE APP COMPLETELY</div><pre><code>docker compose down --volumes --rmi all</code></pre></div>
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
@@ -4486,9 +4929,9 @@ curl http://localhost:5001         # the count continues</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/compose/" target="_blank" rel="noopener noreferrer">Docker Compose</a> · <a href="https://docs.docker.com/reference/compose-file/" target="_blank" rel="noopener noreferrer">Compose file reference</a> · <a href="https://docs.docker.com/compose/gettingstarted/" target="_blank" rel="noopener noreferrer">Compose quickstart</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 9</p>
 </section>
 
-<!-- ================= TOPIC 17 · DOCKER SWARM ================= -->
-<section class="slide module-intro" id="docker-swarm" style="--accent-l:#156f82" data-part="Topic 17 · Docker Swarm" data-title="Docker Swarm">
-  <p class="eyebrow">Docker course · Topic 17</p>
+<!-- ================= TOPIC 18 · DOCKER SWARM ================= -->
+<section class="slide module-intro" id="docker-swarm" style="--accent-l:#156f82" data-part="Topic 18 · Docker Swarm" data-title="Docker Swarm">
+  <p class="eyebrow">Docker course · Topic 18</p>
   <h2>Docker Swarm: containers on a cluster</h2>
   <p>Everything so far ran on one machine. One machine can fail, and one machine has a limit. An <strong>orchestrator</strong> runs your containers across a group of machines, keeps the right number of copies alive, and updates them without downtime. Docker's built-in orchestrator is <strong>Swarm</strong>.</p>
   <div class="grid three">
@@ -4500,7 +4943,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-cluster" style="--accent-l:#156f82" data-title="Managers and workers">
-  <p class="kicker">Topic 17 · The cluster</p>
+  <p class="kicker">Topic 18 · The cluster</p>
   <h2>A swarm is a cluster of Docker nodes</h2>
   <p>The word has two meanings. A <strong>swarm</strong> (small s) is a secure cluster of Docker hosts, called <strong>nodes</strong>. <strong>Swarm</strong> (capital S) is the orchestrator that runs applications on it.</p>
   <figure class="dg">
@@ -4529,7 +4972,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-build" style="--accent-l:#156f82" data-title="Build a swarm">
-  <p class="kicker">Topic 17 · Lab</p>
+  <p class="kicker">Topic 18 · Lab</p>
   <h2>Build a swarm</h2>
   <p>You need two or more Docker hosts that can reach each other: for example EC2 instances in one VPC, local VMs, or the free browser lab at <a href="https://labs.play-with-docker.com/" target="_blank" rel="noopener noreferrer">Play with Docker</a>. With Docker Desktop you can still follow along on a one-node swarm.</p>
   <figure class="dg">
@@ -4566,7 +5009,7 @@ curl http://localhost:5001         # the count continues</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-services" style="--accent-l:#156f82" data-title="Services, replicas, tasks">
-  <p class="kicker">Topic 17 · Services</p>
+  <p class="kicker">Topic 18 · Services</p>
   <h2>Services, replicas, and tasks</h2>
   <p>On a swarm you do not start containers one by one. You create a <strong>service</strong> and say how many identical copies, called <strong>replicas</strong>, you want. Swarm creates a <strong>task</strong> for each replica and places it on a node, where it runs as a container.</p>
   <figure class="dg">
@@ -4589,7 +5032,7 @@ docker service logs web        # logs from all replicas</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-desired-state" style="--accent-l:#156f82" data-title="Desired state">
-  <p class="kicker">Topic 17 · The core idea</p>
+  <p class="kicker">Topic 18 · The core idea</p>
   <h2>Desired state and reconciliation</h2>
   <p>You tell Swarm <strong>what you want</strong>, not what to do. Swarm stores that as the <strong>desired state</strong>. A control loop compares it, all the time, with the <strong>observed state</strong> of the cluster and repairs any difference.</p>
   <figure class="dg">
@@ -4614,7 +5057,7 @@ docker node update --availability active node2    # allow work on node2 again</c
 </section>
 
 <section class="slide topic" id="swarm-scale-update" style="--accent-l:#156f82" data-title="Scale and rolling updates">
-  <p class="kicker">Topic 17 · Change</p>
+  <p class="kicker">Topic 18 · Change</p>
   <h2>Scale and update without downtime</h2>
   <div class="codebox"><div class="code-label">SCALE · CHANGE THE DESIRED NUMBER OF REPLICAS</div><pre><code>docker service scale web=6
 docker service ls                 # REPLICAS 6/6
@@ -4637,11 +5080,11 @@ docker service scale web=3</code></pre></div>
 
 docker service ps web             # old tasks "Shutdown", new tasks "Running"
 docker service rollback web       # go back to the previous version</code></pre></div>
-  <div class="callout"><p><strong>Images must come from a registry.</strong> Every node pulls the image itself. An image that exists only on your laptop, or only on one node, cannot run on the others. This is where Topic 14 becomes essential.</p></div>
+  <div class="callout"><p><strong>Images must come from a registry.</strong> Every node pulls the image itself. An image that exists only on your laptop, or only on one node, cannot run on the others. This is where Topic 15 becomes essential.</p></div>
 </section>
 
 <section class="slide topic" id="swarm-stacks" style="--accent-l:#156f82" data-title="Stacks">
-  <p class="kicker">Topic 17 · Stacks</p>
+  <p class="kicker">Topic 18 · Stacks</p>
   <h2>Stacks: deploy a Compose file to a swarm</h2>
   <p>Commands such as <code>docker service scale</code> are <strong>imperative</strong>: you change the cluster by hand, and the next person cannot see what you did. The better way is <strong>declarative</strong>: describe the application in a Compose file, keep it in Git, and deploy it as a <strong>stack</strong>. The <code>deploy</code> key holds the Swarm settings.</p>
   <figure class="dg">
@@ -4708,12 +5151,12 @@ docker stack services counter                     # replicas per service
 docker stack ps counter                           # every task and its node
 # To change something: edit the file, then run the same deploy command again.
 docker stack rm counter</code></pre></div>
-  <p>To get the image, build the <code>web</code> service from Topic 16 and push it: <code>docker build -t yourname/counter-web:1 .</code> then <code>docker push yourname/counter-web:1</code>.</p>
+  <p>To get the image, build the <code>web</code> service from Topic 17 and push it: <code>docker build -t yourname/counter-web:1 .</code> then <code>docker push yourname/counter-web:1</code>.</p>
   <div class="callout"><p><strong>One source of truth.</strong> If someone scales a service by hand and you later deploy the file again, Swarm sets the replicas back to the number in the file. Make every change in the file.</p></div>
 </section>
 
 <section class="slide topic" id="swarm-networking" style="--accent-l:#156f82" data-title="Overlay and routing mesh">
-  <p class="kicker">Topic 17 · Networking</p>
+  <p class="kicker">Topic 18 · Networking</p>
   <h2>Swarm networking: overlay and the routing mesh</h2>
   <p>Two networks do the work. An <strong>overlay</strong> network connects the replicas across nodes, so <code>web</code> on node 1 reaches <code>redis</code> on node 3 by name. The <strong>ingress</strong> network, also called the routing mesh, makes a published port answer on <em>every</em> node.</p>
   <figure class="dg">
@@ -4741,7 +5184,7 @@ docker network rm uber-net           # if it reports active endpoints, wait a fe
 </section>
 
 <section class="slide topic" id="swarm-secrets" style="--accent-l:#156f82" data-title="Secrets and security">
-  <p class="kicker">Topic 17 · Security</p>
+  <p class="kicker">Topic 18 · Security</p>
   <h2>Secrets and built-in security</h2>
   <p>Passwords, API keys, and certificates must not be written into images or Compose files. A <strong>secret</strong> is stored encrypted in the cluster store, sent over encrypted connections, and given only to the services you name.</p>
   <figure class="dg">
@@ -4774,7 +5217,7 @@ docker service rm db &amp;&amp; docker secret rm db_password</code></pre></div>
 </section>
 
 <section class="slide topic" id="swarm-review" style="--accent-l:#156f82" data-title="Swarm commands · review">
-  <p class="kicker">Topic 17 · Review</p>
+  <p class="kicker">Topic 18 · Review</p>
   <h2>Clean up and review</h2>
   <div class="codebox"><div class="code-label">REMOVE THE LAB</div><pre><code>docker service rm web                 # on a manager
 docker swarm leave                    # on each worker
@@ -4800,9 +5243,9 @@ docker swarm leave --force            # on the last manager</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/engine/swarm/" target="_blank" rel="noopener noreferrer">Docker · Swarm mode</a> · <a href="https://docs.docker.com/engine/swarm/key-concepts/" target="_blank" rel="noopener noreferrer">Swarm key concepts</a> · <a href="https://docs.docker.com/engine/swarm/ingress/" target="_blank" rel="noopener noreferrer">Routing mesh</a> · <a href="https://docs.docker.com/engine/swarm/secrets/" target="_blank" rel="noopener noreferrer">Secrets</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapters 12, 14, 16</p>
 </section>
 
-<!-- ================= TOPIC 18 · DOCKER SECURITY ================= -->
-<section class="slide module-intro" id="docker-security" style="--accent-l:#8a2f3e" data-part="Topic 18 · Docker security" data-title="Docker security">
-  <p class="eyebrow">Docker course · Topic 18</p>
+<!-- ================= TOPIC 19 · DOCKER SECURITY ================= -->
+<section class="slide module-intro" id="docker-security" style="--accent-l:#8a2f3e" data-part="Topic 19 · Docker security" data-title="Docker security">
+  <p class="eyebrow">Docker course · Topic 19</p>
   <h2>Docker security</h2>
   <p>Good security is made of layers. Docker uses the Linux security features around every container and adds tools of its own for images, signing, and clusters. Most of it is switched on by default with sensible settings. This topic shows what those layers are and how to tighten them.</p>
   <figure class="dg">
@@ -4830,7 +5273,7 @@ docker swarm leave --force            # on the last manager</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-capabilities" style="--accent-l:#8a2f3e" data-title="Capabilities">
-  <p class="kicker">Topic 18 · Linux</p>
+  <p class="kicker">Topic 19 · Linux</p>
   <h2>Capabilities: give a container only the root powers it needs</h2>
   <p>The Linux <code>root</code> user is a bundle of about forty separate <strong>capabilities</strong>: change file owners, bind to ports below 1024, reboot the host, load kernel modules, and so on. Docker starts containers as root but drops most of these. You can drop more, or add one back.</p>
   <figure class="dg">
@@ -4861,7 +5304,7 @@ docker rm -f web</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-seccomp-mac" style="--accent-l:#8a2f3e" data-title="seccomp and access control">
-  <p class="kicker">Topic 18 · Linux</p>
+  <p class="kicker">Topic 19 · Linux</p>
   <h2>seccomp and mandatory access control</h2>
   <div class="grid">
     <div class="mini"><span class="mini-label">SECCOMP</span><h3>Filters system calls</h3><p>Programs ask the kernel for work through about 300 <em>system calls</em>. Docker's default seccomp profile blocks around 40 of them that normal applications never use, such as loading kernel modules or changing the system clock.</p></div>
@@ -4887,7 +5330,7 @@ docker run --rm --security-opt apparmor=unconfined alpine …         # no AppAr
 </section>
 
 <section class="slide topic" id="security-nonroot" style="--accent-l:#8a2f3e" data-title="Run as non-root">
-  <p class="kicker">Topic 18 · Users</p>
+  <p class="kicker">Topic 19 · Users</p>
   <h2>Do not run as root, inside or outside</h2>
   <p>Two different roots matter. The <strong>process inside</strong> the container, and the <strong>daemon</strong> on the host.</p>
   <figure class="dg">
@@ -4920,7 +5363,7 @@ docker info --format '{{.SecurityOptions}}'          # shows name=rootless</code
 </section>
 
 <section class="slide topic" id="security-images" style="--accent-l:#8a2f3e" data-title="Image security and scanning">
-  <p class="kicker">Topic 18 · Images</p>
+  <p class="kicker">Topic 19 · Images</p>
   <h2>Trust what you run: scanning images</h2>
   <p>Every image is a pile of software packages, and every package can have known vulnerabilities (CVEs). A <strong>scanner</strong> lists the packages in an image, the <em>software bill of materials</em> (SBOM), compares it with vulnerability databases, and suggests fixes.</p>
   <figure class="dg">
@@ -4949,7 +5392,7 @@ docker scout recommendations nginx:alpine   # a newer base image that removes so
 </section>
 
 <section class="slide topic" id="security-content-trust" style="--accent-l:#8a2f3e" data-title="Signing images">
-  <p class="kicker">Topic 18 · Images</p>
+  <p class="kicker">Topic 19 · Images</p>
   <h2>Sign and verify images with Docker Content Trust</h2>
   <p>A tag tells you a name; it does not tell you <em>who</em> pushed the image. <strong>Docker Content Trust (DCT)</strong> lets a publisher sign an image with a private key, and lets everyone who pulls it check the signature.</p>
   <figure class="dg">
@@ -4974,9 +5417,9 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-cluster" style="--accent-l:#8a2f3e" data-title="Cluster security and secrets">
-  <p class="kicker">Topic 18 · Clusters</p>
+  <p class="kicker">Topic 19 · Clusters</p>
   <h2>What a swarm gives you for free</h2>
-  <p>You saw secrets and join tokens in Topic 17. Here is the full list of what <code>docker swarm init</code> sets up, with no configuration at all.</p>
+  <p>You saw secrets and join tokens in Topic 18. Here is the full list of what <code>docker swarm init</code> sets up, with no configuration at all.</p>
   <div class="table-scroll"><table><thead><tr><th>Feature</th><th>What it protects</th><th>Command</th></tr></thead><tbody>
     <tr><td><strong>Cryptographic node IDs</strong></td><td>Every node has an identity that cannot be guessed.</td><td><code>docker node ls</code></td></tr>
     <tr><td><strong>Mutual TLS</strong></td><td>Nodes prove who they are to each other and encrypt all management traffic.</td><td><code>openssl x509 -in /var/lib/docker/swarm/certificates/swarm-node.crt -text</code></td></tr>
@@ -4998,7 +5441,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="security-review" style="--accent-l:#8a2f3e" data-title="Security checklist">
-  <p class="kicker">Topic 18 · Review</p>
+  <p class="kicker">Topic 19 · Review</p>
   <h2>A security checklist for one container</h2>
   <div class="codebox"><div class="code-label">A HARDENED docker run</div><pre><code>docker run -d --name web \
   --user 1000:1000 \                      # not root inside
@@ -5019,9 +5462,9 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/engine/security/" target="_blank" rel="noopener noreferrer">Docker Engine security</a> · <a href="https://docs.docker.com/engine/security/seccomp/" target="_blank" rel="noopener noreferrer">seccomp</a> · <a href="https://docs.docker.com/scout/" target="_blank" rel="noopener noreferrer">Docker Scout</a> · <a href="https://docs.docker.com/engine/security/trust/" target="_blank" rel="noopener noreferrer">Content trust</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 16</p>
 </section>
 
-<!-- ================= TOPIC 19 · DOCKER AND AI ================= -->
-<section class="slide module-intro" id="docker-ai" style="--accent-l:#1d4ed8" data-part="Topic 19 · Docker and AI" data-title="Docker and AI">
-  <p class="eyebrow">Docker course · Topic 19</p>
+<!-- ================= TOPIC 20 · DOCKER AND AI ================= -->
+<section class="slide module-intro" id="docker-ai" style="--accent-l:#1d4ed8" data-part="Topic 20 · Docker and AI" data-title="Docker and AI">
+  <p class="eyebrow">Docker course · Topic 20</p>
   <h2>Docker and AI: run language models locally</h2>
   <p>Teams increasingly want to run large language models (LLMs) on their own machines: for privacy, for predictable cost, and for low latency. Docker's answer is <strong>Docker Model Runner (DMR)</strong>. It pulls models from Docker Hub like images and serves them through an OpenAI-compatible API, so a chat app in a container can talk to a model with no cloud account.</p>
   <figure class="dg">
@@ -5038,7 +5481,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-why-outside" style="--accent-l:#1d4ed8" data-title="Why models run outside containers">
-  <p class="kicker">Topic 19 · The design</p>
+  <p class="kicker">Topic 20 · The design</p>
   <h2>Why the model runs outside the containers</h2>
   <p>Language models are fast only on <strong>AI acceleration hardware</strong>: GPUs, NPUs, and TPUs. Each one has its own drivers and software kit, and giving a container access to them is hard; Docker containers can use only CUDA-capable NVIDIA GPUs, and only after installing the NVIDIA Container Toolkit. So Docker made a choice: run the model as a <strong>host process</strong>, with direct access to the hardware, and keep everything else in containers.</p>
   <figure class="dg">
@@ -5070,7 +5513,7 @@ unset DOCKER_CONTENT_TRUST</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-pull-run" style="--accent-l:#1d4ed8" data-title="Pull and run a model">
-  <p class="kicker">Topic 19 · Lab</p>
+  <p class="kicker">Topic 20 · Lab</p>
   <h2>Enable Model Runner, pull a model, talk to it</h2>
   <p>In Docker Desktop, open <strong>Settings → AI</strong> (older versions: <strong>Features in development</strong>), enable <strong>Docker Model Runner</strong> and <strong>host-side TCP support</strong>, then apply and restart.</p>
   <div class="codebox"><div class="code-label">CHECK, PULL, LIST</div><pre><code>docker model status
@@ -5100,7 +5543,7 @@ docker model ls
 </section>
 
 <section class="slide topic" id="ai-oci-artifacts" style="--accent-l:#1d4ed8" data-title="Models as OCI artifacts">
-  <p class="kicker">Topic 19 · Under the hood</p>
+  <p class="kicker">Topic 20 · Under the hood</p>
   <h2>A model is an OCI artifact, like an image</h2>
   <p>Docker Hub stores models with the same mechanism it uses for images: a manifest that lists layers. The layers are different: one holds the model weights in <strong>GGUF</strong> format, another holds the license.</p>
   <figure class="dg">
@@ -5129,7 +5572,7 @@ docker model inspect ai/gemma3:4B-Q4_K_M</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-api" style="--accent-l:#1d4ed8" data-title="The OpenAI-compatible API">
-  <p class="kicker">Topic 19 · API</p>
+  <p class="kicker">Topic 20 · API</p>
   <h2>Call the model from code</h2>
   <p>Model Runner speaks the OpenAI chat API. Any library or app written for OpenAI works by changing the base URL.</p>
   <div class="codebox"><div class="code-label">LIST THE MODELS THE API KNOWS</div><pre><code>curl -s localhost:12434/engines/v1/models | jq '.data[].id'
@@ -5156,7 +5599,7 @@ docker model inspect ai/gemma3:4B-Q4_K_M</code></pre></div>
 </section>
 
 <section class="slide topic" id="ai-compose" style="--accent-l:#1d4ed8" data-title="A chatbot with Compose">
-  <p class="kicker">Topic 19 · Compose</p>
+  <p class="kicker">Topic 20 · Compose</p>
   <h2>Declare a model in a Compose file</h2>
   <p>Compose 2.35 and newer can treat the model runner as a service, so a chatbot app and its model start together with <code>docker compose up</code>.</p>
   <div class="codebox"><div class="code-label">compose.yaml · THREE SERVICES, ONE OF THEM A MODEL</div><pre><code>services:
@@ -5196,9 +5639,9 @@ docker model rm ai/gemma3:4B-Q4_K_M         # removes the model from the local s
   <p class="source">References: <a href="https://docs.docker.com/ai/model-runner/" target="_blank" rel="noopener noreferrer">Docker Model Runner</a> · <a href="https://hub.docker.com/u/ai" target="_blank" rel="noopener noreferrer">Docker Hub · ai namespace</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 10</p>
 </section>
 
-<!-- ================= TOPIC 20 · DOCKER AND WASM ================= -->
-<section class="slide module-intro" id="docker-wasm" style="--accent-l:#5b3fa8" data-part="Topic 20 · Docker and Wasm" data-title="Docker and Wasm">
-  <p class="eyebrow">Docker course · Topic 20</p>
+<!-- ================= TOPIC 21 · DOCKER AND WASM ================= -->
+<section class="slide module-intro" id="docker-wasm" style="--accent-l:#5b3fa8" data-part="Topic 21 · Docker and Wasm" data-title="Docker and Wasm">
+  <p class="eyebrow">Docker course · Topic 21</p>
   <h2>Docker and WebAssembly</h2>
   <p><strong>WebAssembly (Wasm)</strong> is a compact binary format that runs anywhere a Wasm runtime exists, at near-native speed and inside a tight sandbox. It began in browsers and is now moving to servers. Some people call it the third wave of cloud computing.</p>
   <figure class="dg">
@@ -5218,7 +5661,7 @@ docker model rm ai/gemma3:4B-Q4_K_M         # removes the model from the local s
 </section>
 
 <section class="slide topic" id="wasm-containers" style="--accent-l:#5b3fa8" data-title="Wasm containers">
-  <p class="kicker">Topic 20 · How Docker fits</p>
+  <p class="kicker">Topic 21 · How Docker fits</p>
   <h2>A Wasm container is a Wasm binary in a scratch image</h2>
   <p>Remember the <strong>shim</strong> from Topic 06: containerd can start a different runtime per container. Docker Desktop ships several <strong>Wasm shims</strong>, so a Wasm program can be packaged as an image, pushed to a registry, and started with <code>docker run</code>, with no Linux filesystem inside.</p>
   <figure class="dg">
@@ -5250,7 +5693,7 @@ docker run --rm -i --privileged --pid=host jorgeprendes420/docker-desktop-shim-m
 </section>
 
 <section class="slide topic" id="wasm-build" style="--accent-l:#5b3fa8" data-title="Build and containerize a Wasm app">
-  <p class="kicker">Topic 20 · Lab</p>
+  <p class="kicker">Topic 21 · Lab</p>
   <h2>Write, build, and containerize a Wasm app</h2>
   <p>You need Rust with the <code>wasm32-wasip1</code> target and the <strong>Spin</strong> framework from Fermyon. Spin scaffolds a tiny web server and compiles it to Wasm.</p>
   <div class="codebox"><div class="code-label">1 · CREATE AND BUILD THE APP</div><pre><code>rustup target add wasm32-wasip1
@@ -5278,7 +5721,7 @@ docker push yourname/ddd-book:wasm          # Docker Hub shows OS/ARCH wasi/wasm
 </section>
 
 <section class="slide topic" id="wasm-run" style="--accent-l:#5b3fa8" data-title="Run a Wasm container">
-  <p class="kicker">Topic 20 · Lab</p>
+  <p class="kicker">Topic 21 · Lab</p>
   <h2>Run it as a container</h2>
   <div class="codebox"><div class="code-label">RUN WITH THE SPIN RUNTIME</div><pre><code>docker run -d --name wasm-ctr \
   --runtime=io.containerd.spin.v2 \
@@ -5305,16 +5748,16 @@ docker rmi yourname/ddd-book:wasm</code></pre></div>
   <p class="source">References: <a href="https://docs.docker.com/desktop/features/wasm/" target="_blank" rel="noopener noreferrer">Docker Desktop · Wasm workloads</a> · <a href="https://spinframework.dev/" target="_blank" rel="noopener noreferrer">Spin</a> · Nigel Poulton, <em>Docker Deep Dive</em> (2025), chapter 11</p>
 </section>
 
-<!-- ================= TOPIC 21 · DOCKER OFFLINE ================= -->
-<section class="slide module-intro" id="docker-offline" style="--accent-l:#475569" data-part="Topic 21 · Docker offline" data-title="Docker offline">
-  <p class="eyebrow">Docker course · Topic 21</p>
+<!-- ================= TOPIC 22 · DOCKER OFFLINE ================= -->
+<section class="slide module-intro" id="docker-offline" style="--accent-l:#475569" data-part="Topic 22 · Docker offline" data-title="Docker offline">
+  <p class="eyebrow">Docker course · Topic 22</p>
   <h2>Docker offline</h2>
   <p>Content coming soon.</p>
 </section>
 
-<!-- ================= TOPIC 22 · DinD AND DooD ================= -->
-<section class="slide module-intro" id="docker-dind-dood" style="--accent-l:#0f766e" data-part="Topic 22 · DinD and DooD" data-title="DinD and DooD">
-  <p class="eyebrow">Docker course · Topic 22</p>
+<!-- ================= TOPIC 23 · DinD AND DooD ================= -->
+<section class="slide module-intro" id="docker-dind-dood" style="--accent-l:#0f766e" data-part="Topic 23 · DinD and DooD" data-title="DinD and DooD">
+  <p class="eyebrow">Docker course · Topic 23</p>
   <h2>DinD and DooD</h2>
   <p>Docker-in-Docker and Docker-outside-of-Docker. Content coming soon.</p>
 </section>
