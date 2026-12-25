@@ -96,4 +96,5 @@ document.getElementById('reset').addEventListener('click',()=>{state='Not create
 const checks=[...document.querySelectorAll('[data-check]')];try{const saved=JSON.parse(localStorage.getItem('docker-hands-on-roadmap')||'[]');checks.forEach((c,i)=>c.checked=saved[i]===true);}catch{}
 function progress(){document.getElementById('progress').textContent=checks.filter(c=>c.checked).length+' / 12 completed';}
 checks.forEach(c=>c.addEventListener('change',()=>{progress();try{localStorage.setItem('docker-hands-on-roadmap',JSON.stringify(checks.map(c=>c.checked)));}catch{}}));progress();
-</script></body></html>
+</script><script src="../assets/page-zoom.js" defer></script>
+</body></html>

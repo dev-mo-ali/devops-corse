@@ -15,6 +15,7 @@
 <section id="quiz"><div class="wrap"><div class="eyebrow">06 / Check your understanding</div><div class="quiz"><h2>Quick knowledge check</h2><p>When you run a Laravel application inside a Docker container, which statement is correct?</p><div class="answers"><button class="answer" data-correct="false">A. Docker replaces PHP, so PHP is not required.</button><button class="answer" data-correct="true">B. PHP executes Laravel code; the container runtime manages container execution.</button><button class="answer" data-correct="false">C. Node.js is always required to serve Laravel requests.</button></div><div id="feedback" class="feedback" aria-live="polite">Select an answer to check yourself.</div></div></div></section></main>
 <footer><div class="wrap footer-grid"><div><strong>runtime.fieldguide</strong><div class="mini">A concise visual lesson for software engineers and DevOps learners.</div></div><div>Runtime • Node.js • PHP • Docker • Kubernetes</div></div></footer>
 <script>document.querySelectorAll('.answer').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.answer').forEach(b=>b.classList.remove('correct','wrong'));let right=button.dataset.correct==='true';button.classList.add(right?'correct':'wrong');document.getElementById('feedback').textContent=right?'Correct! The two runtimes work at different layers.':'Not quite. PHP runs the Laravel code; container tooling runs the containerized processes.';}));</script>
+<script src="assets/page-zoom.js" defer></script>
 </body></html>
 
 

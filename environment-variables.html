@@ -266,4 +266,5 @@ document.getElementById('reset-demo').addEventListener('click',()=>{parentValue.
 document.getElementById('knowledge-check').addEventListener('submit',event=>{event.preventDefault();const data=new FormData(event.currentTarget);const values=['q1','q2','q3'].map(q=>data.get(q));const result=document.getElementById('quiz-result');if(values.some(v=>v===null)){result.textContent='Answer all three questions, then check again.';return}const score=values.filter(v=>v==='right').length;result.textContent=`${score} / 3 correct. `+(score===3?'You have the core model: inherited copies, the Env namespace, and explicit .env loading.':'Review: a child does not update its parent; $env: sets environment values; .env needs a loader. Try again.');});
 fromHash();
 </script><script src="assets/sidebar-groups.js" defer></script>
+<script src="assets/page-zoom.js" defer></script>
 </body></html>

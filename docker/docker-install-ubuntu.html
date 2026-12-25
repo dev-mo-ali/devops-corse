@@ -93,4 +93,5 @@ sudo docker ps -a</code></pre></div></section>
 <script>
 document.querySelectorAll('.terminal button').forEach(button=>{button.addEventListener('click',async()=>{const code=button.closest('.terminal').querySelector('code');try{await navigator.clipboard.writeText(code.textContent);button.textContent='Copied';setTimeout(()=>button.textContent='Copy',1800)}catch{const range=document.createRange();range.selectNodeContents(code);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);button.textContent='Press Ctrl+C';setTimeout(()=>button.textContent='Copy',3000)}})});
 </script>
+<script src="../assets/page-zoom.js" defer></script>
 </body></html>
