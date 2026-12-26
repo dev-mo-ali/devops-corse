@@ -1280,7 +1280,7 @@ $ ps -eo pid,user,args | grep 'sleep 3600'          # on the host: the same proc
  4521 root     sleep 3600</pre>
 
           <h4>The root user in a container</h4>
-          <p>Both lines say <code>root</code>, and they mean the same UID 0. Unless user namespaces are switched on, root in a container <em>is</em> root on the host as far as the kernel's user IDs go. If that process ever escapes its namespaces (a kernel bug, a mounted host directory, the Docker socket), it acts on the host as root. Two things reduce the danger: running as another user, and the fact that container root is not given all of root's powers.</p>
+          <p>Both lines say <code>root</code>, and they mean the same UID 0. Unless the container runs in its own user namespace (see <code>hostUsers: false</code> in the security context lesson below), root in a container <em>is</em> root on the host as far as the kernel's user IDs go. If that process ever escapes its namespaces (a kernel bug, a mounted host directory, the Docker socket), it acts on the host as root. Two things reduce the danger: running as another user, and the fact that container root is not given all of root's powers.</p>
           <div class="cols">
             <pre class="code sh" data-title="choose the user at run time">$ docker run --user=1000 ubuntu sleep 3600
 $ docker run --user=1000:3000 ubuntu id
@@ -1469,6 +1469,29 @@ CapAmb: 0000000000000000</pre>
               <tr><th><code>privileged: true</code> and <code>allowPrivilegeEscalation: false</code></th><td>Rejected on create: <code>cannot set `allowPrivilegeEscalation` to false and `privileged` to true</code></td><td>A privileged container can always escalate.</td></tr>
             </tbody>
           </table></div>
+          <h4>User namespaces: root inside, nobody outside</h4>
+          <p>Everything above limits what a container user may do. A <strong>user namespace</strong> goes one step further: it gives the Pod its own range of user IDs. UID 0 inside the Pod is mapped to an unprivileged, high UID on the node, and capabilities the container holds are valid only inside that namespace. A process that breaks out of the container arrives on the host as a user that owns nothing. Many container-escape vulnerabilities of the past years would have been harmless with it.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="userns-pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: userns
+spec:
+  hostUsers: false        # give this Pod its own user namespace
+  containers:
+  - name: app
+    image: busybox
+    command: ["sleep", "3600"]</pre>
+            <div class="min-w-0">
+              <pre class="code sh">$ kubectl exec userns -- id -u
+0
+$ kubectl exec userns -- cat /proc/self/uid_map
+         0  833617920      65536</pre>
+              <p>The second line reads: IDs 0 to 65535 in the Pod are IDs 833617920 and up on the node. The kubelet picks a different range for every Pod, so two Pods cannot touch each other's files either.</p>
+            </div>
+          </div>
+          <div class="new"><strong>Current state.</strong> User namespaces for Pods are stable since Kubernetes v1.36 (first available in v1.28). It is still opt-in per Pod with <code>hostUsers: false</code>; the default <code>true</code> keeps the old behaviour. It needs a Linux node whose kernel and file systems support idmapped mounts and a container runtime that supports it (current containerd and CRI-O do). A Pod with <code>hostUsers: false</code> cannot use <code>hostNetwork</code>, <code>hostPID</code> or <code>hostIPC</code>.</div>
+
           <p class="tip"><strong>Exam tip.</strong> Read the task for the level. "The Pod should run as user 1000" means <code>spec.securityContext</code>. "The container <em>X</em> should have the capability SYS_TIME" means <code>spec.containers[].securityContext.capabilities.add</code>. Both field paths are quick to confirm with <code>kubectl explain pod.spec.securityContext</code> and <code>kubectl explain pod.spec.containers.securityContext</code>. Prove the result with <code>kubectl exec POD -- id</code>.</p>
         </article>
 

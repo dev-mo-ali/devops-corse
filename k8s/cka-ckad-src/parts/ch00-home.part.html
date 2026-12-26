@@ -51,6 +51,11 @@
           </ul>
         </div>
 
+        <a href="#ch-map" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 no-underline transition hover:border-blue-400">
+          <span class="font-display text-lg font-bold text-blue-950">◎ Map of all objects</span>
+          <span class="text-sm leading-6 text-blue-900">See the whole picture on one screen: every object, and what creates, selects and uses what. <span aria-hidden="true">→</span></span>
+        </a>
+
         <h3 class="mt-12 font-display text-2xl font-bold tracking-tight text-slate-950">Chapters</h3>
         <p class="mt-2 max-w-3xl leading-7 text-slate-600">The order follows a learner, not the exam blueprint: first the objects, then where Pods land, how apps are configured and observed, then security, storage and networking, and last the cluster itself. Colours show which course a chapter draws from.</p>
         <div id="home-grid" class="mt-5 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3"></div>
@@ -62,7 +67,7 @@
       </section>
 <!--@JS-->
 const grid = document.getElementById('home-grid');
-const chs = K.$$('main .ch').filter(c => c.id !== 'home');
+const chs = K.$$('main .ch').filter(c => c.id !== 'home' && c.id !== 'ch-map');
 let nl = 0, nlab = 0, nsim = 0;
 chs.forEach(ch => {
   const ls = K.$$('.lesson', ch), labs = ls.filter(l => l.dataset.kind === 'lab').length, sims = K.$$('.sim', ch).length;

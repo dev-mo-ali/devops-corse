@@ -254,6 +254,19 @@
       .home-card { @apply flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 no-underline transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md; }
       .home-card .n { @apply grid size-9 shrink-0 place-items-center rounded-xl bg-blue-100 font-display text-sm font-bold text-blue-800; }
       .home-stat { @apply rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600; }
+      /* ch00-map.part.html */
+      .map-ob { @apply relative z-10 min-w-0 cursor-pointer rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-mono text-[11.5px] leading-4 font-semibold text-slate-800 transition duration-200 select-none hover:border-blue-400; overflow-wrap: anywhere; }
+      .map-ob.is-cluster { @apply border-dashed border-slate-400; }
+      .map-ob.is-big { @apply py-3 text-sm; }
+      .map-wrap.has-sel .map-ob { @apply opacity-35; }
+      .map-wrap.has-sel .map-ob.is-rel { @apply border-blue-400 bg-blue-50 opacity-100; }
+      .map-wrap.has-sel .map-ob.is-in { @apply border-teal-400 bg-teal-50; }
+      .map-wrap.has-sel .map-ob.is-sel { @apply border-slate-900 bg-slate-900 text-white opacity-100 ring-2 ring-slate-900 ring-offset-2 motion-safe:animate-pop; }
+      .map-zone { @apply min-w-0 rounded-2xl border-2 p-2.5; }
+      .map-zone > p { @apply mb-2 text-[11px] font-bold tracking-wide uppercase; }
+      .map-line { stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+      @keyframes map-dash { to { stroke-dashoffset: -22; } }
+      @media (prefers-reduced-motion: no-preference) { .map-line { animation: map-dash 1s linear infinite; } }
       /* ch01-intro.part.html */
       .intro-bar { @apply relative h-6 min-w-0 overflow-hidden rounded-lg bg-slate-200; }
       .intro-bar > i { @apply relative block h-full overflow-hidden rounded-lg transition-all duration-1000 ease-out; }
@@ -527,6 +540,11 @@
           </ul>
         </div>
 
+        <a href="#ch-map" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 no-underline transition hover:border-blue-400">
+          <span class="font-display text-lg font-bold text-blue-950">◎ Map of all objects</span>
+          <span class="text-sm leading-6 text-blue-900">See the whole picture on one screen: every object, and what creates, selects and uses what. <span aria-hidden="true">→</span></span>
+        </a>
+
         <h3 class="mt-12 font-display text-2xl font-bold tracking-tight text-slate-950">Chapters</h3>
         <p class="mt-2 max-w-3xl leading-7 text-slate-600">The order follows a learner, not the exam blueprint: first the objects, then where Pods land, how apps are configured and observed, then security, storage and networking, and last the cluster itself. Colours show which course a chapter draws from.</p>
         <div id="home-grid" class="mt-5 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3"></div>
@@ -535,6 +553,39 @@
           <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Two minutes with a cluster</h4><span class="sim-help">Type the commands, or click a grey button to run it. The picture updates as the controllers work.</span></div>
           <div class="sim-body"><div id="home-sim-host"></div></div>
         </div>
+      </section>
+
+<!-- ================= ch00-map.part.html ================= -->
+      <section class="ch" id="ch-map" data-num="◎" data-kicker="The whole picture" data-title="Map of all objects" data-nav="Map of all objects" data-blurb="Every Kubernetes object of both exams on one screen, with what creates, selects and uses what.">
+        <p class="ch-lead">Every object the two exams ask about, on one screen. Click an object to see what it creates, selects, uses or belongs to. Press Tour to walk through the path of a typical application.</p>
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+          <button type="button" class="btn btn-sm btn-pri" id="map-tour">▶ Tour</button>
+          <button type="button" class="btn btn-sm" id="map-clear">Show all</button>
+          <span class="ml-2 inline-flex items-center gap-1.5"><i class="inline-block h-3.5 w-6 rounded border border-slate-300 bg-white"></i>lives in a namespace</span>
+          <span class="inline-flex items-center gap-1.5"><i class="inline-block h-3.5 w-6 rounded border border-dashed border-slate-500 bg-white"></i>cluster-wide</span>
+          <span class="inline-flex items-center gap-1.5"><i class="inline-block h-0.5 w-6 bg-blue-600"></i>selected object acts on</span>
+          <span class="inline-flex items-center gap-1.5"><i class="inline-block h-0.5 w-6 bg-teal-600"></i>acts on the selected object</span>
+        </div>
+
+        <div class="map-wrap relative mt-4" id="map-wrap">
+          <svg id="map-svg" class="pointer-events-none absolute inset-0 z-0 h-full w-full" aria-hidden="true"></svg>
+          <div class="grid grid-cols-1 gap-2.5 @2xl:grid-cols-2 @4xl:grid-cols-4" id="map-grid"></div>
+          <div class="mt-2.5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-2.5">
+            <p class="mb-2 text-[11px] font-bold tracking-wide text-indigo-800 uppercase">The programs that act on these objects (not objects themselves)</p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="chip c-indigo">kube-apiserver · stores every object in etcd</span>
+              <span class="chip c-indigo">kube-controller-manager · Deployment, ReplicaSet, Job, EndpointSlice … controllers</span>
+              <span class="chip c-indigo">kube-scheduler · picks the Node for each Pod</span>
+              <span class="chip c-sky">kubelet · runs the Pod's containers through the runtime</span>
+              <span class="chip c-teal">kube-proxy · turns Services into node rules</span>
+              <span class="chip c-teal">CoreDNS · names for Services</span>
+              <span class="chip c-teal">CNI plugin · Pod IPs, NetworkPolicy</span>
+              <span class="chip c-violet">CSI driver · creates and mounts volumes</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="map-info" class="mt-3 rounded-2xl border border-slate-200 bg-white p-4" aria-live="polite"></div>
       </section>
 
 <!-- ================= ch01-intro.part.html ================= -->
@@ -932,7 +983,7 @@ $ printf 'set expandtab\nset tabstop=2\nset shiftwidth=2\n' &gt; ~/.vimrc</pre>
             <p data-cap="1"><strong>1. Buy the registration</strong> on the Linux Foundation training site with a Linux Foundation ID. From this day you have 12 months to sit the exam.</p>
             <p data-cap="2"><strong>2. Work through the checklist</strong> in your portal: confirm the name exactly as it is printed on your ID, accept the rules, and run the system check for the secure browser on the computer you will use.</p>
             <p data-cap="3"><strong>3. Use the simulator.</strong> The registration includes two sessions on killer.sh. A session runs for 36 hours from the moment you activate it, and it gives you a score and solutions.</p>
-            <p data-cap="4"><strong>4. Schedule.</strong> Pick a date and time in the portal. Slots exist around the clock. You can move the appointment, but only up to 24 hours before it starts.</p>
+            <p data-cap="4"><strong>4. Schedule.</strong> Pick a date and time in the portal. Slots exist around the clock. You can move the appointment, but not at the last minute: the candidate handbook gives the current cut-off (it has long been 24 hours before the start), so check it before you rely on it.</p>
             <p data-cap="5"><strong>5. Sit the exam.</strong> Start the check-in a little early: the ID and room check takes 10 to 20 minutes and does not come out of your two hours.</p>
             <p data-cap="6"><strong>6. Wait for the result.</strong> Scoring is automatic: a script inspects the clusters you left behind. The score report arrives by e-mail within 24 hours.</p>
             <p data-cap="7"><strong>7. Retake if needed.</strong> A score under 66% is not the end: one retake is included in the price. Write down, right after the exam, which tasks cost you time, and practise exactly those before the second attempt.</p>
@@ -7418,7 +7469,7 @@ $ ps -eo pid,user,args | grep 'sleep 3600'          # on the host: the same proc
  4521 root     sleep 3600</pre>
 
           <h4>The root user in a container</h4>
-          <p>Both lines say <code>root</code>, and they mean the same UID 0. Unless user namespaces are switched on, root in a container <em>is</em> root on the host as far as the kernel's user IDs go. If that process ever escapes its namespaces (a kernel bug, a mounted host directory, the Docker socket), it acts on the host as root. Two things reduce the danger: running as another user, and the fact that container root is not given all of root's powers.</p>
+          <p>Both lines say <code>root</code>, and they mean the same UID 0. Unless the container runs in its own user namespace (see <code>hostUsers: false</code> in the security context lesson below), root in a container <em>is</em> root on the host as far as the kernel's user IDs go. If that process ever escapes its namespaces (a kernel bug, a mounted host directory, the Docker socket), it acts on the host as root. Two things reduce the danger: running as another user, and the fact that container root is not given all of root's powers.</p>
           <div class="cols">
             <pre class="code sh" data-title="choose the user at run time">$ docker run --user=1000 ubuntu sleep 3600
 $ docker run --user=1000:3000 ubuntu id
@@ -7607,6 +7658,29 @@ CapAmb: 0000000000000000</pre>
               <tr><th><code>privileged: true</code> and <code>allowPrivilegeEscalation: false</code></th><td>Rejected on create: <code>cannot set `allowPrivilegeEscalation` to false and `privileged` to true</code></td><td>A privileged container can always escalate.</td></tr>
             </tbody>
           </table></div>
+          <h4>User namespaces: root inside, nobody outside</h4>
+          <p>Everything above limits what a container user may do. A <strong>user namespace</strong> goes one step further: it gives the Pod its own range of user IDs. UID 0 inside the Pod is mapped to an unprivileged, high UID on the node, and capabilities the container holds are valid only inside that namespace. A process that breaks out of the container arrives on the host as a user that owns nothing. Many container-escape vulnerabilities of the past years would have been harmless with it.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="userns-pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: userns
+spec:
+  hostUsers: false        # give this Pod its own user namespace
+  containers:
+  - name: app
+    image: busybox
+    command: ["sleep", "3600"]</pre>
+            <div class="min-w-0">
+              <pre class="code sh">$ kubectl exec userns -- id -u
+0
+$ kubectl exec userns -- cat /proc/self/uid_map
+         0  833617920      65536</pre>
+              <p>The second line reads: IDs 0 to 65535 in the Pod are IDs 833617920 and up on the node. The kubelet picks a different range for every Pod, so two Pods cannot touch each other's files either.</p>
+            </div>
+          </div>
+          <div class="new"><strong>Current state.</strong> User namespaces for Pods are stable since Kubernetes v1.36 (first available in v1.28). It is still opt-in per Pod with <code>hostUsers: false</code>; the default <code>true</code> keeps the old behaviour. It needs a Linux node whose kernel and file systems support idmapped mounts and a container runtime that supports it (current containerd and CRI-O do). A Pod with <code>hostUsers: false</code> cannot use <code>hostNetwork</code>, <code>hostPID</code> or <code>hostIPC</code>.</div>
+
           <p class="tip"><strong>Exam tip.</strong> Read the task for the level. "The Pod should run as user 1000" means <code>spec.securityContext</code>. "The container <em>X</em> should have the capability SYS_TIME" means <code>spec.containers[].securityContext.capabilities.add</code>. Both field paths are quick to confirm with <code>kubectl explain pod.spec.securityContext</code> and <code>kubectl explain pod.spec.containers.securityContext</code>. Prove the result with <code>kubectl exec POD -- id</code>.</p>
         </article>
 
@@ -16707,6 +16781,21 @@ $ kubectl explain pod.spec.volumes | less  # every volume type with its fields</
             </tbody>
           </table></div>
           <p class="tip"><strong>Exam tip.</strong> Generate the Pod with <code>kubectl run web --image=nginx --dry-run=client -o yaml &gt; pod.yaml</code>, then add the two blocks by hand. Write <code>volumes:</code> first and copy its name into <code>volumeMounts</code>, so the names cannot differ.</p>
+
+          <h4>Image volumes: files from an OCI image</h4>
+          <p>Sometimes the data you want to mount already exists as a container image or OCI artifact: a machine-learning model, a set of static web files, a tool collection for debugging. An <code>image</code> volume mounts the content of such an image into the Pod, read-only, without running it and without rebuilding your application image.</p>
+          <pre class="code yaml" data-title="image-volume.yaml (Pod spec excerpt)">  containers:
+  - name: web
+    image: nginx:1.29
+    volumeMounts:
+    - name: site
+      mountPath: /usr/share/nginx/html
+  volumes:
+  - name: site
+    image:
+      reference: registry.example.com/team/site-content:v3
+      pullPolicy: IfNotPresent      # Always | Never | IfNotPresent</pre>
+          <div class="new"><strong>Current state.</strong> Image volumes are stable since Kubernetes v1.36 (first available in v1.31). The kubelet pulls the reference the same way it pulls container images, including image pull secrets, and the mount is always read-only. The container runtime must support it; with an older runtime the Pod stays in <code>ContainerCreating</code> with a mount error in its events.</div>
 
           <div class="sim" id="stor-sim-life">
             <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Volume lifetime explorer: does the data survive?</h4></div>
@@ -30678,7 +30767,7 @@ window.CURRICULUM = [{"title":"Introduction and course orientation","sections":[
 /* ch00-home.part.html */
 (() => {
 const grid = document.getElementById('home-grid');
-const chs = K.$$('main .ch').filter(c => c.id !== 'home');
+const chs = K.$$('main .ch').filter(c => c.id !== 'home' && c.id !== 'ch-map');
 let nl = 0, nlab = 0, nsim = 0;
 chs.forEach(ch => {
   const ls = K.$$('.lesson', ch), labs = ls.filter(l => l.dataset.kind === 'lab').length, sims = K.$$('.sim', ch).length;
@@ -30701,6 +30790,146 @@ K.onShow('home-sim', () => K8sSim.mount(document.getElementById('home-sim-host')
     { text: 'Put a Service in front of the Pods and fetch the page through it.', hint: 'kubectl expose deployment web --port=80', check: c => { const s = c.get('Service', 'web', 'default'); return s && c.endpoints(s).length === 3; } },
   ],
 }));
+})();
+/* ch00-map.part.html */
+(() => {
+/* [id, label, kubectl short name, apiVersion, cluster-wide?, chapter id, what it is] */
+const ZONES = [
+  ['Workloads: what should run', 'border-blue-200 bg-blue-50/60 text-blue-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['deploy', 'Deployment', 'deploy', 'apps/v1', 0, 'ch-workloads', 'Keeps N identical Pods running and rolls out new versions step by step.'],
+    ['rs', 'ReplicaSet', 'rs', 'apps/v1', 0, 'ch-workloads', 'Keeps an exact number of Pods of one template alive. You rarely create it yourself.'],
+    ['sts', 'StatefulSet', 'sts', 'apps/v1', 0, 'ch-storage', 'Pods with stable names (db-0, db-1) and their own volume each, started in order.'],
+    ['ds', 'DaemonSet', 'ds', 'apps/v1', 0, 'ch-sched', 'One Pod on every node (log agents, kube-proxy, CNI).'],
+    ['job', 'Job', 'job', 'batch/v1', 0, 'ch-design', 'Runs Pods until a task has completed successfully.'],
+    ['cj', 'CronJob', 'cj', 'batch/v1', 0, 'ch-design', 'Creates a Job on a schedule.'],
+  ]],
+  ['The Pod and what it consumes', 'border-emerald-200 bg-emerald-50/60 text-emerald-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['pod', 'Pod', 'po', 'v1', 0, 'ch-core', 'One or more containers that share a network address and volumes. The unit everything else exists for.', '@max-4xl:col-span-2 is-big'],
+    ['cm', 'ConfigMap', 'cm', 'v1', 0, 'ch-config', 'Plain configuration as key-value pairs or files.'],
+    ['secret', 'Secret', 'secret', 'v1', 0, 'ch-config', 'Sensitive values (passwords, tokens, TLS keys), base64-encoded.'],
+    ['sa', 'ServiceAccount', 'sa', 'v1', 0, 'ch-config', 'The identity a Pod uses when it talks to the API server.'],
+    ['node', 'Node', 'no', 'v1', 1, 'ch-core', 'A machine that runs Pods. Carries labels, taints and capacity.'],
+  ]],
+  ['Networking: how traffic reaches Pods', 'border-teal-200 bg-teal-50/60 text-teal-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['svc', 'Service', 'svc', 'v1', 0, 'ch-workloads', 'A stable virtual IP and DNS name in front of a changing set of Pods.'],
+    ['eps', 'EndpointSlice', '', 'discovery.k8s.io/v1', 0, 'ch-netbase', 'The current list of ready Pod IPs behind a Service. Written by a controller.'],
+    ['ing', 'Ingress', 'ing', 'networking.k8s.io/v1', 0, 'ch-network', 'HTTP host and path rules that route outside traffic to Services. Frozen API.'],
+    ['ingc', 'IngressClass', '', 'networking.k8s.io/v1', 1, 'ch-network', 'Names the controller that implements an Ingress.'],
+    ['route', 'HTTPRoute', '', 'gateway.networking.k8s.io/v1', 0, 'ch-network', 'Gateway API routing rules: hosts, paths, headers, weights. Written by app developers.'],
+    ['gw', 'Gateway', 'gtw', 'gateway.networking.k8s.io/v1', 0, 'ch-network', 'A traffic entry point with listeners (ports, TLS). Owned by the cluster operator.'],
+    ['gwc', 'GatewayClass', 'gc', 'gateway.networking.k8s.io/v1', 1, 'ch-network', 'Names the controller that implements Gateways.'],
+    ['np', 'NetworkPolicy', 'netpol', 'networking.k8s.io/v1', 0, 'ch-secext', 'Firewall rules for Pods: which traffic in and out is allowed.'],
+  ]],
+  ['Storage: data that outlives a Pod', 'border-violet-200 bg-violet-50/60 text-violet-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['pvc', 'PersistentVolumeClaim', 'pvc', 'v1', 0, 'ch-storage', 'A request for storage: size, access mode, class. What a Pod mounts.'],
+    ['pv', 'PersistentVolume', 'pv', 'v1', 1, 'ch-storage', 'A real piece of storage in the cluster.'],
+    ['sc', 'StorageClass', 'sc', 'storage.k8s.io/v1', 1, 'ch-storage', 'A recipe for creating volumes on demand with a CSI driver.'],
+    ['snap', 'VolumeSnapshot', 'vs', 'snapshot.storage.k8s.io/v1', 0, 'ch-storage', 'A point-in-time copy of a claim (needs the snapshot CRDs).'],
+  ]],
+  ['Access control: who may do what', 'border-rose-200 bg-rose-50/60 text-rose-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['role', 'Role', '', 'rbac.authorization.k8s.io/v1', 0, 'ch-security', 'A list of allowed verbs on resources inside one namespace.'],
+    ['rb', 'RoleBinding', '', 'rbac.authorization.k8s.io/v1', 0, 'ch-security', 'Gives a Role (or ClusterRole) to users, groups or ServiceAccounts, in one namespace.'],
+    ['crole', 'ClusterRole', '', 'rbac.authorization.k8s.io/v1', 1, 'ch-security', 'Allowed verbs cluster-wide, or on cluster-scoped resources such as nodes.'],
+    ['crb', 'ClusterRoleBinding', '', 'rbac.authorization.k8s.io/v1', 1, 'ch-security', 'Gives a ClusterRole to subjects in every namespace.'],
+    ['csr', 'CertificateSigningRequest', 'csr', 'certificates.k8s.io/v1', 1, 'ch-security', 'Asks the cluster CA to sign a certificate, for example for a new user.'],
+  ]],
+  ['Scaling and protection', 'border-amber-200 bg-amber-50/60 text-amber-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['hpa', 'HorizontalPodAutoscaler', 'hpa', 'autoscaling/v2', 0, 'ch-lifecycle', 'Changes the replica count from CPU, memory or custom metrics.'],
+    ['vpa', 'VerticalPodAutoscaler', 'vpa', 'autoscaling.k8s.io/v1', 0, 'ch-lifecycle', 'Recommends or sets CPU and memory requests (separate install).'],
+    ['pdb', 'PodDisruptionBudget', 'pdb', 'policy/v1', 0, 'ch-maint', 'Limits how many Pods a drain may take away at once.'],
+    ['pc', 'PriorityClass', 'pc', 'scheduling.k8s.io/v1', 1, 'ch-sched', 'Ranks Pods: higher priority is scheduled first and may preempt.'],
+  ]],
+  ['Limits per namespace', 'border-slate-300 bg-slate-100/70 text-slate-800', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['ns', 'Namespace', 'ns', 'v1', 1, 'ch-workloads', 'A named room in the cluster. Every solid-border object on this map lives in one.', '@max-4xl:col-span-2'],
+    ['quota', 'ResourceQuota', 'quota', 'v1', 0, 'ch-sched', 'Caps the total CPU, memory and object counts of a namespace.'],
+    ['lr', 'LimitRange', 'limits', 'v1', 0, 'ch-sched', 'Default and min/max requests and limits for containers in a namespace.'],
+  ]],
+  ['Extending and observing the API', 'border-indigo-200 bg-indigo-50/60 text-indigo-900', 'grid-cols-2 @4xl:grid-cols-1', [
+    ['crd', 'CustomResourceDefinition', 'crd', 'apiextensions.k8s.io/v1', 1, 'ch-secext', 'Adds a new kind of object to the API.'],
+    ['cr', 'Custom resource', '', 'your.group/v1', 0, 'ch-secext', 'An object of a kind that a CRD defined. A controller (operator) gives it meaning.'],
+    ['event', 'Event', 'ev', 'events.k8s.io/v1', 0, 'ch-trouble', 'A short record of something that happened to an object. First stop when debugging.'],
+    ['lease', 'Lease', '', 'coordination.k8s.io/v1', 0, 'ch-install', 'A lock with a timeout: node heartbeats and leader election.'],
+  ]],
+];
+/* [from, to, verb, the same relation read from the other end] */
+const EDGES = [
+  ['deploy', 'rs', 'creates one per revision', 'is created and scaled by'], ['rs', 'pod', 'creates and replaces', 'is created by'],
+  ['sts', 'pod', 'creates in order, with stable names', 'is created by'], ['sts', 'pvc', 'creates one per Pod (volumeClaimTemplates)', 'is created by'], ['sts', 'svc', 'needs a headless one for Pod DNS names', 'gives stable DNS names to the Pods of'],
+  ['ds', 'pod', 'creates one per node', 'is created by'], ['ds', 'node', 'follows: a new node gets a Pod', 'gets one Pod from every'],
+  ['job', 'pod', 'creates until enough succeed', 'is created by'], ['cj', 'job', 'creates on schedule', 'is created by'],
+  ['pod', 'node', 'is placed on one (by the scheduler)', 'runs'], ['pod', 'cm', 'reads as env or files', 'is read by'], ['pod', 'secret', 'reads as env or files', 'is read by'],
+  ['pod', 'sa', 'runs as', 'is the identity of'], ['pod', 'pvc', 'mounts', 'is mounted by'],
+  ['svc', 'pod', 'selects by label', 'receives traffic from'], ['eps', 'svc', 'lists the ready Pod IPs of', 'has its endpoints listed in'], ['eps', 'pod', 'points at', 'is listed (when Ready) in'],
+  ['ing', 'svc', 'routes HTTP to', 'receives traffic from'], ['ing', 'ingc', 'is handled by the controller of', 'names the controller for'], ['ing', 'secret', 'takes its TLS certificate from', 'holds the TLS certificate of'],
+  ['route', 'gw', 'attaches to (parentRefs)', 'accepts'], ['route', 'svc', 'routes to (backendRefs, weights)', 'receives traffic from'], ['gw', 'gwc', 'is implemented by the controller of', 'names the controller for'], ['gw', 'secret', 'takes its TLS certificate from', 'holds the TLS certificate of'],
+  ['np', 'pod', 'isolates and allows traffic for', 'is filtered by'],
+  ['pvc', 'pv', 'binds to exactly one', 'is bound by'], ['pvc', 'sc', 'asks for a volume from', 'provisions for'], ['sc', 'pv', 'creates on demand', 'is created by'], ['snap', 'pvc', 'copies, and can restore into a new', 'is copied by'],
+  ['rb', 'role', 'grants', 'is granted by'], ['rb', 'crole', 'may grant, inside its namespace', 'can be granted in one namespace by'], ['rb', 'sa', 'grants to (or users, groups)', 'gets permissions from'],
+  ['crb', 'crole', 'grants everywhere', 'is granted by'], ['crb', 'sa', 'grants to (or users, groups)', 'gets permissions from'],
+  ['hpa', 'deploy', 'changes replicas of', 'is scaled by'], ['hpa', 'sts', 'changes replicas of', 'is scaled by'], ['vpa', 'deploy', 'sets requests for the Pods of', 'gets requests from'], ['vpa', 'pod', 'resizes or recreates', 'is resized by'],
+  ['pdb', 'pod', 'protects from too many evictions', 'is protected by'], ['pc', 'pod', 'ranks', 'takes its priority from'],
+  ['quota', 'ns', 'caps the totals of', 'is capped by'], ['quota', 'pod', 'can reject new', 'is admitted against'], ['lr', 'pod', 'fills in defaults for', 'gets defaults from'], ['lr', 'ns', 'applies in', 'sets container defaults through'],
+  ['crd', 'cr', 'defines the kind of', 'is defined by'], ['event', 'pod', 'records what happened to (any object)', 'is described by'], ['lease', 'node', 'carries the heartbeat of', 'reports alive through'],
+  ['csr', 'crb', 'produces a user certificate that still needs', 'authorises the user created with'],
+];
+const OBJ = {}, h = K.h;
+const grid = document.getElementById('map-grid'), wrap = document.getElementById('map-wrap'), svg = document.getElementById('map-svg'), info = document.getElementById('map-info');
+ZONES.forEach(([title, tone, cols, items]) => {
+  grid.append(h('div', { class: 'map-zone ' + tone }, h('p', {}, title), h('div', { class: 'grid gap-1.5 ' + cols }, items.map(([id, label, short, api, cluster, ch, what, extra]) => {
+    const el = h('button', { type: 'button', class: 'map-ob' + (cluster ? ' is-cluster' : '') + (extra ? ' ' + extra : ''), 'data-id': id, title: what, onclick: () => pick(id) }, label);
+    OBJ[id] = { id, label, short, api, cluster, ch, what, el };
+    return el;
+  }))));
+});
+let sel = null, tourTimer = null;
+const NS = 'http://www.w3.org/2000/svg';
+function draw() {
+  svg.replaceChildren();
+  if (!sel || wrap.offsetParent === null) return;
+  const base = wrap.getBoundingClientRect(), mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - base.left, r.top + r.height / 2 - base.top]; };
+  EDGES.filter(e => e[0] === sel || e[1] === sel).forEach(e => {
+    const out = e[0] === sel, [x1, y1] = mid(OBJ[e[0]].el), [x2, y2] = mid(OBJ[e[1]].el);
+    const p = document.createElementNS(NS, 'path');
+    const bend = Math.min(40, Math.abs(x2 - x1) * 0.15 + Math.abs(y2 - y1) * 0.15);
+    p.setAttribute('d', `M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 - bend} ${x2},${y2}`);
+    p.setAttribute('class', 'map-line'); p.setAttribute('stroke', out ? '#2563eb' : '#0d9488');
+    const dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', x2); dot.setAttribute('cy', y2); dot.setAttribute('r', 4); dot.setAttribute('fill', out ? '#2563eb' : '#0d9488');
+    svg.append(p, dot);
+  });
+}
+function pick(id, fromTour) {
+  if (!fromTour) stopTour();
+  sel = id;
+  wrap.classList.toggle('has-sel', !!sel);
+  Object.values(OBJ).forEach(o => o.el.classList.remove('is-sel', 'is-rel', 'is-in'));
+  if (!sel) { svg.replaceChildren(); info.replaceChildren(h('p', { class: 'text-sm leading-6 text-slate-600' }, h('strong', { class: 'text-slate-900' }, Object.keys(OBJ).length + ' objects, ' + EDGES.length + ' relations. '), 'Click any object. Solid borders live inside a namespace; dashed borders belong to the whole cluster. The usual path of an application: Deployment → ReplicaSet → Pod, a Service in front, an Ingress or HTTPRoute for outside traffic, ConfigMap and Secret for settings, a PersistentVolumeClaim for data.')); return; }
+  const o = OBJ[sel], outs = EDGES.filter(e => e[0] === sel), ins = EDGES.filter(e => e[1] === sel);
+  o.el.classList.add('is-sel');
+  outs.forEach(e => OBJ[e[1]].el.classList.add('is-rel'));
+  ins.forEach(e => OBJ[e[0]].el.classList.add('is-rel', 'is-in'));
+  const ch = document.getElementById(o.ch);
+  const rel = (other, text, tone) => h('li', { class: 'flex flex-wrap items-baseline gap-x-1.5' }, h('span', { class: 'text-slate-600' }, text), h('button', { type: 'button', class: 'rounded px-1 font-mono text-[12.5px] font-semibold underline decoration-dotted underline-offset-2 ' + tone, onclick: () => pick(other) }, OBJ[other].label));
+  info.replaceChildren(
+    h('div', { class: 'flex flex-wrap items-baseline gap-x-3 gap-y-1' }, h('h3', { class: 'font-display text-xl font-bold text-slate-950' }, o.label),
+      h('span', { class: 'chip' }, o.api), o.short ? h('span', { class: 'chip' }, 'kubectl get ' + o.short) : null, h('span', { class: 'chip ' + (o.cluster ? 'c-slate' : 'c-emerald') }, o.cluster ? 'cluster-wide' : 'namespaced'),
+      ch ? h('a', { class: 'ml-auto text-sm font-semibold text-blue-700 underline underline-offset-2', href: '#' + o.ch }, 'Taught in chapter ' + ch.dataset.num + ': ' + ch.dataset.title + ' →') : null),
+    h('p', { class: 'mt-1.5 text-sm leading-6 text-slate-700' }, o.what),
+    h('div', { class: 'mt-2 grid gap-x-6 gap-y-1 text-sm leading-6 @3xl:grid-cols-2' },
+      h('ul', {}, outs.length ? outs.map(e => rel(e[1], e[2], 'text-blue-800')) : h('li', { class: 'text-slate-400' }, 'Acts on no other object.')),
+      h('ul', {}, ins.length ? ins.map(e => rel(e[0], e[3], 'text-teal-800')) : h('li', { class: 'text-slate-400' }, 'Nothing else refers to it directly.'))));
+  draw();
+}
+const TOUR = ['deploy', 'rs', 'pod', 'node', 'svc', 'eps', 'ing', 'route', 'cm', 'secret', 'pvc', 'sc', 'sa', 'rb', 'hpa', 'np'];
+function stopTour() { clearInterval(tourTimer); tourTimer = null; document.getElementById('map-tour').textContent = '▶ Tour'; }
+document.getElementById('map-tour').addEventListener('click', () => {
+  if (tourTimer) return stopTour();
+  let i = 0; document.getElementById('map-tour').textContent = '❚❚ Pause';
+  pick(TOUR[0], true);
+  tourTimer = setInterval(() => { if (wrap.offsetParent === null) return stopTour(); i++; if (i >= TOUR.length) return stopTour(); pick(TOUR[i], true); }, 2600);
+});
+document.getElementById('map-clear').addEventListener('click', () => pick(null));
+addEventListener('resize', draw);
+K.onShow('ch-map', () => { pick('pod'); setTimeout(draw, 400); setTimeout(draw, 1500); });
 })();
 /* ch01-intro.part.html */
 (() => {
@@ -41614,7 +41843,7 @@ K.onShow('ex-sim-budget', () => {
   chapters.forEach((ch, i) => {
     const ls = $$('.lesson', ch);
     const head = h('header', { class: 'ch-headbox' },
-      h('p', { class: 'ch-kicker' }, ch.id === 'home' ? 'Kubernetes · CKA + CKAD' : ch.id === 'ch-index' ? 'Reference' : 'Chapter ' + ch.dataset.num),
+      h('p', { class: 'ch-kicker' }, ch.dataset.kicker || (ch.id === 'home' ? 'Kubernetes · CKA + CKAD' : ch.id === 'ch-index' ? 'Reference' : 'Chapter ' + ch.dataset.num)),
       h('h2', { class: 'ch-title' }, ch.dataset.title));
     ch.prepend(head);
     if (ch.dataset.src) {

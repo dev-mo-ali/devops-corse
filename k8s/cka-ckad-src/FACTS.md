@@ -148,3 +148,13 @@ Use these where version or status matters. For plain YAML shapes, use well-known
   Deprecated: commonLabels (use labels), bases (use resources), patchesStrategicMerge and patchesJson6902 (use patches), vars (use replacements).
   `kubectl kustomize DIR`, `kubectl apply -k DIR`, `kustomize build DIR | kubectl apply -f -`.
 - JSONPath in kubectl: no regular expressions; `range`/`end`; filter `?(@.x=="y")`; `-o custom-columns=`, `--sort-by=`.
+
+## Added 2026-12-27 (second docs check)
+- User namespaces for Pods (`hostUsers: false`): stable since v1.36, first available v1.28; opt-in per Pod.
+- Image volumes (`volumes[].image.reference`, `pullPolicy`): stable since v1.36, first available v1.31; always read-only.
+- ServiceCIDR (networking.k8s.io/v1): stable since v1.33.
+- Topology spread: nodeAffinityPolicy defaults to Honor, nodeTaintsPolicy to Ignore; built-in defaults maxSkew 3 per hostname, 5 per zone, ScheduleAnyway.
+- Lifecycle hooks: handlers exec, httpGet, sleep (tcpSocket deprecated); one-off 2 s extension when preStop overruns; events FailedPostStartHook / FailedPreStopHook.
+- Helm 4 `helm list` lists every status by default and has no `-a`; `-A` is all namespaces. `--rollback-on-failure`, `--force-replace` confirmed.
+- Gateway API latest release v1.7.1. VolumeSnapshot API snapshot.storage.k8s.io/v1 (CRDs, not core).
+- Not confirmed by the docs read: exam reschedule cut-off (worded cautiously on the page), kubeadm swap WARNING vs ERROR wording, the `cpu:` prefix in `kubectl get hpa` TARGETS.

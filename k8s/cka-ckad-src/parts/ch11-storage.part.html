@@ -643,6 +643,21 @@ $ kubectl explain pod.spec.volumes | less  # every volume type with its fields</
           </table></div>
           <p class="tip"><strong>Exam tip.</strong> Generate the Pod with <code>kubectl run web --image=nginx --dry-run=client -o yaml &gt; pod.yaml</code>, then add the two blocks by hand. Write <code>volumes:</code> first and copy its name into <code>volumeMounts</code>, so the names cannot differ.</p>
 
+          <h4>Image volumes: files from an OCI image</h4>
+          <p>Sometimes the data you want to mount already exists as a container image or OCI artifact: a machine-learning model, a set of static web files, a tool collection for debugging. An <code>image</code> volume mounts the content of such an image into the Pod, read-only, without running it and without rebuilding your application image.</p>
+          <pre class="code yaml" data-title="image-volume.yaml (Pod spec excerpt)">  containers:
+  - name: web
+    image: nginx:1.29
+    volumeMounts:
+    - name: site
+      mountPath: /usr/share/nginx/html
+  volumes:
+  - name: site
+    image:
+      reference: registry.example.com/team/site-content:v3
+      pullPolicy: IfNotPresent      # Always | Never | IfNotPresent</pre>
+          <div class="new"><strong>Current state.</strong> Image volumes are stable since Kubernetes v1.36 (first available in v1.31). The kubelet pulls the reference the same way it pulls container images, including image pull secrets, and the mount is always read-only. The container runtime must support it; with an older runtime the Pod stays in <code>ContainerCreating</code> with a mount error in its events.</div>
+
           <div class="sim" id="stor-sim-life">
             <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Volume lifetime explorer: does the data survive?</h4></div>
             <div class="sim-body">

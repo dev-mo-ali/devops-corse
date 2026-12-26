@@ -545,7 +545,7 @@ window.CURRICULUM = /*__CURRICULUM__*/[];
   chapters.forEach((ch, i) => {
     const ls = $$('.lesson', ch);
     const head = h('header', { class: 'ch-headbox' },
-      h('p', { class: 'ch-kicker' }, ch.id === 'home' ? 'Kubernetes · CKA + CKAD' : ch.id === 'ch-index' ? 'Reference' : 'Chapter ' + ch.dataset.num),
+      h('p', { class: 'ch-kicker' }, ch.dataset.kicker || (ch.id === 'home' ? 'Kubernetes · CKA + CKAD' : ch.id === 'ch-index' ? 'Reference' : 'Chapter ' + ch.dataset.num)),
       h('h2', { class: 'ch-title' }, ch.dataset.title));
     ch.prepend(head);
     if (ch.dataset.src) {
