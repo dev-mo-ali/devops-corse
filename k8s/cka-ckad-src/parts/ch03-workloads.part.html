@@ -1,0 +1,1893 @@
+<!--@CSS-->
+      .wl-ta { @apply mt-1 h-72 w-full min-w-0 resize-y rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-[12px] leading-5 whitespace-pre text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
+      .wl-hop { @apply relative min-w-0 rounded-xl border-2 border-slate-200 bg-white px-2.5 py-2 text-center text-xs leading-5 font-semibold text-slate-800 transition; }
+      .wl-hop > small { @apply mt-0.5 block font-mono text-[11px] leading-4 font-normal text-slate-500; }
+      .wl-hop.is-ok { @apply border-emerald-400 bg-emerald-50 text-emerald-950; }
+      .wl-hop.is-bad { @apply border-rose-400 bg-rose-50 text-rose-950; }
+      .wl-hop.is-off { @apply opacity-40; }
+      .wl-tile { @apply flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-2.5 py-1.5 text-left font-mono text-[11px] leading-4 text-slate-700 transition hover:border-rose-300; }
+<!--@HTML-->
+      <section class="ch" id="ch-workloads" data-num="3" data-title="ReplicaSets, Deployments, Services and kubectl" data-src="CKA §2 Core Concepts | CKAD §2 Core Concepts" data-blurb="Keep Pods alive with ReplicaSets and Deployments, reach them through Services, separate them with Namespaces, and drive it all quickly with kubectl.">
+        <p class="ch-lead">A single Pod is fragile: it dies with its node and nobody brings it back. This chapter adds the objects that make an application last: ReplicaSets and Deployments keep the right number of Pods running, Services give them one stable address, Namespaces keep teams apart. The second half is about speed with <code>kubectl</code>: imperative commands, generated YAML, <code>explain</code> and what <code>apply</code> really does.</p>
+
+        <!-- ───────────── ReplicaSets ───────────── -->
+        <article class="lesson" id="wl-rs" data-refs="CKA 2.21, CKAD 2.15">
+          <h3>ReplicaSets: keeping N copies alive</h3>
+          <p>A Pod that you create by hand is on its own. If you delete it, if its node loses power or if it is evicted, it is gone and nothing creates it again. Real applications need two things a bare Pod cannot give: <strong>several copies</strong> to share the load, and <strong>somebody who notices</strong> when a copy disappears. A <strong>ReplicaSet</strong> is that somebody. You tell it "I want 3 Pods that look like this" and it makes the cluster match that sentence, for as long as the ReplicaSet exists.</p>
+
+          <h4>The reconcile loop</h4>
+          <p>The work is done by the <strong>ReplicaSet controller</strong>, one of the control loops inside <code>kube-controller-manager</code>. It never talks to nodes. It only reads and writes objects through the API server, in a loop with three steps:</p>
+          <ol class="steps">
+            <li><strong>Observe.</strong> List the Pods in the ReplicaSet's namespace whose labels match <code>spec.selector</code> and that are not finished or being deleted.</li>
+            <li><strong>Compare.</strong> Count them and subtract from <code>spec.replicas</code>.</li>
+            <li><strong>Act.</strong> Too few: create Pods from <code>spec.template</code>. Too many: delete the surplus. Equal: do nothing and wait for the next change.</li>
+          </ol>
+          <p>The scheduler then places the new Pods and the kubelet starts their containers, exactly as for a Pod you created yourself. The controller is told about every change by a <em>watch</em> on the API server, so it reacts within a second or two.</p>
+
+          <div class="sim" id="wl-sim-rs">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Be the chaos: the ReplicaSet controller repairs it</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">ReplicaSet <span class="font-mono">web</span> selects Pods with <span class="chip">app=web</span>. Click a Pod to delete it, change the desired count, add a hand-made Pod with the same label, or take the label off a Pod. Watch what the loop decides each time.</p>
+              <div class="mt-3 grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+                <div class="zone c-indigo">
+                  <p class="lbl text-indigo-800">ReplicaSet controller</p>
+                  <div class="mt-2 grid gap-2">
+                    <div class="bx" id="wl-rs-s1">1 · Observe<small id="wl-rs-t1">counting Pods with app=web</small></div>
+                    <span class="wire-v"><i></i></span>
+                    <div class="bx" id="wl-rs-s2">2 · Compare<small id="wl-rs-t2">desired 3, found 3</small></div>
+                    <span class="wire-v"><i></i></span>
+                    <div class="bx" id="wl-rs-s3">3 · Act<small id="wl-rs-t3">nothing to do</small></div>
+                  </div>
+                  <div class="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-indigo-950">
+                    <button type="button" class="btn btn-sm" id="wl-rs-minus" aria-label="One replica fewer">−</button>
+                    <span>replicas: <span id="wl-rs-n" class="font-mono text-base">3</span></span>
+                    <button type="button" class="btn btn-sm" id="wl-rs-plus" aria-label="One replica more">+</button>
+                  </div>
+                </div>
+                <div class="zone c-sky min-w-0">
+                  <p class="lbl text-sky-800">Pods in the namespace (click one to delete it)</p>
+                  <div id="wl-rs-pods" class="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2 @4xl:grid-cols-3"></div>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm" id="wl-rs-bare">+ bare Pod with app=web</button>
+                    <button type="button" class="btn btn-sm" id="wl-rs-unlabel">Remove the label from one Pod</button>
+                    <button type="button" class="btn btn-sm" id="wl-rs-reset">↺ Reset</button>
+                  </div>
+                </div>
+              </div>
+              <p id="wl-rs-verdict" class="verdict ok mt-3">3 Pods match and 3 are wanted. The loop is idle.</p>
+            </div>
+          </div>
+
+          <h4>The manifest: three parts</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="web-rs.yaml">apiVersion: apps/v1        # not v1: ReplicaSet lives in the apps group
+kind: ReplicaSet
+metadata:
+  name: web
+  labels:
+    app: web               # labels of the ReplicaSet itself (free choice)
+spec:
+  replicas: 3              # 1. how many (default 1)
+  selector:                # 2. which Pods count as mine (required)
+    matchLabels:
+      app: web
+  template:                # 3. how to make a new one: a Pod without apiVersion/kind
+    metadata:
+      labels:
+        app: web           # must satisfy the selector
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29
+        ports:
+        - containerPort: 80</pre>
+            <div>
+              <ul class="facts">
+                <li><strong><code>replicas</code></strong> is the only field you change often. <code>0</code> is allowed and keeps the object but no Pods.</li>
+                <li><strong><code>selector</code></strong> is the query that defines membership. Besides <code>matchLabels</code> it accepts <code>matchExpressions</code> with <code>In</code>, <code>NotIn</code>, <code>Exists</code>, <code>DoesNotExist</code>.</li>
+                <li><strong><code>template</code></strong> is a complete Pod definition, indented under <code>template:</code>. Its <code>restartPolicy</code> may only be <code>Always</code>. Pod names are generated: <code>web-</code> plus five random characters.</li>
+                <li>The API server refuses a ReplicaSet whose template labels do not satisfy the selector, because the controller would create Pods for ever without counting one of them.</li>
+              </ul>
+              <pre class="code out">The ReplicaSet "web" is invalid: spec.template.metadata.labels:
+Invalid value: map[string]string{"app":"wbe"}:
+`selector` does not match template `labels`</pre>
+            </div>
+          </div>
+
+          <h4>Ownership, adoption and why a deleted Pod comes back</h4>
+          <p>Every Pod the controller creates carries a <code>metadata.ownerReferences</code> entry that points at the ReplicaSet. That is how <code>kubectl describe pod</code> can print <code>Controlled By: ReplicaSet/web</code>, and how deleting the ReplicaSet also deletes its Pods (the garbage collector follows the references).</p>
+          <ul class="facts">
+            <li><strong>Delete a Pod</strong> and the count drops below <code>replicas</code>. The loop creates a new Pod with a new name and a new IP. The only ways to have fewer Pods are to lower <code>replicas</code> or to delete the ReplicaSet.</li>
+            <li><strong>Adoption.</strong> The selector does not ask who created a Pod. A Pod without an owner whose labels match is <em>adopted</em>: it gets the owner reference and is counted. If that makes one too many, one Pod is deleted, usually the newest, which is the one you just created.</li>
+            <li><strong>Release.</strong> Remove or change the label on a running Pod and it stops matching. The ReplicaSet lets go of it and creates a replacement. The old Pod keeps running, unmanaged. This is a handy way to take a misbehaving Pod out of service and still inspect it.</li>
+            <li><strong>Changing the template changes nothing that is already running.</strong> Only Pods created later use the new template. Rolling out a new image is the job of a Deployment (next lesson).</li>
+          </ul>
+
+          <figure class="dg" aria-label="Adoption: a ReplicaSet counts every matching Pod, whoever created it">
+            <figcaption>The selector decides, not the creator</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @2xl:grid-cols-[1fr_auto_1.6fr]">
+              <div class="bx c-indigo motion-safe:animate-signal adur-9000">ReplicaSet <span class="font-mono">web</span><small>replicas 3 · selector <span class="chip">app=web</span></small></div>
+              <span class="wire-h @max-2xl:hidden"><i></i></span>
+              <div class="zone c-sky grid grid-cols-1 gap-2 @md:grid-cols-2">
+                <div class="bx motion-safe:animate-signal adur-9000 ad-1500 [--pulse:#059669]"><span class="pod run"></span> web-7xk2p<small>app=web · owner: ReplicaSet/web</small></div>
+                <div class="bx motion-safe:animate-signal adur-9000 ad-2100 [--pulse:#059669]"><span class="pod run"></span> web-b9s4d<small>app=web · owner: ReplicaSet/web</small></div>
+                <div class="bx c-amber motion-safe:animate-signal adur-9000 ad-2700"><span class="pod pend"></span> handmade<small>app=web · no owner → adopted, counted as the third</small></div>
+                <div class="bx opacity-50"><span class="pod off"></span> web-debug<small>app=web-debug · does not match → ignored</small></div>
+              </div>
+            </div>
+            <p class="dg-note">Two selectors that overlap (two ReplicaSets both selecting <span class="font-mono">app=web</span>) fight over the same Pods. Give every workload its own label value.</p>
+          </figure>
+
+          <h4>Scaling: three ways</h4>
+          <pre class="code sh"># 1. change replicas in the file, then send the whole file again
+$ kubectl replace -f web-rs.yaml          # or: kubectl apply -f web-rs.yaml
+# 2. scale the object the file names (the file itself is NOT changed)
+$ kubectl scale --replicas=6 -f web-rs.yaml
+# 3. scale by type and name: the fastest in an exam
+$ kubectl scale replicaset web --replicas=6
+$ kubectl scale rs/web --replicas=6
+# also possible: open the live object in an editor and change spec.replicas
+$ kubectl edit rs web</pre>
+          <p>Ways 2 and 3 change only the live object. The file on disk still says the old number, and the next <code>kubectl replace -f</code> or <code>apply -f</code> puts that old number back. When the controller scales down it removes Pods in this order: Pods that are not scheduled or not ready first, then Pods with a lower <code>controller.kubernetes.io/pod-deletion-cost</code> annotation, then Pods on nodes that hold more replicas, then the most recently created.</p>
+
+          <h4>Look at it</h4>
+          <pre class="code sh">$ kubectl create -f web-rs.yaml
+$ kubectl get replicaset            # short name: rs
+$ kubectl get pods -l app=web -o wide
+$ kubectl describe rs web           # selector, replica counts, Pod template, events
+$ kubectl delete rs web             # deletes the ReplicaSet and its Pods
+$ kubectl delete rs web --cascade=orphan   # deletes only the ReplicaSet, the Pods stay</pre>
+          <pre class="code out">NAME   DESIRED   CURRENT   READY   AGE
+web    3         3         3       40s
+
+Events:
+  Type    Reason            Age   From                   Message
+  ----    ------            ----  ----                   -------
+  Normal  SuccessfulCreate  40s   replicaset-controller  Created pod: web-7xk2p</pre>
+          <p><code>DESIRED</code> is <code>spec.replicas</code>, <code>CURRENT</code> is how many Pods exist, <code>READY</code> is how many of them pass their readiness check. <code>CURRENT</code> equal to <code>DESIRED</code> with <code>READY 0</code> means the controller did its job and the Pods themselves are broken: look at a Pod, not at the ReplicaSet.</p>
+
+          <h4>ReplicationController: the older object</h4>
+          <p>Older material and some exam-style questions still mention the <strong>ReplicationController</strong>. It is the first generation of the same idea and still exists in the API, but the documentation tells you to use a Deployment (which uses ReplicaSets) instead.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th>ReplicationController</th><th>ReplicaSet</th></tr></thead>
+            <tbody>
+              <tr><th>apiVersion</th><td><code>v1</code></td><td><code>apps/v1</code></td></tr>
+              <tr><th>Selector</th><td>Optional. A plain map <code>selector: {app: web}</code>; defaults to the template labels. Equality only.</td><td>Required. <code>matchLabels</code> and set-based <code>matchExpressions</code>.</td></tr>
+              <tr><th>Used by Deployments</th><td>No</td><td>Yes: every Deployment revision is a ReplicaSet</td></tr>
+              <tr><th>Short name</th><td><code>rc</code></td><td><code>rs</code></td></tr>
+              <tr><th>Today</th><td>Legacy. Read it, do not write new ones.</td><td>Current, but you normally let a Deployment create it.</td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th><code>apiVersion: v1</code> for a ReplicaSet</th><td><code>no matches for kind "ReplicaSet" in version "v1"</code></td><td><code>apps/v1</code>. Check with <code>kubectl explain rs</code> (line <code>GROUP: apps</code>, <code>VERSION: v1</code>) or <code>kubectl api-resources | grep replicaset</code>.</td></tr>
+              <tr><th>No <code>selector</code></th><td><code>spec.selector: Required value</code></td><td>Add <code>selector.matchLabels</code> equal to the template labels.</td></tr>
+              <tr><th>You fixed the image in the ReplicaSet, the Pods still fail</th><td>Pods stay in <code>ImagePullBackOff</code></td><td>Existing Pods keep the old template. Delete them (<code>kubectl delete pod -l app=web</code>): the replacements use the new template.</td></tr>
+              <tr><th>You delete Pods to "scale down"</th><td>New Pods appear at once</td><td><code>kubectl scale rs web --replicas=N</code></td></tr>
+              <tr><th><code>kind: Replicaset</code></th><td><code>no matches for kind "Replicaset"</code></td><td>Kinds are case sensitive: <code>ReplicaSet</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> You will rarely be asked to write a ReplicaSet, but you will meet one as the thing behind a Deployment. When Pods keep coming back after you delete them, ask "who owns this Pod?": <code>kubectl describe pod NAME | grep -i controlled</code>.</p>
+        </article>
+
+        <article class="lesson" id="wl-lab-rs" data-kind="lab" data-refs="CKA 2.22, CKA 2.23, CKAD 2.16, CKAD 2.17">
+          <h3>Lab: ReplicaSets</h3>
+          <p>Practice tasks for the lesson above, written for this page. The model cluster starts with two ReplicaSets: <code>web</code> (healthy, 3 Pods) and <code>cart</code> (2 Pods that cannot start). To repeat the lab on a real cluster, create the two ReplicaSets from the manifest in the solution first.</p>
+          <div class="sim" id="wl-sim-rslab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: scale, delete, adopt, repair</h4></div>
+            <div class="sim-body"><div id="wl-rslab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. scale
+$ kubectl scale rs web --replicas=5
+# 2. delete one Pod (copy a name from kubectl get pods), then look again
+$ kubectl get pods -l app=web
+$ kubectl delete pod web-xxxxx
+$ kubectl get pods -l app=web          # five again, one is a few seconds old
+# 3. a hand-made Pod with a matching label
+$ kubectl run extra --image=nginx --labels=app=web
+$ kubectl get pods -l app=web          # extra is Terminating or already gone
+$ kubectl describe rs web              # Events: SuccessfulDelete  Deleted pod: extra
+# 4. find the reason, fix the template, replace the Pods
+$ kubectl describe pod -l app=cart     # Failed to pull image "ngnix:1.29"
+$ kubectl set image rs/cart web=nginx:1.29
+$ kubectl delete pod -l app=cart
+$ kubectl get rs cart                  # READY 2</pre>
+            <p>Task 3: <code>extra</code> matched the selector, was adopted, and made six Pods where five were wanted, so the controller deleted one. Task 4: <code>kubectl set image</code> on a ReplicaSet edits only the template. The two broken Pods were created from the old template and stay broken until they are deleted. On a real cluster <code>kubectl edit rs cart</code> works as well for the first half.</p>
+            <pre class="code yaml" data-title="setup for a real cluster: rs-lab.yaml">apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29
+---
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: cart
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: cart}
+  template:
+    metadata:
+      labels: {app: cart}
+    spec:
+      containers:
+      - name: web
+        image: ngnix:1.29      # the typo is the exercise</pre>
+          </div></details>
+        </article>
+
+        <!-- ───────────── Deployments ───────────── -->
+        <article class="lesson" id="wl-deploy" data-refs="CKA 2.24, CKAD 2.18">
+          <h3>Deployments</h3>
+          <p>A ReplicaSet keeps a number of identical Pods alive, but it cannot <em>change</em> them: edit its template and the running Pods stay as they are. Shipping a new version by hand would mean deleting Pods one at a time and hoping the new ones work. A <strong>Deployment</strong> automates exactly that. It adds three things on top of ReplicaSets: <strong>rolling updates</strong> without downtime, a <strong>revision history</strong>, and <strong>rollback</strong> to an earlier revision.</p>
+
+          <h4>How it works: one ReplicaSet per version of the template</h4>
+          <p>The <strong>Deployment controller</strong> (also inside <code>kube-controller-manager</code>) does not create Pods. It creates <strong>ReplicaSets</strong> and changes their <code>replicas</code>. For every distinct Pod template it computes a hash, creates a ReplicaSet named <code>&lt;deployment&gt;-&lt;hash&gt;</code>, and adds the label <code>pod-template-hash=&lt;hash&gt;</code> to the ReplicaSet's selector and Pods so that two revisions never select each other's Pods. During an update it scales the new ReplicaSet up and the old one down in small steps.</p>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="A Deployment owns ReplicaSets, a ReplicaSet owns Pods; an update creates a second ReplicaSet">
+            <figcaption>Who owns whom, and what an update does</figcaption>
+            <div class="grid grid-cols-1 gap-3">
+              <div class="bx c-indigo mx-auto w-full @2xl:w-2/3" data-on="1,2,3,4" data-from="99">Deployment <span class="font-mono">web</span><small>replicas 3 · template image <span class="chip hidden [&amp;.is-on]:inline-block" data-on="1" data-from="99">nginx:1.28</span><span class="chip hidden [&amp;.is-on]:inline-block" data-on="2,3,4" data-from="99">nginx:1.29</span></small></div>
+              <div class="grid grid-cols-2 gap-3">
+                <span class="wire-v"><i></i></span><span class="wire-v" data-on="2,3" data-from="99"><i></i></span>
+              </div>
+              <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+                <div class="zone c-sky" data-on="1,2,3,4" data-from="99">
+                  <p class="lbl text-sky-800">ReplicaSet <span class="font-mono normal-case">web-6d9c7b5f4</span> · revision 1</p>
+                  <p class="mt-1 text-xs text-slate-600">nginx:1.28 · replicas <span class="hidden font-mono [&amp;.is-on]:inline" data-on="1" data-from="99">3</span><span class="hidden font-mono [&amp;.is-on]:inline" data-on="2" data-from="99">3</span><span class="hidden font-mono [&amp;.is-on]:inline" data-on="3" data-from="99">1</span><span class="hidden font-mono [&amp;.is-on]:inline" data-on="4" data-from="99">0 (kept for rollback)</span></p>
+                  <div class="mt-2 grid grid-cols-3 gap-2">
+                    <div class="bx" data-on="1,2,3" data-from="99"><span class="pod run"></span><small>…-x8k2p</small></div>
+                    <div class="bx" data-on="1,2" data-from="99"><span class="pod run"></span><small>…-m4tqz</small></div>
+                    <div class="bx" data-on="1,2" data-from="99"><span class="pod run"></span><small>…-c7hns</small></div>
+                  </div>
+                </div>
+                <div class="zone c-emerald" data-on="2,3,4" data-from="99">
+                  <p class="lbl text-emerald-800">ReplicaSet <span class="font-mono normal-case">web-85b47c9d6</span> · revision 2</p>
+                  <p class="mt-1 text-xs text-slate-600">nginx:1.29 · replicas <span class="hidden font-mono [&amp;.is-on]:inline" data-on="2" data-from="99">1</span><span class="hidden font-mono [&amp;.is-on]:inline" data-on="3" data-from="99">3</span><span class="hidden font-mono [&amp;.is-on]:inline" data-on="4" data-from="99">3</span></p>
+                  <div class="mt-2 grid grid-cols-3 gap-2">
+                    <div class="bx" data-on="2,3,4" data-from="99"><span class="pod run"></span><small>…-q2wlf</small></div>
+                    <div class="bx" data-on="3,4" data-from="99"><span class="pod run"></span><small>…-t9bvd</small></div>
+                    <div class="bx" data-on="3,4" data-from="99"><span class="pod run"></span><small>…-h5jxr</small></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Steady state.</strong> The Deployment owns one ReplicaSet, the ReplicaSet owns three Pods. A Pod name reads <span class="font-mono">web-6d9c7b5f4-x8k2p</span>: Deployment, template hash, random suffix.</p>
+            <p data-cap="2"><strong>2. You change the template</strong> (<span class="font-mono">kubectl set image deployment/web nginx=nginx:1.29</span>). The hash changes, so the controller creates a second ReplicaSet and starts it with one Pod (maxSurge 25% of 3, rounded up).</p>
+            <p data-cap="3"><strong>3. Step by step.</strong> Each time a new Pod is ready, an old one may go. With the defaults at most 4 Pods exist and at least 3 are available (maxUnavailable 25% of 3, rounded down, is 0).</p>
+            <p data-cap="4"><strong>4. Done.</strong> The old ReplicaSet stays with 0 replicas. It is the saved revision 1: <span class="font-mono">kubectl rollout undo deployment/web</span> simply scales it up again. Up to <span class="font-mono">revisionHistoryLimit</span> (10) old ReplicaSets are kept.</p>
+          </figure>
+
+          <h4>The manifest, with every field you may need</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="web-deploy.yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 3                    # default 1
+  selector:                      # required, immutable after creation
+    matchLabels:
+      app: web
+  strategy:
+    type: RollingUpdate          # default; the other value is Recreate
+    rollingUpdate:
+      maxSurge: 25%              # default: extra Pods allowed above replicas
+      maxUnavailable: 25%        # default: Pods that may be missing
+  revisionHistoryLimit: 10       # default: old ReplicaSets kept for rollback
+  progressDeadlineSeconds: 600   # default: report a stuck rollout after 10 min
+  minReadySeconds: 0             # default: ready is at once "available"
+  template:                      # the Pod template; changing it starts a rollout
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29
+        ports:
+        - containerPort: 80</pre>
+            <div>
+              <p>The manifest is a ReplicaSet manifest with <code>kind: Deployment</code> and a few extra fields. In practice you write only <code>replicas</code>, <code>selector</code> and <code>template</code>; everything else has a sensible default.</p>
+              <ul class="facts">
+                <li><strong>Only a change under <code>spec.template</code> starts a rollout</strong> and creates a new revision: image, env, labels of the Pods, resources, probes. Changing <code>replicas</code> just scales the current ReplicaSet.</li>
+                <li><strong><code>selector</code> cannot be changed</strong> once the Deployment exists. To change it, delete the Deployment and create it again.</li>
+                <li><strong>Hands off the ReplicaSets.</strong> If you scale or edit a ReplicaSet that a Deployment owns, the Deployment controller puts it back within seconds. Always change the Deployment.</li>
+                <li>The details of <code>RollingUpdate</code>, <code>Recreate</code>, pausing and rollbacks are taught with a rollout simulator in <a href="#ch-lifecycle">the application lifecycle chapter</a>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h4>Commands</h4>
+          <pre class="code sh"># create
+$ kubectl create deployment web --image=nginx:1.29 --replicas=3 --port=80
+$ kubectl apply -f web-deploy.yaml
+# look: the Deployment, what it created, and everything with its label
+$ kubectl get deployments                 # short name: deploy
+$ kubectl get deploy,rs,pods -l app=web
+$ kubectl describe deployment web
+# change
+$ kubectl scale deployment web --replicas=5
+$ kubectl set image deployment/web nginx=nginx:1.30      # container name = image
+# follow and undo a rollout
+$ kubectl rollout status deployment/web
+$ kubectl rollout history deployment/web
+$ kubectl rollout undo deployment/web</pre>
+          <pre class="code out">NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   3/3     3            3           2m
+
+NAME                             DESIRED   CURRENT   READY   AGE
+replicaset.apps/web-85b47c9d6    3         3         3       2m
+
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/web-85b47c9d6-h5jxr    1/1     Running   0          2m
+pod/web-85b47c9d6-q2wlf    1/1     Running   0          2m
+pod/web-85b47c9d6-t9bvd    1/1     Running   0          2m</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Column of <code>kubectl get deploy</code></th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><th>READY 3/3</th><td>Ready Pods / wanted Pods (<code>spec.replicas</code>), over all ReplicaSets of the Deployment.</td></tr>
+              <tr><th>UP-TO-DATE</th><td>Pods that already run the <em>current</em> template. Lower than <code>replicas</code> while a rollout is in progress.</td></tr>
+              <tr><th>AVAILABLE</th><td>Pods that have been ready for at least <code>minReadySeconds</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p><code>kubectl create deployment NAME</code> sets the label <code>app=NAME</code> on the Deployment, uses it as the selector and as the Pod label, and names the container after the image (<code>nginx</code> for <code>nginx:1.29</code>). You need that container name for <code>kubectl set image</code>.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>Typo in the new image</th><td><code>READY 3/3</code>, <code>UP-TO-DATE 1</code>, one new Pod in <code>ImagePullBackOff</code>. The old Pods keep serving because the rollout may not make more than 25% unavailable.</td><td><code>kubectl set image</code> with the right name, or <code>kubectl rollout undo deployment/web</code>.</td></tr>
+              <tr><th>Wrong container name in <code>set image</code></th><td><code>error: unable to find container named "web"</code></td><td>Read the name: <code>kubectl get deploy web -o wide</code> (column CONTAINERS).</td></tr>
+              <tr><th>Changing the selector with <code>apply</code></th><td><code>spec.selector: Invalid value: … field is immutable</code></td><td>Delete and create again, or keep the selector.</td></tr>
+              <tr><th>Template labels do not match the selector</th><td><code>`selector` does not match template `labels`</code></td><td>Make the two label sets equal.</td></tr>
+              <tr><th>Deleting a Pod of a Deployment to get rid of it</th><td>A new Pod with another suffix appears</td><td>Scale the Deployment down, or delete the Deployment.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong><code>--record</code> is gone from good practice.</strong> Old tutorials add <code>--record</code> to fill the CHANGE-CAUSE column of <code>kubectl rollout history</code>. The flag is deprecated. Write the reason yourself: <code>kubectl annotate deployment web kubernetes.io/change-cause="nginx 1.30"</code>.</p>
+          <p class="tip"><strong>Exam tip.</strong> "Create a Deployment with image X and N replicas" is one line: <code>kubectl create deployment NAME --image=X --replicas=N</code>. Check with <code>kubectl get deploy NAME</code> and wait until READY shows N/N before you move on.</p>
+        </article>
+
+        <article class="lesson" id="wl-tip-yaml" data-refs="CKA 2.25">
+          <h3>Certification tip: let kubectl write the YAML</h3>
+          <p>Typing a Deployment manifest from memory costs minutes and one wrong indent costs more. In the exam you may copy from the documentation, but pasting into a terminal is slow and breaks indentation. The fastest correct start is to let <code>kubectl</code> print the manifest for you: build the command as if you wanted to create the object, then add two flags.</p>
+          <pre class="code sh"># --dry-run=client : build the object, do not send it to the cluster
+# -o yaml          : print it as YAML
+$ kubectl run nginx --image=nginx --dry-run=client -o yaml
+$ kubectl create deployment web --image=nginx --replicas=4 --dry-run=client -o yaml
+# into a file, then edit what the flags cannot express, then create it
+$ kubectl create deployment web --image=nginx --replicas=4 --dry-run=client -o yaml > web.yaml
+$ vi web.yaml
+$ kubectl apply -f web.yaml</pre>
+          <pre class="code yaml" data-title="what the second command prints (newer kubectl leaves out some of the empty lines)">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  creationTimestamp: null      # harmless leftover: you may delete such lines
+  labels:
+    app: web
+  name: web
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: web
+  strategy: {}
+  template:
+    metadata:
+      creationTimestamp: null
+      labels:
+        app: web
+    spec:
+      containers:
+      - image: nginx
+        name: nginx
+        resources: {}          # put requests and limits here if the task asks
+status: {}</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Flag</th><th>What happens</th><th>Use it for</th></tr></thead>
+            <tbody>
+              <tr><th><code>--dry-run=client</code></th><td>kubectl builds the object locally and prints it. Nothing reaches the API server, so nothing is validated by the cluster.</td><td>Generating a manifest.</td></tr>
+              <tr><th><code>--dry-run=server</code></th><td>The request goes through authentication, admission and validation on the API server but is not stored. The output includes defaults the server would add.</td><td>Testing whether a manifest would be accepted: <code>kubectl apply -f web.yaml --dry-run=server</code>.</td></tr>
+              <tr><th><code>-o yaml</code> without dry-run</th><td>The object <em>is created</em>, and the stored result is printed.</td><td>Rarely what you want here.</td></tr>
+            </tbody>
+          </table></div>
+          <h4>What cannot be generated</h4>
+          <p>There is no <code>kubectl create</code> for a DaemonSet, a StatefulSet, a PersistentVolume, a PersistentVolumeClaim or a NetworkPolicy. For those, copy an example from kubernetes.io/docs, or bend a generated one: a DaemonSet is a generated Deployment with <code>kind: DaemonSet</code> and without <code>replicas</code> and <code>strategy</code>. For an object that already exists, <code>kubectl get deploy web -o yaml &gt; web.yaml</code> gives you a file to change (delete the <code>status</code> block and the generated metadata such as <code>uid</code> and <code>resourceVersion</code> before you create a <em>new</em> object from it).</p>
+          <p class="tip"><strong>Exam tip.</strong> Save typing with a variable: <code>export do="--dry-run=client -o yaml"</code>, then <code>kubectl run web --image=nginx $do &gt; web.yaml</code>. In the exam terminal <code>k</code> is already an alias for <code>kubectl</code>. If you edit with vim, YAML needs spaces: put <code>set expandtab tabstop=2 shiftwidth=2</code> in <code>~/.vimrc</code> once.</p>
+        </article>
+
+        <article class="lesson" id="wl-lab-deploy" data-kind="lab" data-refs="CKA 2.26, CKA 2.27, CKAD 2.19, CKAD 2.20">
+          <h3>Lab: Deployments</h3>
+          <p>Practice tasks written for this page. The model cluster already runs a Deployment <code>api</code> that somebody updated a minute ago; something went wrong with that update. On a real cluster, create it with the two commands at the top of the solution.</p>
+          <div class="sim" id="wl-sim-deplab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: create, scale, self-heal, repair a rollout</h4></div>
+            <div class="sim-body"><div id="wl-deplab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># setup on a real cluster (the simulator starts in this state)
+$ kubectl create deployment api --image=nginx:1.28 --replicas=3
+$ kubectl set image deployment/api nginx=ngnix:1.29
+
+# 1 and 2
+$ kubectl create deployment web --image=nginx:1.29 --replicas=3
+$ kubectl scale deployment web --replicas=5
+# 3. the ReplicaSet behind the Deployment replaces the Pod
+$ kubectl get pods -l app=web
+$ kubectl delete pod web-xxxxxxxxx-xxxxx
+# 4. READY 3/3 but UP-TO-DATE 1: a rollout is stuck
+$ kubectl get deploy api
+$ kubectl get pods -l app=api              # one Pod in ImagePullBackOff
+$ kubectl describe pod -l app=api | grep -i failed
+$ kubectl set image deployment/api nginx=nginx:1.29
+$ kubectl rollout status deployment/api
+# 5. two revisions were tried, a third one fixed it
+$ kubectl rollout history deployment/api
+$ kubectl get rs -l app=api</pre>
+            <p>Task 4 has a second valid answer: <code>kubectl rollout undo deployment/api</code> returns to the last working template (<code>nginx:1.28</code>). Notice that the application never went down: the rolling update refused to remove old Pods while the new one was not ready. Compare this with the <code>cart</code> ReplicaSet of the previous lab, where a bad image broke every Pod.</p>
+          </div></details>
+        </article>
+        <!-- ───────────── Services ───────────── -->
+        <article class="lesson" id="wl-svc" data-refs="CKA 2.28, CKAD 2.24">
+          <h3>Services and the NodePort type</h3>
+          <p>Every Pod gets its own IP address, and you can connect to it. But a Deployment replaces Pods all the time: a rollout, a crashed node, a scale-down. Each new Pod gets a <strong>new IP</strong>. A client that remembered the old address now talks to nothing. And with five copies of an application, which of the five addresses should a client use? A <strong>Service</strong> answers both questions: it is one stable virtual IP and one DNS name in front of a changing group of Pods, and it spreads connections over them.</p>
+
+          <figure class="dg" data-stepper data-interval="3000" aria-label="Pod IPs change when Pods are replaced; the Service address stays">
+            <figcaption>Why you never connect to a Pod IP</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @2xl:grid-cols-[1fr_auto_1fr_auto_1.3fr]">
+              <div class="bx c-dark" data-on="1,2,3,4" data-from="99">client Pod<small><span class="hidden [&amp;.is-on]:inline" data-on="1,2" data-from="99">connects to 10.244.1.5:80</span><span class="hidden [&amp;.is-on]:inline" data-on="3,4" data-from="99">connects to web:80</span></small></div>
+              <span class="wire-h @max-2xl:hidden" data-on="1,3,4" data-from="99"><i></i></span>
+              <div class="bx c-teal" data-on="3,4" data-from="99">Service <span class="font-mono">web</span><small>ClusterIP 10.96.14.20 · never changes<br>selector <span class="chip">app=web</span></small></div>
+              <span class="wire-h @max-2xl:hidden" data-on="1,3,4" data-from="99"><i></i></span>
+              <div class="zone c-sky grid gap-2">
+                <div class="bx" data-on="1" data-from="99"><span class="pod run"></span> web-…-x8k2p<small>10.244.1.5</small></div>
+                <div class="bx c-rose" data-on="2" data-from="99"><span class="pod fail"></span> web-…-x8k2p deleted<small>10.244.1.5 answers no more</small></div>
+                <div class="bx c-emerald" data-on="2,3,4" data-from="99"><span class="pod run"></span> web-…-q2wlf (new)<small>10.244.2.9</small></div>
+                <div class="bx c-emerald" data-on="4" data-from="99"><span class="pod run"></span> web-…-t9bvd (scaled up)<small>10.244.1.7</small></div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1.</strong> The client was given the Pod's IP. It works, for now.</p>
+            <p data-cap="2"><strong>2.</strong> The node is drained. The Deployment creates a replacement with another IP on another node. The client still dials 10.244.1.5 and gets a timeout.</p>
+            <p data-cap="3"><strong>3.</strong> With a Service the client dials the name <span class="font-mono">web</span>. DNS returns the ClusterIP, and the Service forwards to whichever Pods carry the label <span class="font-mono">app=web</span> and are ready right now.</p>
+            <p data-cap="4"><strong>4.</strong> Scale up and the new Pod joins the Service by itself, because membership is a label query, not a list of names.</p>
+          </figure>
+
+          <h4>Who does what</h4>
+          <div class="cols-3">
+            <div class="card"><h5>kube-apiserver</h5><p>Stores the Service and gives it a <strong>ClusterIP</strong> from the Service range (kubeadm default <code>10.96.0.0/12</code>, flag <code>--service-cluster-ip-range</code>). For NodePort it also reserves the node port.</p></div>
+            <div class="card"><h5>EndpointSlice controller</h5><p>Inside kube-controller-manager. Watches Pods and Services and keeps the list "IP and port of every ready Pod that matches the selector" up to date in <strong>EndpointSlice</strong> objects.</p></div>
+            <div class="card"><h5>kube-proxy and CoreDNS</h5><p><strong>kube-proxy</strong> on every node turns Services and EndpointSlices into packet-rewriting rules. <strong>CoreDNS</strong> answers <code>web.default.svc.cluster.local</code> with the ClusterIP. Both are taken apart in <a href="#ch-netbase">the networking basics chapter</a>.</p></div>
+          </div>
+          <p>A Service is therefore not a process and not a proxy Pod. It is an entry in the API plus rules in the kernel of every node. Nothing "runs" a Service, which is why there is nothing to restart when one misbehaves: you fix its definition.</p>
+
+          <h4>Three types that build on each other</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Type</th><th>Reachable from</th><th>Address</th></tr></thead>
+            <tbody>
+              <tr><th>ClusterIP (default)</th><td>Inside the cluster only</td><td><code>ClusterIP:port</code> and the DNS name</td></tr>
+              <tr><th>NodePort</th><td>Outside too, through any node</td><td><code>NodeIP:nodePort</code>, and everything ClusterIP gives</td></tr>
+              <tr><th>LoadBalancer</th><td>Outside, through a cloud load balancer</td><td><code>ExternalIP:port</code>, and everything NodePort gives</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>NodePort: three port numbers</h4>
+          <p>A NodePort Service opens the same port on <strong>every node</strong> of the cluster. A request to that port on any node, even one that runs none of the Pods, is forwarded to one of the Service's Pods. Three numbers are involved, and mixing them up is the most common Service mistake:</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="web-nodeport.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: NodePort
+  selector:
+    app: web            # Pods with this label receive the traffic
+  ports:
+  - port: 80            # the Service's own port, on the ClusterIP (required)
+    targetPort: 80      # the port the container listens on (default: = port)
+    nodePort: 30080     # opened on every node (default: a free one is picked)
+    protocol: TCP       # default</pre>
+            <ul class="facts">
+              <li><strong><code>port</code></strong> is the only required one. In-cluster clients use it: <code>http://web:80</code>.</li>
+              <li><strong><code>targetPort</code></strong> must be the port the application really listens on. It may be a number or the <em>name</em> of a container port. The Service does not check it.</li>
+              <li><strong><code>nodePort</code></strong> must lie in <strong>30000 to 32767</strong> (kube-apiserver flag <code>--service-node-port-range</code>). Leave it out and the API server picks a free port from the range.</li>
+              <li>With several matching Pods, each new connection goes to one of them, chosen at random in kube-proxy's default iptables mode. Only <strong>ready</strong> Pods are chosen.</li>
+            </ul>
+          </div>
+
+          <div class="sim" id="wl-sim-ports">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Service port mapper: follow one packet</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Change any number and see how far the packet gets. Try a nodePort of 8080, a targetPort that the container does not listen on, or a client that dials the wrong port.</p>
+              <div class="mt-3 grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-6">
+                <label class="field">Client is<select id="wl-pm-where" class="inp"><option value="out">outside the cluster</option><option value="in">a Pod in the cluster</option></select></label>
+                <label class="field">Client dials port<input id="wl-pm-dial" class="inp inp-mono" inputmode="numeric" value="30080"></label>
+                <label class="field">nodePort<input id="wl-pm-node" class="inp inp-mono" inputmode="numeric" value="30080" placeholder="empty = auto"></label>
+                <label class="field">port<input id="wl-pm-port" class="inp inp-mono" inputmode="numeric" value="80"></label>
+                <label class="field">targetPort<input id="wl-pm-target" class="inp inp-mono" inputmode="numeric" value="8080" placeholder="empty = port"></label>
+                <label class="field">Container listens on<input id="wl-pm-listen" class="inp inp-mono" inputmode="numeric" value="8080"></label>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <button type="button" class="btn btn-sm" data-wl-pm="30080,30080,80,8080,8080,out">Working example</button>
+                <button type="button" class="btn btn-sm" data-wl-pm="8080,8080,80,8080,8080,out">nodePort 8080</button>
+                <button type="button" class="btn btn-sm" data-wl-pm="80,30080,80,8080,8080,out">Browser uses port 80</button>
+                <button type="button" class="btn btn-sm" data-wl-pm="30080,30080,80,80,8080,out">Wrong targetPort</button>
+                <button type="button" class="btn btn-sm" data-wl-pm="80,,80,,80,in">In-cluster client, defaults</button>
+                <button type="button" class="btn btn-sm btn-pri" id="wl-pm-send">▶ Send the packet again</button>
+              </div>
+              <div id="wl-pm-path" class="mt-4 grid grid-cols-1 items-center gap-2 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr_auto_1fr]" aria-live="polite"></div>
+              <p id="wl-pm-verdict" class="verdict wait mt-3"></p>
+              <pre class="code yaml" id="wl-pm-yaml" data-title="the Service these numbers describe"> </pre>
+            </div>
+          </div>
+
+          <h4>Commands</h4>
+          <pre class="code sh"># expose a Deployment: the selector is copied from the Deployment
+$ kubectl expose deployment web --type=NodePort --port=80 --target-port=80
+# expose cannot set the node port. Either generate, edit and apply ...
+$ kubectl expose deployment web --type=NodePort --port=80 --dry-run=client -o yaml > web-svc.yaml
+# ... or use create service (its selector is always app=&lt;service name&gt;)
+$ kubectl create service nodeport web --tcp=80:80 --node-port=30080
+# look and test
+$ kubectl get service web                 # short name: svc
+$ kubectl get nodes -o wide               # INTERNAL-IP of the nodes
+$ curl http://192.168.56.11:30080</pre>
+          <pre class="code out">NAME   TYPE       CLUSTER-IP    EXTERNAL-IP   PORT(S)        AGE
+web    NodePort   10.96.14.20   &lt;none&gt;        80:30080/TCP   12s</pre>
+          <p>Read <code>PORT(S)</code> as <code>port:nodePort/protocol</code>. The <code>targetPort</code> is not in this table: see it with <code>kubectl describe svc web</code>.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th><code>nodePort: 8080</code></th><td><code>spec.ports[0].nodePort: Invalid value: 8080: provided port is not in the valid range. The range of valid ports is 30000-32767</code></td><td>Use a port in the range.</td></tr>
+              <tr><th>nodePort already taken</th><td><code>spec.ports[0].nodePort: Invalid value: 30080: provided port is already allocated</code></td><td>Pick another, or find the owner: <code>kubectl get svc -A | grep 30080</code>.</td></tr>
+              <tr><th><code>targetPort</code> is not the container's port</th><td>Endpoints are listed, yet <code>curl</code> says <code>Connection refused</code></td><td>Set <code>targetPort</code> to the port the process listens on.</td></tr>
+              <tr><th>Selector does not match the Pod labels</th><td><code>Endpoints: &lt;none&gt;</code> in <code>kubectl describe svc</code>; connections are refused</td><td>Compare with <code>kubectl get pods --show-labels</code>.</td></tr>
+              <tr><th>Dialling the Service <code>port</code> on a node IP</th><td>Connection refused on <code>NodeIP:80</code></td><td>From outside use <code>NodeIP:nodePort</code>.</td></tr>
+              <tr><th>Works from a node, not from your laptop</th><td>Timeout</td><td>A firewall or cloud security group blocks 30000-32767. Not a Kubernetes problem.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="deep"><strong>Go deeper: which node answers?</strong> With the default <code>externalTrafficPolicy: Cluster</code> every node accepts the nodePort and may forward to a Pod on another node; the Pod then sees a node's IP as the source. With <code>externalTrafficPolicy: Local</code> a node only forwards to Pods on itself, the client IP is preserved, and nodes without such a Pod drop the traffic.</p>
+          <p class="tip"><strong>Exam tip.</strong> A task that names all three ports cannot be solved by <code>kubectl expose</code> alone. Generate the YAML with <code>--dry-run=client -o yaml</code>, add the <code>nodePort:</code> line, apply, then confirm with <code>kubectl describe svc</code> that <code>Endpoints</code> is not empty.</p>
+        </article>
+
+        <article class="lesson" id="wl-svc-clusterip" data-refs="CKA 2.29, CKAD 2.25">
+          <h3>Services: ClusterIP, selectors and EndpointSlices</h3>
+          <p>Most Services are never meant for the outside world. A web tier calls an API tier, the API calls a database and a cache. Each tier is a group of Pods that come and go, and each needs a fixed internal address the others can put in their configuration. That is the <strong>ClusterIP</strong> Service, the default type: a virtual IP that exists only inside the cluster.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="api-svc.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  type: ClusterIP        # the default: you may leave this line out
+  selector:
+    app: shop
+    tier: api            # every pair must match (AND)
+  ports:
+  - port: 80             # clients use http://api:80
+    targetPort: 8080     # the API process listens on 8080</pre>
+            <ul class="facts">
+              <li>The ClusterIP is <strong>virtual</strong>. No network interface owns it. It only "exists" as a rule on each node that rewrites the destination to a Pod IP. That is why you can connect to its ports but often cannot ping it.</li>
+              <li>The IP stays the same for the whole life of the Service. Delete and re-create the Service and it gets a new one, which is one more reason to use the <strong>name</strong>.</li>
+              <li>Other Pods in the same namespace reach it as <code>api</code>; from another namespace as <code>api.NAMESPACE</code> (see the Namespaces lesson below).</li>
+              <li>A Pod also gets environment variables such as <code>API_SERVICE_HOST</code> and <code>API_SERVICE_PORT</code>, but only for Services that existed when the Pod started. DNS has no such ordering problem.</li>
+            </ul>
+          </div>
+
+          <h4>From selector to traffic: EndpointSlices</h4>
+          <p>The Service itself holds no Pod addresses. The <strong>EndpointSlice controller</strong> evaluates the selector continuously and writes the result into EndpointSlice objects named after the Service. kube-proxy reads those. A Pod is listed as ready, and receives traffic, only while it is <code>Running</code>, passes its readiness probe and is not being deleted.</p>
+          <figure class="dg" aria-label="A Service selector is turned into an EndpointSlice with the addresses of ready Pods">
+            <figcaption>Selector → EndpointSlice → rules on every node</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1.2fr_auto_1.3fr]">
+              <div class="bx c-teal motion-safe:animate-signal adur-9000">Service <span class="font-mono">api</span><small>10.96.88.4:80 → targetPort 8080<br>selector <span class="chip">tier=api</span></small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-indigo motion-safe:animate-signal adur-9000 ad-1500">EndpointSlice <span class="font-mono">api-k7x2m</span><small>label kubernetes.io/service-name=api<br><span class="chip">10.244.1.5:8080</span> <span class="chip">10.244.2.9:8080</span></small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="zone c-sky grid gap-2">
+                <div class="bx motion-safe:animate-signal adur-9000 ad-3000 [--pulse:#059669]"><span class="pod run"></span> api-…-x8k2p<small>10.244.1.5 · Ready</small></div>
+                <div class="bx motion-safe:animate-signal adur-9000 ad-3400 [--pulse:#059669]"><span class="pod run"></span> api-…-q2wlf<small>10.244.2.9 · Ready</small></div>
+                <div class="bx c-amber"><span class="pod pend motion-safe:animate-blink"></span> api-…-t9bvd<small>10.244.1.7 · readiness probe failing → not used</small></div>
+              </div>
+            </div>
+            <p class="dg-note">The third Pod matches the selector but is not ready, so no traffic is sent to it. When its probe passes, it is added within a second or two.</p>
+          </figure>
+          <pre class="code sh">$ kubectl describe svc api                      # look at the line "Endpoints:"
+$ kubectl get endpointslices -l kubernetes.io/service-name=api
+$ kubectl get pods -l app=shop,tier=api -o wide  # the same IPs must appear here</pre>
+          <pre class="code out">Selector:          app=shop,tier=api
+Type:              ClusterIP
+IP:                10.96.88.4
+Port:              &lt;unset&gt;  80/TCP
+TargetPort:        8080/TCP
+Endpoints:         10.244.1.5:8080,10.244.2.9:8080
+
+NAME        ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+api-k7x2m   IPv4          8080    10.244.1.5,10.244.2.9   3m</pre>
+          <div class="new"><strong>Changed: Endpoints is deprecated.</strong> Before EndpointSlices, the addresses lived in one <code>Endpoints</code> object per Service, and many courses still type <code>kubectl get endpoints</code> (<code>ep</code>). The <code>Endpoints</code> API is deprecated since Kubernetes v1.33: the command still works but prints a warning that tells you to use <code>discovery.k8s.io/v1 EndpointSlice</code>. Learn <code>kubectl get endpointslices</code>; <code>kubectl describe svc</code> shows the addresses either way.</div>
+
+          <h4>Variations you will meet</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="two ports, and a named targetPort">spec:
+  selector:
+    app: shop
+  ports:
+  - name: http           # with more than one port, every port needs a name
+    port: 80
+    targetPort: web      # the containerPort named "web" in the Pod
+  - name: metrics
+    port: 9100
+    targetPort: 9100</pre>
+            <ul class="facts">
+              <li><strong>Named target port.</strong> <code>targetPort: web</code> looks up <code>ports[].name: web</code> in each Pod. You can change the container's port number in a new version without touching the Service.</li>
+              <li><strong>Headless Service.</strong> <code>clusterIP: None</code> gives no virtual IP. DNS returns the Pod IPs themselves. StatefulSets use this (storage chapter).</li>
+              <li><strong>No selector.</strong> A Service without <code>selector</code> gets no EndpointSlice automatically. You create one by hand to point at something outside the cluster.</li>
+              <li><strong>Sticky clients.</strong> <code>sessionAffinity: ClientIP</code> sends a client IP to the same Pod (default <code>None</code>).</li>
+            </ul>
+          </div>
+
+          <h4>Commands</h4>
+          <pre class="code sh"># from a Deployment or a Pod: the selector is taken from its labels
+$ kubectl expose deployment api --port=80 --target-port=8080
+$ kubectl expose pod redis --port=6379 --name=redis-service
+# from nothing: the selector becomes app=redis, whatever your Pods are labelled
+$ kubectl create service clusterip redis --tcp=6379:6379
+# test from inside the cluster with a throw-away Pod
+$ kubectl run tmp --rm -it --image=busybox --restart=Never -- wget -qO- http://api
+$ kubectl run tmp --rm -it --image=busybox --restart=Never -- nc -zv redis-service 6379</pre>
+          <p class="warn"><strong><code>kubectl expose</code> or <code>kubectl create service</code>?</strong> <code>expose</code> copies the selector from the object you name, so it almost always produces a Service that works. <code>create service clusterip NAME</code> hard-codes the selector <code>app=NAME</code>. If your Pods are labelled differently, the Service is created without error and has no endpoints.</p>
+          <p class="tip"><strong>Exam tip.</strong> "The application cannot reach the database" is a three-line check: <code>kubectl describe svc NAME</code>. Is the name what the client uses? Is <code>Endpoints</code> empty (labels or readiness)? Is <code>TargetPort</code> the port the container listens on?</p>
+        </article>
+
+        <article class="lesson" id="wl-svc-lb" data-refs="CKA 2.30">
+          <h3>Services: LoadBalancer</h3>
+          <p>A NodePort works, but nobody wants to give customers the address <code>http://192.168.56.11:30080</code>. Which node should they use? What if that node is replaced? You want <strong>one public IP on port 80 or 443</strong> that spreads traffic over the nodes and survives node changes. In a cloud, a Service of type <strong>LoadBalancer</strong> orders exactly that from the provider.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="web-lb.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: LoadBalancer
+  selector:
+    app: web
+  ports:
+  - port: 80            # the port on the external load balancer
+    targetPort: 8080
+    # a nodePort is still allocated automatically</pre>
+            <ol class="steps">
+              <li>The API server stores the Service and allocates a ClusterIP and a node port, as for a NodePort Service.</li>
+              <li>The <strong>cloud-controller-manager</strong> of your provider sees the new Service and calls the cloud API: "create a load balancer that forwards port 80 to port 3xxxx on these nodes".</li>
+              <li>When the cloud reports the address, the controller writes it to <code>status.loadBalancer.ingress</code>. <code>kubectl get svc</code> shows it as <code>EXTERNAL-IP</code>.</li>
+            </ol>
+          </div>
+          <pre class="code out">NAME   TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)        AGE
+web    LoadBalancer   10.96.201.7    &lt;pending&gt;      80:31842/TCP   5s
+web    LoadBalancer   10.96.201.7    203.0.113.10   80:31842/TCP   48s</pre>
+
+          <figure class="dg" aria-label="ClusterIP, NodePort and LoadBalancer side by side: each type adds one layer in front of the previous one">
+            <figcaption>The three types side by side</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-3">
+              <div class="zone c-teal flex flex-col gap-1.5">
+                <p class="lbl text-teal-800">ClusterIP · inside only</p>
+                <div class="bx c-dark">a Pod in the cluster<small>http://web</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-teal motion-safe:animate-signal adur-8000">ClusterIP<small class="font-mono">10.96.14.20:80</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-sky mt-auto"><span class="pod run"></span> <span class="pod run"></span> <span class="pod run"></span><small>Pods :8080 (targetPort)</small></div>
+              </div>
+              <div class="zone c-teal flex flex-col gap-1.5">
+                <p class="lbl text-teal-800">NodePort · adds a port on every node</p>
+                <div class="bx c-dark">a browser outside<small>http://192.168.56.11:30080</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-amber motion-safe:animate-signal adur-8000">every node<small class="font-mono">:30080 (nodePort)</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-teal motion-safe:animate-signal adur-8000 ad-1200">ClusterIP<small class="font-mono">10.96.14.20:80</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-sky mt-auto"><span class="pod run"></span> <span class="pod run"></span> <span class="pod run"></span><small>Pods :8080</small></div>
+              </div>
+              <div class="zone c-teal flex flex-col gap-1.5">
+                <p class="lbl text-teal-800">LoadBalancer · adds an external IP</p>
+                <div class="bx c-dark">an Internet user<small>http://203.0.113.10</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-violet motion-safe:animate-signal adur-8000">cloud load balancer<small class="font-mono">203.0.113.10:80</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-amber motion-safe:animate-signal adur-8000 ad-1200">one of the nodes<small class="font-mono">:31842 (nodePort)</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-teal motion-safe:animate-signal adur-8000 ad-2400">ClusterIP<small class="font-mono">10.96.201.7:80</small></div>
+                <span class="wire-v"><i></i></span>
+                <div class="bx c-sky mt-auto"><span class="pod run"></span> <span class="pod run"></span> <span class="pod run"></span><small>Pods :8080</small></div>
+              </div>
+            </div>
+            <p class="dg-note">Each type contains the one to its left. A LoadBalancer Service can still be reached at NodeIP:nodePort and, inside the cluster, at its name.</p>
+          </figure>
+
+          <h4>What happens without a cloud</h4>
+          <p>On a cluster built with kubeadm on plain machines, in a local VM or in the exam environment there is no cloud-controller-manager, so nobody fulfils the order. The Service is created without error, <code>EXTERNAL-IP</code> stays <code>&lt;pending&gt;</code> for ever, and the Service behaves <strong>exactly like a NodePort Service</strong>: use <code>NodeIP:nodePort</code>. To get real load balancer IPs on bare metal you install an add-on that plays the cloud's role, for example MetalLB or kube-vip.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Type</th><th>Use it when</th><th>Remember</th></tr></thead>
+            <tbody>
+              <tr><th>ClusterIP</th><td>Only other Pods are clients: databases, internal APIs, most Services.</td><td>Default. Not reachable from outside.</td></tr>
+              <tr><th>NodePort</th><td>Quick outside access, labs, or as the target of an external load balancer you manage yourself.</td><td>Port 30000 to 32767 on every node.</td></tr>
+              <tr><th>LoadBalancer</th><td>Public entry in a cloud.</td><td>One cloud load balancer, and one bill, per Service. <code>&lt;pending&gt;</code> without a provider.</td></tr>
+              <tr><th>ExternalName</th><td>Give an outside host a cluster-internal name.</td><td>No selector, no proxying: DNS returns a CNAME to <code>spec.externalName</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code sh">$ kubectl expose deployment web --type=LoadBalancer --port=80 --target-port=8080
+$ kubectl get svc web -w          # watch until EXTERNAL-IP is filled (Ctrl+C to stop)</pre>
+          <p class="note"><strong>Many HTTP applications, one entry point.</strong> One load balancer per Service gets expensive quickly. For HTTP you normally create a single LoadBalancer Service for a gateway or ingress controller and route by host name and path behind it. That is the subject of <a href="#ch-network">the Services and networking chapter</a>.</p>
+          <p class="tip"><strong>Exam tip.</strong> If a task asks for a LoadBalancer Service, create it and move on. <code>&lt;pending&gt;</code> is the expected result in a cluster without a cloud provider and is not an error you have to fix.</p>
+        </article>
+
+        <article class="lesson" id="wl-lab-svc" data-kind="lab" data-refs="CKA 2.31, CKA 2.32, CKAD 2.26, CKAD 2.27">
+          <h3>Lab: Services</h3>
+          <p>Practice tasks written for this page. The model cluster runs two Deployments: <code>web</code> (nginx, three Pods, port 80) and <code>shop</code> (httpd, two Pods, port 80). A Service <code>shop</code> exists already (port 8080, targetPort 80), and the people who use it report "connection refused". Its manifest is the file <code>shop-svc.yaml</code> in the Files panel.</p>
+          <div class="sim" id="wl-sim-svclab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: expose, debug endpoints, fetch, NodePort</h4></div>
+            <div class="sim-body"><div id="wl-svclab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. a ClusterIP Service in front of the web Deployment
+$ kubectl expose deployment web --port=80
+# 2. no endpoints means: selector and Pod labels disagree (or no Pod is ready)
+$ kubectl describe svc shop                # Selector: app=store   Endpoints: &lt;none&gt;
+$ kubectl get pods --show-labels           # the Pods carry app=shop
+$ kubectl set selector service shop app=shop
+#    or: vi shop-svc.yaml  (app: store → app: shop), then kubectl apply -f shop-svc.yaml
+$ kubectl get endpointslices
+# 3. through the Service, from a temporary Pod: the client uses the Service port, 8080
+$ kubectl run tmp --rm -it --image=busybox -- wget -qO- shop:8080
+# 4. expose cannot set the nodePort: generate, add one line, apply
+$ kubectl expose deployment web --name=web-np --type=NodePort --port=80 --dry-run=client -o yaml > web-np.yaml
+$ vi web-np.yaml                           # under "- port: 80" add:   nodePort: 30080
+$ kubectl apply -f web-np.yaml
+$ kubectl get svc web-np                   # 80:30080/TCP
+$ kubectl run tmp --rm -it --image=busybox -- wget -qO- 192.168.56.11:30080</pre>
+            <p>Why not <code>kubectl create service nodeport web-np --tcp=80:80 --node-port=30080</code> for task 4? It would be accepted, but its selector would be <code>app=web-np</code>, which matches no Pod. Try it and look at the endpoints. On a real cluster you could also fix task 2 with <code>kubectl edit svc shop</code>.</p>
+            <pre class="code sh" data-title="setup for a real cluster">$ kubectl create deployment web --image=nginx --replicas=3 --port=80
+$ kubectl create deployment shop --image=httpd --replicas=2 --port=80
+$ kubectl create service clusterip shop --tcp=8080:80 --dry-run=client -o yaml | sed 's/app: shop/app: store/' | kubectl apply -f -</pre>
+          </div></details>
+        </article>
+        <!-- ───────────── Namespaces ───────────── -->
+        <article class="lesson" id="wl-ns" data-refs="CKA 2.33, CKAD 2.21">
+          <h3>Namespaces</h3>
+          <p>So far every object went into one flat list. That stops working when a second team arrives: both want a Deployment called <code>web</code>, a mistake in one team's test can delete the other's database, and one greedy workload can use all the CPU. A <strong>Namespace</strong> divides one cluster into named rooms. Object names only have to be unique inside a room, and permissions (RBAC), resource limits (ResourceQuota, LimitRange) and network rules (NetworkPolicy) can be set per room.</p>
+          <p>A namespace is a scope for <strong>names and policies</strong>, nothing physical. Pods of all namespaces run on the same nodes and, unless a NetworkPolicy forbids it, can connect to each other freely.</p>
+
+          <h4>The four namespaces of a new cluster</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Namespace</th><th>What lives there</th><th>Touch it?</th></tr></thead>
+            <tbody>
+              <tr><th><code>default</code></th><td>Everything you create without naming a namespace.</td><td>Fine for learning. Real projects create their own.</td></tr>
+              <tr><th><code>kube-system</code></th><td>The cluster's own workloads: CoreDNS, kube-proxy, the control plane Pods, the network plugin.</td><td>Read, debug, but do not deploy your applications here.</td></tr>
+              <tr><th><code>kube-public</code></th><td>Readable by everyone, even without logging in. kubeadm stores the <code>cluster-info</code> ConfigMap here, which joining nodes read.</td><td>Rarely.</td></tr>
+              <tr><th><code>kube-node-lease</code></th><td>One <code>Lease</code> object per node. The kubelet renews it every few seconds as a cheap heartbeat, so the control plane can tell that the node is alive.</td><td>No.</td></tr>
+            </tbody>
+          </table></div>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="Namespaces as rooms in one cluster, and how Service DNS names cross them">
+            <figcaption>One cluster, several rooms, and the names that cross the walls</figcaption>
+            <div class="zone c-slate">
+              <p class="lbl">cluster <span class="normal-case">(cluster domain <span class="font-mono">cluster.local</span>)</span></p>
+              <div class="mt-2 grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+                <div class="zone c-sky" data-on="1,2,3,5" data-from="99">
+                  <p class="lbl text-sky-800">namespace dev</p>
+                  <div class="mt-2 grid gap-2">
+                    <div class="bx c-dark" data-on="2,3,5" data-from="99">Pod web<small><span class="hidden [&amp;.is-on]:inline" data-on="2" data-from="99">asks for <span class="font-mono">db</span></span><span class="hidden [&amp;.is-on]:inline" data-on="3" data-from="99">asks for <span class="font-mono">db.prod</span></span></small></div>
+                    <div class="bx c-teal" data-on="1,2" data-from="99">Service db<small class="font-mono">db.dev.svc.cluster.local</small></div>
+                  </div>
+                </div>
+                <div class="zone c-emerald" data-on="1,3,4,5" data-from="99">
+                  <p class="lbl text-emerald-800">namespace prod</p>
+                  <div class="mt-2 grid gap-2">
+                    <div class="bx" data-on="5" data-from="99">Pod web</div>
+                    <div class="bx c-teal" data-on="1,3,4" data-from="99">Service db<small class="font-mono">db.prod.svc.cluster.local</small></div>
+                  </div>
+                </div>
+                <div class="zone c-indigo" data-on="2,3,5" data-from="99">
+                  <p class="lbl text-indigo-800">namespace kube-system</p>
+                  <div class="mt-2 grid gap-2">
+                    <div class="bx c-indigo" data-on="2,3" data-from="99">CoreDNS<small>Service kube-dns 10.96.0.10</small></div>
+                    <div class="bx" data-on="5" data-from="99">kube-proxy, CNI …</div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center justify-center gap-1 text-xs" data-on="4" data-from="99">
+                <span class="chip c-teal">db</span>.<span class="chip c-emerald">prod</span>.<span class="chip c-slate">svc</span>.<span class="chip c-slate">cluster.local</span>
+                <span class="ml-2 text-slate-600">Service name · namespace · "a Service" · cluster domain</span>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Same name, different objects.</strong> <span class="font-mono">dev/db</span> and <span class="font-mono">prod/db</span> do not collide. A name is unique per kind and per namespace.</p>
+            <p data-cap="2"><strong>2. Inside one namespace the short name is enough.</strong> The Pod's <span class="font-mono">/etc/resolv.conf</span> has the search list <span class="font-mono">dev.svc.cluster.local svc.cluster.local cluster.local</span>, so <span class="font-mono">db</span> is tried as <span class="font-mono">db.dev.svc.cluster.local</span> first.</p>
+            <p data-cap="3"><strong>3. Across namespaces, add the namespace.</strong> <span class="font-mono">db.prod</span> is completed by the second search entry to <span class="font-mono">db.prod.svc.cluster.local</span>. Plain <span class="font-mono">db</span> would have found the dev database.</p>
+            <p data-cap="4"><strong>4. The full name</strong> works from anywhere in the cluster and is the safest thing to put into configuration.</p>
+            <p data-cap="5"><strong>5. Rooms, not buildings.</strong> All these Pods share the same nodes and the same Pod network. A namespace alone does not block traffic between dev and prod.</p>
+          </figure>
+
+          <h4>Working with namespaces</h4>
+          <pre class="code sh">$ kubectl get namespaces                       # short name: ns
+$ kubectl create namespace dev
+# name the namespace on every command ...
+$ kubectl get pods --namespace=dev             # short: -n dev
+$ kubectl create deployment web --image=nginx -n dev
+$ kubectl get pods --all-namespaces            # short: -A
+# ... or make it the default of your current context
+$ kubectl config set-context --current --namespace=dev
+$ kubectl config view --minify | grep namespace:
+$ kubectl config set-context --current --namespace=default    # back again</pre>
+          <div class="cols">
+            <pre class="code yaml" data-title="namespace-dev.yaml">apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev</pre>
+            <pre class="code yaml" data-title="an object that names its namespace">apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: dev        # under metadata; wins over the context default
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.29</pre>
+          </div>
+          <p>The namespace of an object is decided in this order: <code>metadata.namespace</code> in the file, then <code>-n</code> on the command line, then the namespace of the kubeconfig context, then <code>default</code>. If the file and <code>-n</code> disagree, kubectl refuses: <code>the namespace from the provided object "dev" does not match the namespace "prod". You must pass '--namespace=dev' to perform this operation.</code></p>
+
+          <h4>ResourceQuota: a budget per namespace</h4>
+          <p>A <strong>ResourceQuota</strong> is an object inside a namespace that caps the totals of that namespace: how many Pods, how much requested CPU and memory, how many Services or PersistentVolumeClaims. The <code>ResourceQuota</code> admission plugin in the API server checks every create request against it and refuses what would exceed the budget.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="compute-quota.yaml">apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute-quota
+  namespace: dev
+spec:
+  hard:
+    pods: "10"
+    requests.cpu: "4"
+    requests.memory: 5Gi
+    limits.cpu: "10"
+    limits.memory: 10Gi</pre>
+            <div>
+              <pre class="code sh">$ kubectl create quota compute-quota -n dev --hard=pods=10,requests.cpu=4,requests.memory=5Gi
+$ kubectl describe quota -n dev</pre>
+              <pre class="code out">Name:            compute-quota
+Namespace:       dev
+Resource         Used   Hard
+--------         ----   ----
+pods             2      10
+requests.cpu     200m   4
+requests.memory  256Mi  5Gi</pre>
+            </div>
+          </div>
+          <ul class="facts">
+            <li>Over the budget: <code>Error from server (Forbidden): pods "web" is forbidden: exceeded quota: compute-quota, requested: pods=1, used: pods=10, limited: pods=10</code>.</li>
+            <li>As soon as a quota limits <code>requests.cpu</code> or <code>limits.memory</code> and so on, <strong>every new Pod must state that value</strong>, or it is refused with <code>failed quota: compute-quota: must specify requests.cpu for: nginx</code>. A <code>LimitRange</code> in the namespace can fill in defaults.</li>
+            <li>With a Deployment the refusal is quiet. The Deployment is accepted, and its ReplicaSet fails to create Pods. Find it with <code>kubectl describe rs</code>: event <code>FailedCreate … exceeded quota</code>.</li>
+          </ul>
+
+          <h4>Not everything is in a namespace</h4>
+          <p>Objects that describe the cluster itself are <strong>cluster-scoped</strong>: Nodes, PersistentVolumes, StorageClasses, Namespaces themselves, ClusterRoles and ClusterRoleBindings, CustomResourceDefinitions, PriorityClasses, IngressClasses, CertificateSigningRequests. They have no <code>metadata.namespace</code>, and <code>-n</code> is ignored for them.</p>
+          <pre class="code sh">$ kubectl api-resources --namespaced=false    # the cluster-scoped kinds
+$ kubectl api-resources --namespaced=true     # everything that lives in a namespace</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>Forgot <code>-n</code></th><td><code>No resources found in default namespace.</code> or <code>Error from server (NotFound): pods "web" not found</code></td><td>Add <code>-n NAME</code>, or find it: <code>kubectl get pods -A | grep web</code>.</td></tr>
+              <tr><th>Namespace does not exist yet</th><td><code>Error from server (NotFound): namespaces "dev" not found</code></td><td><code>kubectl create namespace dev</code> first.</td></tr>
+              <tr><th>Short Service name across namespaces</th><td><code>wget: bad address 'db'</code> or <code>Could not resolve host: db</code></td><td>Use <code>db.prod</code> or <code>db.prod.svc.cluster.local</code>.</td></tr>
+              <tr><th>Deleting a namespace to "clean up"</th><td>Everything in it is deleted too: Deployments, Services, Secrets, claims</td><td>Be sure. There is no undo. A namespace stuck in <code>Terminating</code> waits for an object with a finalizer.</td></tr>
+              <tr><th>Left the context on another namespace</th><td>The next task's objects land in the wrong namespace</td><td>Check: <code>kubectl config view --minify | grep namespace:</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Every exam task names its namespace. Either type <code>-n NAME</code> on every command, or switch the context at the start of the task. Objects created in the wrong namespace earn nothing, so finish each task with <code>kubectl get … -n NAME</code>.</p>
+        </article>
+
+        <article class="lesson" id="wl-lab-ns" data-kind="lab" data-refs="CKA 2.34, CKA 2.35, CKAD 2.22, CKAD 2.23">
+          <h3>Lab: Namespaces</h3>
+          <p>Practice tasks written for this page. The model cluster has a namespace <code>backend</code> with a Deployment and a Service, both called <code>api</code>. You will build a second namespace and call the API from there.</p>
+          <div class="sim" id="wl-sim-nslab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: create, deploy, switch, cross the wall</h4></div>
+            <div class="sim-body"><div id="wl-nslab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get ns
+$ kubectl get pods -A                       # what runs where
+# 1 and 2
+$ kubectl create namespace dev
+$ kubectl create deployment web --image=nginx --replicas=2 -n dev
+# 3
+$ kubectl config set-context --current --namespace=dev
+$ kubectl get pods                          # now shows the dev Pods
+# 4. the short name is looked up in dev and fails
+$ kubectl run tmp --rm -it --image=busybox -- wget -qO- api
+wget: bad address 'api'
+$ kubectl run tmp --rm -it --image=busybox -- wget -qO- api.backend.svc.cluster.local
+$ kubectl run tmp --rm -it --image=busybox -- cat /etc/resolv.conf</pre>
+            <p><code>api.backend</code> works as well, thanks to the search list that the last command prints. The temporary Pod runs in <code>dev</code> because the context now points there. From <code>default</code> you would add <code>-n dev</code> to the <code>kubectl run</code>.</p>
+            <pre class="code sh" data-title="setup for a real cluster">$ kubectl create namespace backend
+$ kubectl create deployment api --image=httpd --replicas=2 --port=80 -n backend
+$ kubectl expose deployment api --port=80 -n backend</pre>
+          </div></details>
+        </article>
+
+        <!-- ───────────── imperative / declarative ───────────── -->
+        <article class="lesson" id="wl-imp-decl" data-refs="CKA 2.36">
+          <h3>Imperative vs declarative</h3>
+          <p>There are two ways to get what you want from a cluster. <strong>Imperative</strong>: you give the steps, one command after another, and you must know the current state to choose the right step. <strong>Declarative</strong>: you write down the end state in files and ask Kubernetes to make reality match, whatever the current state is. Kubernetes itself is declarative at heart (every controller is a loop that closes the gap between <code>spec</code> and reality); the question is only how <em>you</em> talk to it.</p>
+
+          <figure class="dg" aria-label="Imperative: a chain of commands that depends on the current state. Declarative: one file and one command that works from any state">
+            <figcaption>The same goal, two ways to ask</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
+              <div class="zone c-amber">
+                <p class="lbl text-amber-900">Imperative: you say how</p>
+                <div class="mt-2 grid gap-1.5">
+                  <div class="bx motion-safe:animate-build-1"><span class="font-mono">kubectl create deployment web --image=nginx:1.28</span><small>fails if web already exists</small></div>
+                  <span class="wire-v"><i></i></span>
+                  <div class="bx motion-safe:animate-build-2"><span class="font-mono">kubectl scale deployment web --replicas=5</span><small>fails if web does not exist</small></div>
+                  <span class="wire-v"><i></i></span>
+                  <div class="bx motion-safe:animate-build-3"><span class="font-mono">kubectl set image deployment/web nginx=nginx:1.29</span><small>the history of what you did is in your shell, nowhere else</small></div>
+                </div>
+              </div>
+              <div class="zone c-emerald">
+                <p class="lbl text-emerald-900">Declarative: you say what</p>
+                <div class="mt-2 grid gap-1.5">
+                  <div class="bx c-dark motion-safe:animate-build-4"><span class="font-mono">web.yaml</span><small>image nginx:1.29 · replicas 5 · kept in Git</small></div>
+                  <span class="wire-v"><i></i></span>
+                  <div class="bx motion-safe:animate-build-5"><span class="font-mono">kubectl apply -f web.yaml</span><small>missing → create · different → patch · equal → "unchanged"</small></div>
+                  <span class="wire-v"><i></i></span>
+                  <div class="bx c-emerald motion-safe:animate-build-6">live object = file<small>run it again tomorrow: same result</small></div>
+                </div>
+              </div>
+            </div>
+          </figure>
+
+          <p>The documentation names three techniques. Use one per object; mixing them on the same object leads to surprises.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Technique</th><th>Commands</th><th>Good at</th><th>Weak at</th></tr></thead>
+            <tbody>
+              <tr><th>Imperative commands</th><td><code>kubectl run</code>, <code>create deployment</code>, <code>expose</code>, <code>scale</code>, <code>set image</code>, <code>edit</code>, <code>label</code>, <code>delete</code></td><td>Speed. One line, no file. Ideal for the exam and for experiments.</td><td>No record, no review, limited to what the flags offer.</td></tr>
+              <tr><th>Imperative object configuration</th><td><code>kubectl create -f</code>, <code>replace -f</code>, <code>delete -f</code></td><td>Files you can keep and review. Full control of every field.</td><td>You must pick the right verb for the current state. <code>replace</code> overwrites changes that are not in the file.</td></tr>
+              <tr><th>Declarative object configuration</th><td><code>kubectl apply -f FILE_OR_DIRECTORY</code>, <code>kubectl diff -f</code></td><td>Same command for create and update, whole directories at once, keeps changes made by others (see the <code>kubectl apply</code> lesson).</td><td>Harder to reason about when the result surprises you.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code sh"># imperative object configuration: the verb must fit the state
+$ kubectl create -f web.yaml
+$ kubectl create -f web.yaml
+Error from server (AlreadyExists): error when creating "web.yaml": deployments.apps "web" already exists
+$ kubectl replace -f other.yaml
+Error from server (NotFound): error when replacing "other.yaml": deployments.apps "other" not found
+$ kubectl replace --force -f web.yaml       # delete, then create again (Pods restart)
+
+# declarative: always the same line
+$ kubectl apply -f web.yaml                  # deployment.apps/web created
+$ kubectl apply -f web.yaml                  # deployment.apps/web unchanged
+$ kubectl diff -f web.yaml                   # preview what apply would change
+$ kubectl apply -f ./manifests/              # every file in the directory</pre>
+          <p class="warn"><strong><code>kubectl edit</code> does not touch your file.</strong> It changes the live object only. If the object came from <code>web.yaml</code>, the file is now out of date, and the next <code>kubectl replace -f web.yaml</code> or <code>apply</code> silently undoes your edit. In a team, change the file and apply it.</p>
+          <p class="tip"><strong>Exam tip.</strong> Time decides. One-liners for whatever a one-liner can do. For anything with fields that have no flag (volumes, probes, tolerations, several containers), generate the YAML with <code>--dry-run=client -o yaml</code>, edit the file and <code>kubectl apply -f</code> it. Applying is safe to repeat while you fix mistakes.</p>
+        </article>
+
+        <article class="lesson" id="wl-imp-tips" data-refs="CKA 2.37, CKAD 2.28">
+          <h3>Certification tips: imperative commands with kubectl</h3>
+          <p>You have two hours for 15 to 20 tasks. Writing every manifest by hand is the surest way to run out of time. These are the commands worth knowing by heart. Each one also accepts <code>--dry-run=client -o yaml</code> to print a manifest instead of creating the object, and <code>-n NAMESPACE</code>.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Goal</th><th>Command</th><th>Good to know</th></tr></thead>
+            <tbody>
+              <tr><th>A Pod</th><td><code>kubectl run nginx --image=nginx</code></td><td><code>kubectl run</code> only creates Pods. The Pod gets the label <code>run=nginx</code>.</td></tr>
+              <tr><th>Pod with labels, env, port</th><td><code>kubectl run web --image=nginx --labels=tier=web,env=prod --env=MODE=prod --port=80</code></td><td><code>--port</code> only writes <code>containerPort</code> into the Pod. It opens nothing. Repeat <code>--env</code> for more variables.</td></tr>
+              <tr><th>Pod with its own command</th><td><code>kubectl run bb --image=busybox --command -- sleep 3600</code></td><td>Everything after <code>--</code> goes to the container. With <code>--command</code> it becomes <code>command</code>, without it <code>args</code>.</td></tr>
+              <tr><th>Pod that runs once</th><td><code>kubectl run job1 --image=busybox --restart=Never -- echo done</code></td><td><code>--restart=Never</code> or <code>OnFailure</code> sets <code>restartPolicy</code>.</td></tr>
+              <tr><th>Throw-away test Pod</th><td><code>kubectl run tmp --rm -it --image=busybox --restart=Never -- wget -qO- http://web</code></td><td><code>--rm</code> deletes the Pod when the command ends. Your best tool for testing Services and DNS.</td></tr>
+              <tr><th>Pod and Service in one go</th><td><code>kubectl run httpd --image=httpd:alpine --port=80 --expose</code></td><td>Creates the Pod and a ClusterIP Service <code>httpd</code> on that port.</td></tr>
+              <tr><th>Pod manifest only</th><td><code>kubectl run nginx --image=nginx --dry-run=client -o yaml &gt; pod.yaml</code></td><td>Nothing is created. Edit, then <code>kubectl apply -f pod.yaml</code>.</td></tr>
+              <tr><th>A Deployment</th><td><code>kubectl create deployment web --image=nginx --replicas=3 --port=80</code></td><td>Label and selector <code>app=web</code>; the container is named after the image.</td></tr>
+              <tr><th>Deployment with a command</th><td><code>kubectl create deployment bb --image=busybox -- sleep 3600</code></td><td>The words after <code>--</code> become the container's <code>command</code>.</td></tr>
+              <tr><th>Scale</th><td><code>kubectl scale deployment web --replicas=5</code></td><td>Also <code>rs/NAME</code> and <code>statefulset/NAME</code>.</td></tr>
+              <tr><th>New image</th><td><code>kubectl set image deployment/web nginx=nginx:1.29</code></td><td><code>CONTAINER=IMAGE</code>. Starts a rolling update.</td></tr>
+              <tr><th>Env, resources, service account</th><td><code>kubectl set env deployment/web MODE=prod</code><br><code>kubectl set resources deployment web --requests=cpu=100m,memory=64Mi --limits=cpu=200m,memory=128Mi</code><br><code>kubectl set serviceaccount deployment web app-sa</code></td><td>All three change the Pod template, so each starts a rollout.</td></tr>
+              <tr><th>Service for a Pod</th><td><code>kubectl expose pod redis --port=6379 --name=redis-service</code></td><td>Selector = the Pod's labels. The Pod needs at least one label.</td></tr>
+              <tr><th>Service for a Deployment</th><td><code>kubectl expose deployment web --port=80 --target-port=8080 --type=NodePort --name=web-svc</code></td><td>Cannot set <code>nodePort</code>: generate YAML and add it. The Deployment must already exist, also for a dry run.</td></tr>
+              <tr><th>Service with a fixed node port</th><td><code>kubectl create service nodeport web --tcp=80:8080 --node-port=30080</code></td><td><code>--tcp=port:targetPort</code>. The selector is always <code>app=&lt;name&gt;</code>.</td></tr>
+              <tr><th>Namespace, ConfigMap, Secret</th><td><code>kubectl create namespace dev</code><br><code>kubectl create configmap app-config --from-literal=MODE=prod --from-file=app.properties</code><br><code>kubectl create secret generic db-secret --from-literal=DB_PASSWORD=s3cret</code></td><td>The Secret value is base64-encoded for you.</td></tr>
+              <tr><th>Job and CronJob</th><td><code>kubectl create job hello --image=busybox -- echo hello</code><br><code>kubectl create cronjob tick --image=busybox --schedule="*/5 * * * *" -- date</code></td><td>Quote the schedule.</td></tr>
+              <tr><th>Access objects</th><td><code>kubectl create serviceaccount build-bot</code><br><code>kubectl create role pod-reader --verb=get,list,watch --resource=pods</code><br><code>kubectl create rolebinding read-pods --role=pod-reader --user=jane</code></td><td>Also <code>clusterrole</code>, <code>clusterrolebinding</code>, <code>quota</code>, <code>ingress</code>, <code>priorityclass</code>, <code>token</code>. List them: <code>kubectl create --help</code>.</td></tr>
+              <tr><th>Labels and annotations</th><td><code>kubectl label pod web tier=frontend</code> · <code>kubectl label pod web tier-</code><br><code>kubectl annotate deploy web kubernetes.io/change-cause="new image"</code></td><td>Add <code>--overwrite</code> to change an existing value.</td></tr>
+              <tr><th>Change a live object</th><td><code>kubectl edit deployment web</code></td><td>For a Pod most fields are immutable. kubectl then saves your edit to a file in <code>/tmp</code>: finish with <code>kubectl replace --force -f /tmp/kubectl-edit-….yaml</code>.</td></tr>
+              <tr><th>Existing object to a file</th><td><code>kubectl get deploy web -o yaml &gt; web.yaml</code></td><td>The starting point when a task says "change X of the existing …".</td></tr>
+              <tr><th>Delete without waiting</th><td><code>kubectl delete pod web --grace-period=0 --force</code></td><td>Skips the 30 second grace period. Fine in the exam, harsh in production.</td></tr>
+              <tr><th>Wait until something is true</th><td><code>kubectl wait --for=condition=Ready pod/web --timeout=60s</code></td><td>Blocks until the condition holds or the timeout passes (exit code 1). Also <code>--for=condition=Available deployment/web</code>, <code>--for=delete pod/web</code>, <code>--for=jsonpath='{.status.phase}'=Running</code>.</td></tr>
+              <tr><th>Copy files in or out of a container</th><td><code>kubectl cp web:/etc/nginx/nginx.conf ./nginx.conf</code></td><td>Other namespace: <code>dev/web:/path</code>; other container: <code>-c</code>. Needs <code>tar</code> inside the image, so it fails on distroless images.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Waiting and copying files</h4>
+          <p>Two commands that save time when a task has several steps. <code>kubectl wait</code> replaces "run get again and again until it says Running"; <code>kubectl cp</code> moves a file between your machine and a container without building an image.</p>
+          <pre class="code sh"># wait for a rollout's Pods, or for a Pod to be gone before you re-create it
+$ kubectl wait --for=condition=Ready pod -l app=web --timeout=90s
+$ kubectl wait --for=condition=Available deployment/web --timeout=2m
+$ kubectl delete pod web --wait=false &amp;&amp; kubectl wait --for=delete pod/web --timeout=60s
+# any field, with a JSONPath expression
+$ kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/job-runner --timeout=5m
+
+# copy a file out of a Pod, edit it locally, copy it back
+$ kubectl cp web:/etc/nginx/conf.d/default.conf ./default.conf
+$ kubectl cp ./default.conf web:/etc/nginx/conf.d/default.conf
+# a Pod in another namespace, a named container, a whole directory
+$ kubectl cp dev/api:/var/log/app ./app-logs -c api</pre>
+          <pre class="code out">pod/web-7d9f6c5b8-x2k4q condition met
+pod/web-7d9f6c5b8-q8m2z condition met
+deployment.apps/web condition met</pre>
+          <p class="note">A file copied into a container is lost when the container is replaced: it lives in the container's writable layer. For configuration that must survive, use a ConfigMap; <code>kubectl cp</code> is for quick debugging and for fetching logs or dumps.</p>
+
+          <h4>The generate, edit, apply pattern</h4>
+          <figure class="dg" aria-label="The exam workflow: generate a manifest with a dry run, edit the file, apply it, verify">
+            <figcaption>When no flag exists for what the task asks</figcaption>
+            <div class="grid grid-cols-1 items-center gap-2 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
+              <div class="bx c-dark motion-safe:animate-signal adur-8000">1 · generate<small class="font-mono">kubectl run … $do &gt; p.yaml</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-amber motion-safe:animate-signal adur-8000 ad-2000">2 · edit<small>add what has no flag: volumes, probes, a second container</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-indigo motion-safe:animate-signal adur-8000 ad-4000">3 · apply<small class="font-mono">kubectl apply -f p.yaml</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-emerald motion-safe:animate-signal adur-8000 ad-6000">4 · verify<small class="font-mono">kubectl get, describe</small></div>
+            </div>
+            <p class="dg-note"><span class="font-mono">$do</span> is the variable from the earlier tip: <span class="font-mono">export do="--dry-run=client -o yaml"</span>.</p>
+          </figure>
+          <p class="tip"><strong>Exam tip.</strong> Do not memorise flags you can look up in two seconds: <code>kubectl create deployment --help</code> and <code>kubectl run --help</code> end with examples you can copy. Tab completion for kubectl is switched on in the exam terminal, for resource names too.</p>
+        </article>
+
+        <article class="lesson" id="wl-format" data-refs="CKAD 2.29">
+          <h3>Certification tip: formatting output with kubectl</h3>
+          <p>The default table of <code>kubectl get</code> shows a handful of columns. Exam tasks ask for more: "on which node does this Pod run", "write the names of all Pods to a file", "list the PersistentVolumes sorted by capacity". The flag <code>-o</code> (<code>--output</code>) chooses how the same objects are printed. Nothing in the cluster changes.</p>
+          <div data-tabs class="mt-4">
+            <div class="flex flex-wrap gap-1.5">
+              <button data-tab="def">default</button><button data-tab="wide">-o wide</button><button data-tab="name">-o name</button><button data-tab="yaml">-o yaml</button><button data-tab="json">-o json</button><button data-tab="cc">custom-columns</button><button data-tab="jp">jsonpath</button><button data-tab="sort">--sort-by</button>
+            </div>
+            <div data-pane="def">
+              <pre class="code sh">$ kubectl get pods</pre>
+              <pre class="code out">NAME                  READY   STATUS    RESTARTS   AGE
+cache                 1/1     Running   0          9m
+web-85b47c9d6-h5jxr   1/1     Running   0          4m
+web-85b47c9d6-q2wlf   1/1     Running   2          4m</pre>
+              <p>Good for a first look. Add <code>--show-labels</code> for a LABELS column, <code>-L app</code> for a column with the value of the label <code>app</code>, <code>--no-headers</code> to drop the title row.</p>
+            </div>
+            <div data-pane="wide">
+              <pre class="code sh">$ kubectl get pods -o wide</pre>
+              <pre class="code out">NAME                  READY   STATUS    RESTARTS   AGE   IP           NODE     NOMINATED NODE   READINESS GATES
+cache                 1/1     Running   0          9m    10.244.1.4   node01   &lt;none&gt;           &lt;none&gt;
+web-85b47c9d6-h5jxr   1/1     Running   0          4m    10.244.1.5   node01   &lt;none&gt;           &lt;none&gt;
+web-85b47c9d6-q2wlf   1/1     Running   2          4m    10.244.2.9   node02   &lt;none&gt;           &lt;none&gt;</pre>
+              <p>More columns of the same table. For Pods: IP and node. For nodes: internal IP, OS image, kernel, container runtime. For Deployments and ReplicaSets: container names, images and the selector. For Services: the selector.</p>
+            </div>
+            <div data-pane="name">
+              <pre class="code sh">$ kubectl get pods -o name</pre>
+              <pre class="code out">pod/cache
+pod/web-85b47c9d6-h5jxr
+pod/web-85b47c9d6-q2wlf</pre>
+              <p>Only <code>kind/name</code>, one per line. Made for scripts and for counting: <code>kubectl get pods -o name | wc -l</code>.</p>
+            </div>
+            <div data-pane="yaml">
+              <pre class="code sh">$ kubectl get pod cache -o yaml</pre>
+              <pre class="code out">apiVersion: v1
+kind: Pod
+metadata:
+  creationTimestamp: "2026-12-26T09:14:02Z"
+  labels:
+    tier: db
+  name: cache
+  namespace: default
+  uid: 0c7f2b1e-…
+spec:
+  containers:
+  - image: redis:7
+    name: cache
+  nodeName: node01
+  …
+status:
+  phase: Running
+  podIP: 10.244.1.4
+  …</pre>
+              <p>The complete stored object, including everything the API server defaulted and the <code>status</code> written by the kubelet. Use it to save an object to a file, and to find the exact path of a field you want to print.</p>
+            </div>
+            <div data-pane="json">
+              <pre class="code sh">$ kubectl get pods -o json</pre>
+              <pre class="code out">{
+    "apiVersion": "v1",
+    "kind": "List",
+    "items": [
+        {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": { "name": "cache", "labels": { "tier": "db" }, … },
+            "spec": { "nodeName": "node01", "containers": [ { "name": "cache", "image": "redis:7" } ], … },
+            "status": { "phase": "Running", "podIP": "10.244.1.4", … }
+        },
+        …
+    ]
+}</pre>
+              <p>The same data as JSON. Notice the shape: <strong>several objects come wrapped in a <code>List</code> with an <code>items</code> array</strong>; one named object comes alone. JSONPath expressions are written against this shape.</p>
+            </div>
+            <div data-pane="cc">
+              <pre class="code sh">$ kubectl get pods -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[*].image,NODE:.spec.nodeName</pre>
+              <pre class="code out">NAME                  IMAGE        NODE
+cache                 redis:7      node01
+web-85b47c9d6-h5jxr   nginx:1.29   node01
+web-85b47c9d6-q2wlf   nginx:1.29   node02</pre>
+              <p>Your own table: <code>HEADER:path</code> pairs separated by commas. The path is written <strong>per object</strong>, without <code>.items[*]</code>. The easiest way to answer "list name and image of every Pod".</p>
+            </div>
+            <div data-pane="jp">
+              <pre class="code sh">$ kubectl get pods -o jsonpath='{.items[*].metadata.name}'
+$ kubectl get pod cache -o jsonpath='{.status.podIP}'
+$ kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.nodeName}{"\n"}{end}'</pre>
+              <pre class="code out">cache web-85b47c9d6-h5jxr web-85b47c9d6-q2wlf
+10.244.1.4
+cache	node01
+web-85b47c9d6-h5jxr	node01
+web-85b47c9d6-q2wlf	node02</pre>
+              <p>Prints exactly the values you select and nothing else: ideal for "write the IP of the Pod to <code>/opt/ip.txt</code>". For a list the path starts with <code>.items[*]</code>. Put the expression in single quotes so the shell leaves the braces alone.</p>
+            </div>
+            <div data-pane="sort">
+              <pre class="code sh">$ kubectl get pods --sort-by=.metadata.creationTimestamp
+$ kubectl get pods --sort-by='.status.containerStatuses[0].restartCount'
+$ kubectl get pv --sort-by=.spec.capacity.storage
+$ kubectl get events --sort-by=.metadata.creationTimestamp</pre>
+              <pre class="code out">NAME                  READY   STATUS    RESTARTS   AGE
+cache                 1/1     Running   0          9m
+web-85b47c9d6-h5jxr   1/1     Running   0          4m
+web-85b47c9d6-q2wlf   1/1     Running   2          4m</pre>
+              <p>Sorts the rows by a field, ascending. The path is per object, as for custom-columns. It combines with every <code>-o</code> format. There is no "descending" flag: pipe the result through <code>tac</code>.</p>
+            </div>
+          </div>
+
+          <h4>Choosing rows before formatting them</h4>
+          <pre class="code sh">$ kubectl get pods -l app=web                          # by label
+$ kubectl get pods -l 'env in (prod,staging),tier!=db'
+$ kubectl get pods --field-selector status.phase=Running    # by a few fixed fields
+$ kubectl get pods --field-selector spec.nodeName=node01 -A
+$ kubectl get pods -A --no-headers | wc -l              # count
+$ kubectl get pods -o name > /opt/outputs/pods.txt       # answers often go to a file
+$ kubectl get pods -w                                    # keep watching for changes</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>You are asked for</th><th>Reach for</th></tr></thead>
+            <tbody>
+              <tr><th>IP or node of Pods, images of a Deployment</th><td><code>-o wide</code></td></tr>
+              <tr><th>A manifest of something that exists</th><td><code>-o yaml &gt; file.yaml</code></td></tr>
+              <tr><th>Just names, or a count</th><td><code>-o name</code>, <code>--no-headers | wc -l</code></td></tr>
+              <tr><th>A table with chosen columns</th><td><code>-o custom-columns=A:.path,B:.path</code></td></tr>
+              <tr><th>One value, or values in a special layout</th><td><code>-o jsonpath='{…}'</code></td></tr>
+              <tr><th>An order</th><td><code>--sort-by=.path</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>Finding the path.</strong> Print one object with <code>-o json</code> (or <code>-o yaml</code>) and read the nesting from the top: <code>.spec.containers[0].image</code>. <code>kubectl explain pod.spec.containers</code> confirms names and types. Filters, <code>range</code> loops and the classic exam expressions are practised in <a href="#ch-jsonpath">the JSONPath chapter</a>.</p>
+          <p class="tip"><strong>Exam tip.</strong> When a task says "save the output to a file", run the command without the redirect first, look at it, then press <kbd>↑</kbd> and add <code>&gt; /path/file</code>. A file with an error message in it scores nothing.</p>
+        </article>
+        <!-- ───────────── kubectl explain ───────────── -->
+        <article class="lesson" id="wl-explain" data-refs="CKA 2.38, CKAD 2.30">
+          <h3>The kubectl explain command</h3>
+          <p>Halfway through a manifest you wonder: is it <code>nodeSelector</code> or <code>nodeSelectors</code>? Does <code>tolerations</code> go under <code>spec</code> or under <code>containers</code>? Is <code>command</code> a string or a list? You could search the website. Faster: ask the cluster. <code>kubectl explain</code> prints the documentation of any kind and any field, taken from the API server's own schema (OpenAPI). It therefore always matches the version of <em>this</em> cluster and also knows custom resources installed in it.</p>
+          <pre class="code sh">$ kubectl explain pod                       # the kind and its top-level fields
+$ kubectl explain pod.spec                  # one level down: dots walk the tree
+$ kubectl explain pod.spec.containers.livenessProbe
+$ kubectl explain deployment.spec.strategy  # short names work: deploy, svc, rs, ns …</pre>
+          <h4>How to read the output</h4>
+          <div class="cols">
+            <pre class="code out">GROUP:      apps
+KIND:       Deployment
+VERSION:    v1
+
+FIELD: strategy &lt;DeploymentStrategy&gt;
+
+DESCRIPTION:
+    The deployment strategy to use to replace
+    existing pods with new ones.
+
+FIELDS:
+  rollingUpdate	&lt;RollingUpdateDeployment&gt;
+    Rolling update config params. Present only if
+    DeploymentStrategyType = RollingUpdate.
+
+  type	&lt;string&gt;
+  enum: Recreate, RollingUpdate
+    Type of deployment. Can be "Recreate" or
+    "RollingUpdate". Default is RollingUpdate.</pre>
+            <ul class="facts">
+              <li><strong>GROUP, KIND, VERSION</strong> give you the first two lines of the manifest: <code>apiVersion: apps/v1</code> (group/version; the core group has no GROUP line, so just <code>v1</code>) and <code>kind: Deployment</code>.</li>
+              <li><strong>FIELD</strong> is where you are, with its type in angle brackets.</li>
+              <li><strong>FIELDS</strong> lists what you may write one level below, each with its type. <code>-required-</code> after a type means the API server rejects the object without it.</li>
+              <li><strong>enum</strong> lists the only values a string field accepts.</li>
+              <li>The description often states the <strong>default</strong>.</li>
+            </ul>
+          </div>
+          <h4>The type tells you the YAML shape</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Type shown</th><th>Meaning</th><th>You write</th></tr></thead>
+            <tbody>
+              <tr><th><code>&lt;string&gt;</code> <code>&lt;integer&gt;</code> <code>&lt;boolean&gt;</code></th><td>One value</td><td><code>image: nginx</code> · <code>replicas: 3</code> · <code>hostNetwork: true</code></td></tr>
+              <tr><th><code>&lt;[]string&gt;</code></th><td>List of values</td><td><code>command: ["sleep", "3600"]</code> or one <code>- item</code> per line</td></tr>
+              <tr><th><code>&lt;map[string]string&gt;</code></th><td>Free key: value pairs</td><td><code>labels:</code> then indented <code>app: web</code></td></tr>
+              <tr><th><code>&lt;PodSpec&gt;</code> (a name, no brackets)</th><td>One nested object</td><td>Indented fields, <strong>no dash</strong></td></tr>
+              <tr><th><code>&lt;[]Container&gt;</code></th><td>List of objects</td><td>Each item starts with a <strong>dash</strong>: <code>- name: nginx</code></td></tr>
+              <tr><th><code>&lt;IntOrString&gt;</code> · <code>&lt;Quantity&gt;</code></th><td>Number or text · amount with a unit</td><td><code>maxSurge: 1</code> or <code>25%</code> · <code>cpu: 500m</code>, <code>memory: 128Mi</code></td></tr>
+            </tbody>
+          </table></div>
+          <h4>The whole tree at once</h4>
+          <pre class="code sh"># --recursive prints every field below, names and types only
+$ kubectl explain pod.spec.containers.resources --recursive
+# find where a field lives: search the full tree and show the lines around the hit
+$ kubectl explain pod --recursive | grep -n -B8 -i tolerationSeconds
+$ kubectl explain pod --recursive | less        # then type /word to search
+# a kind that exists in several API versions
+$ kubectl explain hpa --api-version=autoscaling/v2</pre>
+          <pre class="code out">FIELDS:
+  claims	&lt;[]ResourceClaim&gt;
+    name	&lt;string&gt; -required-
+    request	&lt;string&gt;
+  limits	&lt;map[string]Quantity&gt;
+  requests	&lt;map[string]Quantity&gt;</pre>
+          <p>In the recursive listing the <strong>indentation is the path</strong>. Read upwards from a hit to the next lines that are indented less, and you have its parents: <code>tolerationSeconds</code> sits under <code>tolerations</code>, which sits under <code>spec</code>.</p>
+
+          <div class="sim" id="wl-sim-explain">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>kubectl explain explorer</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Click through the fields as <span class="font-mono">kubectl explain</span> would show them. The explorer builds the command, tells you the type, and shows how the field is written in YAML. It holds the fields a CKA or CKAD task usually needs, with shortened descriptions; a real cluster knows them all.</p>
+              <div id="wl-ex-roots" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div class="mt-3 grid grid-cols-1 gap-3 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <div class="min-w-0">
+                  <div id="wl-ex-crumbs" class="flex flex-wrap items-center gap-1 font-mono text-xs"></div>
+                  <div id="wl-ex-info" class="mt-2 rounded-xl border border-slate-200 bg-white p-3"></div>
+                  <p class="lbl mt-3">Fields below (click one)</p>
+                  <div id="wl-ex-kids" class="mt-1.5 grid grid-cols-1 gap-1.5 @md:grid-cols-2"></div>
+                </div>
+                <div class="min-w-0">
+                  <label class="field">Find a field anywhere under this kind (like <span class="font-mono">--recursive | grep</span>)<input id="wl-ex-find" class="inp inp-mono" placeholder="for example: port, toler, maxSurge" spellcheck="false"></label>
+                  <div id="wl-ex-hits" class="mt-1.5 flex flex-wrap gap-1.5"></div>
+                  <div id="wl-ex-term" class="mt-3"></div>
+                  <label class="mt-2 flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" id="wl-ex-rec"> add <span class="font-mono">--recursive</span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="tip"><strong>Exam tip.</strong> <code>kubectl explain</code> needs no browser and no copy and paste, and it cannot be out of date. Use it for names and nesting; use the documentation when you need a complete example to copy.</p>
+        </article>
+
+        <article class="lesson" id="wl-lab-imp" data-kind="lab" data-refs="CKA 2.39, CKA 2.40, CKAD 2.31, CKAD 2.32">
+          <h3>Lab: imperative commands</h3>
+          <p>Practice tasks written for this page. The model cluster is empty. Solve every task with a single command where you can, and do not write YAML by hand. Redirected output (<code>&gt; web.yaml</code>) lands in the Files panel under the terminal, where you can edit and save it. <code>kubectl explain</code> works in this simulator for Pods, Deployments, ReplicaSets, Services and Namespaces.</p>
+          <div class="sim" id="wl-sim-implab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: one-liners, generate, edit, apply</h4></div>
+            <div class="sim-body"><div id="wl-implab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1
+$ kubectl run cache --image=redis --labels=tier=db
+# 2. Pod and ClusterIP Service together
+$ kubectl run site --image=httpd --port=80 --expose
+# 3. generate only: nothing is created
+$ kubectl create deployment web --image=nginx --dry-run=client -o yaml > web.yaml
+$ kubectl get deploy                     # still no web
+# 4. open the file, change "replicas: 1" to "replicas: 3", save, then
+$ vi web.yaml
+$ kubectl apply -f web.yaml
+# 5
+$ kubectl set image deployment/web nginx=nginx:1.29
+# 6. which field of a Service port is the port on the node?
+$ kubectl explain service.spec.ports
+$ kubectl explain svc.spec.ports.nodePort</pre>
+            <p>Task 5 works because <code>kubectl create deployment</code> named the container <code>nginx</code> after its image. If you are unsure of a container name, <code>kubectl get deploy web -o wide</code> shows it in the CONTAINERS column.</p>
+          </div></details>
+        </article>
+
+        <!-- ───────────── kubectl apply ───────────── -->
+        <article class="lesson" id="wl-apply" data-refs="CKA 2.41">
+          <h3>The kubectl apply command</h3>
+          <p>"Make the live object look like my file" sounds simple. It is not, because the live object always contains more than your file: defaults added by the API server, a <code>status</code>, a replica count changed by an autoscaler, an annotation added by another tool. If <code>apply</code> overwrote the whole object, it would wipe all of that. If it only added and changed fields, you could never <em>remove</em> a field by deleting it from the file. To do both correctly, <code>kubectl apply</code> has to remember what <strong>you</strong> asked for last time.</p>
+
+          <h4>Three versions of the same object</h4>
+          <figure class="dg" data-stepper data-interval="3400" aria-label="kubectl apply compares the local file, the last-applied configuration and the live object">
+            <figcaption>What kubectl apply compares</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-3">
+              <div class="bx c-dark" data-on="1,2,3,4" data-from="99">1 · Local file<small><span class="font-mono">web.yaml</span> on your disk: what you want now</small></div>
+              <div class="bx c-amber" data-on="1,3,4" data-from="99">2 · Last-applied configuration<small>a JSON copy of the file as it was at your previous apply, stored on the live object in the annotation <span class="font-mono">kubectl.kubernetes.io/last-applied-configuration</span></small></div>
+              <div class="bx c-indigo" data-on="1,2,3,4" data-from="99">3 · Live object<small>what the API server stores in etcd: your fields, plus defaults, plus status, plus changes by others</small></div>
+            </div>
+            <p data-cap="1"><strong>First apply.</strong> No live object exists. kubectl creates it from the file and writes the file's content into the annotation. All three now agree.</p>
+            <p data-cap="2"><strong>Time passes.</strong> You edit the file. Meanwhile the live object changes too: somebody runs <span class="font-mono">kubectl scale</span>, a controller adds an annotation.</p>
+            <p data-cap="3"><strong>Next apply: a three-way comparison.</strong> File against last-applied tells kubectl what <em>you removed</em>. File against live tells it what must be <em>added or changed</em>. Anything that is in neither the file nor last-applied belongs to somebody else and is left alone.</p>
+            <p data-cap="4"><strong>Result.</strong> kubectl sends one patch with those differences, and stores the new file content as the new last-applied configuration.</p>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>A field is …</th><th>… and in last-applied?</th><th>What apply does to the live object</th></tr></thead>
+            <tbody>
+              <tr><th>in the file</th><td>does not matter</td><td>Sets it to the file's value: <strong>added</strong> if the live object lacks it, <strong>changed</strong> if the live value differs.</td></tr>
+              <tr><th>not in the file</th><td>yes</td><td><strong>Removed.</strong> You applied it before and have now deleted it from the file, so you want it gone.</td></tr>
+              <tr><th>not in the file</th><td>no</td><td><strong>Kept.</strong> You never managed this field. A default, a controller or another command set it.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code yaml" data-title="kubectl get deployment web -o yaml (shortened)">metadata:
+  name: web
+  annotations:
+    deployment.kubernetes.io/revision: "2"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"web","tier":"frontend"},"name":"web","namespace":"default"},"spec":{"replicas":3, …}}</pre>
+
+          <div class="sim" id="wl-sim-merge">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Three-way merge: predict what apply will do</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Edit any of the three panes, or load a scenario. The table shows, field by field, what <span class="font-mono">kubectl apply -f web.yaml</span> would do and why (this is also what <span class="font-mono">kubectl diff</span> previews). Press <strong>Run kubectl apply</strong> to carry it out: the live object and the annotation are updated, and you can go on from there. The object is a shortened Deployment.</p>
+              <div id="wl-mg-scen" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div class="mt-3 grid grid-cols-1 gap-3 @3xl:grid-cols-3">
+                <label class="field">1 · Local file <span class="font-mono font-normal">web.yaml</span><textarea id="wl-mg-local" class="wl-ta" spellcheck="false"></textarea></label>
+                <label class="field">2 · Last-applied configuration<textarea id="wl-mg-last" class="wl-ta" spellcheck="false"></textarea></label>
+                <label class="field">3 · Live object<textarea id="wl-mg-live" class="wl-ta" spellcheck="false"></textarea></label>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-pri" id="wl-mg-apply">▶ Run kubectl apply -f web.yaml</button>
+                <button type="button" class="btn btn-sm" id="wl-mg-scale">kubectl scale --replicas=6 (live only)</button>
+                <button type="button" class="btn btn-sm" id="wl-mg-edit">kubectl label deploy web owner=ops (live only)</button>
+              </div>
+              <p id="wl-mg-msg" class="verdict wait mt-3"></p>
+              <div class="tbl-wrap"><table class="cmp">
+                <thead><tr><th>Field</th><th>File</th><th>Last-applied</th><th>Live</th><th>After apply</th><th>Why</th></tr></thead>
+                <tbody id="wl-mg-rows"></tbody>
+              </table></div>
+            </div>
+          </div>
+
+          <h4>Lists are merged by key, or replaced</h4>
+          <p>For maps the rules above apply to every key. Lists need one more idea. Some lists have a <strong>merge key</strong>: <code>containers</code>, <code>env</code>, <code>volumes</code> are matched by <code>name</code>, container <code>ports</code> by <code>containerPort</code>. Apply compares their items one by one, so a sidecar container that another tool injected survives your apply. Lists without a merge key, such as <code>command</code> and <code>args</code>, are replaced as a whole by the list in your file.</p>
+
+          <h4>Commands around apply</h4>
+          <pre class="code sh">$ kubectl apply -f web.yaml                       # created | configured | unchanged
+$ kubectl apply -f ./manifests/ -R                # a directory tree
+$ kubectl diff -f web.yaml                        # what would change (exit code 1 = differences)
+$ kubectl apply view-last-applied deployment/web  # print the annotation as YAML
+$ kubectl create -f web.yaml --save-config        # create and write the annotation at once</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><th>The object was made with <code>kubectl create</code> or <code>kubectl run</code>, then you <code>apply</code> a file</th><td><code>Warning: resource deployments/web is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply … The missing annotation will be patched automatically.</code> With no last-applied, <strong>nothing can be removed</strong> on this first apply.</td><td>Fine once. From now on manage the object with apply only.</td></tr>
+              <tr><th>Somebody ran <code>kubectl scale</code>, your file says <code>replicas: 3</code></th><td>Apply puts 3 back. The file wins for every field it contains.</td><td>If an autoscaler should own <code>replicas</code>, delete that line from the file.</td></tr>
+              <tr><th>Somebody added a label with <code>kubectl label</code> or <code>kubectl edit</code></th><td>It stays: not in your file, never in last-applied.</td><td>To remove it, use <code>kubectl label deploy web KEY-</code>.</td></tr>
+              <tr><th>You mix <code>kubectl replace -f</code> and <code>apply</code></th><td><code>replace</code> overwrites the object and the annotation with whatever the file holds; last-applied may no longer describe your previous apply.</td><td>Pick one technique per object.</td></tr>
+              <tr><th>A very large object</th><td><code>metadata.annotations: Too long: must have at most 262144 bytes</code>, because the annotation doubles the object's size.</td><td><code>kubectl apply --server-side</code></td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Client-side and server-side apply</h4>
+          <p>Everything above is <strong>client-side apply</strong>, still the default of <code>kubectl apply</code>: kubectl reads the live object, computes the patch on your machine and keeps its memory in an annotation. <strong>Server-side apply</strong> (stable since v1.22) moves that work into the API server.</p>
+          <div class="cols">
+            <ul class="facts">
+              <li><code>kubectl apply --server-side -f web.yaml</code> sends the file as it is. The API server merges it.</li>
+              <li>Instead of one annotation, the server records in <code>metadata.managedFields</code> <strong>which manager owns which field</strong>. A manager is just a name: <code>kubectl</code> for server-side apply, <code>kubectl-client-side-apply</code>, <code>kube-controller-manager</code>, or whatever <code>--field-manager=NAME</code> says.</li>
+              <li>Removal works the same way: a field you owned and no longer send is removed, unless another manager owns it too.</li>
+              <li>New: <strong>conflicts</strong>. If you apply a different value to a field that another manager owns, the request fails instead of silently overwriting it. Take the field over with <code>--force-conflicts</code>, or drop it from your file.</li>
+            </ul>
+            <div>
+              <pre class="code sh">$ kubectl apply --server-side -f web.yaml
+$ kubectl get deploy web -o yaml --show-managed-fields</pre>
+              <pre class="code out">error: Apply failed with 1 conflict: conflict with
+"kube-controller-manager" using apps/v1: .spec.replicas
+Please review the fields above--they currently have
+other managers. …</pre>
+            </div>
+          </div>
+          <p class="note">You meet server-side apply in this course when installing large sets of custom resource definitions, for example the Gateway API (<code>kubectl apply --server-side -f …</code>), and as the default of Helm 4 (<a href="#ch-helm">Helm chapter</a>).</p>
+          <p class="tip"><strong>Exam tip.</strong> For the exam it is enough to know: <code>apply</code> creates or updates, it is safe to repeat, a field you delete from the file disappears from the object <em>only if a previous apply put it there</em>, and <code>kubectl apply view-last-applied</code> shows what apply remembers.</p>
+        </article>
+
+        <article class="lesson" id="wl-notes" data-kind="note">
+          <h3>Course notices in this section</h3>
+          <p>These entries of the two course outlines are notices from the course authors, not topics. They carry no exam content, so there is nothing to study in them. They are listed here so that every entry of the outline has a place on this page.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>A useful thing to do instead</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 2.42, CKAD 2.33"><th>Here's some inspiration to keep going</th><td>A short motivational notice at the end of the first big section of both courses.</td><td>You have finished the core objects. Use the <strong>Mark done</strong> buttons: the bar at the top of the page shows how far you are.</td></tr>
+              <tr data-refs="CKA 2.43, CKAD 2.34"><th>A Quick Reminder</th><td>A notice from the course authors. No technical content.</td><td>Repeat the five labs of this chapter once more from memory, with the hints closed. Speed with these commands pays off in every later chapter.</td></tr>
+              <tr data-refs="CKA 2.44"><th>Reference Notes for lectures and labs</th><td>A pointer to the course's own written notes.</td><td>In the exam you may open only <code>kubernetes.io/docs</code>, <code>kubernetes.io/blog</code> and <code>helm.sh/docs</code> (for the CKA also <code>gateway-api.sigs.k8s.io</code>). Get used to finding things there: the page "kubectl Quick Reference" under Reference → Command line tool holds most one-liners of this chapter.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+      </section>
+<!--@JS-->
+const h = K.h, byId = id => document.getElementById(id);
+const paintYaml = t => K.esc(t).split('\n').map(l => { let c = ''; const m = l.match(/^(.*?)(\s+#.*)$/); if (m) { l = m[1]; c = '<span class="c">' + m[2] + '</span>'; } return l.replace(/^(\s*(?:- )?)([\w.\/\-]+)(:)(?=\s|$)/, '$1<span class="k">$2</span>$3') + c; }).join('\n');
+
+/* ───────── 1. the ReplicaSet reconcile loop ───────── */
+K.onShow('wl-sim-rs', () => {
+  const box = byId('wl-rs-pods'), verdict = byId('wl-rs-verdict'), nEl = byId('wl-rs-n');
+  const stepEl = [1, 2, 3].map(i => byId('wl-rs-s' + i)), txt = [1, 2, 3].map(i => byId('wl-rs-t' + i));
+  const ABC = 'bcdfghjklmnpqrstvwxz2456789';
+  const rnd = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+  let desired, pods, phase, seq = 0, bare = 0, sig = '', seen = 0;
+  const mk = (name, o) => Object.assign({ id: ++seq, name, state: 'run', owned: true, match: true, age: 9 }, o || {});
+  const say = (cls, text) => { verdict.className = 'verdict mt-3 ' + cls; verdict.textContent = text; };
+  const live = () => pods.filter(p => p.match && p.state !== 'term');
+  const paint = () => {
+    nEl.textContent = desired;
+    const s = JSON.stringify(pods.map(p => [p.id, p.state, p.owned, p.match]));
+    if (s === sig) return; sig = s;
+    box.replaceChildren(...pods.map(p => h('button', { type: 'button', class: 'wl-tile motion-safe:animate-pop' + (p.state === 'term' ? ' opacity-60' : '') + (p.match ? '' : ' border-dashed'), title: 'Delete this Pod', onclick: () => kill(p) },
+      h('span', { class: 'pod shrink-0 ' + (p.state === 'term' ? 'fail motion-safe:animate-blink' : p.state === 'new' ? 'pend motion-safe:animate-blink' : p.match ? 'run' : 'off') }),
+      h('span', { class: 'min-w-0' }, h('span', { class: 'block truncate font-semibold text-slate-900' }, p.name),
+        h('small', { class: 'block text-[10.5px] text-slate-500' }, p.state === 'term' ? 'Terminating' : (p.state === 'new' ? 'ContainerCreating · ' : '') + (p.match ? 'app=web' : 'label removed') + ' · ' + (p.owned ? 'owner: rs/web' : 'no owner'))))));
+    if (!pods.length) box.replaceChildren(h('p', { class: 'text-xs text-slate-500' }, 'No Pods.'));
+  };
+  const light = i => stepEl.forEach((el, k) => { el.className = 'bx' + (k === i ? ' c-indigo ring-2 ring-indigo-300 motion-safe:animate-pop' : ''); });
+  function kill(p) {
+    if (p.state === 'term') return;
+    p.state = 'term'; p.age = 0;
+    say('wait', p.match ? `You deleted ${p.name}. The count of matching Pods drops below ${desired}: watch the next round of the loop.` : `You deleted ${p.name}. It did not match the selector any more, so the ReplicaSet does not care.`);
+    paint();
+  }
+  const reset = () => { desired = 3; phase = 0; bare = 0; pods = [mk('web-7xk2p'), mk('web-b9s4d'), mk('web-m4tqz')]; sig = ''; say('ok', '3 Pods match and 3 are wanted. The loop is idle.'); txt[0].textContent = 'counting Pods with app=web'; txt[1].textContent = 'desired 3, found 3'; txt[2].textContent = 'nothing to do'; light(-1); paint(); };
+  byId('wl-rs-plus').addEventListener('click', () => { if (desired < 6) { desired++; say('wait', `spec.replicas is now ${desired}. The controller will notice the gap.`); paint(); } });
+  byId('wl-rs-minus').addEventListener('click', () => { if (desired > 0) { desired--; say('wait', `spec.replicas is now ${desired}. The controller will remove the surplus.`); paint(); } });
+  byId('wl-rs-bare').addEventListener('click', () => { if (pods.length >= 9) return; pods.push(mk('handmade-' + (++bare), { owned: false, state: 'new', age: 0 })); say('wait', 'You created a Pod by hand with the label app=web. It has no owner yet, but it matches the selector.'); paint(); });
+  byId('wl-rs-unlabel').addEventListener('click', () => { const p = pods.find(x => x.match && x.owned && x.state === 'run'); if (!p) return; p.match = false; p.owned = false; say('wait', `You removed the label app=web from ${p.name}. It keeps running, but the ReplicaSet releases it and now counts one Pod too few.`); paint(); });
+  byId('wl-rs-reset').addEventListener('click', reset);
+  reset();
+  setInterval(() => {
+    if (box.offsetParent === null) return;
+    pods.forEach(p => { p.age++; });
+    pods = pods.filter(p => !(p.state === 'term' && p.age >= 2));
+    pods.forEach(p => { if (p.state === 'new' && p.age >= 3) p.state = 'run'; });
+    phase = phase % 3 + 1;
+    if (phase === 1) {
+      const adopted = pods.filter(p => p.match && !p.owned && p.state !== 'term');
+      adopted.forEach(p => { p.owned = true; });
+      seen = live().length;
+      txt[0].textContent = `found ${seen} Pod${seen === 1 ? '' : 's'} with app=web` + (adopted.length ? ` (adopted ${adopted.map(p => p.name).join(', ')})` : '');
+    } else if (phase === 2) {
+      const d = desired - seen;
+      txt[1].textContent = `desired ${desired}, found ${seen}: ` + (d === 0 ? 'equal' : d > 0 ? d + ' missing' : -d + ' too many');
+    } else {
+      const d = desired - live().length;
+      if (d > 0) { const made = []; for (let i = 0; i < d; i++) { const p = mk('web-' + rnd(), { state: 'new', age: 0 }); pods.push(p); made.push(p.name); } txt[2].textContent = `create ${d} Pod${d > 1 ? 's' : ''} from the template`; say('wait', `${live().length - d} matching Pod${live().length - d === 1 ? '' : 's'} found, ${desired} wanted: the controller created ${made.join(', ')} from spec.template. New name, new IP.`); }
+      else if (d < 0) { const victims = live().sort((a, b) => (a.state === 'run') - (b.state === 'run') || b.id - a.id).slice(0, -d); victims.forEach(p => { p.state = 'term'; p.age = 0; }); txt[2].textContent = `delete ${-d} Pod${d < -1 ? 's' : ''}`; say('no', `${live().length - d} matching Pods found, only ${desired} wanted: the controller deleted ${victims.map(p => p.name).join(', ')}. Pods that are not ready yet and the newest ones go first.`); }
+      else { txt[2].textContent = 'nothing to do'; if (!pods.some(p => p.state !== 'run')) say('ok', `${desired} Pod${desired === 1 ? '' : 's'} match and ${desired} ${desired === 1 ? 'is' : 'are'} wanted. The loop is idle.`); }
+    }
+    light(phase - 1); paint();
+  }, 800);
+});
+
+/* ───────── 2. Service port mapper ───────── */
+K.onShow('wl-sim-ports', () => {
+  const g = id => byId('wl-pm-' + id);
+  const inp = { where: g('where'), dial: g('dial'), node: g('node'), port: g('port'), target: g('target'), listen: g('listen') };
+  const pathEl = g('path'), verdict = g('verdict'), yamlEl = g('yaml');
+  const num = el => { const v = el.value.trim(); return v === '' ? null : /^\d+$/.test(v) ? +v : NaN; };
+  const ok = n => Number.isInteger(n) && n >= 1 && n <= 65535;
+  let token = 0;
+  function compute() {
+    const inside = inp.where.value === 'in', dial = num(inp.dial), port = num(inp.port), listen = num(inp.listen);
+    let node = num(inp.node), target = num(inp.target), autoNode = false, autoTarget = false;
+    const bad = (field, el, why) => ({ rejected: `The Service "web" is invalid: spec.ports[0].${field}: ${el.value.trim() === '' ? 'Required value' : 'Invalid value: ' + el.value.trim() + ': ' + why}` });
+    if (!ok(port)) return bad('port', inp.port, 'must be between 1 and 65535, inclusive');
+    if (target === null) { target = port; autoTarget = true; }
+    if (!ok(target)) return bad('targetPort', inp.target, 'must be between 1 and 65535, inclusive');
+    if (node === null) { node = 31742; autoNode = true; }
+    if (!(Number.isInteger(node) && node >= 30000 && node <= 32767)) return bad('nodePort', inp.node, 'provided port is not in the valid range. The range of valid ports is 30000-32767');
+    const hops = [
+      { t: inside ? 'Client Pod' : 'Client outside', s: inside ? `dials web:${dial == null || isNaN(dial) ? '?' : dial}` : `dials 192.168.56.11:${dial == null || isNaN(dial) ? '?' : dial}` },
+      { t: 'Node node01', s: inside ? 'not involved' : `192.168.56.11:${node}`, skip: inside },
+      { t: 'Service web', s: `10.96.14.20:${port}` },
+      { t: 'Pod web-…-x8k2p', s: `10.244.1.5:${target}` },
+      { t: 'Container nginx', s: ok(listen) ? `listens on :${listen}` : 'listens on nothing' },
+    ];
+    let failAt = -1, cls = 'ok', text;
+    const tail = `Service 10.96.14.20:${port} → Pod 10.244.1.5:${target} (targetPort${autoTarget ? ', defaulted to port' : ''}), where the container listens.`;
+    if (!inside && dial !== node) {
+      failAt = 1; cls = 'no';
+      text = `Connection refused at the node. The client dialled port ${dial == null || isNaN(dial) ? '(none)' : dial}, but this Service is opened on node port ${node}${autoNode ? ' (picked by the API server because nodePort was left out)' : ''}. ` + (dial === port ? `${port} is the Service port: it exists only on the ClusterIP, inside the cluster. ` : dial === target ? `${target} is the targetPort: it exists only on the Pod IP. ` : '') + `From outside use NodeIP:${node}.`;
+    } else if (inside && dial !== port) {
+      failAt = 2; cls = 'no';
+      text = `No answer from the ClusterIP. The client dialled web:${dial == null || isNaN(dial) ? '(none)' : dial}, but the Service only accepts its own port ${port}. ` + (dial === node ? `${node} is the nodePort: it belongs to node IPs, not to the ClusterIP. ` : dial === target ? `${target} is the targetPort: clients never use it, the Service translates to it. ` : '') + `Inside the cluster use web:${port}.`;
+    } else if (target !== listen) {
+      failAt = 4; cls = 'no';
+      text = `Connection refused inside the Pod. The Service forwards to 10.244.1.5:${target} (targetPort${autoTarget ? ', defaulted to port because it was left out' : ''}), but the container ${ok(listen) ? 'listens on ' + listen : 'listens on no port'}. The EndpointSlice still lists 10.244.1.5:${target}: Kubernetes does not test whether anything listens there.` + (ok(listen) ? ` Fix: targetPort: ${listen}.` : '');
+    } else text = inside ? `Reaches the application. Client Pod → ${tail} The nodePort ${node} is not used by in-cluster clients.` : `Reaches the application. Client → 192.168.56.11:${node} (nodePort${autoNode ? ', picked by the API server' : ''}) → ${tail}`;
+    return { hops, failAt, cls, text, node, port, target, autoNode, autoTarget };
+  }
+  const conn = st => h('div', { class: 'flex items-center justify-center @3xl:min-w-8' }, st === 'ok' ? [h('span', { class: 'wire-h @max-3xl:hidden' }, h('i')), h('span', { class: 'wire-v @3xl:hidden' }, h('i'))] : st === 'bad' ? h('span', { class: 'font-bold text-rose-600 motion-safe:animate-blink' }, '✕') : h('span', { class: 'text-slate-300' }, '· · ·'));
+  function draw(r, shown) {
+    const kids = [];
+    r.hops.forEach((hop, i) => {
+      const reached = i < shown && (r.failAt < 0 || i <= r.failAt);
+      const st = hop.skip ? 'is-off' : !reached ? 'is-off' : i === r.failAt ? 'is-bad motion-safe:animate-shake' : 'is-ok motion-safe:animate-pop';
+      if (i) kids.push(conn(i < shown && (r.failAt < 0 || i <= r.failAt) ? (i === r.failAt ? 'bad' : 'ok') : 'off'));
+      kids.push(h('div', { class: 'wl-hop ' + st }, hop.t, h('small', {}, hop.s)));
+    });
+    pathEl.replaceChildren(...kids);
+  }
+  async function play() {
+    const my = ++token, r = compute();
+    yamlEl.innerHTML = paintYaml(r.rejected ? '# nothing is created: the API server rejects the manifest' : ['apiVersion: v1', 'kind: Service', 'metadata:', '  name: web', 'spec:', '  type: NodePort', '  selector:', '    app: web', '  ports:', `  - port: ${r.port}`, r.autoTarget ? `    # targetPort left out: defaults to port (${r.port})` : `    targetPort: ${r.target}`, r.autoNode ? `    # nodePort left out: the API server picks a free one (here ${r.node})` : `    nodePort: ${r.node}`].join('\n'));
+    if (r.rejected) { pathEl.replaceChildren(h('div', { class: 'wl-hop is-bad motion-safe:animate-shake @3xl:col-span-9' }, 'kube-apiserver says no', h('small', {}, 'the Service is not created, so there is no path'))); verdict.className = 'verdict no mt-3'; verdict.textContent = r.rejected; return; }
+    verdict.className = 'verdict wait mt-3'; verdict.textContent = 'Packet on its way …';
+    const last = r.failAt < 0 ? r.hops.length : r.failAt + 1;
+    for (let s = 1; s <= last; s++) { if (my !== token) return; draw(r, s); await K.sleep(380); }
+    if (my !== token) return;
+    draw(r, r.hops.length);
+    verdict.className = 'verdict mt-3 ' + r.cls; verdict.textContent = r.text;
+  }
+  Object.values(inp).forEach(el => el.addEventListener('input', play));
+  inp.where.addEventListener('change', () => { const r = compute(); if (!r.rejected) inp.dial.value = inp.where.value === 'in' ? r.port : r.node; play(); });
+  document.querySelectorAll('[data-wl-pm]').forEach(b => b.addEventListener('click', () => { const [dial, node, port, target, listen, where] = b.dataset.wlPm.split(','); Object.assign(inp.dial, { value: dial }); inp.node.value = node; inp.port.value = port; inp.target.value = target; inp.listen.value = listen; inp.where.value = where; play(); }));
+  g('send').addEventListener('click', play);
+  play();
+});
+
+/* ───────── 3. kubectl explain: a small schema, used by the explorer and by the lab simulator ───────── */
+const S = 'string', I = 'integer', B = 'boolean', M = 'map[string]string', LS = '[]string';
+const f = (t, d, kids, x) => Object.assign({ t, d }, kids ? { f: kids } : {}, x || {});
+const req = { req: true };
+const meta = () => f('ObjectMeta', 'Standard object metadata: name, namespace, labels and annotations.', {
+  name: f(S, 'Name of the object. Unique per kind within a namespace. Cannot be changed later.', null, { e: 'web' }),
+  namespace: f(S, 'Namespace the object lives in. Left out, the namespace of your context is used (usually default).', null, { e: 'dev' }),
+  labels: f(M, 'Key/value pairs used to select and group objects (selectors, kubectl get -l).'),
+  annotations: f(M, 'Key/value notes for tools and people. Nothing can select on them.'),
+});
+const probe = d => f('Probe', d, {
+  httpGet: f('HTTPGetAction', 'Do an HTTP GET. Success is any status from 200 to 399.', { path: f(S, 'Path to request.', null, { e: '/healthz' }), port: f('IntOrString', 'Port number or the name of a container port.', null, req) }),
+  exec: f('ExecAction', 'Run a command in the container. Exit code 0 is success.', { command: f(LS, 'The command line, as a list. It is not run in a shell.') }),
+  tcpSocket: f('TCPSocketAction', 'Success if the port accepts a TCP connection.', { port: f('IntOrString', 'Port number or name.', null, req) }),
+  initialDelaySeconds: f(I, 'Seconds to wait after the container starts before the first probe. Default 0.'),
+  periodSeconds: f(I, 'How often to probe. Default 10 seconds.'),
+  timeoutSeconds: f(I, 'Seconds after which one probe times out. Default 1.'),
+  failureThreshold: f(I, 'Failures in a row before the probe counts as failed. Default 3.'),
+});
+const container = d => f('[]Container', d, {
+  name: f(S, 'Name of the container, unique within the Pod. Cannot be updated.', null, { req: true, e: 'nginx' }),
+  image: f(S, 'Container image name, with an optional tag or digest.', null, { e: 'nginx:1.29' }),
+  command: f(LS, 'Entrypoint array. Replaces the ENTRYPOINT of the image. Not run in a shell.'),
+  args: f(LS, 'Arguments to the entrypoint. Replaces the CMD of the image.'),
+  env: f('[]EnvVar', 'Environment variables to set in the container.', {
+    name: f(S, 'Name of the variable.', null, { req: true, e: 'MODE' }), value: f(S, 'A literal value. Always a string: quote numbers.', null, { e: '"prod"' }),
+    valueFrom: f('EnvVarSource', 'Take the value from somewhere else. Cannot be used together with value.', {
+      configMapKeyRef: f('ConfigMapKeySelector', 'One key of a ConfigMap in the same namespace.', { name: f(S, 'Name of the ConfigMap.'), key: f(S, 'The key to read.', null, req) }),
+      secretKeyRef: f('SecretKeySelector', 'One key of a Secret in the same namespace.', { name: f(S, 'Name of the Secret.'), key: f(S, 'The key to read.', null, req) }),
+      fieldRef: f('ObjectFieldSelector', 'A field of the Pod itself, for example metadata.name or status.podIP.', { fieldPath: f(S, 'Path of the field.', null, req) }),
+    }),
+  }),
+  envFrom: f('[]EnvFromSource', 'Import every key of a ConfigMap or Secret as environment variables.', { configMapRef: f('ConfigMapEnvSource', 'The ConfigMap to import.', { name: f(S, 'Name of the ConfigMap.') }), secretRef: f('SecretEnvSource', 'The Secret to import.', { name: f(S, 'Name of the Secret.') }) }),
+  ports: f('[]ContainerPort', 'Ports the container exposes. Informational: leaving a port out does not close it.', { containerPort: f(I, 'Port number the process listens on, on the Pod IP.', null, { req: true, e: '80' }), name: f(S, 'A name that a Service can use as targetPort.', null, { e: 'web' }), protocol: f(S, 'Defaults to TCP.', null, { en: ['SCTP', 'TCP', 'UDP'] }) }),
+  resources: f('ResourceRequirements', 'Compute resources the container asks for and may use at most.', { requests: f('map[string]Quantity', 'What the scheduler reserves for the container, for example cpu: 250m and memory: 64Mi.'), limits: f('map[string]Quantity', 'The most the container may use. Over the memory limit it is killed, over the CPU limit it is throttled.') }),
+  imagePullPolicy: f(S, 'When to pull the image. Defaults to Always for the tag latest or no tag, otherwise IfNotPresent.', null, { en: ['Always', 'IfNotPresent', 'Never'] }),
+  livenessProbe: probe('Check that the container is still alive. When it fails, the kubelet restarts the container.'),
+  readinessProbe: probe('Check that the container can serve. While it fails, the Pod is taken out of Service endpoints.'),
+  volumeMounts: f('[]VolumeMount', 'Volumes of the Pod to mount into this container.', { name: f(S, 'Must match the name of a volume in spec.volumes.', null, req), mountPath: f(S, 'Path inside the container.', null, { req: true, e: '/data' }), readOnly: f(B, 'Mount read-only. Default false.') }),
+  securityContext: f('SecurityContext', 'Security options of this container. They win over the Pod-level securityContext.', { runAsUser: f(I, 'UID to run the process as.', null, { e: '1000' }), allowPrivilegeEscalation: f(B, 'Whether a process may gain more privileges than its parent.'), capabilities: f('Capabilities', 'Linux capabilities to add or drop.', { add: f(LS, 'Capabilities to add, for example NET_ADMIN.'), drop: f(LS, 'Capabilities to drop, for example ALL.') }) }),
+});
+const podSpec = () => f('PodSpec', 'The desired behaviour of the Pod: its containers, volumes and scheduling rules.', {
+  containers: Object.assign(container('The containers of the Pod. At least one is required. Containers cannot be added or removed later.'), req),
+  initContainers: container('Containers that run one after another, each to completion, before the app containers start.'),
+  restartPolicy: f(S, 'Restart policy for all containers of the Pod. Default Always.', null, { en: ['Always', 'Never', 'OnFailure'] }),
+  nodeName: f(S, 'The node this Pod runs on. Normally filled in by the scheduler; set by hand, the scheduler is bypassed.', null, { e: 'node01' }),
+  nodeSelector: f(M, 'The Pod may only run on nodes that carry all of these labels.'),
+  tolerations: f('[]Toleration', 'Taints this Pod tolerates, so that it may be scheduled onto tainted nodes.', {
+    key: f(S, 'Taint key the toleration applies to. Empty with operator Exists matches every taint.'), operator: f(S, 'How key and value are compared. Default Equal.', null, { en: ['Equal', 'Exists'] }),
+    value: f(S, 'Taint value to match. Leave out with operator Exists.'), effect: f(S, 'Taint effect to match. Empty matches all effects.', null, { en: ['NoExecute', 'NoSchedule', 'PreferNoSchedule'] }),
+    tolerationSeconds: f(I, 'With effect NoExecute: how long the Pod stays on the node after the taint appears.'),
+  }),
+  affinity: f('Affinity', 'Scheduling constraints that are richer than nodeSelector.', { nodeAffinity: f('NodeAffinity', 'Rules about node labels (required or preferred).'), podAffinity: f('PodAffinity', 'Place this Pod near Pods with given labels.'), podAntiAffinity: f('PodAntiAffinity', 'Keep this Pod away from Pods with given labels.') }),
+  volumes: f('[]Volume', 'Volumes that containers of this Pod can mount.', {
+    name: f(S, 'Name of the volume, referenced by volumeMounts.', null, req), emptyDir: f('EmptyDirVolumeSource', 'An empty directory that lives as long as the Pod. Write {} for the defaults.'),
+    configMap: f('ConfigMapVolumeSource', 'Files made from the keys of a ConfigMap.', { name: f(S, 'Name of the ConfigMap.') }), secret: f('SecretVolumeSource', 'Files made from the keys of a Secret.', { secretName: f(S, 'Name of the Secret.') }),
+    persistentVolumeClaim: f('PersistentVolumeClaimVolumeSource', 'Use the storage bound to a PersistentVolumeClaim in the same namespace.', { claimName: f(S, 'Name of the claim.', null, req) }),
+    hostPath: f('HostPathVolumeSource', 'A file or directory of the node. Avoid outside of single-node tests.', { path: f(S, 'Path on the node.', null, req) }),
+  }),
+  serviceAccountName: f(S, 'The ServiceAccount the Pod runs as. Default: the account named default of the namespace.'),
+  priorityClassName: f(S, 'Name of a PriorityClass. Decides who is scheduled first and who may be preempted.'),
+  terminationGracePeriodSeconds: f(I, 'Seconds between the stop signal and the forced kill. Default 30.'),
+  hostNetwork: f(B, 'Use the network namespace of the node instead of a Pod IP. Default false.'),
+  schedulerName: f(S, 'Scheduler that should place this Pod. Default default-scheduler.'),
+});
+const selector = () => f('LabelSelector', 'Which Pods belong to this object. It must match the labels of the Pod template.', {
+  matchLabels: f(M, 'Every key/value pair must be present on the Pod.'),
+  matchExpressions: f('[]LabelSelectorRequirement', 'Set-based requirements. All of them must hold.', { key: f(S, 'The label key.', null, req), operator: f(S, 'In, NotIn, Exists or DoesNotExist.', null, req), values: f(LS, 'Values for In and NotIn. Empty for Exists and DoesNotExist.') }),
+}, req);
+const template = () => f('PodTemplateSpec', 'The Pod that is created when a replica is missing: metadata (labels) and spec, without apiVersion and kind.', { metadata: meta(), spec: podSpec() }, req);
+const top = (kind, extra) => Object.assign({ apiVersion: f(S, 'Group and version of the API this object uses, for example v1 or apps/v1.'), kind: f(S, 'The type of object: ' + kind + '.'), metadata: meta() }, extra);
+const SCHEMA = {
+  pod: { kind: 'Pod', group: '', names: ['pod', 'pods', 'po'], d: 'Pod is a group of one or more containers that share a network address and volumes and run together on one node.', f: top('Pod', { spec: podSpec(), status: f('PodStatus', 'What was last observed: phase, conditions, Pod IP, container states. Written by the system, read-only for you.') }) },
+  deployment: { kind: 'Deployment', group: 'apps', names: ['deployment', 'deployments', 'deploy'], d: 'Deployment enables declarative updates for Pods and ReplicaSets.', f: top('Deployment', {
+    spec: f('DeploymentSpec', 'The desired behaviour of the Deployment.', {
+      replicas: f(I, 'Number of desired Pods. Default 1.', null, { e: '3' }), selector: selector(), template: template(),
+      strategy: f('DeploymentStrategy', 'How old Pods are replaced by new ones.', { type: f(S, 'Kind of deployment. Default RollingUpdate.', null, { en: ['Recreate', 'RollingUpdate'] }), rollingUpdate: f('RollingUpdateDeployment', 'Parameters of a rolling update. Only with type RollingUpdate.', { maxSurge: f('IntOrString', 'How many Pods may exist above replicas during an update. Number or percentage. Default 25%.', null, { e: '25%' }), maxUnavailable: f('IntOrString', 'How many Pods may be unavailable during an update. Number or percentage. Default 25%.', null, { e: '25%' }) }) }),
+      revisionHistoryLimit: f(I, 'Old ReplicaSets to keep for rollback. Default 10.'), minReadySeconds: f(I, 'Seconds a new Pod must be ready before it counts as available. Default 0.'),
+      progressDeadlineSeconds: f(I, 'Seconds without progress after which the rollout is reported as failed. Default 600.'), paused: f(B, 'A paused Deployment does not roll out template changes.'),
+    }),
+    status: f('DeploymentStatus', 'Observed replica counts and conditions. Read-only for you.') }) },
+  replicaset: { kind: 'ReplicaSet', group: 'apps', names: ['replicaset', 'replicasets', 'rs'], d: 'ReplicaSet ensures that a specified number of Pod replicas are running at any given time.', f: top('ReplicaSet', {
+    spec: f('ReplicaSetSpec', 'The desired behaviour of the ReplicaSet.', { replicas: f(I, 'Number of desired Pods. Default 1.', null, { e: '3' }), selector: selector(), template: Object.assign(template(), { req: false }), minReadySeconds: f(I, 'Seconds a new Pod must be ready before it counts as available. Default 0.') }),
+    status: f('ReplicaSetStatus', 'Observed replica counts. Read-only for you.') }) },
+  service: { kind: 'Service', group: '', names: ['service', 'services', 'svc'], d: 'Service is a named abstraction of a network service: a stable virtual IP and port in front of the Pods chosen by a selector.', f: top('Service', {
+    spec: f('ServiceSpec', 'The behaviour of the Service.', {
+      type: f(S, 'How the Service is exposed. Default ClusterIP.', null, { en: ['ClusterIP', 'ExternalName', 'LoadBalancer', 'NodePort'] }),
+      selector: f(M, 'Traffic goes to ready Pods whose labels contain all of these pairs. Without a selector no endpoints are created for you.'),
+      ports: f('[]ServicePort', 'The ports this Service exposes.', {
+        name: f(S, 'Name of the port. Required when the Service has more than one port.', null, { e: 'http' }), port: f(I, 'The port of the Service itself, on its ClusterIP.', null, { req: true, e: '80' }),
+        targetPort: f('IntOrString', 'Port number or port name on the Pods. Left out, it equals port.', null, { e: '8080' }), nodePort: f(I, 'Port opened on every node for the types NodePort and LoadBalancer. Usually 30000-32767. Left out, a free one is allocated.', null, { e: '30080' }),
+        protocol: f(S, 'Defaults to TCP.', null, { en: ['SCTP', 'TCP', 'UDP'] }),
+      }),
+      clusterIP: f(S, 'The virtual IP. Normally assigned for you. "None" makes the Service headless.'), externalName: f(S, 'For type ExternalName: the outside DNS name that is returned as a CNAME.'),
+      externalTrafficPolicy: f(S, 'How node ports route. Local keeps the client IP and uses only Pods of the receiving node. Default Cluster.', null, { en: ['Cluster', 'Local'] }),
+      sessionAffinity: f(S, 'ClientIP sends one client always to the same Pod. Default None.', null, { en: ['ClientIP', 'None'] }), loadBalancerClass: f(S, 'Which load balancer implementation should handle a Service of type LoadBalancer.'),
+    }),
+    status: f('ServiceStatus', 'For type LoadBalancer: the external address, once the provider has assigned one. Read-only for you.') }) },
+  namespace: { kind: 'Namespace', group: '', names: ['namespace', 'namespaces', 'ns'], d: 'Namespace provides a scope for names. Namespaced objects must have unique names only within their namespace.', f: top('Namespace', { spec: f('NamespaceSpec', 'Almost empty: a namespace needs only a name.', { finalizers: f(LS, 'Things that must be cleaned up before the namespace can be removed.') }), status: f('NamespaceStatus', 'The phase of the namespace: Active or Terminating. Read-only for you.') }) },
+};
+const wrap = (s, w = 68) => { const out = []; let line = ''; s.split(' ').forEach(word => { if ((line + ' ' + word).trim().length > w) { out.push(line); line = word; } else line = (line + ' ' + word).trim(); }); if (line) out.push(line); return out.map(l => '    ' + l).join('\n'); };
+function walk(path) {                     /* 'deploy.spec.replicas' -> { root, node, segs } or { err } */
+  const segs = String(path || '').split('.').filter(Boolean);
+  if (!segs.length) return { err: 'error: You must specify the type of resource to explain. Use "kubectl api-resources" for a complete list of supported resources.' };
+  const root = Object.values(SCHEMA).find(r => r.names.includes(segs[0].toLowerCase()));
+  if (!root) return { err: `error: the server doesn't have a resource type "${segs[0]}"` + (/^(node|configmap|secret|job|cronjob|ingress|pv|pvc|daemonset|statefulset)/i.test(segs[0]) ? '\n(this simulator explains pod, deployment, replicaset, service and namespace; a real cluster explains every kind)' : '') };
+  let node = root;
+  for (const s of segs.slice(1)) { if (!node.f || !node.f[s]) return { err: `error: field "${s}" does not exist` }; node = node.f[s]; }
+  return { root, node, segs };
+}
+function explainText(path, recursive) {
+  const r = walk(path); if (r.err) return r.err;
+  const { root, node, segs } = r, L = [];
+  if (root.group) L.push('GROUP:      ' + root.group);
+  L.push('KIND:       ' + root.kind, 'VERSION:    v1', '');
+  if (segs.length > 1) { L.push(`FIELD: ${segs[segs.length - 1]} <${node.t}>` + (node.req ? ' -required-' : '')); if (node.en && !node.f) L.push('ENUM:', ...node.en.map(e => '    ' + e)); L.push(''); }
+  L.push('DESCRIPTION:', wrap(node.d), '');
+  if (node.f) {
+    L.push('FIELDS:');
+    const tree = (n, ind) => Object.entries(n.f).forEach(([k, c]) => {
+      L.push(`${ind}${k}\t<${c.t}>` + (c.req ? ' -required-' : ''));
+      if (c.en) L.push(`${ind}enum: ${c.en.join(', ')}`);
+      if (recursive) { if (c.f) tree(c, ind + '  '); } else L.push(wrap(c.d), '');
+    });
+    tree(node, '  ');
+  }
+  return L.join('\n').replace(/\n+$/, '');
+}
+
+K.onShow('wl-sim-explain', () => {
+  const roots = byId('wl-ex-roots'), crumbs = byId('wl-ex-crumbs'), info = byId('wl-ex-info'), kids = byId('wl-ex-kids'), find = byId('wl-ex-find'), hits = byId('wl-ex-hits'), rec = byId('wl-ex-rec');
+  const out = h('pre', { class: 'max-h-96 overflow-auto rounded-xl bg-slate-950 px-4 py-3 font-mono text-[12px] leading-5 whitespace-pre text-slate-100 [tab-size:4]', tabindex: '0', 'aria-label': 'Output of kubectl explain' });
+  byId('wl-ex-term').append(out);
+  let path = ['pod', 'spec', 'containers'];
+  const shape = (name, n) => {
+    const t = n.t;
+    if (n.f) { const ks = Object.keys(n.f).slice(0, 2); return t.startsWith('[]') ? `${name}:\n- ${ks[0]}: …          # a list of objects: every item starts with a dash\n${ks[1] ? '  ' + ks[1] + ': …\n' : ''}` : `${name}:\n  ${ks[0]}: …          # one object: indented fields, no dash\n${ks[1] ? '  ' + ks[1] + ': …\n' : ''}`; }
+    if (t === LS) return `${name}: ["one", "two"]     # a list of strings; or one "- item" per line`;
+    if (t.startsWith('map[')) return t.includes('Quantity') ? `${name}:\n  cpu: 250m\n  memory: 64Mi` : `${name}:\n  key: value          # free key/value pairs`;
+    if (/^(ObjectMeta|[A-Z]\w+)$/.test(t) && t !== 'IntOrString') return `${name}: {}          # an object; its fields are not listed in this explorer`;
+    return `${name}: ${n.e || (n.en ? n.en[0] : t === I ? '1' : t === B ? 'true' : t === 'IntOrString' ? '8080        # a number, or a string such as a port name or 25%' : 'value')}`;
+  };
+  const allPaths = (n, pre, acc, depth) => { Object.entries(n.f || {}).forEach(([k, c]) => { acc.push({ p: [...pre, k], c }); if (c.f && depth < 7) allPaths(c, [...pre, k], acc, depth + 1); }); return acc; };
+  function paint() {
+    const r = walk(path.join('.')), node = r.node, last = path[path.length - 1];
+    roots.replaceChildren(...Object.entries(SCHEMA).map(([k, v]) => h('button', { type: 'button', class: 'btn btn-sm' + (path[0] === k ? ' is-on' : ''), onclick: () => { path = [k]; find.value = ''; paint(); } }, v.kind)));
+    crumbs.replaceChildren(...path.flatMap((s, i) => [i ? h('span', { class: 'text-slate-400' }, '.') : null, h('button', { type: 'button', class: 'cursor-pointer rounded px-1 py-0.5 ' + (i === path.length - 1 ? 'bg-blue-700 font-semibold text-white' : 'text-blue-700 underline hover:bg-blue-50'), onclick: () => { path = path.slice(0, i + 1); paint(); } }, s)]).filter(Boolean));
+    info.replaceChildren(...[
+      h('div', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-sm font-bold text-slate-950' }, last), h('span', { class: 'chip c-indigo' }, '<' + (path.length === 1 ? r.root.kind : node.t) + '>'), node.req ? h('span', { class: 'chip c-rose' }, '-required-') : null, path.length === 1 ? h('span', { class: 'chip' }, 'apiVersion: ' + (r.root.group ? r.root.group + '/v1' : 'v1')) : null),
+      h('p', { class: 'mt-1.5 text-sm leading-6 text-slate-700' }, node.d),
+      node.en ? h('p', { class: 'mt-1.5 text-xs text-slate-600' }, 'Allowed values: ', node.en.map(e => h('span', { class: 'chip mr-1' }, e))) : null,
+      path.length > 1 ? h('pre', { class: 'mt-2 overflow-x-auto rounded-lg bg-slate-900 px-3 py-2 font-mono text-[12px] leading-5 text-slate-100', html: paintYaml(shape(last, node).replace(/\n$/, '')) }) : null].filter(Boolean));
+    const entries = Object.entries(node.f || {});
+    kids.replaceChildren(...(entries.length ? entries.map(([k, c]) => h('button', { type: 'button', class: 'flex min-w-0 cursor-pointer items-baseline gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left font-mono text-[12px] text-slate-800 transition hover:border-blue-400 motion-safe:animate-pop', onclick: () => { path = [...path, k]; paint(); } }, h('span', { class: 'font-semibold' }, k), h('span', { class: 'min-w-0 truncate text-[11px] text-slate-500' }, '<' + c.t + '>'), c.req ? h('span', { class: 'text-rose-600', title: 'required' }, '*') : null, c.f ? h('span', { class: 'ml-auto text-slate-400' }, '›') : null)) : [h('p', { class: 'text-xs text-slate-500 @md:col-span-2' }, 'A leaf: nothing below. Go back with the path above.')]));
+    const q = find.value.trim().toLowerCase();
+    const found = q.length < 2 ? [] : allPaths(r.root, [path[0]], [], 0).filter(x => x.p[x.p.length - 1].toLowerCase().includes(q)).slice(0, 12);
+    hits.replaceChildren(...(q.length < 2 ? [] : found.length ? found.map(x => h('button', { type: 'button', class: 'cmd-chip', onclick: () => { path = x.p; paint(); } }, x.p.join('.'))) : [h('span', { class: 'text-xs text-slate-500' }, 'No field with that name under ' + path[0] + '.')]));
+    out.textContent = '$ kubectl explain ' + path.join('.') + (rec.checked ? ' --recursive' : '') + '\n' + explainText(path.join('.'), rec.checked);
+    out.scrollTop = 0;
+  }
+  find.addEventListener('input', paint); rec.addEventListener('change', paint);
+  paint();
+});
+
+/* ───────── 4. kubectl apply: the three-way merge ───────── */
+K.onShow('wl-sim-merge', () => {
+  const ta = { local: byId('wl-mg-local'), last: byId('wl-mg-last'), live: byId('wl-mg-live') }, rowsEl = byId('wl-mg-rows'), msg = byId('wl-mg-msg');
+  const IT = '\u0002', dump = o => K.yaml(o).replace(/"([\w.\-\/]+:[\w.\-]+)"/g, '$1');
+  const base = (o = {}) => { const m = { metadata: { name: 'web', labels: { app: 'web', ...(o.tier === false ? {} : { tier: 'frontend' }), ...(o.labels || {}) } }, spec: {} }; if (o.live) m.metadata.annotations = { 'deployment.kubernetes.io/revision': '1' }; if (o.replicas !== null) m.spec.replicas = o.replicas || 3; if (o.live) m.spec.strategy = { type: 'RollingUpdate' }; m.spec.template = { spec: { containers: [{ name: 'nginx', image: o.image || 'nginx:1.28' }] } }; return dump(m); };
+  const SCEN = [
+    ['Change the image in the file', { image: 'nginx:1.29' }, {}, { live: true }],
+    ['Delete a label from the file', { tier: false }, {}, { live: true }],
+    ['Someone scaled the live object', {}, {}, { live: true, replicas: 6 }],
+    ['An autoscaler owns replicas', { replicas: null }, { replicas: null }, { live: true, replicas: 6 }],
+    ['Created with kubectl create: no last-applied', { tier: false }, null, { live: true, labels: { team: 'blue' } }],
+    ['First apply: no live object', {}, null, null],
+  ];
+  const flat = (o, segs, out) => {
+    if (Array.isArray(o)) { if (o.length && o.every(x => x && typeof x === 'object' && !Array.isArray(x) && x.name != null)) o.forEach(x => Object.keys(x).forEach(k => flat(x[k], [...segs, IT + x.name, k], out))); else out.set(segs.join('\u0001'), { segs, v: o }); }
+    else if (o && typeof o === 'object') Object.keys(o).forEach(k => flat(o[k], [...segs, k], out));
+    else if (segs.length) out.set(segs.join('\u0001'), { segs, v: o });
+    return out;
+  };
+  const build = entries => { const root = {}; entries.forEach(({ segs, v }) => { let cur = root; for (let i = 0; i < segs.length; i++) { const s = segs[i], next = segs[i + 1]; if (s[0] === IT) continue; if (i === segs.length - 1) { cur[s] = v; break; } if (next && next[0] === IT) { const arr = cur[s] = cur[s] || []; let it = arr.find(x => x.name === next.slice(1)); if (!it) { it = { name: next.slice(1) }; arr.push(it); } cur = it; } else cur = cur[s] = cur[s] || {}; } }); return root; };
+  const show = segs => segs.map(s => s[0] === IT ? '[' + s.slice(1) + ']' : s).join('.').replace(/\.\[/g, '[');
+  const val = v => v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const WHY = {
+    added: ['Added', 'c-emerald', 'In the file, missing on the live object.'],
+    changed: ['Changed', 'c-blue', ''],
+    same: ['Unchanged', 'c-slate', 'File and live object agree.'],
+    removed: ['Removed', 'c-rose', 'It was in last-applied and is gone from the file: you deleted it, so apply deletes it.'],
+    gone: ['Nothing to do', 'c-slate', 'Deleted from the file, and the live object does not have it either.'],
+    kept: ['Kept', 'c-amber', 'Not in the file and never in last-applied: another manager set it (a default, a controller, another command). Apply does not touch it.'],
+  };
+  let note = '';
+  function compute() {
+    const src = {}, errs = [];
+    Object.entries(ta).forEach(([k, el]) => { try { const d = K.parseYaml(el.value); src[k] = flat(d[0] || {}, [], new Map()); } catch (e) { errs.push(`YAML problem in the ${k === 'local' ? 'local file' : k === 'last' ? 'last-applied' : 'live object'} pane: ${e.message}`); } });
+    if (errs.length) return { err: errs.join(' ') };
+    const keys = [...new Set([...src.live.keys(), ...src.local.keys(), ...src.last.keys()])], rows = [], result = [];
+    keys.forEach(k => {
+      const L = src.local.get(k), A = src.last.get(k), V = src.live.get(k), segs = (L || A || V).segs; let kind, why;
+      if (L) { kind = !V ? 'added' : eq(L.v, V.v) ? 'same' : 'changed'; result.push({ segs, v: L.v }); if (kind === 'changed') why = A && eq(A.v, V.v) ? `You changed the file (${val(V.v)} → ${val(L.v)}). The file wins.` : A && eq(A.v, L.v) ? `The live object was changed behind your back to ${val(V.v)}. The file still says ${val(L.v)}, and the file wins.` : `File says ${val(L.v)}, live object says ${val(V.v)}. The file wins.`; }
+      else if (A) kind = V ? 'removed' : 'gone';
+      else { kind = 'kept'; result.push({ segs, v: V.v }); }
+      rows.push({ path: show(segs), L: L && L.v, A: A && A.v, V: V && V.v, R: L ? L.v : A ? undefined : V.v, kind, why: why || WHY[kind][2] });
+    });
+    const order = new Map([...src.live.keys()].map((k, i) => [k, i]));
+    result.sort((a, b) => (order.has(a.segs.join('\u0001')) ? order.get(a.segs.join('\u0001')) : 1e3) - (order.has(b.segs.join('\u0001')) ? order.get(b.segs.join('\u0001')) : 1e3));
+    return { rows, result, noLive: !src.live.size, noLast: !src.last.size, noLocal: !src.local.size };
+  }
+  function paint() {
+    const r = compute();
+    if (r.err) { msg.className = 'verdict no mt-3'; msg.textContent = r.err; rowsEl.replaceChildren(); return r; }
+    const n = k => r.rows.filter(x => x.kind === k).length, cell = v => h('td', { class: 'font-mono text-[12px]' }, v === undefined ? h('span', { class: 'text-slate-300' }, '—') : val(v));
+    rowsEl.replaceChildren(...r.rows.map(x => h('tr', { class: x.kind === 'same' || x.kind === 'gone' ? 'opacity-60' : 'motion-safe:animate-pop' }, h('th', { class: 'font-mono text-[12px] break-all' }, x.path), cell(x.L), cell(x.A), cell(x.V), cell(x.R), h('td', {}, h('span', { class: 'chip mr-1 font-sans font-bold ' + WHY[x.kind][1] }, WHY[x.kind][0]), x.why))));
+    const changes = n('added') + n('changed') + n('removed');
+    let text, cls = 'wait';
+    if (r.noLocal) { text = 'The local file is empty: error: no objects passed to apply.'; cls = 'no'; }
+    else if (r.noLive) text = 'No live object yet. kubectl apply would create it from the file and store the file as last-applied: deployment.apps/web created';
+    else text = (r.noLast ? 'Warning: resource deployments/web is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. Without it apply cannot know what you removed, so nothing is deleted this time. ' : '') + (changes ? `kubectl apply would print "deployment.apps/web configured": ${n('changed')} changed, ${n('added')} added, ${n('removed')} removed, ${n('kept')} kept from other managers.` : `Nothing to do: "deployment.apps/web unchanged". ${n('kept')} field${n('kept') === 1 ? '' : 's'} of other managers stay as they are.`);
+    if (!changes && !r.noLive && !r.noLast && !r.noLocal) cls = 'ok';
+    msg.className = 'verdict mt-3 ' + cls; msg.textContent = (note ? note + ' ' : '') + text;
+    return r;
+  }
+  const load = (a, b, c) => { ta.local.value = base(a); ta.last.value = b ? base(b) : ''; ta.live.value = c ? base(c) : ''; note = ''; paint(); };
+  byId('wl-mg-scen').append(...SCEN.map(([name, a, b, c]) => h('button', { type: 'button', class: 'btn btn-sm', onclick: () => load(a, b, c) }, name)));
+  Object.values(ta).forEach(el => el.addEventListener('input', () => { note = ''; paint(); }));
+  byId('wl-mg-apply').addEventListener('click', () => {
+    const r = compute(); if (r.err || r.noLocal) { paint(); return; }
+    const verb = r.noLive ? 'created' : r.rows.some(x => ['added', 'changed', 'removed'].includes(x.kind)) ? 'configured' : 'unchanged';
+    ta.live.value = dump(build(r.result)); ta.last.value = dump(K.parseYaml(ta.local.value)[0]);
+    note = `$ kubectl apply -f web.yaml → deployment.apps/web ${verb}. The live object now holds the merged result and last-applied is a copy of the file.`; paint();
+  });
+  const poke = (fn, text) => { let d; try { d = K.parseYaml(ta.live.value)[0]; } catch { return; } if (!d) { note = 'There is no live object to change. Run kubectl apply first.'; paint(); return; } fn(d); ta.live.value = dump(d); note = text; paint(); };
+  byId('wl-mg-scale').addEventListener('click', () => poke(d => { (d.spec = d.spec || {}).replicas = 6; }, '$ kubectl scale deployment web --replicas=6 → only the live object changed.'));
+  byId('wl-mg-edit').addEventListener('click', () => poke(d => { d.metadata = d.metadata || {}; (d.metadata.labels = d.metadata.labels || {}).owner = 'ops'; }, '$ kubectl label deployment web owner=ops → only the live object changed.'));
+  load(...SCEN[0].slice(1));
+});
+
+/* ───────── 5. guided labs in the kubectl cluster simulator ───────── */
+const nsOf = (flags, c) => flags.n && flags.n !== true ? String(flags.n) : c.ctxNs;
+const st = c => c.wl || (c.wl = { del: new Set(), fetch: [], seen: new Set() });
+const fetchSpy = (rest, ns, c) => {                    /* remember which Service a wget / curl / nc would reach */
+  const words = rest.join(' ').split(/\s+/), i = words.findIndex(w => /^(wget|curl|nc)$/.test(w)); if (i < 0) return;
+  const after = words.slice(i + 1), raw = after.find(w => !w.startsWith('-') && !/^\d+$/.test(w)); if (!raw) return;
+  const hp = raw.replace(/^https?:\/\//, '').split('/')[0], host = hp.split(':')[0];
+  const port = hp.includes(':') ? +hp.split(':')[1] : words[i] === 'nc' ? +(after.filter(w => /^\d+$/.test(w))[0] || 80) : 80;
+  let svc = null, short = false;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) svc = c.list('Service').find(s => s.spec.clusterIP === host && s.spec.ports.some(p => p.port === port)) || (c.list('Node').some(n => n.sim.ip === host) ? c.list('Service').find(s => s.spec.ports.some(p => p.nodePort === port)) : null);
+  else { const p = host.split('.'); let sns = ns; if (p.length === 2 || (p.length === 3 && p[2] === 'svc') || (p.length === 5 && p.slice(2).join('.') === 'svc.cluster.local')) sns = p[1]; else if (p.length !== 1) return; short = p.length === 1; svc = c.get('Service', p[0], sns); if (svc && !svc.spec.ports.some(x => x.port === port)) svc = null; }
+  if (svc && c.endpoints(svc).length) st(c).fetch.push({ from: ns, svc: svc.metadata.name, svcNs: svc.metadata.namespace, short });
+};
+const hooks = () => ({
+  delete: ({ pos, flags, cluster: c }) => {
+    const w = pos[0] || ''; if (!/^(pods?|po)(\/|$)/.test(w)) return;
+    const ns = nsOf(flags, c); let pods = [];
+    if (w.includes('/')) pods = pos.map(x => c.get('Pod', x.split('/')[1], ns)); else if (pos.length > 1) pods = pos.slice(1).map(n => c.get('Pod', n, ns));
+    else if (flags.l && flags.l !== true) pods = c.list('Pod', ns).filter(p => String(flags.l).split(',').every(t => p.metadata.labels[t.split('=')[0]] === t.split('=')[1]));
+    else if (flags.all) pods = c.list('Pod', ns);
+    pods.filter(Boolean).forEach(p => st(c).del.add(p.metadata.labels.app || p.metadata.name));
+  },
+  run: ({ flags, rest, cluster: c }) => { if (rest.length) fetchSpy(rest, nsOf(flags, c), c); },
+  exec: ({ flags, rest, cluster: c }) => { if (rest.length) fetchSpy(rest, nsOf(flags, c), c); },
+  rollout: ({ pos, cluster: c }) => { if (pos[0] === 'history') st(c).seen.add('history:' + pos.slice(1).join(' ').replace(/^.*[\/ ]/, '')); },
+  explain: ({ pos, cluster: c }) => { st(c).seen.add('explain:' + String(pos[0] || '').toLowerCase()); },
+  set: ({ pos, flags, cluster: c, fail }) => {                 /* kubectl set selector service NAME key=value */
+    if (pos[0] !== 'selector') return;
+    const words = pos.slice(1), expr = words.filter(w => w.includes('=')), tgt = words.filter(w => !w.includes('='));
+    const kindW = (tgt[0] || '').split('/')[0], name = (tgt[0] || '').includes('/') ? tgt[0].split('/')[1] : tgt[1];
+    if (!/^(service|services|svc)$/.test(kindW) || !name) fail('error: use: kubectl set selector service NAME key=value');
+    const s = c.get('Service', name, nsOf(flags, c)) || fail(`Error from server (NotFound): services "${name}" not found`);
+    if (!expr.length) fail('error: a selector expression is required, for example app=shop');
+    s.spec.selector = Object.fromEntries(expr.join(',').split(',').map(kv => kv.split('=')));
+    return `service/${name} selector updated`;
+  },
+});
+const rsObj = (name, replicas, image, cname) => ({ apiVersion: 'apps/v1', kind: 'ReplicaSet', metadata: { name, labels: { app: name } }, spec: { replicas, selector: { matchLabels: { app: name } }, template: { metadata: { labels: { app: name } }, spec: { containers: [{ name: cname, image }] } } } });
+const depObj = (name, image, replicas, port, ns) => ({ apiVersion: 'apps/v1', kind: 'Deployment', metadata: Object.assign({ name, labels: { app: name } }, ns ? { namespace: ns } : {}), spec: { replicas, selector: { matchLabels: { app: name } }, template: { metadata: { labels: { app: name } }, spec: { containers: [Object.assign({ name: image.split(':')[0], image }, port ? { ports: [{ containerPort: port }] } : {})] } } } });
+const readyOf = (c, app, ns) => c.list('Pod', ns || 'default').filter(p => p.metadata.labels.app === app && c.podReady(p));
+const depOk = (c, d) => { if (!d) return false; const s = c.depStatus(d); return s.ready === d.spec.replicas && s.updated === d.spec.replicas && s.total === d.spec.replicas; };
+const epPods = (c, s) => s ? new Set(c.endpoints(s).map(e => e.pod.metadata.name)).size : 0;
+
+K.onShow('wl-sim-rslab', () => K8sSim.mount(byId('wl-rslab-host'), {
+  objects: [rsObj('web', 3, 'nginx:1.29', 'nginx'), rsObj('cart', 2, 'ngnix:1.29', 'web')],
+  kubectl: hooks(),
+  intro: 'Two ReplicaSets are running: web (3 Pods) and cart (2 Pods that do not start).\nStart with: kubectl get rs   and   kubectl get pods',
+  chips: ['kubectl get rs', 'kubectl get pods --show-labels', 'kubectl describe rs web', 'kubectl describe pod -l app=cart'],
+  tasks: [
+    { text: 'Scale the ReplicaSet <code>web</code> to <strong>5</strong> Pods.', hint: 'kubectl scale rs web --replicas=5', check: c => { const r = c.get('ReplicaSet', 'web', 'default'); return r && r.spec.replicas === 5 && readyOf(c, 'web').length === 5; } },
+    { text: 'Delete one Pod of <code>web</code> and watch the picture: a replacement with a new name appears.', hint: 'kubectl get pods -l app=web, then kubectl delete pod NAME', check: c => { const r = c.get('ReplicaSet', 'web', 'default'); return r && st(c).del.has('web') && readyOf(c, 'web').length === r.spec.replicas; } },
+    { text: 'Create a Pod <code>extra</code> (image <code>nginx</code>) with the label <code>app=web</code>. Then find out what the ReplicaSet did with it.', hint: 'kubectl run extra --image=nginx --labels=app=web ; kubectl describe rs web', check: c => { const p = c.get('Pod', 'extra', 'default'); return c.events.some(e => e.reason === 'SuccessfulDelete' && e.message === 'Deleted pod: extra') || !!(p && (p.metadata.ownerReferences || []).some(o => o.kind === 'ReplicaSet' && o.name === 'web')); } },
+    { text: 'The Pods of ReplicaSet <code>cart</code> are stuck. Find the reason and get <strong>both</strong> Pods running on <code>nginx:1.29</code>.', hint: 'kubectl set image rs/cart web=nginx:1.29 changes only the template: then kubectl delete pod -l app=cart', check: c => { const p = readyOf(c, 'cart'); return p.length === 2 && p.every(x => x.spec.containers[0].image === 'nginx:1.29'); } },
+  ],
+  doneText: 'All four done. You have seen the loop create, delete, adopt, and you know why fixing a template is not enough.',
+}));
+
+K.onShow('wl-sim-deplab', () => K8sSim.mount(byId('wl-deplab-host'), {
+  objects: [depObj('api', 'nginx:1.28', 3)],
+  setup: c => { for (let i = 0; i < 12; i++) { c.skew += 1500; c.tick(); } const d = c.get('Deployment', 'api', 'default'); if (d) d.spec.template.spec.containers[0].image = 'ngnix:1.29'; },
+  kubectl: hooks(),
+  intro: 'Deployment api (3 replicas) was updated a minute ago. Look first:\nkubectl get deploy,rs,pods',
+  chips: ['kubectl get deploy,rs,pods', 'kubectl describe deployment api', 'kubectl rollout status deployment/api', 'kubectl get pods -l app=api'],
+  tasks: [
+    { text: 'Create a Deployment <code>web</code> with the image <code>nginx:1.29</code> and <strong>3</strong> replicas.', hint: 'kubectl create deployment web --image=nginx:1.29 --replicas=3', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && d.spec.replicas >= 3 && c.depStatus(d).ready >= 3; } },
+    { text: 'Scale <code>web</code> to <strong>5</strong> replicas.', hint: 'kubectl scale deployment web --replicas=5', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && d.spec.replicas === 5 && c.depStatus(d).ready === 5; } },
+    { text: 'Delete one Pod of <code>web</code>. Which object brings it back?', hint: 'kubectl delete pod NAME ; kubectl describe pod NEW-NAME | grep Controlled', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && st(c).del.has('web') && c.depStatus(d).ready === d.spec.replicas; } },
+    { text: 'Deployment <code>api</code> shows <code>UP-TO-DATE 1</code> and a Pod that never starts. Find the cause and finish with <strong>3 healthy, up-to-date</strong> Pods.', hint: 'kubectl describe pod -l app=api shows the image typo. Fix: kubectl set image deployment/api nginx=nginx:1.29 (or kubectl rollout undo deployment/api)', check: c => { const d = c.get('Deployment', 'api', 'default'); return depOk(c, d) && K8sSim.imageInfo(d.spec.template.spec.containers[0].image).ok; } },
+    { text: 'Show the revision history of <code>api</code> and list its ReplicaSets.', hint: 'kubectl rollout history deployment/api ; kubectl get rs -l app=api', check: c => st(c).seen.has('history:api') },
+  ],
+  doneText: 'All five done. Notice that api never lost its three old Pods while the bad image was rolling out.',
+}));
+
+K.onShow('wl-sim-svclab', () => K8sSim.mount(byId('wl-svclab-host'), {
+  objects: [depObj('web', 'nginx', 3, 80), depObj('shop', 'httpd', 2, 80),
+    { apiVersion: 'v1', kind: 'Service', metadata: { name: 'shop' }, spec: { selector: { app: 'store' }, ports: [{ port: 8080, targetPort: 80 }] } }],
+  files: { 'shop-svc.yaml': 'apiVersion: v1\nkind: Service\nmetadata:\n  name: shop\nspec:\n  selector:\n    app: store\n  ports:\n  - port: 8080\n    targetPort: 80\n' },
+  kubectl: hooks(),
+  intro: 'Deployments web and shop are running. Service shop exists but answers nobody.\nTry: kubectl get svc,endpointslices   and   kubectl describe svc shop',
+  chips: ['kubectl get svc', 'kubectl get endpointslices', 'kubectl describe svc shop', 'kubectl get pods --show-labels', 'kubectl run tmp --rm -it --image=busybox -- wget -qO- shop:8080'],
+  tasks: [
+    { text: 'Create a ClusterIP Service <code>web</code> on port <strong>80</strong> for the Deployment <code>web</code>.', hint: 'kubectl expose deployment web --port=80', check: c => { const s = c.get('Service', 'web', 'default'); return s && s.spec.ports.some(p => p.port === 80) && epPods(c, s) === 3; } },
+    { text: 'Service <code>shop</code> has <strong>no endpoints</strong>. Find out why and repair it so that it sends traffic to the two shop Pods.', hint: 'Compare "Selector:" in kubectl describe svc shop with kubectl get pods --show-labels. Fix: kubectl set selector service shop app=shop, or edit shop-svc.yaml and kubectl apply -f shop-svc.yaml', check: c => epPods(c, c.get('Service', 'shop', 'default')) === 2 },
+    { text: 'Fetch the page of <code>shop</code> <strong>through the Service</strong> from a temporary Pod.', hint: 'kubectl run tmp --rm -it --image=busybox -- wget -qO- shop:8080', check: c => st(c).fetch.some(x => x.svc === 'shop') },
+    { text: 'Make <code>web</code> reachable from outside: a NodePort Service <code>web-np</code>, port 80, <strong>nodePort 30080</strong>, selecting the web Pods.', hint: 'kubectl expose deployment web --name=web-np --type=NodePort --port=80 --dry-run=client -o yaml > web-np.yaml ; add "nodePort: 30080" under the port in the Files panel ; kubectl apply -f web-np.yaml', check: c => { const s = c.get('Service', 'web-np', 'default'); return s && s.spec.type === 'NodePort' && s.spec.ports.some(p => p.nodePort === 30080) && epPods(c, s) === 3; } },
+  ],
+  doneText: 'All four done. Check the last one like a user would: kubectl run tmp --rm -it --image=busybox -- wget -qO- 192.168.56.11:30080',
+}));
+
+K.onShow('wl-sim-nslab', () => K8sSim.mount(byId('wl-nslab-host'), {
+  objects: [{ apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'backend' } }, depObj('api', 'httpd', 2, 80, 'backend'),
+    { apiVersion: 'v1', kind: 'Service', metadata: { name: 'api', namespace: 'backend', labels: { app: 'api' } }, spec: { selector: { app: 'api' }, ports: [{ port: 80, targetPort: 80 }] } }],
+  kubectl: hooks(),
+  intro: 'Namespace backend holds Deployment api and Service api. Your context points at default.\nTry: kubectl get ns   and   kubectl get all -n backend',
+  chips: ['kubectl get ns', 'kubectl get pods -A', 'kubectl get all -n backend', 'kubectl config view --minify | grep namespace', 'kubectl api-resources'],
+  tasks: [
+    { text: 'Create the namespace <code>dev</code>.', hint: 'kubectl create namespace dev', check: c => !!c.get('Namespace', 'dev') },
+    { text: 'In <code>dev</code>, create a Deployment <code>web</code> with the image <code>nginx</code> and 2 replicas.', hint: 'kubectl create deployment web --image=nginx --replicas=2 -n dev', check: c => { const d = c.get('Deployment', 'web', 'dev'); return d && c.depStatus(d).ready >= 2; } },
+    { text: 'Make <code>dev</code> the namespace of your current context, so that <code>kubectl get pods</code> shows the dev Pods without <code>-n</code>.', hint: 'kubectl config set-context --current --namespace=dev', check: c => c.ctxNs === 'dev' },
+    { text: 'From a temporary Pod <strong>in dev</strong>, fetch the page of Service <code>api</code> that lives in <code>backend</code>. Try the short name first and read the error.', hint: 'kubectl run tmp --rm -it --image=busybox -n dev -- wget -qO- api.backend.svc.cluster.local', check: c => st(c).fetch.some(x => x.from === 'dev' && x.svc === 'api' && x.svcNs === 'backend') },
+  ],
+  doneText: 'All four done. Put the context back when you leave a namespace: kubectl config set-context --current --namespace=default',
+}));
+
+K.onShow('wl-sim-implab', () => K8sSim.mount(byId('wl-implab-host'), {
+  kubectl: hooks(),
+  explain: (path, flags) => explainText(path, !!(flags.recursive || flags.R)),
+  intro: 'An empty cluster. One command per task where possible.\nRedirect with > file.yaml, then open the Files panel below to edit and Save.',
+  chips: ['kubectl get all', 'kubectl run --help', 'kubectl explain service.spec.ports', 'kubectl explain deploy.spec --recursive', 'ls'],
+  tasks: [
+    { text: 'Create a Pod <code>cache</code> with the image <code>redis</code> and the label <code>tier=db</code>.', hint: 'kubectl run cache --image=redis --labels=tier=db', check: c => { const p = c.get('Pod', 'cache', 'default'); return p && /^redis/.test(p.spec.containers[0].image) && p.metadata.labels.tier === 'db' && c.podReady(p); } },
+    { text: 'With <strong>one</strong> command: a Pod <code>site</code> (image <code>httpd</code>) and a ClusterIP Service <code>site</code> on port 80.', hint: 'kubectl run site --image=httpd --port=80 --expose', check: c => { const s = c.get('Service', 'site', 'default'); return !!c.get('Pod', 'site', 'default') && epPods(c, s) === 1; } },
+    { text: 'Write the manifest of a Deployment <code>web</code> (image <code>nginx</code>) to the file <code>web.yaml</code> <strong>without creating</strong> the Deployment.', hint: 'kubectl create deployment web --image=nginx --dry-run=client -o yaml > web.yaml', check: c => { try { const d = K.parseYaml(c.files.get(c.cp + ':/root/web.yaml') || '')[0]; return d.kind === 'Deployment' && d.metadata.name === 'web'; } catch { return false; } } },
+    { text: 'Edit <code>web.yaml</code> in the Files panel: 3 replicas. Save it and create the Deployment from the file.', hint: 'vi web.yaml (change replicas, press Save), then kubectl apply -f web.yaml', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && d.spec.replicas === 3 && c.depStatus(d).ready === 3; } },
+    { text: 'Change the image of <code>web</code> to <code>nginx:1.29</code> with one command and wait for the rollout.', hint: 'kubectl set image deployment/web nginx=nginx:1.29', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && d.spec.template.spec.containers[0].image === 'nginx:1.29' && depOk(c, d); } },
+    { text: 'Use <code>kubectl explain</code> to look up the fields of a Service port. Which one sets the port on the nodes?', hint: 'kubectl explain service.spec.ports', check: c => [...st(c).seen].some(x => /^explain:(service|services|svc)\.spec\.ports/.test(x)) },
+  ],
+  doneText: 'All six done, and you did not type one line of YAML from scratch.',
+}));

@@ -1,0 +1,153 @@
+<!-- A worked example of the part format. It is NOT built into the page. Copy the patterns, not the topic. -->
+<!--@CSS-->
+      .ex-tile { @apply flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-left font-mono text-xs text-slate-700 transition; }
+      .ex-tile.is-hit { @apply border-emerald-400 bg-emerald-50 text-emerald-950; }
+<!--@HTML-->
+      <section class="ch" id="ch-example" data-num="99" data-title="Example chapter" data-src="CKA §3 Scheduling" data-blurb="Shows every building block once.">
+        <p class="ch-lead">A chapter opens with two or three sentences that say what the reader will be able to do at the end, and why the cluster needs this at all.</p>
+
+        <article class="lesson" id="ex-labels" data-refs="CKA 3.5">
+          <h3>Labels and selectors</h3>
+          <p>A cluster holds thousands of objects. Kubernetes has no folders, so it needs another way to say "these Pods belong to that Service". <strong>Labels</strong> are that way: free-form <code>key: value</code> pairs on any object. A <strong>selector</strong> is a query over labels. Deployments, ReplicaSets, Services, NetworkPolicies and <code>kubectl -l</code> all find their objects with selectors, never by name.</p>
+
+          <figure class="dg" aria-label="A Service selects Pods by label, not by name">
+            <figcaption>A Service finds its Pods by label</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @2xl:grid-cols-[1fr_auto_1.4fr]">
+              <div class="bx c-teal motion-safe:animate-signal adur-8000">
+                Service <span class="font-mono">shop</span>
+                <small>selector <span class="chip">app=shop</span> <span class="chip">tier=web</span></small>
+              </div>
+              <span class="wire-h @max-2xl:hidden"><i></i></span>
+              <div class="zone c-sky grid gap-2 @md:grid-cols-3">
+                <div class="bx motion-safe:animate-signal adur-8000 ad-2000 [--pulse:#059669]"><span class="pod run"></span> web-1<small>app=shop, tier=web</small></div>
+                <div class="bx motion-safe:animate-signal adur-8000 ad-2600 [--pulse:#059669]"><span class="pod run"></span> web-2<small>app=shop, tier=web</small></div>
+                <div class="bx opacity-50"><span class="pod off"></span> db-1<small>app=shop, tier=db</small></div>
+              </div>
+            </div>
+            <p class="dg-note">Both labels must match. <span class="font-mono">db-1</span> has <span class="font-mono">app=shop</span> but the wrong tier, so it gets no traffic.</p>
+          </figure>
+
+          <figure class="dg" data-stepper data-interval="2400" aria-label="How a ReplicaSet uses its selector, step by step">
+            <figcaption>How a ReplicaSet uses its selector</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="bx c-indigo" data-on="1,2,3">ReplicaSet controller<small>wants 3 Pods with <span class="chip">app=shop</span></small></div>
+              <div class="bx c-sky" data-on="2">counts matching Pods<small>finds 2</small></div>
+              <div class="bx c-emerald" data-on="3">creates 1 more<small>from the Pod template</small></div>
+            </div>
+            <p data-cap="1"><strong>1.</strong> The controller reads <code>spec.replicas</code> and <code>spec.selector</code>.</p>
+            <p data-cap="2"><strong>2.</strong> It lists Pods that match the selector. It does not care who created them.</p>
+            <p data-cap="3"><strong>3.</strong> Two is fewer than three, so it creates one Pod from <code>spec.template</code>.</p>
+          </figure>
+
+          <h4>In a manifest</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: web-1
+  labels:              # labels live under metadata
+    app: shop
+    tier: web
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.29</pre>
+            <pre class="code yaml" data-title="service.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:            # every pair must match (AND)
+    app: shop
+    tier: web
+  ports:
+  - port: 80</pre>
+          </div>
+          <p>A Service uses the simple map form. Deployments, ReplicaSets and Jobs use <code>selector.matchLabels</code> and may add <code>matchExpressions</code> with the operators <code>In</code>, <code>NotIn</code>, <code>Exists</code> and <code>DoesNotExist</code>.</p>
+
+          <h4>On the command line</h4>
+          <pre class="code sh"># show labels, filter by them, count the result
+$ kubectl get pods --show-labels
+$ kubectl get pods -l app=shop,tier=web
+$ kubectl get pods -l 'tier in (web,db)' --no-headers | wc -l
+# add, change and remove a label
+$ kubectl label pod web-1 env=prod
+$ kubectl label pod web-1 env=dev --overwrite
+$ kubectl label pod web-1 env-</pre>
+          <pre class="code out">NAME    READY   STATUS    RESTARTS   AGE   LABELS
+web-1   1/1     Running   0          2m    app=shop,tier=web</pre>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>Selector and template labels differ in a Deployment</th><td><code>`selector` does not match template `labels`</code> when you apply it</td><td>Make <code>spec.selector.matchLabels</code> a subset of <code>spec.template.metadata.labels</code></td></tr>
+              <tr><th>Service selector has a typo</th><td><code>kubectl get endpoints shop</code> shows <code>&lt;none&gt;</code></td><td>Compare with <code>kubectl get pods --show-labels</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="warn"><strong>Annotations are not labels.</strong> Annotations hold notes for people and tools (a build id, a change cause). Nothing can select on them.</p>
+          <p class="tip"><strong>Exam tip.</strong> When a task says "the Service does not reach the Pods", check the endpoints first. An empty list means a label problem nine times out of ten.</p>
+
+          <div class="sim" id="ex-sim-sel">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Write a selector, see what it matches</h4></div>
+            <div class="sim-body">
+              <label class="field">Selector (as after <span class="font-mono">kubectl get pods -l</span>)<input id="ex-sel" class="inp inp-mono" value="app=shop,tier=web" spellcheck="false"></label>
+              <div id="ex-pods" class="mt-3 grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3"></div>
+              <p id="ex-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+        </article>
+
+        <article class="lesson" id="ex-lab-labels" data-kind="lab" data-refs="CKA 3.6, CKA 3.7">
+          <h3>Lab: labels and selectors</h3>
+          <p>The simulator below starts with six Pods. The same tasks work on any real cluster after you create the Pods yourself.</p>
+          <div class="sim" id="ex-sim-lab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab in a model cluster</h4></div>
+            <div class="sim-body"><div id="ex-lab-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get pods -l env=prod --no-headers | wc -l
+$ kubectl label pod db-1 tier=db
+$ kubectl expose pod web-1 --name=front --port=80 --selector=tier=web</pre>
+            <p>The count works because <code>--no-headers</code> removes the title row before <code>wc -l</code> counts lines.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="ex-notes" data-kind="note">
+          <h3>Course notices in this section</h3>
+          <p>These entries of the course outline are announcements, not topics. There is nothing to study for the exam in them.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>What to do instead</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 3.32"><th>References</th><td>A list of documentation links for the section.</td><td>The same pages are linked inside each lesson above.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+      </section>
+<!--@JS-->
+/* a purpose-built simulator: explain every verdict in words */
+const pods = [
+  { name: 'web-1', labels: { app: 'shop', tier: 'web', env: 'prod' } }, { name: 'web-2', labels: { app: 'shop', tier: 'web', env: 'dev' } },
+  { name: 'db-1', labels: { app: 'shop', tier: 'db', env: 'prod' } }, { name: 'cache-1', labels: { app: 'cache' } },
+];
+K.onShow('ex-sim-sel', () => {
+  const inp = document.getElementById('ex-sel'), box = document.getElementById('ex-pods'), verdict = document.getElementById('ex-verdict');
+  const paint = () => {
+    const terms = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+    const test = l => terms.every(t => { const [k, v] = t.split('='); return v === undefined ? k in l : l[k] === v; });
+    const hits = pods.filter(p => test(p.labels));
+    box.replaceChildren(...pods.map(p => K.h('div', { class: 'ex-tile' + (hits.includes(p) ? ' is-hit motion-safe:animate-pop' : '') }, K.h('span', { class: 'pod ' + (hits.includes(p) ? 'run' : 'off') }), K.h('span', { class: 'min-w-0' }, p.name, K.h('small', { class: 'block text-[11px] text-slate-500' }, Object.entries(p.labels).map(([k, v]) => k + '=' + v).join(', '))))));
+    verdict.className = 'verdict mt-3 ' + (hits.length ? 'ok' : 'no');
+    verdict.textContent = hits.length ? `${hits.length} of ${pods.length} Pods match: every listed pair is present on them.` : 'No Pod matches. A Service with this selector would have no endpoints.';
+  };
+  inp.addEventListener('input', paint); paint();
+});
+/* the kubectl cluster simulator as a guided lab */
+const pod = (name, labels) => ({ apiVersion: 'v1', kind: 'Pod', metadata: { name, labels }, spec: { containers: [{ name: 'c', image: 'nginx' }] } });
+K.onShow('ex-sim-lab', () => K8sSim.mount(document.getElementById('ex-lab-host'), {
+  objects: [pod('web-1', { tier: 'web', env: 'prod' }), pod('web-2', { tier: 'web', env: 'dev' }), pod('db-1', { env: 'prod' })],
+  chips: ['kubectl get pods --show-labels', 'kubectl get pods -l env=prod'],
+  tasks: [
+    { text: 'Give Pod <code>db-1</code> the label <code>tier=db</code>.', hint: 'kubectl label pod db-1 tier=db', check: c => { const p = c.get('Pod', 'db-1', 'default'); return p && p.metadata.labels.tier === 'db'; } },
+    { text: 'Create a Service <code>front</code> on port 80 that selects only the <code>tier=web</code> Pods.', hint: 'kubectl expose pod web-1 --name=front --port=80 --selector=tier=web', check: c => { const s = c.get('Service', 'front', 'default'); return s && new Set(c.endpoints(s).map(e => e.pod.metadata.name)).size === 2; } },
+  ],
+}));

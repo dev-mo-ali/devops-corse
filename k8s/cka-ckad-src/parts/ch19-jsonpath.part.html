@@ -1,0 +1,1133 @@
+<!--@CSS-->
+      .jp-tree { @apply relative m-0 h-96 overflow-auto rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11.5px] leading-5 whitespace-pre text-slate-700; }
+      .jp-tree .jp-k { @apply text-sky-800; }
+      .jp-tree .jp-loop { @apply rounded bg-sky-100; }
+      .jp-tree .jp-hit { @apply rounded bg-amber-200 text-amber-950 ring-2 ring-amber-400; }
+      .jp-out { @apply m-0 min-h-12 overflow-x-auto rounded-xl bg-slate-950 px-4 py-3 font-mono text-[12.5px] leading-6 whitespace-pre text-slate-100; }
+      .jp-out.is-err { @apply whitespace-pre-wrap text-rose-300; }
+      .jp-chips .cmd-chip, #jp-live-host .cmd-chip { @apply max-w-full text-left break-all; }
+      .jp-tok { @apply rounded-md border border-slate-300 bg-white px-1.5 py-1 font-mono text-xs font-semibold text-slate-800; }
+<!--@HTML-->
+      <section class="ch" id="ch-jsonpath" data-num="19" data-title="JSONPath and kubectl formatting" data-src="CKA §15 Other Topics"
+               data-blurb="Pull exactly the fields you need out of kubectl: JSONPath, custom columns and sorting, with a playground that works like kubectl.">
+        <p class="ch-lead">kubectl can print any field of any object in the shape you want: one value, a list, a table, sorted. The tool for that is JSONPath, a small query language for JSON. In the exam it turns "find the image of every Pod and write it to a file" into one line. This chapter teaches the language, the exact dialect kubectl speaks, and gives you a playground that behaves like kubectl.</p>
+
+        <article class="lesson" id="jp-pre" data-refs="CKA 15.1">
+          <h3>Prerequisites: JSON and JSONPath</h3>
+          <p>You write manifests in YAML, but the API server speaks JSON, and kubectl's queries work on JSON. That is no obstacle: <strong>YAML and JSON are two ways to write the same data</strong>. Everything is built from three things.</p>
+          <div class="cols-3">
+            <div class="card"><h5>Object (map, dictionary)</h5><p>Named values. JSON: <code>{"name": "web", "replicas": 3}</code>. YAML: lines of <code>key: value</code>. You pick a value <strong>by its key</strong>.</p></div>
+            <div class="card"><h5>Array (list)</h5><p>Values in order. JSON: <code>["a", "b", "c"]</code>. YAML: lines that start with <code>- </code>. You pick a value <strong>by its position</strong>, starting at 0.</p></div>
+            <div class="card"><h5>Scalar</h5><p>One value: a string <code>"nginx"</code>, a number <code>3</code>, <code>true</code>, <code>false</code>, <code>null</code>.</p></div>
+          </div>
+          <div class="cols">
+            <pre class="code yaml" data-title="pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  labels:
+    app: shop
+spec:
+  nodeName: node01
+  containers:
+  - name: nginx
+    image: nginx:1.29
+  - name: log-agent
+    image: busybox:1.36</pre>
+            <pre class="code json" data-title="the same Pod as JSON (kubectl get pod web -o json)">{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {
+    "name": "web",
+    "labels": { "app": "shop" }
+  },
+  "spec": {
+    "nodeName": "node01",
+    "containers": [
+      { "name": "nginx",     "image": "nginx:1.29" },
+      { "name": "log-agent", "image": "busybox:1.36" }
+    ]
+  }
+}</pre>
+          </div>
+          <p>The rule for reading any document: <strong>a <code>{</code> means "choose a key", a <code>[</code> means "choose a position"</strong>. A JSONPath expression is nothing more than the list of choices you make on the way from the outside to the value you want.</p>
+
+          <figure class="dg" data-stepper data-interval="2800" aria-label="A JSONPath expression walking down a JSON tree, one segment at a time">
+            <figcaption>One expression, one walk down the tree</figcaption>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="jp-tok" data-on="1">$</span><span class="jp-tok" data-on="2">.spec</span><span class="jp-tok" data-on="3">.containers</span><span class="jp-tok" data-on="4">[1]</span><span class="jp-tok" data-on="5">.image</span>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-2 @2xl:grid-cols-5">
+              <div class="bx c-slate" data-on="1">the whole Pod<small>an object with the keys apiVersion, kind, metadata, spec</small></div>
+              <div class="bx c-blue" data-on="2">spec<small>an object: nodeName, containers</small></div>
+              <div class="bx c-indigo" data-on="3">containers<small>an array with 2 elements</small></div>
+              <div class="bx c-violet" data-on="4">element 1<small>the object {name: log-agent, image: busybox:1.36}</small></div>
+              <div class="bx c-emerald" data-on="5">"busybox:1.36"<small>a string: the result</small></div>
+            </div>
+            <p data-cap="1"><strong><code>$</code></strong> is the root: the whole document. Every path starts here.</p>
+            <p data-cap="2"><strong><code>.spec</code></strong> The root is an object, so choose a key. The result is the object under <code>spec</code>.</p>
+            <p data-cap="3"><strong><code>.containers</code></strong> Again an object, again a key. The result is an array.</p>
+            <p data-cap="4"><strong><code>[1]</code></strong> An array: choose a position. Counting starts at 0, so <code>[1]</code> is the second container.</p>
+            <p data-cap="5"><strong><code>.image</code></strong> The element is an object: choose the key <code>image</code>. The walk ends at a scalar.</p>
+          </figure>
+
+          <h4>The building blocks of JSONPath</h4>
+          <p>The examples use this small document, a list of cars and a few facts about the garage:</p>
+          <pre class="code json" data-title="garage.json">{
+  "owner": "Ravi",
+  "open": true,
+  "cars": [
+    { "model": "KDJ39848T", "color": "blue",  "price": 20000, "wheels": ["FL", "FR", "RL", "RR"] },
+    { "model": "MDJ39485D", "color": "red",   "price": 35000 },
+    { "model": "KCJ39485F", "color": "black", "price": 28000 },
+    { "model": "TDJ30000A", "color": "red",   "price": 54000 }
+  ]
+}</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Block</th><th>Expression</th><th>Result</th><th>Read it as</th></tr></thead>
+            <tbody>
+              <tr><th>Root</th><td><code>$</code></td><td>the whole document</td><td>start here</td></tr>
+              <tr><th>Child, dot form</th><td><code>$.owner</code></td><td><code>Ravi</code></td><td>the key <code>owner</code></td></tr>
+              <tr><th>Child, bracket form</th><td><code>$['owner']</code></td><td><code>Ravi</code></td><td>the same; needed when a key has dots or spaces</td></tr>
+              <tr><th>Index</th><td><code>$.cars[0].model</code></td><td><code>KDJ39848T</code></td><td>first element</td></tr>
+              <tr><th>Negative index</th><td><code>$.cars[-1].model</code></td><td><code>TDJ30000A</code></td><td>last element</td></tr>
+              <tr><th>Slice <code>[start:end]</code></th><td><code>$.cars[0:2].color</code></td><td><code>blue red</code></td><td>from 0 up to, <strong>not including</strong>, 2</td></tr>
+              <tr><th>Slice with a step</th><td><code>$.cars[0:4:2].color</code></td><td><code>blue black</code></td><td>every second one</td></tr>
+              <tr><th>Open slice</th><td><code>$.cars[2:].model</code></td><td><code>KCJ39485F TDJ30000A</code></td><td>from 2 to the end</td></tr>
+              <tr><th>Wildcard on an array</th><td><code>$.cars[*].color</code></td><td><code>blue red black red</code></td><td>every element</td></tr>
+              <tr><th>Wildcard on an object</th><td><code>$.cars[1].*</code></td><td><code>MDJ39485D red 35000</code></td><td>every value</td></tr>
+              <tr><th>Filter</th><td><code>$.cars[?(@.color == "red")].model</code></td><td><code>MDJ39485D TDJ30000A</code></td><td>the elements for which the test is true; <code>@</code> is "the element being tested"</td></tr>
+              <tr><th>Filter with a number</th><td><code>$.cars[?(@.price &gt; 30000)].model</code></td><td><code>MDJ39485D TDJ30000A</code></td><td>operators: <code>== != &lt; &gt; &lt;= &gt;=</code></td></tr>
+              <tr><th>Filter "has the key"</th><td><code>$.cars[?(@.wheels)].model</code></td><td><code>KDJ39848T</code></td><td>the elements that have <code>wheels</code></td></tr>
+            </tbody>
+          </table></div>
+          <ul class="facts">
+            <li><strong>A query can have many results.</strong> As soon as a path contains <code>[*]</code>, a slice or a filter, the answer is a list, even if the list has one element or none.</li>
+            <li><strong>A filter needs an array in front of it.</strong> <code>$.cars[?(…)]</code> tests each car. A filter on an object has nothing to walk through.</li>
+            <li><strong>Strings in a filter are quoted, numbers are not.</strong> <code>@.color == "red"</code>, <code>@.price &gt; 30000</code>. Comparing a string field with a number is an error in kubectl.</li>
+          </ul>
+
+          <h4>Generic JSONPath and what kubectl speaks</h4>
+          <p>JSONPath began as a proposal from 2007 and every tool implemented its own variant; since 2024 there is a standard, RFC 9535. kubectl has its own implementation, older than the standard. The core above works the same. These points differ, and they matter in the exam:</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Topic</th><th>Many JSONPath tools</th><th>kubectl</th></tr></thead>
+            <tbody>
+              <tr><th>Braces</th><td>the bare path</td><td>the path goes inside <code>{ }</code>; text outside the braces is printed as it is</td></tr>
+              <tr><th>The root <code>$</code></th><td>required</td><td>optional: <code>{.items}</code> and <code>{$.items}</code> are the same</td></tr>
+              <tr><th>Result of several values</th><td>a JSON array</td><td>the values on one line, separated by spaces</td></tr>
+              <tr><th>Regular expressions <code>=~</code></th><td>often available</td><td>not supported</td></tr>
+              <tr><th><code>&amp;&amp;</code> and <code>||</code> in a filter</th><td>often available</td><td>not supported: one comparison per filter</td></tr>
+              <tr><th>Functions such as <code>length()</code></th><td>in the standard</td><td>not supported</td></tr>
+              <tr><th>Loops</th><td>none</td><td><code>{range …}{end}</code>, an extension of kubectl</td></tr>
+              <tr><th>Quotes inside brackets</th><td>single or double</td><td>single only: <code>['key']</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Before you write a path, look at the document. Decide for every level whether it is an object (a dot and a key) or an array (<code>[0]</code>, <code>[*]</code> or a filter). Nearly every wrong query is a missing <code>[*]</code>.</p>
+        </article>
+
+        <article class="lesson" id="jp-k8s" data-refs="CKA 15.2">
+          <h3>JSONPath in Kubernetes</h3>
+          <p><code>kubectl get</code> shows a few columns chosen by its authors. A production cluster has thousands of objects with hundreds of fields each, and the question you have is never exactly the default table: which image does each Pod run, which nodes have a taint, which PersistentVolume is the largest. kubectl already has all of it: every <code>get</code> fetches the complete objects from the API server and throws most of the fields away when printing. The <code>-o</code> flag tells it what to print instead.</p>
+
+          <figure class="dg" aria-label="The four steps from a question to a kubectl JSONPath command">
+            <figcaption>The four-step method</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-4">
+              <div class="bx c-dark motion-safe:animate-build-1 adur-16000"><span class="num">1</span>Write the plain command<small class="font-mono break-all">kubectl get pods</small></div>
+              <div class="bx c-blue motion-safe:animate-build-2 adur-16000"><span class="num">2</span>Look at the JSON<small class="font-mono break-all">kubectl get pods -o json</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-3 adur-16000"><span class="num">3</span>Write the path<small class="font-mono break-all">.items[0].spec.containers[0].image</small></div>
+              <div class="bx c-emerald motion-safe:animate-build-4 adur-16000"><span class="num">4</span>Wrap it<small class="font-mono break-all">-o jsonpath='{.items[0].spec.containers[0].image}'</small></div>
+            </div>
+            <p class="dg-note">Step 2 is the one people skip. <span class="font-mono">kubectl get pods -o json | head -40</span> shows that the answer to "get pods" is one object of kind List whose key <span class="font-mono">items</span> is an array. <span class="font-mono">kubectl get pod web -o json</span> (one name) returns the Pod itself: no <span class="font-mono">items</span>.</p>
+          </figure>
+
+          <pre class="code sh">$ kubectl get pods -o json | head -12</pre>
+          <pre class="code out">{
+    "apiVersion": "v1",
+    "items": [
+        {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {
+                "name": "web-6f7d9c5b8-k2x7p",
+                "namespace": "default",
+                ...
+    "kind": "List"
+}</pre>
+          <pre class="code sh"># several Pods: the list has "items"
+$ kubectl get pods -o jsonpath='{.items[*].metadata.name}'
+# one Pod by name: the object itself
+$ kubectl get pod web-6f7d9c5b8-k2x7p -o jsonpath='{.spec.containers[*].image}'
+# several actions and text in one template
+$ kubectl get nodes -o jsonpath='{.items[*].metadata.name}{"\n"}{.items[*].status.capacity.cpu}{"\n"}'</pre>
+          <pre class="code out">controlplane node01 node02
+2 4 8</pre>
+
+          <h4>Everything kubectl's JSONPath supports</h4>
+          <p>This is the complete list from the kubectl reference. Nothing else exists.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Element</th><th>Meaning</th><th>Example</th><th>Prints (three nodes)</th></tr></thead>
+            <tbody>
+              <tr><th>text</th><td>Text outside braces is printed as it is.</td><td><code>kind is {.kind}</code></td><td><code>kind is List</code></td></tr>
+              <tr><th><code>@</code></th><td>The current object.</td><td><code>{@}</code></td><td>the whole input as JSON</td></tr>
+              <tr><th><code>.</code> or <code>[]</code></th><td>Child.</td><td><code>{.kind}</code>, <code>{['kind']}</code></td><td><code>List</code></td></tr>
+              <tr><th><code>..</code></th><td>Recursive descent: the key at any depth.</td><td><code>{..osImage}</code></td><td>every osImage found anywhere</td></tr>
+              <tr><th><code>*</code></th><td>Wildcard: all elements.</td><td><code>{.items[*].metadata.name}</code></td><td><code>controlplane node01 node02</code></td></tr>
+              <tr><th><code>[start:end:step]</code></th><td>Index and slice.</td><td><code>{.items[0].metadata.name}</code>, <code>{.items[-1:].metadata.name}</code></td><td><code>controlplane</code>, <code>node02</code></td></tr>
+              <tr><th><code>[,]</code></th><td>Union: several keys or indexes.</td><td><code>{.items[*]['metadata.name','status.capacity.cpu']}</code></td><td><code>controlplane node01 node02 2 4 8</code></td></tr>
+              <tr><th><code>?()</code></th><td>Filter.</td><td><code>{.items[?(@.metadata.name=="node01")].status.capacity.cpu}</code></td><td><code>4</code></td></tr>
+              <tr><th><code>range</code>, <code>end</code></th><td>Loop over a list.</td><td><code>{range .items[*]}[{.metadata.name}] {end}</code></td><td><code>[controlplane] [node01] [node02] </code></td></tr>
+              <tr><th><code>''</code> or <code>""</code></th><td>Quoted text with escapes.</td><td><code>{"\n"}</code>, <code>{"\t"}</code></td><td>a new line, a tab</td></tr>
+              <tr><th><code>\</code></th><td>Escape a dot inside a key.</td><td><code>{.items[0].metadata.labels.kubernetes\.io/hostname}</code></td><td><code>controlplane</code></td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>How kubectl prints the result</h4>
+          <ul class="facts">
+            <li>Several results of one action are joined by <strong>one space</strong>. Two actions next to each other are joined by nothing: put <code>{"\n"}</code>, <code>{"\t"}</code> or text between them.</li>
+            <li>A result that is an object or an array is printed as compact JSON: <code>{.items[0].status.capacity}</code> gives <code>{"cpu":"2","memory":"4015560Ki","pods":"110"}</code>.</li>
+            <li>A key that does not exist prints <strong>nothing and is not an error</strong> (kubectl runs with <code>--allow-missing-template-keys=true</code>). An empty line from your command means "nothing matched": check the path.</li>
+            <li>A key read on an array prints nothing: <code>{.items.metadata.name}</code> is empty, <code>{.items[*].metadata.name}</code> is the answer.</li>
+            <li>kubectl does not add a final newline. In a terminal the prompt appears right after the output; in a file that is harmless.</li>
+          </ul>
+
+          <h4>Loops: range and end</h4>
+          <p>The wildcard gives all names on one line, then all CPU counts on the next. For "one line per node, with name and CPU together" you need a loop. <code>{range X}</code> runs everything up to <code>{end}</code> once for each result of <code>X</code>. Inside the loop, paths start at the current item, not at the root.</p>
+          <figure class="dg" data-stepper data-interval="2400" aria-label="How range and end loop over the items of a list">
+            <figcaption>range … end, one pass per item</figcaption>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="jp-tok" data-on="1,2,4,6">{range .items[*]}</span><span class="jp-tok" data-on="2,3,4,5,6,7">{.metadata.name}</span><span class="jp-tok" data-on="2,3,4,5,6,7">{"\t"}</span><span class="jp-tok" data-on="2,3,4,5,6,7">{.status.capacity.cpu}</span><span class="jp-tok" data-on="2,3,4,5,6,7">{"\n"}</span><span class="jp-tok" data-on="3,5,7,8">{end}</span>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-3 @2xl:grid-cols-[1fr_1.2fr]">
+              <div class="zone c-sky grid gap-2">
+                <p class="lbl">.items</p>
+                <div class="bx" data-on="2,3">items[0]<small>name controlplane, cpu 2</small></div>
+                <div class="bx" data-on="4,5">items[1]<small>name node01, cpu 4</small></div>
+                <div class="bx" data-on="6,7">items[2]<small>name node02, cpu 8</small></div>
+              </div>
+              <div class="zone c-dark">
+                <p class="lbl text-slate-300">output</p>
+                <p class="mt-2 font-mono text-xs leading-6 text-slate-100" data-on="3" data-from="3">controlplane&nbsp;&nbsp;&nbsp;2</p>
+                <p class="font-mono text-xs leading-6 text-slate-100" data-on="5" data-from="5">node01&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4</p>
+                <p class="font-mono text-xs leading-6 text-slate-100" data-on="7" data-from="7">node02&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;8</p>
+              </div>
+            </div>
+            <p data-cap="1"><strong><code>{range .items[*]}</code></strong> is evaluated once, against the root. It yields three items.</p>
+            <p data-cap="2"><strong>Pass 1.</strong> The current object is <code>items[0]</code>. <code>{.metadata.name}</code> now means "the name of this item".</p>
+            <p data-cap="3">The body printed <code>controlplane</code>, a tab, <code>2</code>, a newline. <code>{end}</code> sends kubectl back for the next item.</p>
+            <p data-cap="4"><strong>Pass 2.</strong> The current object is <code>items[1]</code>. The same body runs again.</p>
+            <p data-cap="5">Second line printed.</p>
+            <p data-cap="6"><strong>Pass 3.</strong> The current object is <code>items[2]</code>.</p>
+            <p data-cap="7">Third line printed. No items are left.</p>
+            <p data-cap="8">After <code>{end}</code> the current object is the root again. Text after the loop is printed once.</p>
+          </figure>
+          <pre class="code sh">$ kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.capacity.cpu}{"\n"}{end}'
+# loops can be nested: one line per Pod, its containers after the colon
+$ kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{": "}{range .spec.containers[*]}{.image}{" "}{end}{"\n"}{end}'</pre>
+          <p class="warn"><strong>A forgotten <code>{end}</code> is not reported.</strong> kubectl treats the rest of the template as the loop body and then evaluates it once more against the root, so trailing text appears twice or an empty line is added. If the output of a loop looks slightly wrong, count your <code>{end}</code>s.</p>
+
+          <h4>Keys with dots, and quoting in bash</h4>
+          <p>Label and annotation keys contain dots: <code>kubernetes.io/hostname</code>. A dot is the path separator, so it must be escaped with a backslash, also inside brackets:</p>
+          <pre class="code sh">$ kubectl get nodes -o jsonpath='{.items[*].metadata.labels.kubernetes\.io/hostname}'
+$ kubectl get nodes -o jsonpath="{.items[*].metadata.labels['kubernetes\.io/arch']}"
+# wrong: read as the key "kubernetes" and then the key "io/hostname". Prints nothing.
+$ kubectl get nodes -o jsonpath='{.items[*].metadata.labels.kubernetes.io/hostname}'</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>You type</th><th>What happens</th></tr></thead>
+            <tbody>
+              <tr><th><code>-o jsonpath='{…}'</code></th><td>Single quotes: bash passes everything through untouched. The safe default. Use <code>"red"</code> inside for strings.</td></tr>
+              <tr><th><code>-o jsonpath="{…}"</code></th><td>Double quotes: needed when you want a shell variable inside (<code>$NODE</code>). Then use single quotes for strings in filters: <code>?(@.name=='web')</code>, and write <code>\$</code> for a literal dollar sign.</td></tr>
+              <tr><th><code>-o jsonpath={.items[*].metadata.name}</code></th><td>No quotes: often works, but <code>*</code>, <code>?</code>, <code>(</code>, <code>&gt;</code> and spaces belong to the shell. A filter without quotes gives <code>bash: syntax error near unexpected token `('</code>; a <code>&gt;</code> silently creates a file.</td></tr>
+              <tr><th><code>-o jsonpath='.items[*].metadata.name'</code></th><td>No braces: this is plain text for kubectl. It prints the text itself.</td></tr>
+              <tr><th><code>-o jsonpath='{.items[0]["kind"]}'</code></th><td><code>invalid array index "kind"</code>: brackets take single quotes only.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>No regular expressions.</strong> kubectl's JSONPath cannot match patterns and cannot combine two conditions in one filter. Use a filter for the simple case and a pipe for the rest: <code>kubectl get pods -o json | jq -r '.items[] | select(.metadata.name | test("^web-")) | .spec.nodeName'</code>, or print one item per line with <code>range</code> and use <code>grep</code>, <code>sort</code>, <code>awk</code>.</p>
+
+          <h4>Tables without loops: custom-columns</h4>
+          <p>For "a table with these columns", <code>-o custom-columns</code> is easier than a loop. You give <code>HEADER:path</code> pairs separated by commas. Each path is applied to <strong>one item</strong>, so there is no <code>.items[*]</code> and no braces, and the leading dot may be left out.</p>
+          <pre class="code sh">$ kubectl get nodes -o custom-columns=NODE:.metadata.name,CPU:.status.capacity.cpu,TAINTS:.spec.taints[*].key
+$ kubectl get pods -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,IMAGES:.spec.containers[*].image' --no-headers
+# the column definitions in a file: a header line, then a line of paths
+$ cat cols.txt
+#   NAME          NODE
+#   metadata.name spec.nodeName
+$ kubectl get pods -o custom-columns-file=cols.txt</pre>
+          <pre class="code out">NODE           CPU   TAINTS
+controlplane   2     node-role.kubernetes.io/control-plane
+node01         4     &lt;none&gt;
+node02         8     dedicated,maintenance</pre>
+          <ul class="facts">
+            <li>Several values in one cell are joined by a comma; no value prints <code>&lt;none&gt;</code>.</li>
+            <li><code>--no-headers</code> drops the title line (also for the normal table): useful before <code>wc -l</code> and when a task asks for the values only.</li>
+            <li>Quote the whole value as soon as it contains <code>[*]</code>, a backslash or a filter.</li>
+          </ul>
+
+          <h4>Sorting: --sort-by</h4>
+          <p><code>--sort-by</code> takes one JSONPath expression, again relative to one item. It sorts ascending and works with every output format: the default table, <code>custom-columns</code>, <code>jsonpath</code>, <code>json</code>.</p>
+          <pre class="code sh">$ kubectl get pv --sort-by=.spec.capacity.storage
+$ kubectl get pods -A --sort-by=.metadata.creationTimestamp
+$ kubectl get pods --sort-by='.status.containerStatuses[0].restartCount'
+$ kubectl get events --sort-by=.lastTimestamp
+# the newest Pod: sort, then take the last item
+$ kubectl get pods --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}'
+# descending: there is no flag for it
+$ kubectl get pv --sort-by=.spec.capacity.storage --no-headers | tac</pre>
+          <ul class="facts">
+            <li>Numbers sort as numbers and text as text. Quantities such as <code>500Mi</code>, <code>1Gi</code>, <code>250m</code> are compared by value, so 500Mi comes before 1Gi.</li>
+            <li>Objects that do not have the field come first.</li>
+            <li>If no object has the field: <code>error: couldn't find any field with path "{.spec.x}" in the list of objects</code>.</li>
+          </ul>
+
+          <div class="sim" id="jp-sim-cc">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>custom-columns and --sort-by builder</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Choose a resource, add columns from the field list (or type your own path), choose a sort key. The table and the command change with every click.</p>
+              <div id="jp-cc-data" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div class="mt-3 grid items-end gap-2 @2xl:grid-cols-[1.3fr_0.7fr_1.3fr_auto]">
+                <label class="field">Field<select id="jp-cc-field" class="inp inp-mono"></select></label>
+                <label class="field">Header<input id="jp-cc-head" class="inp inp-mono" spellcheck="false"></label>
+                <label class="field">Path (you can change it)<input id="jp-cc-expr" class="inp inp-mono" spellcheck="false"></label>
+                <button id="jp-cc-add" type="button" class="btn btn-pri">+ Add column</button>
+              </div>
+              <div id="jp-cc-cols" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div class="mt-3 flex flex-wrap items-end gap-3">
+                <label class="field">Sort by<select id="jp-cc-sort" class="inp inp-mono"></select></label>
+                <label class="flex cursor-pointer items-center gap-2 pb-2 text-sm font-semibold text-slate-700"><input id="jp-cc-nh" type="checkbox"> --no-headers</label>
+              </div>
+              <p class="lbl mt-4 mb-1.5">The command</p>
+              <div class="flex items-start gap-2"><code id="jp-cc-cmd" class="block min-w-0 flex-1 px-3 py-2 text-[12.5px] leading-6"></code><button id="jp-cc-copy" type="button" class="btn btn-sm">Copy</button></div>
+              <p class="lbl mt-3 mb-1.5">What it prints</p>
+              <pre id="jp-cc-out" class="jp-out"></pre>
+              <p id="jp-cc-note" class="mt-2 text-xs leading-5 text-slate-500"></p>
+            </div>
+          </div>
+
+          <h4>Worked examples</h4>
+          <pre class="code sh"># nodes
+$ kubectl get nodes -o jsonpath='{.items[*].status.nodeInfo.kubeletVersion}'
+$ kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'
+$ kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.taints[*].effect}{"\n"}{end}'
+$ kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}'
+# Pods
+$ kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].image}'            # all container images in all namespaces
+$ kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | tr ' ' '\n' | sort | uniq -c
+$ kubectl get pods -o jsonpath='{.items[?(@.status.phase=="Running")].metadata.name}'
+$ kubectl get pod web -o jsonpath='{.status.podIP}'
+$ kubectl get pods -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName,RESTARTS:.status.containerStatuses[*].restartCount
+# PersistentVolumes
+$ kubectl get pv -o jsonpath='{.items[?(@.status.phase=="Available")].metadata.name}'
+$ kubectl get pv --sort-by=.spec.capacity.storage -o custom-columns=NAME:.metadata.name,CAPACITY:.spec.capacity.storage
+# Deployments and Services
+$ kubectl get deploy -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.template.spec.containers[*].image}{"\n"}{end}'
+$ kubectl get svc web -o jsonpath='{.spec.ports[0].nodePort}'
+# Secrets: one key, decoded
+$ kubectl get secret db -o jsonpath='{.data.password}' | base64 -d</pre>
+          <p>A kubeconfig file is the same kind of document, so <code>kubectl config view</code> takes <code>-o jsonpath</code> too. Two classics:</p>
+          <pre class="code sh"># the names of all contexts in a given file
+$ kubectl config view --kubeconfig=/root/my-kube-config -o jsonpath='{.contexts[*].name}'
+# the user of the context named "research"
+$ kubectl config view --kubeconfig=/root/my-kube-config -o jsonpath="{.contexts[?(@.name=='research')].context.user}"
+# the API server address of the current context
+$ kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'</pre>
+          <p class="deep"><strong>The other template language: go-template.</strong> <code>-o go-template='{{range .items}}{{.metadata.name}}{{"\n"}}{{end}}'</code> uses Go's text/template package. It has what JSONPath lacks: <code>if</code>, <code>and</code>, <code>or</code>, <code>eq</code>, <code>len</code>, <code>index</code> and <code>base64decode</code>, at the price of a heavier syntax (double braces, <code>index .metadata.labels "kubernetes.io/hostname"</code> for dotted keys). For the exam JSONPath and custom-columns are enough; reach for go-template or <code>jq</code> when a task needs a condition with two parts.</p>
+          <p class="tip"><strong>Exam tip.</strong> Tasks say "write the result to <code>/opt/outputs/x.txt</code>". Run the command without the redirect first, look at the output, then press the up arrow and add <code>&gt; /opt/outputs/x.txt</code>. And always wrap the template in single quotes.</p>
+        </article>
+
+        <article class="lesson" id="jp-play" data-kind="sim">
+          <h3>JSONPath playground</h3>
+          <p>The playground runs a port of kubectl's own template engine against realistic output of four commands. Type a template exactly as you would after <code>-o jsonpath=</code>. The parts of the JSON that your template prints are marked in yellow, the items a <code>range</code> loops over in blue, and the panel on the right explains how each segment was read.</p>
+          <div class="sim" id="jp-sim-play">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Type a template, see what kubectl prints</h4></div>
+            <div class="sim-body">
+              <div id="jp-play-data" class="flex flex-wrap gap-1.5"></div>
+              <label class="field mt-3">Template: what you put after <span class="font-mono">-o jsonpath=</span><input id="jp-play-in" class="inp inp-mono" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+              <div id="jp-play-ex" class="jp-chips cmd-chips"></div>
+              <div class="mt-4 grid gap-4 @4xl:grid-cols-2">
+                <div class="min-w-0">
+                  <p class="lbl mb-1.5">The JSON kubectl works on: <span id="jp-play-src" class="font-mono normal-case"></span></p>
+                  <pre id="jp-play-tree" class="jp-tree" tabindex="0" aria-label="The JSON document"></pre>
+                  <p class="mt-1.5 text-xs leading-5 text-slate-500"><span class="rounded bg-amber-200 px-1 font-semibold text-amber-950">yellow</span> is printed by your template, <span class="rounded bg-sky-100 px-1 font-semibold text-sky-900">blue</span> is an item a loop visits. The box scrolls to the first match.</p>
+                </div>
+                <div class="min-w-0 space-y-3">
+                  <div><p class="lbl mb-1.5">Output</p><pre id="jp-play-out" class="jp-out"></pre></div>
+                  <div><p class="lbl mb-1.5">The full command</p><div class="flex items-start gap-2"><code id="jp-play-cmd" class="block min-w-0 flex-1 px-3 py-2 text-[12.5px] leading-6"></code><button id="jp-play-copy" type="button" class="btn btn-sm">Copy</button></div></div>
+                  <div><p class="lbl mb-1.5">How kubectl read it</p><ol id="jp-play-why" class="min-w-0 space-y-2 text-sm leading-6 text-slate-700 [overflow-wrap:anywhere]"></ol></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="note"><strong>Try the mistakes on purpose.</strong> Remove a <code>[*]</code>. Remove the closing brace. Write <code>["name"]</code> with double quotes. Compare the CPU capacity with a number: <code>{.items[?(@.status.capacity.cpu&gt;2)].metadata.name}</code> fails with <code>incompatible types for comparison</code>, because capacities are strings in the API. Each of these costs minutes in the exam the first time you meet it.</p>
+        </article>
+
+        <article class="lesson" id="jp-lab" data-kind="lab" data-refs="CKA 15.3, CKA 15.4">
+          <h3>Lab: JSONPath in Kubernetes, with solutions for questions 1 to 7</h3>
+          <p>Eight original questions of rising difficulty; question 8 has its own part below. Type the <strong>complete kubectl command</strong> into the box under each question. It runs against the sample data of the playground (three nodes, five Pods in three namespaces, four PersistentVolumes, and the kubeconfig file <code>/root/my-kube-config</code>), and the output is checked, not the way you wrote the command. On a real cluster the same commands work; only the values differ.</p>
+
+          <h4>Question 1</h4>
+          <p>Print the names of all nodes, on one line.</p>
+          <div data-jp-ex="1" class="mt-3"></div>
+          <details class="sol"><summary>Solution 1</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get nodes -o jsonpath='{.items[*].metadata.name}'</pre>
+            <p><code>kubectl get nodes</code> returns a List. Its <code>items</code> is an array, so <code>[*]</code> takes every node; each node is an object with <code>metadata.name</code>.</p>
+          </div></details>
+
+          <h4>Question 2</h4>
+          <p>Print the image of every container of every Pod in <strong>all namespaces</strong>: one entry per container.</p>
+          <div data-jp-ex="2" class="mt-3"></div>
+          <details class="sol"><summary>Solution 2</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].image}'</pre>
+            <p>Two arrays on the way, so two wildcards: every Pod, then every container. Without <code>-A</code> you only get the <code>default</code> namespace. The tempting shortcut <code>{..image}</code> prints each image twice, because the key <code>image</code> also exists under <code>status.containerStatuses</code>.</p>
+          </div></details>
+
+          <h4>Question 3</h4>
+          <p>Print the operating system image (<code>osImage</code>) of every node.</p>
+          <div data-jp-ex="3" class="mt-3"></div>
+          <details class="sol"><summary>Solution 3</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get nodes -o jsonpath='{.items[*].status.nodeInfo.osImage}'</pre>
+            <p>Finding the field is the work: <code>kubectl get nodes -o json | grep -n -i osimage</code> shows it under <code>status.nodeInfo</code>, next to <code>architecture</code>, <code>kubeletVersion</code> and <code>containerRuntimeVersion</code>. <code>{..osImage}</code> is acceptable here: the key exists in one place only.</p>
+          </div></details>
+
+          <h4>Question 4</h4>
+          <p>Print a table of the nodes with two columns: <code>NODE</code> (the name) and <code>CPU</code> (the CPU capacity).</p>
+          <div data-jp-ex="4" class="mt-3"></div>
+          <details class="sol"><summary>Solution 4</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get nodes -o custom-columns=NODE:.metadata.name,CPU:.status.capacity.cpu</pre>
+            <p>In <code>custom-columns</code> every path is relative to one item: no <code>.items[*]</code>, no braces. The same table with JSONPath needs a loop and you must print the header yourself: <code>-o jsonpath='NODE{"\t"}CPU{"\n"}{range .items[*]}{.metadata.name}{"\t"}{.status.capacity.cpu}{"\n"}{end}'</code>.</p>
+          </div></details>
+
+          <h4>Question 5</h4>
+          <p>List the PersistentVolumes sorted by their capacity, smallest first.</p>
+          <div data-jp-ex="5" class="mt-3"></div>
+          <details class="sol"><summary>Solution 5</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get pv --sort-by=.spec.capacity.storage
+# with only the two columns that matter
+$ kubectl get pv --sort-by=.spec.capacity.storage -o custom-columns=NAME:.metadata.name,CAPACITY:.spec.capacity.storage</pre>
+            <p>The sort key is a path inside one PersistentVolume. kubectl compares the values as quantities, so <code>100Mi</code> comes first and <code>20Gi</code> last; sorted as text, <code>20Gi</code> would come before <code>5Gi</code>.</p>
+          </div></details>
+
+          <h4>Question 6</h4>
+          <p>The kubeconfig file <code>/root/my-kube-config</code> defines several contexts. Print the name of the <strong>user</strong> that the context <code>research</code> uses.</p>
+          <div data-jp-ex="6" class="mt-3"></div>
+          <details class="sol"><summary>Solution 6</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl config view --kubeconfig=/root/my-kube-config -o jsonpath="{.contexts[?(@.name=='research')].context.user}"</pre>
+            <p>A kubeconfig has three arrays: <code>clusters</code>, <code>contexts</code>, <code>users</code>. Each context is <code>{name, context: {cluster, user, namespace}}</code>. The filter keeps the element of <code>contexts</code> whose <code>name</code> is <code>research</code>; from it you read <code>context.user</code>. Without <code>--kubeconfig</code> kubectl reads your own <code>~/.kube/config</code> and finds no such context, so the output is empty. The quoting is the other way round here (double outside, single inside); <code>'{.contexts[?(@.name=="research")].context.user}'</code> is just as good.</p>
+          </div></details>
+
+          <h4>Question 7</h4>
+          <p>Print one line per node: the node name, a tab, then the keys of its taints separated by spaces. A node without taints gets a line with only its name.</p>
+          <div data-jp-ex="7" class="mt-3"></div>
+          <details class="sol"><summary>Solution 7</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.taints[*].key}{"\n"}{end}'</pre>
+            <pre class="code out">controlplane	node-role.kubernetes.io/control-plane
+node01
+node02	dedicated maintenance</pre>
+            <p>"One line per node" means a loop. Inside <code>range</code> the paths start at the node. <code>.spec.taints</code> does not exist on <code>node01</code>: kubectl prints nothing for it and goes on, which is exactly what the task wants. Build such a template in two steps: first <code>{range .items[*]}{.metadata.name}{"\n"}{end}</code>, check it, then add the second column.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="jp-lab8" data-kind="lab" data-refs="CKA 15.5">
+          <h3>Lab solution: question 8, the combined one</h3>
+          <h4>Question 8</h4>
+          <p>For every Pod in all namespaces, <strong>oldest first</strong>, print one line: <code>NAMESPACE/NAME</code>, a tab, then the names of the containers in that Pod that have <strong>restarted at least once</strong> (nothing if none has).</p>
+          <div data-jp-ex="8" class="mt-3"></div>
+          <details class="sol"><summary>Solution 8, built step by step</summary><div class="sol-body">
+            <p>Three requirements, three tools. Add them one at a time and run the command after each step.</p>
+            <ol class="steps">
+              <li><strong>One line per Pod</strong> is a loop. Start with the part you can check at once:
+                <pre class="code sh">$ kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}'</pre></li>
+              <li><strong>Oldest first</strong> is not something a template can do. The order comes from <code>--sort-by</code>, which sorts the items before the template sees them:
+                <pre class="code sh">$ kubectl get pods -A --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}'</pre></li>
+              <li><strong>Containers that restarted</strong>: look at one Pod with <code>-o json</code>. The count is in <code>status.containerStatuses[].restartCount</code>, a number. A filter on that array, written relative to the current Pod of the loop:
+                <pre class="code sh">$ kubectl get pods -A --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\t"}{.status.containerStatuses[?(@.restartCount>0)].name}{"\n"}{end}'</pre></li>
+            </ol>
+            <pre class="code out">kube-system/coredns-7c65d6cfc9-4m2qh
+shop/cache-0	redis
+default/web-6f7d9c5b8-k2x7p
+default/api-5c9d7f6b4-tq8zn	api
+shop/report-29431440-x9hlf	</pre>
+            <ul class="facts">
+              <li>The filter stands <em>inside</em> the loop, so <code>@</code> is one container status of the current Pod. The same filter outside a loop, <code>{.items[*].status.containerStatuses[?(@.restartCount&gt;0)].name}</code>, gives the container names without telling you which Pod they belong to.</li>
+              <li><code>restartCount</code> is a number, so <code>&gt;0</code> has no quotes. With <code>&gt;"0"</code> kubectl stops with <code>incompatible types for comparison</code>.</li>
+              <li>The <code>&gt;</code> is the reason the whole template must be in quotes: without them bash would redirect the output into a file named <code>0)].name}…</code>.</li>
+              <li>The Pod <code>api</code> has two containers; only <code>api</code> restarted, <code>log-agent</code> did not, so only one name is printed.</li>
+            </ul>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="jp-live" data-kind="sim">
+          <h3>Practise on a live cluster: jsonpath, custom-columns and --sort-by</h3>
+          <p>The sample data above never changes. Here the same commands run against the kubectl cluster simulator: Deployments create Pods with generated names, Pods land on nodes, and your queries must find them. Each task asks you to write the answer to a file, as exam tasks do. Scale a Deployment or delete a Pod and run your command again: the output follows the cluster.</p>
+          <div class="sim" id="jp-sim-live">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>kubectl with -o jsonpath, -o custom-columns and --sort-by</h4></div>
+            <div class="sim-body"><div id="jp-live-host"></div></div>
+          </div>
+          <p class="note">Supported here: <code>-o jsonpath=…</code> (the full dialect of the playground), <code>-o custom-columns=…</code>, <code>-o custom-columns-file=FILE</code>, <code>--sort-by</code>, <code>--no-headers</code>, <code>-o json | head</code>, and <code>kubectl config view [--kubeconfig=FILE] -o jsonpath=…</code>. An unquoted <code>&gt;</code> or <code>|</code> inside a template is taken by the shell, as in bash.</p>
+        </article>
+      </section>
+<!--@JS-->
+/* ───────── K.jsonpath: kubectl's JSONPath dialect ─────────
+   A port of the template engine kubectl uses (k8s.io/client-go/util/jsonpath) so that the same rules apply:
+   text outside braces is printed as it is, results of one action are joined by a space, maps and lists are printed as JSON,
+   a missing key prints nothing, a field read on a list prints nothing (write [*]), brackets take single quotes only.
+   K.jsonpath(template, data) -> string (throws an Error with the message kubectl prints).
+   K.jsonpath.run(template, data) -> { out, hits, trace, warn } for the playground. */
+const jpFail = m => { const e = new Error(m); e.jp = true; throw e; };
+const jpIsTerm = ch => ch === undefined || ' \t\r\n.,[]$@{}'.includes(ch);
+const jpIsWord = ch => ch !== undefined && /[\p{L}\p{N}_]/u.test(ch);
+const jpKind = v => v === null || v === undefined ? 'nil' : Array.isArray(v) ? 'slice' : typeof v === 'object' ? 'map' : typeof v === 'string' ? 'string' : typeof v === 'boolean' ? 'bool' : Number.isInteger(v) ? 'int' : 'float';
+const jpGoType = v => ({ map: 'map[string]interface {}', slice: '[]interface {}', string: 'string', bool: 'bool', int: 'int64', float: 'float64', nil: '<nil>' })[jpKind(v)];
+/* how Go prints a value with %v: used by custom-columns and by some error messages */
+const jpGoFmt = v => { const k = jpKind(v); return k === 'nil' ? '<nil>' : k === 'slice' ? '[' + v.map(jpGoFmt).join(' ') + ']' : k === 'map' ? 'map[' + Object.keys(v).sort().map(x => x + ':' + jpGoFmt(v[x])).join(' ') + ']' : String(v); };
+/* how Go's json.Marshal prints: compact, keys sorted, < > & escaped */
+const jpSorted = v => Array.isArray(v) ? v.map(jpSorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, jpSorted(v[k])])) : v;
+const jpJson = v => JSON.stringify(jpSorted(v)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+const jpText = v => { const k = jpKind(v); return k === 'nil' ? 'null' : k === 'map' || k === 'slice' ? jpJson(v) : String(v); };
+
+function jpUnquote(s) {
+  const q = s[0]; let body = s.slice(1, -1), out = '';
+  if (!body.includes('\\')) return body;
+  const simple = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '\\': '\\' };
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch !== '\\') { out += ch; continue; }
+    const e = body[++i];
+    if (e in simple) out += simple[e];
+    else if (e === q) out += q;
+    else if (e === 'x' && /^[0-9a-fA-F]{2}/.test(body.slice(i + 1))) { out += String.fromCharCode(parseInt(body.slice(i + 1, i + 3), 16)); i += 2; }
+    else if (e === 'u' && /^[0-9a-fA-F]{4}/.test(body.slice(i + 1))) { out += String.fromCharCode(parseInt(body.slice(i + 1, i + 5), 16)); i += 4; }
+    else if (/[0-7]/.test(e || '') && /^[0-7]{3}/.test(body.slice(i))) { out += String.fromCharCode(parseInt(body.slice(i, i + 3), 8)); i += 2; }
+    else jpFail(`unquote string ${s} error invalid syntax`);
+  }
+  return out;
+}
+
+/* template -> [ {t:'text'} | {t:'list', nodes:[...]} ] */
+function jpParse(input) {
+  let pos = 0;
+  const root = [];
+  const sub = text => jpParse('{' + text + '}')[0].nodes;                    /* parseAction in the Go code */
+  const add = (cur, node, from) => { node.src = input.slice(from, pos); cur.push(node); };
+  const field = (cur, from) => {
+    const s = pos;
+    for (;;) { const r = input[pos]; if (r === '\\') { pos = Math.min(input.length, pos + 2); continue; } if (jpIsTerm(r)) break; pos++; }
+    const value = input.slice(s, pos);
+    add(cur, value === '*' ? { t: 'wild' } : { t: 'field', v: value.replace(/\\/g, '') }, from);
+  };
+  const array = (cur, from) => {
+    for (;;) { const r = input[pos++]; if (r === undefined || r === '\n') jpFail('unterminated array'); if (r === ']') break; }
+    let text = input.slice(from + 1, pos - 1);
+    if (text === '*') text = ':';
+    const parts = text.split(',');
+    if (parts.length > 1) return add(cur, { t: 'union', lists: parts.map(s => sub('[' + s.replace(/^ +| +$/g, '') + ']')) }, from);
+    const key = text.match(/^'([^']*)'$/);
+    if (key) { sub('.' + key[1]).forEach(n => cur.push({ ...n, src: n.src, quoted: true })); if (cur.length) cur[cur.length - 1].src = input.slice(from, pos); return; }
+    const m = text.match(/^(-?[\d]*)(:-?[\d]*)?(:-?[\d]*)?$/);
+    if (!m) jpFail('invalid array index ' + text);
+    const v = [m[1] || '', m[2] || '', m[3] || ''], params = [];
+    for (let i = 0; i < 3; i++) {
+      if (v[i] !== '') {
+        if (i > 0) v[i] = v[i].slice(1);
+        if (i > 0 && v[i] === '') params[i] = { known: false, value: 0 };
+        else { if (!/^-?\d+$/.test(v[i])) jpFail(`array index ${v[i]} is not a number`); params[i] = { known: true, value: parseInt(v[i], 10) }; }
+      } else params[i] = i === 1 ? { known: true, value: params[0].value + 1, derived: true } : { known: false, value: 0 };
+    }
+    add(cur, { t: 'array', params, all: text === ':' }, from);
+  };
+  const filter = (cur, from) => {
+    pos += 3; const s = pos; let begin = false, end = false, pair = '';
+    for (;;) {
+      const r = input[pos++];
+      if (r === undefined || r === '\n') jpFail('unterminated filter');
+      if (r === '"' || r === "'") { if (!begin) { begin = true; pair = r; continue; } if (input[pos - 2] !== '\\' && r === pair) end = true; }
+      else if (r === ')' && begin === end) break;
+    }
+    if (input[pos++] !== ']') jpFail('unclosed array expect ]');
+    const text = input.slice(s, pos - 2), m = text.match(/^([^!<>=]+)([!<>=]+)(.+?)$/);
+    add(cur, m ? { t: 'filter', left: sub(m[1]), op: m[2], right: sub(m[3]), text } : { t: 'filter', left: sub(text), op: 'exists', right: [], text }, from);
+  };
+  const inside = cur => {
+    for (;;) {
+      if (input[pos] === '}') { pos++; return; }
+      const from = pos;
+      if (input.startsWith('[?(', pos)) { filter(cur, from); continue; }
+      if (input.startsWith('..', pos)) {
+        if (cur.length && cur[cur.length - 1].t === 'recursive') jpFail('invalid multiple recursive descent');
+        pos += 2; add(cur, { t: 'recursive' }, from);
+        if (jpIsWord(input[pos])) field(cur, pos);
+        continue;
+      }
+      const r = input[pos++];
+      if (r === undefined || r === '\n' || r === '\r') jpFail('unclosed action');
+      if (r === ' ' || r === '@' || r === '$') continue;
+      if (r === '[') { array(cur, from); continue; }
+      if (r === '"' || r === "'") {
+        for (;;) { const x = input[pos++]; if (x === undefined || x === '\n') jpFail('unterminated quoted string'); if (x === r && input[pos - 2] !== '\\') break; }
+        add(cur, { t: 'text', v: jpUnquote(input.slice(from, pos)) }, from); continue;
+      }
+      if (r === '.') { field(cur, from); continue; }
+      if (r === '+' || r === '-' || /\d/.test(r)) {
+        while (input[pos] === '.' || /\d/.test(input[pos] || '')) pos++;
+        const value = input.slice(from, pos);
+        if (/^[+-]?\d+$/.test(value)) add(cur, { t: 'int', v: parseInt(value, 10) }, from);
+        else if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) add(cur, { t: 'float', v: parseFloat(value) }, from);
+        else jpFail('cannot parse number ' + value);
+        continue;
+      }
+      if (jpIsWord(r)) {
+        while (!jpIsTerm(input[pos])) pos++;
+        const value = input.slice(from, pos);
+        add(cur, value === 'true' || value === 'false' ? { t: 'bool', v: value === 'true' } : { t: 'ident', v: value }, from); continue;
+      }
+      jpFail(`unrecognized character in action: U+${r.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} '${r}'`);
+    }
+  };
+  while (pos < input.length) {
+    const open = input.indexOf('{', pos);
+    if (open < 0) { root.push({ t: 'text', v: input.slice(pos), lit: true, src: input.slice(pos) }); break; }
+    if (open > pos) root.push({ t: 'text', v: input.slice(pos, open), lit: true, src: input.slice(pos, open) });
+    pos = open + 1;
+    const list = { t: 'list', nodes: [], top: true };
+    root.push(list);
+    inside(list.nodes);
+    list.src = input.slice(open, pos);
+  }
+  return root;
+}
+
+/* run a parsed template. A value travels as { v, p }: p is its path from the root (null for literals). */
+function jpExec(root, data, opt = {}) {
+  const st = { begin: 0, inR: 0, endR: 0, lastEnd: null };
+  const trace = opt.trace ? new Map() : null;
+  const child = (x, k) => ({ v: x.v[k], p: x.p ? [...x.p, k] : null });
+  const basic = v => { const k = jpKind(v); if (k === 'bool' || k === 'int' || k === 'float' || k === 'string') return k; return jpFail('invalid type for comparison'); };
+  const compare = (op, a, b) => {
+    if (!['<', '>', '==', '!=', '<=', '>='].includes(op)) jpFail('unrecognized filter operator ' + op);
+    const ka = basic(a), kb = basic(b);
+    if (ka !== kb) jpFail('incompatible types for comparison');
+    if (op === '==') return a === b;
+    if (op === '!=') return a !== b;
+    if (ka === 'bool') jpFail('invalid type for comparison');
+    return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b;
+  };
+  const recur = input => {
+    const result = [];
+    for (const x of input) {
+      const k = jpKind(x.v); let kids = [];
+      if (k === 'map') kids = Object.keys(x.v).map(key => child(x, key));
+      else if (k === 'slice') kids = x.v.map((_, i) => child(x, i));
+      else if (k === 'string' && x.v.length) { result.push(x); continue; }        /* a string counts as a (leaf) container in the Go code */
+      if (kids.length) { result.push(x); result.push(...recur(kids)); }
+    }
+    return result;
+  };
+  const evalList = (input, nodes, owner) => {
+    let cur = input, rec = null;
+    if (trace && owner && owner.top) { if (trace.has(owner)) trace.get(owner).times++; else { rec = { steps: [], depth: st.inR, times: 1, input }; trace.set(owner, rec); } }
+    for (const n of nodes) {
+      try { cur = walk(cur, n); } catch (e) { if (rec) rec.steps.push({ node: n, error: e.message }); throw e; }
+      if (rec) rec.steps.push({ node: n, out: cur });
+    }
+    return cur;
+  };
+  const walk = (input, node) => {
+    switch (node.t) {
+      case 'list': return evalList(input, node.nodes, node);
+      case 'text': return [{ v: node.v, p: null }];
+      case 'int': case 'float': case 'bool': return input.map(() => ({ v: node.v, p: null }));
+      case 'field': { const out = []; for (const x of input) if (jpKind(x.v) === 'map' && Object.prototype.hasOwnProperty.call(x.v, node.v)) out.push(child(x, node.v)); return out; }
+      case 'wild': { const out = []; for (const x of input) { const k = jpKind(x.v); if (k === 'map') Object.keys(x.v).forEach(key => out.push(child(x, key))); else if (k === 'slice') x.v.forEach((_, i) => out.push(child(x, i))); else if (k === 'string') for (const b of new TextEncoder().encode(x.v)) out.push({ v: b, p: null }); } return out; }
+      case 'union': { const out = []; for (const l of node.lists) out.push(...evalList(input, l)); return out; }
+      case 'recursive': return recur(input);
+      case 'ident':
+        if (node.v === 'range') { st.begin++; return input; }
+        if (node.v === 'end') { if (st.inR > 0) st.endR++; else jpFail('not in range, nothing to end'); return []; }
+        return jpFail('unrecognized identifier ' + node.v);
+      case 'array': {
+        const result = [];
+        for (const x of input) {
+          const k = jpKind(x.v);
+          if (k === 'nil') continue;
+          if (k !== 'slice') jpFail(jpGoType(x.v) + ' is not array or slice');
+          const len = x.v.length, p = node.params.map(q => ({ ...q }));
+          if (!p[0].known) p[0].value = 0;
+          if (p[0].value < 0) p[0].value += len;
+          if (!p[1].known) p[1].value = len;
+          if (p[1].value < 0 || (p[1].value === 0 && p[1].derived)) p[1].value += len;
+          if (p[1].value === p[0].value) return result;
+          if (p[0].value >= len || p[0].value < 0) jpFail(`array index out of bounds: index ${p[0].value}, length ${len}`);
+          if (p[1].value > len || p[1].value < 0) jpFail(`array index out of bounds: index ${p[1].value - 1}, length ${len}`);
+          if (p[0].value > p[1].value) jpFail(`starting index ${p[0].value} is greater than ending index ${p[1].value}`);
+          let step = 1;
+          if (p[2].known) { if (p[2].value <= 0) jpFail('step must be > 0'); step = p[2].value; }
+          for (let i = p[0].value; i < p[1].value; i += step) result.push(child(x, i));
+        }
+        return result;
+      }
+      case 'filter': {
+        const results = [];
+        for (const x of input) {
+          if (jpKind(x.v) !== 'slice') { const s = jpGoFmt(x.v); jpFail((s.length > 90 ? s.slice(0, 90) + '...' : s) + ' is not array or slice and cannot be filtered'); }
+          for (let i = 0; i < x.v.length; i++) {
+            const item = child(x, i);
+            if (node.op === 'exists') { let lefts = []; try { lefts = evalList([item], node.left); } catch (e) { if (!e.jp) throw e; } if (lefts.length) results.push(item); continue; }
+            const lefts = evalList([item], node.left);
+            if (!lefts.length) continue;
+            if (lefts.length > 1) jpFail('can only compare one element at a time');
+            const rights = evalList([item], node.right);
+            if (!rights.length) continue;
+            if (rights.length > 1) jpFail('can only compare one element at a time');
+            if (compare(node.op, lefts[0].v, rights[0].v)) results.push(item);
+          }
+        }
+        return results;
+      }
+      default: return jpFail('unexpected Node ' + node.t);
+    }
+  };
+  const hits = [];
+  const find = (cur, nodes, start, quiet) => {
+    const full = [];
+    for (let i = start; i < nodes.length; i++) {
+      const node = nodes[i], results = walk(cur, node);
+      if (st.endR > 0 && st.endR <= st.inR) { st.endR--; st.lastEnd = node; break; }
+      if (st.begin > 0) {
+        st.begin--; st.inR++;
+        if (results.length) for (const val of results) full.push(...find([val], nodes, i + 1, quiet));
+        else find([{ v: undefined, p: null }], nodes, i + 1, true);
+        st.inR--;
+        for (let k = i + 1; k < nodes.length; k++) if (nodes[k] === st.lastEnd) { i = k; break; }
+        continue;
+      }
+      if (!quiet) results.forEach(r => { if (r.p) hits.push(r.p); });
+      full.push(results);
+    }
+    return full;
+  };
+  const full = find([{ v: data, p: [] }], root, 0, false);
+  return { full, hits, trace, out: full.map(list => list.map(r => jpText(r.v)).join(' ')).join('') };
+}
+
+const jpRelaxed = expr => {
+  const m = String(expr).match(/^\{\.?([^{}]+)\}$|^\.?([^{}]+)$/);
+  if (!m) throw new Error("error: unexpected path string, expected a 'name1.name2' or '.name1.name2' or '{name1.name2}' or '{.name1.name2}'");
+  return '{.' + (m[1] || m[2]) + '}';
+};
+const jpWrap = (template, fn) => {
+  if (template === '' || template == null) throw new Error('error: template format specified but no template given');
+  let root;
+  try { root = jpParse(String(template)); } catch (e) { if (!e.jp) throw e; const x = new Error(`error: error parsing jsonpath ${template}, ${e.message}`); x.reason = e.message; x.phase = 'parse'; throw x; }
+  try { return fn(root); } catch (e) {
+    if (!e.jp) throw e;
+    const x = new Error(`error: error executing jsonpath ${JSON.stringify(String(template))}: Error executing template: ${e.message}. Printing more information for debugging the template:\n\ttemplate was:\n\t\t${template}\n\tobject given to jsonpath engine was:\n\t\t(not printed in this simulator)`);
+    x.reason = e.message; x.phase = 'exec'; x.root = root; throw x;
+  }
+};
+/* quantities such as 500m, 4Gi, 2 -> a number, so that --sort-by orders them the way kubectl does */
+const jpQty = s => { const m = /^([+-]?(?:\d+\.?\d*|\.\d+))(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E)?$/.exec(String(s)); return m ? parseFloat(m[1]) * ({ Ki: 2 ** 10, Mi: 2 ** 20, Gi: 2 ** 30, Ti: 2 ** 40, Pi: 2 ** 50, Ei: 2 ** 60, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15, E: 1e18 }[m[2]] || 1) : null; };
+const jpLess = (a, b) => {
+  if (a === undefined || a === null) return !(b === undefined || b === null);
+  if (b === undefined || b === null) return false;
+  if (typeof a === 'string' && typeof b === 'string') { const x = jpQty(a), y = jpQty(b); return x !== null && y !== null ? x < y : a < b; }
+  if (typeof a === 'number' && typeof b === 'number') return a < b;
+  return String(a) < String(b);
+};
+
+K.jsonpath = (template, data) => {
+  template = String(template == null ? '' : template);
+  if (template.startsWith('{\u0001')) return K.jsonpath.cell(template.slice(2, -1), data, true);              /* a custom-columns cell asked for by this chapter's simulator */
+  if (template === '{\u0002}') return String((K.jsonpath._rank && K.jsonpath._rank.get(data && data.metadata && data.metadata.uid)) || 0);
+  return jpWrap(template, root => jpExec(root, data).out);
+};
+K.jsonpath.run = (template, data) => jpWrap(String(template == null ? '' : template), root => {
+  const r = jpExec(root, data, { trace: true });
+  const depth = root.reduce((d, n) => d + (n.t === 'list' && n.nodes[0] && n.nodes[0].t === 'ident' ? (n.nodes[0].v === 'range' ? 1 : n.nodes[0].v === 'end' ? -1 : 0) : 0), 0);
+  return { out: r.out, hits: r.hits, trace: r.trace, root, warn: depth > 0 ? 'A {range} has no {end}. kubectl does not report this: everything after {range ...} becomes the loop body, and then the same text is evaluated once more against the root object. Close the loop with {end}.' : '' };
+});
+K.jsonpath.relaxed = jpRelaxed;
+/* one custom-columns cell: every result, printed the way Go prints values, joined by a comma; <none> when there is no result */
+K.jsonpath.cell = (expr, obj, emptyForNone) => jpWrap(jpRelaxed(expr), root => {
+  const full = jpExec(root, obj).full, vals = full.flat();
+  return !full.length || !full[0].length ? (emptyForNone ? '' : '<none>') : vals.map(x => jpGoFmt(x.v)).join(',');
+});
+/* kubectl get --sort-by: the first result of the expression is the key; missing keys sort first; quantities are compared as numbers */
+K.jsonpath.sort = (items, expr) => jpWrap(jpRelaxed(expr), root => {
+  const keyed = items.map((o, i) => { const f = jpExec(root, o).full; return { o, i, k: f.length && f[0].length ? f[0][0].v : undefined }; });
+  if (items.length && keyed.every(x => x.k === undefined)) throw new Error(`error: couldn't find any field with path "${jpRelaxed(expr)}" in the list of objects`);
+  return keyed.sort((x, y) => jpLess(x.k, y.k) ? -1 : jpLess(y.k, x.k) ? 1 : x.i - y.i).map(x => x.o);
+});
+K.jsonpath.parse = jpParse;
+K.jsonpath.text = jpText;
+
+/* ───────── sample data: the JSON a real cluster would return (shortened) ───────── */
+const jpNode = (name, o) => ({
+  apiVersion: 'v1', kind: 'Node',
+  metadata: { name, creationTimestamp: o.created, labels: { 'kubernetes.io/arch': o.arch, 'kubernetes.io/hostname': name, 'kubernetes.io/os': 'linux', ...(o.labels || {}) } },
+  spec: { podCIDR: o.cidr, ...(o.taints ? { taints: o.taints } : {}) },
+  status: {
+    capacity: { cpu: o.cpu, memory: o.mem, pods: '110' },
+    addresses: [{ type: 'InternalIP', address: o.ip }, { type: 'Hostname', address: name }],
+    conditions: [{ type: 'MemoryPressure', status: 'False', reason: 'KubeletHasSufficientMemory' }, { type: 'Ready', status: 'True', reason: 'KubeletReady' }],
+    nodeInfo: { architecture: o.arch, containerRuntimeVersion: 'containerd://2.1.4', kernelVersion: o.kernel, kubeletVersion: o.ver, operatingSystem: 'linux', osImage: o.os },
+  },
+});
+const jpPod = (ns, name, o) => ({
+  apiVersion: 'v1', kind: 'Pod',
+  metadata: { name, namespace: ns, creationTimestamp: o.created, labels: o.labels },
+  spec: { nodeName: o.node, containers: o.c.map(([cn, image]) => ({ name: cn, image })) },
+  status: { phase: o.phase || 'Running', podIP: o.ip, containerStatuses: o.c.map(([cn, image, restarts]) => ({ name: cn, image, ready: (o.phase || 'Running') === 'Running', restartCount: restarts || 0 })) },
+});
+const jpPv = (name, size, modes, policy, phase, sc, claim) => ({
+  apiVersion: 'v1', kind: 'PersistentVolume', metadata: { name, creationTimestamp: '2026-12-10T08:00:00Z' },
+  spec: { capacity: { storage: size }, accessModes: modes, persistentVolumeReclaimPolicy: policy, storageClassName: sc, ...(claim ? { claimRef: { namespace: claim[0], name: claim[1] } } : {}), hostPath: { path: '/mnt/' + name } },
+  status: { phase },
+});
+const JP_KUBECONFIG = {
+  apiVersion: 'v1', kind: 'Config', 'current-context': 'prod-admin', preferences: {},
+  clusters: [{ name: 'production', cluster: { server: 'https://172.17.0.51:6443', 'certificate-authority': '/etc/kubernetes/pki/ca.crt' } }, { name: 'staging', cluster: { server: 'https://172.17.0.61:6443', 'certificate-authority': '/etc/kubernetes/pki/ca.crt' } }, { name: 'test-lab', cluster: { server: 'https://172.17.0.71:6443', 'certificate-authority': '/etc/kubernetes/pki/ca.crt' } }],
+  contexts: [{ name: 'prod-admin', context: { cluster: 'production', user: 'admin', namespace: 'kube-system' } }, { name: 'research', context: { cluster: 'test-lab', user: 'dev-user', namespace: 'research' } }, { name: 'staging-deploy', context: { cluster: 'staging', user: 'deployer' } }, { name: 'audit', context: { cluster: 'production', user: 'auditor' } }],
+  users: [{ name: 'admin', user: { 'client-certificate': '/etc/kubernetes/pki/users/admin.crt', 'client-key': '/etc/kubernetes/pki/users/admin.key' } }, { name: 'dev-user', user: { 'client-certificate': '/etc/kubernetes/pki/users/dev-user.crt', 'client-key': '/etc/kubernetes/pki/users/dev-user.key' } }, { name: 'deployer', user: { 'client-certificate': '/etc/kubernetes/pki/users/deployer.crt', 'client-key': '/etc/kubernetes/pki/users/deployer.key' } }, { name: 'auditor', user: { 'client-certificate': '/etc/kubernetes/pki/users/auditor.crt', 'client-key': '/etc/kubernetes/pki/users/auditor.key' } }],
+};
+const JP_DEFAULT_CONFIG = { apiVersion: 'v1', kind: 'Config', 'current-context': 'kubernetes-admin@kubernetes', preferences: {}, clusters: [{ name: 'kubernetes', cluster: { server: 'https://controlplane:6443', 'certificate-authority-data': 'DATA+OMITTED' } }], contexts: [{ name: 'kubernetes-admin@kubernetes', context: { cluster: 'kubernetes', user: 'kubernetes-admin' } }], users: [{ name: 'kubernetes-admin', user: { 'client-certificate-data': 'DATA+OMITTED', 'client-key-data': 'DATA+OMITTED' } }] };
+const JP_DATA = {
+  nodes: { label: 'Nodes', cmd: 'kubectl get nodes', words: ['nodes', 'node', 'no'], items: [
+    jpNode('controlplane', { created: '2026-12-14T11:20:41Z', arch: 'amd64', cidr: '10.244.0.0/24', cpu: '2', mem: '4015560Ki', ip: '192.168.56.10', kernel: '6.8.0-87-generic', ver: 'v1.37.4', os: 'Ubuntu 24.04.3 LTS', labels: { 'node-role.kubernetes.io/control-plane': '' }, taints: [{ key: 'node-role.kubernetes.io/control-plane', effect: 'NoSchedule' }] }),
+    jpNode('node01', { created: '2026-12-14T11:31:05Z', arch: 'amd64', cidr: '10.244.1.0/24', cpu: '4', mem: '8131540Ki', ip: '192.168.56.11', kernel: '6.8.0-87-generic', ver: 'v1.37.4', os: 'Ubuntu 24.04.3 LTS', labels: { disktype: 'ssd' } }),
+    jpNode('node02', { created: '2026-12-15T08:02:17Z', arch: 'arm64', cidr: '10.244.2.0/24', cpu: '8', mem: '16247164Ki', ip: '192.168.56.12', kernel: '6.1.0-41-arm64', ver: 'v1.37.3', os: 'Debian GNU/Linux 12 (bookworm)', taints: [{ key: 'dedicated', value: 'gpu', effect: 'NoSchedule' }, { key: 'maintenance', value: 'planned', effect: 'PreferNoSchedule' }] }),
+  ] },
+  pods: { label: 'Pods (all namespaces)', cmd: 'kubectl get pods -A', words: ['pods', 'pod', 'po'], namespaced: true, items: [
+    jpPod('default', 'api-5c9d7f6b4-tq8zn', { created: '2026-12-22T16:40:31Z', node: 'node02', ip: '10.244.2.14', labels: { app: 'api' }, c: [['api', 'httpd:2.4', 3], ['log-agent', 'busybox:1.36', 0]] }),
+    jpPod('default', 'web-6f7d9c5b8-k2x7p', { created: '2026-12-20T09:14:02Z', node: 'node01', ip: '10.244.1.7', labels: { app: 'web' }, c: [['nginx', 'nginx:1.29', 0]] }),
+    jpPod('kube-system', 'coredns-7c65d6cfc9-4m2qh', { created: '2026-12-14T11:22:09Z', node: 'controlplane', ip: '10.244.0.2', labels: { 'k8s-app': 'kube-dns' }, c: [['coredns', 'registry.k8s.io/coredns/coredns:v1.13.1', 0]] }),
+    jpPod('shop', 'cache-0', { created: '2026-12-18T07:05:44Z', node: 'node01', ip: '10.244.1.9', labels: { app: 'cache' }, c: [['redis', 'redis:7.4', 1]] }),
+    jpPod('shop', 'report-29431440-x9hlf', { created: '2026-12-24T03:00:00Z', node: 'node02', ip: '10.244.2.21', labels: { 'job-name': 'report-29431440' }, phase: 'Succeeded', c: [['report', 'busybox:1.36', 0]] }),
+  ] },
+  pv: { label: 'PersistentVolumes', cmd: 'kubectl get pv', words: ['pv', 'persistentvolumes', 'persistentvolume'], items: [
+    jpPv('pv-archive', '20Gi', ['ReadOnlyMany'], 'Retain', 'Available', 'slow'),
+    jpPv('pv-cache', '1Gi', ['ReadWriteOnce'], 'Delete', 'Bound', 'fast', ['shop', 'cache-data']),
+    jpPv('pv-data', '5Gi', ['ReadWriteOnce'], 'Retain', 'Bound', 'fast', ['default', 'api-data']),
+    jpPv('pv-log', '100Mi', ['ReadWriteMany'], 'Retain', 'Available', 'slow'),
+  ] },
+  config: { label: 'kubeconfig', cmd: 'kubectl config view --kubeconfig=/root/my-kube-config', doc: JP_KUBECONFIG },
+};
+const jpList = items => ({ apiVersion: 'v1', kind: 'List', metadata: { resourceVersion: '' }, items });
+const jpDoc = key => key === 'config' ? JP_DATA.config.doc : jpList(JP_DATA[key].items);
+const JP_TABLES = {
+  nodes: [['NAME', 'STATUS', 'ROLES', 'VERSION'], o => [o.metadata.name, 'Ready', 'node-role.kubernetes.io/control-plane' in o.metadata.labels ? 'control-plane' : '<none>', o.status.nodeInfo.kubeletVersion]],
+  pods: [['NAME', 'READY', 'STATUS', 'RESTARTS'], o => [o.metadata.name, o.status.containerStatuses.filter(s => s.ready).length + '/' + o.spec.containers.length, o.status.phase === 'Succeeded' ? 'Completed' : o.status.phase, String(o.status.containerStatuses.reduce((s, x) => s + x.restartCount, 0))]],
+  pv: [['NAME', 'CAPACITY', 'ACCESS MODES', 'RECLAIM POLICY', 'STATUS', 'STORAGECLASS'], o => [o.metadata.name, o.spec.capacity.storage, o.spec.accessModes.map(m => ({ ReadWriteOnce: 'RWO', ReadOnlyMany: 'ROX', ReadWriteMany: 'RWX', ReadWriteOncePod: 'RWOP' })[m] || m).join(','), o.spec.persistentVolumeReclaimPolicy, o.status.phase, o.spec.storageClassName || '']],
+};
+
+/* ───────── a small kubectl for the sample data: get nodes|pods|pv and config view, with -o and --sort-by ───────── */
+const jpTokens = line => {
+  const out = []; let cur = '', q = '', had = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === q) q = ''; else if (q === '"' && ch === '\\' && '"\\$`'.includes(line[i + 1])) cur += line[++i]; else cur += ch; continue; }
+    if (ch === '"' || ch === "'") { q = ch; had = true; continue; }
+    if (ch === '\\' && i + 1 < line.length) { cur += line[++i]; continue; }
+    if (/\s/.test(ch)) { if (cur !== '' || had) out.push(cur); cur = ''; had = false; continue; }
+    if ('()<>|;&'.includes(ch)) throw new Error((ch === '(' || ch === ')' ? "bash: syntax error near unexpected token `" + ch + "'" : 'bash: the shell took the character ' + ch + ' for itself') + '\n(the shell read your expression before kubectl could: put the whole value of -o in single quotes)');
+    cur += ch;
+  }
+  if (q) throw new Error('bash: unexpected EOF while looking for matching `' + q + "'");
+  if (cur !== '' || had) out.push(cur);
+  return out;
+};
+const jpColumns = (spec, items, noHeaders) => {
+  if (!spec) throw new Error('error: custom-columns format specified but no custom columns given');
+  const cols = spec.split(',').map(part => { const i = part.indexOf(':'); if (i < 0) throw new Error(`error: unexpected custom-columns spec: ${part}, expected <header>:<json-path-expr>`); return [part.slice(0, i), part.slice(i + 1)]; });
+  const rows = items.map(o => cols.map(([, e]) => K.jsonpath.cell(e, o)));
+  return K.table(noHeaders ? rows : [cols.map(x => x[0]), ...rows]);
+};
+function jpKubectl(line) {
+  const a = jpTokens(String(line).trim());
+  if (!a.length) return { out: '' };
+  if (a[0] !== 'kubectl' && a[0] !== 'k') throw new Error(a[0] + ': command not found\n(this box runs kubectl get nodes | pods | pv and kubectl config view)');
+  const pos = [], f = {};
+  for (let i = 1; i < a.length; i++) {
+    const x = a[i]; let m;
+    if ((m = x.match(/^--(output|sort-by|kubeconfig|namespace)(?:=([\s\S]*))?$/))) f[m[1]] = m[2] !== undefined ? m[2] : a[++i];
+    else if ((m = x.match(/^-([on])(?:=?([\s\S]+))?$/))) f[m[1] === 'o' ? 'output' : 'namespace'] = m[2] !== undefined ? m[2] : a[++i];
+    else if (x === '-A' || x === '--all-namespaces') f.all = true;
+    else if (x === '--no-headers') f.nh = true;
+    else if (x === '--minify' || x === '--raw' || x === '--flatten') continue;
+    else if (x.startsWith('-')) throw new Error('error: unknown flag: ' + x + '\n(this box understands -o, --sort-by, --no-headers, -A, -n and --kubeconfig)');
+    else pos.push(x);
+  }
+  const o = f.output || '';
+  const tpl = o.startsWith('jsonpath=') ? o.slice(9) : null;
+  if (o === 'jsonpath') throw new Error('error: template format specified but no template given');
+  if (pos[0] === 'config' && pos[1] === 'view') {
+    if (f.kubeconfig && f.kubeconfig !== '/root/my-kube-config') throw new Error(`error: stat ${f.kubeconfig}: no such file or directory\n(the file of this lab is /root/my-kube-config)`);
+    const doc = f.kubeconfig ? JP_KUBECONFIG : JP_DEFAULT_CONFIG;
+    if (tpl !== null) return { out: K.jsonpath(tpl, doc), key: f.kubeconfig ? 'config' : null, tpl };
+    return { out: o === 'json' ? JSON.stringify(doc, null, 4) : K.yaml(doc) };
+  }
+  if (pos[0] !== 'get') throw new Error('error: this box runs "kubectl get nodes | pods | pv ..." and "kubectl config view ..."');
+  const key = Object.keys(JP_DATA).find(k => (JP_DATA[k].words || []).includes(pos[1]));
+  if (!key) throw new Error(pos[1] ? `error: the server doesn't have a resource type "${pos[1]}"\n(the sample data has nodes, pods and pv)` : 'You must specify the type of resource to get.');
+  const d = JP_DATA[key], ns = f.namespace || 'default';
+  let items = d.items.filter(x => !d.namespaced || f.all || x.metadata.namespace === ns);
+  if (pos[2]) { items = items.filter(x => x.metadata.name === pos[2]); if (!items.length) throw new Error(`Error from server (NotFound): ${d.words[0]} "${pos[2]}" not found`); }
+  if (f['sort-by'] != null) items = K.jsonpath.sort(items, f['sort-by']);
+  const doc = pos[2] ? items[0] : jpList(items);
+  if (tpl !== null) return { out: K.jsonpath(tpl, doc), key: !pos[2] && (f.all || !d.namespaced) && f['sort-by'] == null ? key : null, tpl };
+  if (o.startsWith('custom-columns')) return { out: jpColumns(o.replace(/^custom-columns=?/, ''), items, f.nh) };
+  if (o === 'json') return { out: JSON.stringify(doc, null, 4) };
+  if (o === 'yaml') return { out: K.yaml(doc) };
+  if (o === 'name') return { out: items.map(x => d.words[1].replace('pv', 'persistentvolume') + '/' + x.metadata.name).join('\n') };
+  if (o && o !== 'wide') throw new Error(`error: unable to match a printer suitable for the output format "${o}", allowed formats are: custom-columns,custom-columns-file,go-template,go-template-file,json,jsonpath,jsonpath-as-json,jsonpath-file,name,template,templatefile,wide,yaml`);
+  if (!items.length) return { out: d.namespaced && !f.all ? `No resources found in ${ns} namespace.` : 'No resources found' };
+  const [head, row] = JP_TABLES[key], nsCol = d.namespaced && f.all;
+  const rows = items.map(x => [...(nsCol ? [x.metadata.namespace] : []), ...row(x)]);
+  return { out: K.table(f.nh ? rows : [[...(nsCol ? ['NAMESPACE'] : []), ...head], ...rows]) };
+}
+/* quote a value for bash: single quotes when it has none inside, otherwise double quotes with \" and \$ */
+const jpShQuote = s => /^[\w:.,=\/@%+-]+$/.test(s) ? s : !s.includes("'") ? "'" + s + "'" : '"' + s.replace(/(["\\$`])/g, '\\$1') + '"';
+
+/* ───────── the eight lab questions: the solution gives the wanted output, the check compares outputs, not commands ───────── */
+const JP_EX = [
+  { n: 1, mode: 'flat', sol: "kubectl get nodes -o jsonpath='{.items[*].metadata.name}'" },
+  { n: 2, mode: 'bag', sol: "kubectl get pods -A -o jsonpath='{.items[*].spec.containers[*].image}'" },
+  { n: 3, mode: 'flat', sol: "kubectl get nodes -o jsonpath='{.items[*].status.nodeInfo.osImage}'" },
+  { n: 4, mode: 'lines', sol: 'kubectl get nodes -o custom-columns=NODE:.metadata.name,CPU:.status.capacity.cpu' },
+  { n: 5, mode: 'col1', sol: 'kubectl get pv --sort-by=.spec.capacity.storage' },
+  { n: 6, mode: 'flat', sol: `kubectl config view --kubeconfig=/root/my-kube-config -o jsonpath="{.contexts[?(@.name=='research')].context.user}"` },
+  { n: 7, mode: 'lines', sol: `kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\\t"}{.spec.taints[*].key}{"\\n"}{end}'` },
+  { n: 8, mode: 'lines', sol: `kubectl get pods -A --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\\t"}{.status.containerStatuses[?(@.restartCount>0)].name}{"\\n"}{end}'` },
+];
+const jpNorm = {
+  flat: s => s.trim().split(/\s+/).filter(Boolean).join(' '),
+  bag: s => s.trim().split(/\s+/).filter(Boolean).sort().join(' '),
+  lines: s => s.split('\n').map(l => l.trim().split(/\s+/).filter(Boolean).join(' ')).filter(Boolean).join('\n'),
+  col1: s => s.split('\n').map(l => l.trim().split(/\s+/)[0]).filter(x => x && x !== 'NAME').join('\n'),
+};
+const jpExCheck = (ex, out) => jpNorm[ex.mode](out) === jpNorm[ex.mode](jpKubectl(ex.sol).out);
+
+/* ───────── playground ───────── */
+const JP_SAMPLES = {
+  nodes: ['{.items[*].metadata.name}', '{.items[0].status.nodeInfo}', '{.items[-1].metadata.name}', '{.items[*].status.capacity.cpu}', '{.items[?(@.metadata.name=="node02")].spec.taints[*].key}', '{.items[*].metadata.labels.kubernetes\\.io/arch}', '{..osImage}', "{.items[*]['metadata.name','status.capacity.cpu']}", '{range .items[*]}{.metadata.name}{"\\t"}{.status.capacity.cpu}{"\\n"}{end}'],
+  pods: ['{.items[*].spec.containers[*].image}', '{..image}', '{.items[0:2].metadata.name}', '{.items[?(@.status.phase=="Running")].metadata.name}', '{.items[*].status.containerStatuses[?(@.restartCount>0)].name}', '{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\\n"}{end}'],
+  pv: ['{.items[*].spec.capacity.storage}', '{.items[?(@.status.phase=="Bound")].metadata.name}', '{.items[*].spec.accessModes[0]}', '{range .items[*]}{.metadata.name}{"\\t"}{.spec.capacity.storage}{"\\n"}{end}'],
+  config: ['{.current-context}', '{.contexts[*].name}', '{.contexts[?(@.name=="research")].context.user}', '{.clusters[?(@.name=="production")].cluster.server}', '{.users[*].name}'],
+};
+const jpDescribe = n => {
+  switch (n.t) {
+    case 'ident': return n.v === 'range' ? 'start of a loop: the rest of this action chooses the items to loop over' : n.v === 'end' ? 'end of the loop' : 'a word kubectl does not know';
+    case 'field': return `child: the value of the key "${n.v}"`;
+    case 'wild': return 'wildcard: every value of a map, every element of a list';
+    case 'array': { if (n.all) return 'wildcard: every element of the list'; const [a, b, s] = n.params; if (b.derived) return `index: element ${a.value}` + (a.value < 0 ? ' counted from the end' : ' (the first one is 0)'); return `slice: from ${a.known ? a.value : 'the start'} up to, not including, ${b.known ? b.value : 'the end'}` + (s.known ? `, every ${s.value}` : ''); }
+    case 'filter': return (n.op === 'exists' ? 'filter: keep the elements that have ' : 'filter: keep the elements where ') + n.text.trim();
+    case 'recursive': return 'recursive descent: every map, list and text below this point, at any depth';
+    case 'union': return 'union: the results of each part, one group after the other';
+    case 'text': return 'text in quotes, printed as it is';
+    default: return 'a literal value';
+  }
+};
+const jpClip = (s, n = 44) => { s = String(s).replace(/\n/g, '\\n').replace(/\t/g, '\\t'); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+let jpPlay = null;                                         /* set when the playground is on screen: jpPlay.load(key, template) */
+K.onShow('jp-sim-play', () => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const inp = $('jp-play-in'), tree = $('jp-play-tree'), out = $('jp-play-out'), cmd = $('jp-play-cmd'), why = $('jp-play-why'), ex = $('jp-play-ex'), dataBox = $('jp-play-data'), src = $('jp-play-src');
+  let key = K.store.get('jp-play-key', 'nodes'); if (!JP_DATA[key]) key = 'nodes';
+  const paintTree = (doc, hits, loops) => {
+    const hit = new Set(hits.map(p => JSON.stringify(p))), loop = new Set(loops.map(p => JSON.stringify(p)));
+    let first = null;
+    const node = (v, path, ind) => {
+      const id = JSON.stringify(path), span = h('span', { class: hit.has(id) ? 'jp-hit' : loop.has(id) ? 'jp-loop' : null });
+      if (hit.has(id) && !first) first = span;
+      if (Array.isArray(v) && v.length) { span.append('[\n'); v.forEach((x, i) => span.append(ind + '  ', node(x, [...path, i], ind + '  '), i < v.length - 1 ? ',\n' : '\n')); span.append(ind + ']'); }
+      else if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) { const ks = Object.keys(v); span.append('{\n'); ks.forEach((k, i) => span.append(ind + '  ', h('span', { class: 'jp-k' }, JSON.stringify(k)), ': ', node(v[k], [...path, k], ind + '  '), i < ks.length - 1 ? ',\n' : '\n')); span.append(ind + '}'); }
+      else span.append(JSON.stringify(v));
+      return span;
+    };
+    tree.replaceChildren(node(doc, [], ''));
+    tree.scrollTop = first ? Math.max(0, first.offsetTop - 70) : 0;
+  };
+  const paint = () => {
+    const doc = jpDoc(key), tpl = inp.value;
+    [...dataBox.children].forEach(b => b.classList.toggle('is-on', b.dataset.key === key));
+    src.textContent = JP_DATA[key].cmd + ' -o json';
+    cmd.textContent = JP_DATA[key].cmd + ' -o jsonpath=' + jpShQuote(tpl);
+    let r = null, error = null;
+    try { r = K.jsonpath.run(tpl, doc); } catch (e) { error = e; }
+    out.classList.toggle('is-err', !!error);
+    if (error) {
+      out.textContent = error.message.split('. Printing more information')[0];
+      paintTree(doc, [], []);
+      why.replaceChildren(h('li', { class: 'verdict no' }, error.phase === 'parse' ? 'kubectl could not read the template: ' + error.reason + '. Nothing was evaluated.' : 'The template is valid, but a step failed on this data: ' + error.reason + '.'));
+      return;
+    }
+    out.textContent = r.out === '' ? '(no output: nothing matched. kubectl prints nothing and reports no error)' : r.out;
+    out.classList.toggle('opacity-60', r.out === '');
+    const loops = [];
+    const rows = r.root.map(n => {
+      if (n.t === 'text') return h('li', { class: 'rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200' }, h('code', {}, jpClip(n.src, 60)), ' text outside braces: printed as it is');
+      const rec = r.trace.get(n), isRange = n.nodes[0] && n.nodes[0].t === 'ident' && n.nodes[0].v === 'range';
+      if (rec && isRange && rec.steps.length) (rec.steps[rec.steps.length - 1].out || []).forEach(x => { if (x.p) loops.push(x.p); });
+      return h('li', { class: 'rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200' },
+        h('div', { class: 'flex flex-wrap items-center gap-x-2' }, h('code', { class: 'font-semibold' }, jpClip(n.src, 70)), rec && rec.depth ? h('span', { class: 'rounded bg-sky-100 px-1.5 text-[11px] font-bold text-sky-900' }, `inside the loop, ran ${rec.times} time${rec.times > 1 ? 's' : ''}: first item shown`) : null, !rec ? h('span', { class: 'text-xs text-slate-500' }, 'not reached') : null),
+        rec && rec.steps.length ? h('ol', { class: 'mt-1.5 space-y-1 border-l-2 border-slate-200 pl-3 text-[13px] leading-5 text-slate-600' }, rec.steps.map(s => h('li', {}, h('code', {}, jpClip(s.node.src, 40)), ' ' + jpDescribe(s.node), s.node.t === 'ident' || s.node.t === 'text' ? null : h('span', { class: 'font-semibold ' + (s.out && s.out.length ? 'text-emerald-700' : 'text-rose-700') }, s.out ? ` → ${s.out.length} result${s.out.length === 1 ? '' : 's'}` + (s.out.length ? ', first: ' + jpClip(K.jsonpath.text(s.out[0].v)) : '') : '')))) : null);
+    });
+    if (r.warn) rows.unshift(h('li', { class: 'verdict wait' }, r.warn));
+    why.replaceChildren(...rows);
+    paintTree(doc, r.hits, loops);
+  };
+  const pick = (k, tpl) => {
+    key = k; K.store.set('jp-play-key', k);
+    ex.replaceChildren(...JP_SAMPLES[k].map(t => h('button', { type: 'button', class: 'cmd-chip', onclick: () => { inp.value = t; paint(); } }, t)));
+    inp.value = tpl != null ? tpl : JP_SAMPLES[k][0];
+    paint();
+  };
+  dataBox.replaceChildren(...Object.keys(JP_DATA).map(k => h('button', { type: 'button', class: 'btn btn-sm', 'data-key': k, onclick: () => pick(k) }, JP_DATA[k].label)));
+  inp.addEventListener('input', paint);
+  $('jp-play-copy').addEventListener('click', async e => { try { await navigator.clipboard.writeText(cmd.textContent); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Select and copy'; } setTimeout(() => { e.target.textContent = 'Copy'; }, 1400); });
+  jpPlay = { load: (k, tpl) => { pick(k, tpl); K.go('jp-sim-play'); } };
+  pick(key);
+});
+
+/* ───────── the lab boxes: <div data-jp-ex="N"></div> ───────── */
+K.onShow('jp-lab', () => {
+  const h = K.h, done = new Set(K.store.get('jp-ex-done', []));
+  document.querySelectorAll('[data-jp-ex]').forEach(box => {
+    const ex = JP_EX.find(e => e.n === +box.dataset.jpEx); if (!ex) return;
+    const inp = h('input', { class: 'inp inp-mono', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', placeholder: 'kubectl ...', 'aria-label': 'Your command for question ' + ex.n });
+    const out = h('pre', { class: 'jp-out mt-2 hidden' }), verdict = h('p', { class: 'verdict mt-2 hidden' });
+    const open = h('button', { type: 'button', class: 'btn btn-sm hidden' }, 'Open this expression in the playground');
+    let last = null;
+    const run = () => {
+      const line = inp.value.trim(); if (!line) return;
+      let r = null, error = null;
+      try { r = jpKubectl(line); } catch (e) { error = e; }
+      out.classList.remove('hidden'); verdict.classList.remove('hidden');
+      out.classList.toggle('is-err', !!error);
+      out.textContent = error ? error.message.split('. Printing more information')[0] : (r.out === '' ? '(no output)' : r.out);
+      last = r && r.key ? r : null; open.classList.toggle('hidden', !last);
+      const ok = !error && jpExCheck(ex, r.out);
+      verdict.className = 'verdict mt-2 ' + (ok ? 'ok motion-safe:animate-pop' : 'no');
+      verdict.textContent = ok ? 'Correct: the output is what the task asks for.' : error ? 'The command failed. Read the message: it says which part could not be read.' : 'Not yet: the output differs from what the task asks for. Compare it with the task line by line.';
+      if (ok) { done.add(ex.n); K.store.set('jp-ex-done', [...done]); mark.textContent = '✓ solved'; mark.className = 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800'; }
+    };
+    const mark = h('span', { class: done.has(ex.n) ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800' : 'rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-600' }, done.has(ex.n) ? '✓ solved' : 'not solved yet');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+    open.addEventListener('click', () => { if (last && jpPlay) jpPlay.load(last.key, last.tpl); else if (last) K.go('jp-sim-play'); });
+    box.replaceChildren(h('div', { class: 'flex flex-wrap items-center gap-2' }, h('div', { class: 'min-w-0 flex-1 basis-64' }, inp), h('button', { type: 'button', class: 'btn btn-pri btn-sm', onclick: run }, 'Run and check'), mark), out, verdict, h('div', { class: 'mt-2' }, open));
+  });
+});
+
+/* ───────── custom-columns and --sort-by builder ───────── */
+const JP_FIELDS = {
+  nodes: [['NAME', '.metadata.name'], ['CPU', '.status.capacity.cpu'], ['MEMORY', '.status.capacity.memory'], ['VERSION', '.status.nodeInfo.kubeletVersion'], ['OS', '.status.nodeInfo.osImage'], ['ARCH', '.status.nodeInfo.architecture'], ['IP', '.status.addresses[0].address'], ['TAINTS', '.spec.taints[*].key'], ['EFFECTS', '.spec.taints[*].effect'], ['HOSTNAME', '.metadata.labels.kubernetes\\.io/hostname'], ['CREATED', '.metadata.creationTimestamp'], ['CAPACITY', '.status.capacity']],
+  pods: [['NAMESPACE', '.metadata.namespace'], ['NAME', '.metadata.name'], ['NODE', '.spec.nodeName'], ['STATUS', '.status.phase'], ['CONTAINERS', '.spec.containers[*].name'], ['IMAGES', '.spec.containers[*].image'], ['RESTARTS', '.status.containerStatuses[*].restartCount'], ['IP', '.status.podIP'], ['APP', '.metadata.labels.app'], ['CREATED', '.metadata.creationTimestamp']],
+  pv: [['NAME', '.metadata.name'], ['CAPACITY', '.spec.capacity.storage'], ['MODES', '.spec.accessModes[*]'], ['RECLAIM', '.spec.persistentVolumeReclaimPolicy'], ['STATUS', '.status.phase'], ['CLASS', '.spec.storageClassName'], ['CLAIM', '.spec.claimRef.name']],
+};
+K.onShow('jp-sim-cc', () => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const dataBox = $('jp-cc-data'), field = $('jp-cc-field'), head = $('jp-cc-head'), expr = $('jp-cc-expr'), colsBox = $('jp-cc-cols'), sortSel = $('jp-cc-sort'), nh = $('jp-cc-nh'), out = $('jp-cc-out'), cmd = $('jp-cc-cmd'), note = $('jp-cc-note');
+  let key = 'nodes', cols = [], sort = '';
+  const paint = () => {
+    [...dataBox.children].forEach(b => b.classList.toggle('is-on', b.dataset.key === key));
+    colsBox.replaceChildren(...(cols.length ? cols.map((c, i) => h('span', { class: 'inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-300 bg-white py-1 pr-1 pl-2 font-mono text-[11.5px] text-slate-800 motion-safe:animate-pop' }, h('span', { class: 'min-w-0 break-all' }, h('b', {}, c[0]), ':' + c[1]), h('button', { type: 'button', class: 'grid size-5 shrink-0 cursor-pointer place-items-center rounded bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700', 'aria-label': 'Remove column ' + c[0], onclick: () => { cols.splice(i, 1); paint(); } }, '✕'))) : [h('span', { class: 'text-sm text-slate-500' }, 'No columns yet: kubectl prints its default table.')]));
+    const spec = cols.map(c => c[0] + ':' + c[1]).join(',');
+    const line = JP_DATA[key].cmd + (cols.length ? ' -o custom-columns=' + jpShQuote(spec) : '') + (sort ? ' --sort-by=' + jpShQuote(sort) : '') + (nh.checked ? ' --no-headers' : '');
+    cmd.textContent = line;
+    let text, bad = false;
+    try { text = jpKubectl(line).out; } catch (e) { text = e.message; bad = true; }
+    out.textContent = text; out.classList.toggle('is-err', bad);
+    const srt = JP_FIELDS[key].find(f => f[1] === sort);
+    note.textContent = !sort ? 'No sort key: kubectl keeps the order of the API (by namespace, then by name).' : key === 'pv' && sort === '.spec.capacity.storage' ? 'Sorted as quantities: 100Mi comes before 1Gi. A plain text sort would put 20Gi before 5Gi.' : `Sorted by ${srt ? srt[0] : sort}, smallest first. Objects without the field come first. There is no flag for descending order: pipe the result through tac.`;
+  };
+  const pick = k => {
+    key = k; cols = JP_FIELDS[k].slice(0, 2).map(f => f.slice()); sort = '';
+    field.replaceChildren(...JP_FIELDS[k].map(f => h('option', { value: f[1] }, f[1])));
+    sortSel.replaceChildren(h('option', { value: '' }, '(no --sort-by)'), ...JP_FIELDS[k].filter(f => !/\*|capacity$/.test(f[1])).map(f => h('option', { value: f[1] }, f[1])));
+    field.selectedIndex = Math.min(2, JP_FIELDS[k].length - 1); head.value = JP_FIELDS[k][field.selectedIndex][0]; expr.value = field.value;
+    paint();
+  };
+  dataBox.replaceChildren(...['nodes', 'pods', 'pv'].map(k => h('button', { type: 'button', class: 'btn btn-sm', 'data-key': k, onclick: () => pick(k) }, JP_DATA[k].label)));
+  field.addEventListener('change', () => { expr.value = field.value; head.value = (JP_FIELDS[key].find(f => f[1] === field.value) || ['COL'])[0]; });
+  $('jp-cc-add').addEventListener('click', () => { const hd = head.value.trim().replace(/[\s,:]+/g, '_') || 'COL', e = expr.value.trim(); if (!e) return; cols.push([hd, e]); paint(); });
+  sortSel.addEventListener('change', () => { sort = sortSel.value; paint(); });
+  nh.addEventListener('change', paint);
+  $('jp-cc-copy').addEventListener('click', async e => { try { await navigator.clipboard.writeText(cmd.textContent); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Select and copy'; } setTimeout(() => { e.target.textContent = 'Copy'; }, 1400); });
+  pick('nodes');
+});
+
+/* ───────── the kubectl cluster simulator with live objects ───────── */
+const jpQuoteArg = s => /^[\w@%+=:,.\/-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'";
+const jpLiveKubectl = ({ argv, cluster: c, sim, fail }) => {
+  if (argv[0] === 'config' && argv[1] === 'view') {
+    let o = '', file = null;
+    for (let i = 2; i < argv.length; i++) { const x = argv[i]; let m; if ((m = x.match(/^--kubeconfig(?:=([\s\S]*))?$/))) file = m[1] !== undefined ? m[1] : argv[++i]; else if ((m = x.match(/^(?:-o|--output)(?:=([\s\S]*))?$/))) o = m[1] !== undefined ? m[1] : argv[++i]; else if (x.startsWith('-o')) o = x.slice(2); }
+    let doc = JP_DEFAULT_CONFIG;
+    if (file) { const t = c.files.get(c.fkey(file)); if (t == null) fail(`error: stat ${file}: no such file or directory`); try { doc = K.parseYaml(t)[0]; } catch (e) { fail(`error: error loading config file "${file}": yaml: ${e.message}`); } }
+    if (o === 'jsonpath') fail('error: template format specified but no template given');
+    if ((o || '').startsWith('jsonpath=')) { try { return K.jsonpath(o.slice(9), doc); } catch (e) { fail(e.message); } }
+    return o === 'json' ? JSON.stringify(doc, null, 4) : K.yaml(doc);
+  }
+  const saved = c.cfg.commands; c.cfg.commands = { ...saved }; delete c.cfg.commands.kubectl; delete c.cfg.commands.k;
+  let outs;
+  try { outs = c.exec(['kubectl', ...argv].map(jpQuoteArg).join(' '), sim); } catch (e) { c.cfg.commands = saved; fail(e.message); }
+  c.cfg.commands = saved;
+  if (outs.some(x => x.err)) fail(outs.map(x => x.text).join('\n'));
+  return outs.map(x => x.text).join('\n');
+};
+const jpLiveGet = ({ pos, flags, cluster: c, fail }) => {
+  K.jsonpath._rank = null;
+  let o = flags.o && flags.o !== true ? String(flags.o) : '';
+  if (o.startsWith('custom-columns-file=')) {
+    const name = o.slice(20), t = c.files.get(c.fkey(name));
+    if (t == null) fail(`error: error reading template ${name}, open ${name}: no such file or directory`);
+    const ls = t.split('\n').filter(l => l.trim());
+    if (ls.length < 2) fail('error: invalid template, missing spec line. Expected format is one line of space separated headers, one line of space separated column specs.');
+    const hs = ls[0].trim().split(/\s+/), es = ls[1].trim().split(/\s+/);
+    if (hs.length !== es.length) fail(`error: number of headers (${hs.length}) and field specifications (${es.length}) don't match`);
+    o = 'custom-columns=' + hs.map((x, i) => x + ':' + es[i]).join(',');
+  }
+  if (o.startsWith('custom-columns')) {
+    const spec = o.replace(/^custom-columns=?/, ''); if (!spec) fail('error: custom-columns format specified but no custom columns given');
+    flags.o = 'custom-columns=' + spec.split(',').map(part => {
+      const i = part.indexOf(':'); if (i < 0) fail(`error: unexpected custom-columns spec: ${part}, expected <header>:<json-path-expr>`);
+      let ex; try { ex = K.jsonpath.relaxed(part.slice(i + 1)); K.jsonpath.parse(ex); } catch (e) { fail(e.jp ? `error: error parsing jsonpath ${ex}, ${e.message}` : e.message); }
+      return part.slice(0, i) + ':\u0001' + ex.slice(1, -1);
+    }).join(',');
+  }
+  if (o.startsWith('jsonpath=')) { try { K.jsonpath.parse(o.slice(9)); } catch (e) { if (e.jp) fail(`error: error parsing jsonpath ${o.slice(9)}, ${e.message}`); throw e; } }
+  if (flags['sort-by'] && flags['sort-by'] !== true) {
+    const kinds = String(pos[0] || '').split(',').map(w => c.resolveKind(w.split('/')[0])).filter(Boolean);
+    let sorted; try { sorted = K.jsonpath.sort(kinds.flatMap(k => c.list(k)).map(x => c.manifest(x, true)), String(flags['sort-by'])); } catch (e) { fail(e.message); }
+    K.jsonpath._rank = new Map(sorted.map((m, i) => [m.metadata.uid, i + 1])); flags['sort-by'] = '\u0002';
+  }
+  return undefined;
+};
+const jpDep = (name, image, replicas, pod) => ({ apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name, labels: { app: name } }, spec: { replicas, selector: { matchLabels: { app: name } }, template: { metadata: { labels: { app: name } }, spec: { containers: [{ name: image.split('/').pop().split(':')[0], image }], ...(pod || {}) } } } });
+const jpFile = (c, name) => (c.files.get(c.cp + ':/root/' + name) || '');
+const jpWords = s => s.trim().split(/\s+/).filter(Boolean);
+const jpLiveCfg = () => ({
+  nodes: [{ name: 'controlplane', role: 'control-plane', cpu: 2, memory: '4Gi' }, { name: 'node01', cpu: 4, memory: '8Gi', labels: { disktype: 'ssd' } }, { name: 'node02', cpu: 8, memory: '16Gi', taints: [{ key: 'dedicated', value: 'gpu', effect: 'NoSchedule' }] }],
+  kinds: { PersistentVolume: { apiVersion: 'v1', namespaced: false, names: ['persistentvolumes', 'persistentvolume', 'pv'], out: 'persistentvolume', onCreate: o => { o.status = { phase: o.spec.claimRef ? 'Bound' : 'Available' }; },
+    table: { head: ['NAME', 'CAPACITY', 'ACCESS MODES', 'RECLAIM POLICY', 'STATUS', 'CLAIM', 'STORAGECLASS', 'AGE'], row: (c, o) => [o.metadata.name, o.spec.capacity.storage, o.spec.accessModes.map(m => ({ ReadWriteOnce: 'RWO', ReadOnlyMany: 'ROX', ReadWriteMany: 'RWX' })[m] || m).join(','), o.spec.persistentVolumeReclaimPolicy, o.status.phase, o.spec.claimRef ? o.spec.claimRef.namespace + '/' + o.spec.claimRef.name : '', o.spec.storageClassName || '', K8sSim.fmtAge(c.now() - o.metadata.creationTimestamp)] } } },
+  objects: [
+    jpDep('web', 'nginx:1.29', 3), jpDep('api', 'httpd:2.4', 2), jpDep('cache', 'redis:7.4', 1),
+    jpDep('trainer', 'kodekloud/webapp-color', 2, { nodeSelector: { 'kubernetes.io/hostname': 'node02' }, tolerations: [{ key: 'dedicated', operator: 'Equal', value: 'gpu', effect: 'NoSchedule' }] }),
+    { apiVersion: 'v1', kind: 'Pod', metadata: { name: 'toolbox', labels: { app: 'toolbox' } }, spec: { containers: [{ name: 'shell', image: 'busybox:1.36', command: ['sleep', '3600'] }, { name: 'proxy', image: 'nginx:1.29' }] } },
+    { apiVersion: 'v1', kind: 'Service', metadata: { name: 'web' }, spec: { selector: { app: 'web' }, ports: [{ port: 80, targetPort: 80 }] } },
+    ...JP_DATA.pv.items.map(p => ({ apiVersion: 'v1', kind: 'PersistentVolume', metadata: { name: p.metadata.name }, spec: p.spec })),
+  ],
+  files: { 'my-kube-config': K.yaml(JP_KUBECONFIG) },
+  commands: { kubectl: jpLiveKubectl, k: jpLiveKubectl },
+  kubectl: { get: jpLiveGet },
+  intro: 'A cluster with three nodes, four Deployments, one bare Pod and four PersistentVolumes.\nWrite each answer to a file with  > /root/NAME.txt  as you would in the exam. The file /root/my-kube-config is in the Files panel.',
+  chips: ['kubectl get nodes -o json | head -40', "kubectl get nodes -o jsonpath='{.items[*].metadata.name}'", 'kubectl get deploy -o custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image', 'kubectl get pv --sort-by=.spec.capacity.storage', 'kubectl config view --kubeconfig=/root/my-kube-config'],
+  tasksTitle: 'Your tasks: each answer goes to a file, each file is checked',
+  tasks: [
+    { text: 'Write the names of all nodes, on one line, to <code>/root/nodes.txt</code>.', hint: "kubectl get nodes -o jsonpath='{.items[*].metadata.name}' > /root/nodes.txt", check: c => jpWords(jpFile(c, 'nodes.txt')).join(' ') === 'controlplane node01 node02' },
+    { text: 'Write the container image of every Deployment in the <code>default</code> namespace to <code>/root/images.txt</code>.', hint: "kubectl get deploy -o jsonpath='{.items[*].spec.template.spec.containers[*].image}' > /root/images.txt", check: c => jpWords(jpFile(c, 'images.txt')).sort().join(' ') === c.list('Deployment', 'default').flatMap(d => d.spec.template.spec.containers.map(q => q.image)).sort().join(' ') },
+    { text: 'Write a table with the columns <code>DEPLOYMENT</code> (the name) and <code>REPLICAS</code> (<code>.spec.replicas</code>) to <code>/root/deploy.txt</code>.', hint: 'kubectl get deploy -o custom-columns=DEPLOYMENT:.metadata.name,REPLICAS:.spec.replicas > /root/deploy.txt', check: c => { const ls = jpFile(c, 'deploy.txt').split('\n').map(l => jpWords(l).join(' ')).filter(Boolean); return ls[0] === 'DEPLOYMENT REPLICAS' && ls.slice(1).sort().join('|') === c.list('Deployment', 'default').map(d => d.metadata.name + ' ' + d.spec.replicas).sort().join('|'); } },
+    { text: 'Write the PersistentVolumes sorted by capacity, smallest first, to <code>/root/pv.txt</code>.', hint: 'kubectl get pv --sort-by=.spec.capacity.storage > /root/pv.txt', check: c => jpNorm.col1(jpFile(c, 'pv.txt')) === 'pv-log\npv-cache\npv-data\npv-archive' },
+    { text: 'The file <code>/root/my-kube-config</code> has four contexts. Write the user of the context <code>research</code> to <code>/root/user.txt</code>.', hint: `kubectl config view --kubeconfig=/root/my-kube-config -o jsonpath="{.contexts[?(@.name=='research')].context.user}" > /root/user.txt`, check: c => jpFile(c, 'user.txt').trim() === 'dev-user' },
+    { text: 'Write one line per Pod of the <code>default</code> namespace to <code>/root/pods.txt</code>: the Pod name, a tab, the node it runs on.', hint: `kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\\t"}{.spec.nodeName}{"\\n"}{end}' > /root/pods.txt`, check: c => { const want = c.list('Pod', 'default').map(p => p.metadata.name + ' ' + p.spec.nodeName).sort().join('|'); return want !== '' && jpFile(c, 'pods.txt').split('\n').map(l => jpWords(l).join(' ')).filter(Boolean).sort().join('|') === want; } },
+  ],
+  doneText: 'All six files are correct. Reset the cluster and write the six commands again without the hints.',
+});
+K.onShow('jp-sim-live', () => K8sSim.mount(document.getElementById('jp-live-host'), jpLiveCfg()));

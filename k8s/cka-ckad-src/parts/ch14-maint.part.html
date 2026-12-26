@@ -1,0 +1,1643 @@
+<!--@CSS-->
+      .mt-card { @apply min-w-0 rounded-xl border-2 border-slate-200 bg-white p-3 transition; }
+      .mt-card.is-here { @apply border-blue-500 shadow-md; }
+      .mt-v { @apply inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700; }
+      .mt-v.is-new { @apply bg-emerald-100 text-emerald-900; }
+      .mt-v.is-mid { @apply bg-amber-100 text-amber-900; }
+      .mt-p { @apply inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10.5px] leading-4 text-slate-700; }
+<!--@HTML-->
+      <section class="ch" id="ch-maint" data-num="14" data-title="Cluster maintenance and recovery" data-src="CKA §6 Cluster Maintenance" data-blurb="Take a node out for maintenance without hurting the applications, upgrade a kubeadm cluster one minor version at a time, and back up and restore etcd.">
+        <p class="ch-lead">A cluster is never finished. Nodes need kernel patches, Kubernetes ships a new minor version about every four months, and one day somebody deletes the wrong thing. This chapter teaches the three jobs that keep a cluster alive: taking a node out of service safely, upgrading the cluster with kubeadm, and backing up and restoring etcd. All three are classic CKA tasks.</p>
+
+        <article class="lesson" id="mt-intro" data-refs="CKA 6.1">
+          <h3>Cluster maintenance: what this section covers</h3>
+          <p>So far you have used a cluster. From here on you look after one. The work falls into three jobs, and each one has its own tool and its own way to go wrong.</p>
+          <figure class="dg" aria-label="The three maintenance jobs: node maintenance with kubectl drain, cluster upgrade with kubeadm, backup and restore with etcdctl and etcdutl">
+            <figcaption>Three jobs, three tools</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="zone c-sky motion-safe:animate-signal adur-12000">
+                <p class="lbl">1 · Node maintenance</p>
+                <div class="bx mt-2">kubectl drain / cordon / uncordon<small>move Pods away, patch the OS, reboot, bring the node back</small></div>
+                <p class="dg-note">Risk: Pods without a controller are lost. PodDisruptionBudgets can block you.</p>
+              </div>
+              <div class="zone c-indigo motion-safe:animate-signal adur-12000 ad-4000">
+                <p class="lbl">2 · Cluster upgrade</p>
+                <div class="bx mt-2">kubeadm upgrade plan / apply / node<small>v1.37 to v1.38: control plane first, then every node</small></div>
+                <p class="dg-note">Risk: wrong order breaks the version skew rules. Never skip a minor version.</p>
+              </div>
+              <div class="zone c-violet motion-safe:animate-signal adur-12000 ad-8000">
+                <p class="lbl">3 · Backup and restore</p>
+                <div class="bx mt-2">etcdctl snapshot save · etcdutl snapshot restore<small>the whole cluster state is one database</small></div>
+                <p class="dg-note">Risk: a snapshot without the certificate flags fails. A restore that etcd does not use changes nothing.</p>
+              </div>
+            </div>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Lesson group</th><th>Question it answers</th><th>What you must be able to do in the exam</th></tr></thead>
+            <tbody>
+              <tr><th>OS upgrades</th><td>What happens to my Pods when a node goes away, on purpose or by accident?</td><td>Drain a node with the right flags, uncordon it, explain why a drain hangs.</td></tr>
+              <tr><th>Releases and version skew</th><td>What do the numbers in <code>v1.38.0</code> mean, and which versions may run together?</td><td>Say whether a mix of versions is supported, plan the hops of an upgrade.</td></tr>
+              <tr><th>Cluster upgrade</th><td>How do I move a kubeadm cluster from v1.37 to v1.38 without downtime for the applications?</td><td>Run the whole procedure from memory, with the documentation open in a second tab.</td></tr>
+              <tr><th>Backup and restore</th><td>How do I get the cluster back after the worst day?</td><td>Save an etcd snapshot with the certificate flags, restore it to a new directory, make etcd use it.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>Where this sits in the CKA.</strong> The domain "Cluster Architecture, Installation and Configuration" is 25% of the exam and "Troubleshooting" is 30%. Upgrading a cluster with kubeadm and backing up etcd belong to the first, and a node stuck in <code>SchedulingDisabled</code> is a favourite of the second. The exam runs Kubernetes v1.37 today, and this page shows v1.38 commands: only the version numbers differ.</p>
+        </article>
+
+        <article class="lesson" id="mt-os" data-refs="CKA 6.2">
+          <h3>OS upgrades: taking a node out of service</h3>
+          <p>A node needs a new kernel, or a disk must be replaced. You have to reboot it. The Pods on that node are somebody's application. The question of this lesson is simple: <strong>what happens to those Pods</strong>, and how do you make it happen in a controlled way instead of by accident?</p>
+
+          <h4>First the accident: a node just disappears</h4>
+          <p>The kubelet on every node tells the control plane "I am alive" every 10 seconds by renewing a small <code>Lease</code> object in the namespace <code>kube-node-lease</code>. The <strong>node lifecycle controller</strong>, one of the controllers inside <code>kube-controller-manager</code>, looks at those heartbeats every 5 seconds (<code>--node-monitor-period</code>). What follows is a fixed timeline.</p>
+          <figure class="dg" data-stepper data-interval="3200" aria-label="Timeline of a node failure: heartbeats stop, after 50 seconds the node is marked NotReady and tainted, after another 300 seconds the Pods are evicted and recreated on other nodes">
+            <figcaption>A node goes down: the timeline</figcaption>
+            <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-5">
+              <div class="bx c-emerald" data-on="1"><span class="num">1</span>t = 0 s<small>last heartbeat. Lease renewed every 10 s.</small></div>
+              <div class="bx c-amber" data-on="2"><span class="num">2</span>t = 0 to 50 s<small>silence. Node still shows <span class="font-mono">Ready</span>.</small></div>
+              <div class="bx c-rose" data-on="3"><span class="num">3</span>t = 50 s<small><span class="font-mono">NotReady</span>, taint <span class="font-mono">unreachable:NoExecute</span></small></div>
+              <div class="bx c-amber" data-on="4"><span class="num">4</span>t = 50 to 350 s<small>Pods wait: toleration of 300 s is running</small></div>
+              <div class="bx c-indigo" data-on="5"><span class="num">5</span>t = 350 s<small>Pods evicted. Controllers create new ones.</small></div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+              <div class="zone c-rose" data-on="3,4,5">
+                <p class="lbl">node01 (down)</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="chip" data-on="1,2,3,4"><span class="pod run"></span> web-a (ReplicaSet)</span>
+                  <span class="chip" data-on="1,2,3,4"><span class="pod run"></span> web-b (ReplicaSet)</span>
+                  <span class="chip" data-on="1,2,3,4"><span class="pod run"></span> report (bare Pod)</span>
+                  <span class="chip" data-on="1,2,3,4,5"><span class="pod run"></span> kube-proxy (DaemonSet)</span>
+                </div>
+              </div>
+              <div class="zone c-sky" data-on="1,2,3,4,5">
+                <p class="lbl">node02 (healthy)</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="chip"><span class="pod run"></span> web-c</span>
+                  <span class="chip c-emerald" data-on="5"><span class="pod run"></span> web-d (new)</span>
+                  <span class="chip c-emerald" data-on="5"><span class="pod run"></span> web-e (new)</span>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Healthy.</strong> The kubelet renews its Lease every 10 seconds. <code>kubectl get nodes</code> shows <code>Ready</code>.</p>
+            <p data-cap="2"><strong>2. Silence.</strong> The node lost power. Nothing in the cluster knows yet. The controller waits for <code>--node-monitor-grace-period</code>, which is <strong>50 seconds</strong> by default (it was 40 seconds before v1.32). The Service still sends a share of the traffic to the dead Pods during this time.</p>
+            <p data-cap="3"><strong>3. NotReady.</strong> The controller sets the node condition <code>Ready</code> to <code>Unknown</code> and adds the taints <code>node.kubernetes.io/unreachable:NoSchedule</code> and <code>:NoExecute</code>. The Pods of the node are marked not ready, so they leave the Service endpoints: traffic stops going there.</p>
+            <p data-cap="4"><strong>4. Waiting.</strong> A <code>NoExecute</code> taint normally evicts Pods at once. But the admission plugin <code>DefaultTolerationSeconds</code> gave every Pod a toleration for this taint with <code>tolerationSeconds: 300</code>. For five minutes nothing moves. If the node comes back now, the kubelet restarts the same Pods and nothing was lost.</p>
+            <p data-cap="5"><strong>5. Eviction.</strong> After 300 more seconds the taint eviction controller deletes the Pods of the node. The ReplicaSet sees two Pods missing and creates two new ones on node02. The bare Pod <code>report</code> has no controller: <strong>it is gone for good</strong>. DaemonSet Pods tolerate the taint for ever, so they stay and start again when the node returns.</p>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Setting</th><th>Default</th><th>Who owns it</th><th>What it controls</th></tr></thead>
+            <tbody>
+              <tr><th>Lease renewal</th><td>every 10 s</td><td>kubelet</td><td>The heartbeat. One <code>Lease</code> per node in <code>kube-node-lease</code>.</td></tr>
+              <tr><th><code>--node-monitor-period</code></th><td>5 s</td><td>kube-controller-manager</td><td>How often the node lifecycle controller checks the heartbeats.</td></tr>
+              <tr><th><code>--node-monitor-grace-period</code></th><td>50 s</td><td>kube-controller-manager</td><td>How long a node may be silent before it is marked <code>NotReady</code> (condition <code>Unknown</code>).</td></tr>
+              <tr><th><code>tolerationSeconds</code> for <code>not-ready</code> and <code>unreachable</code></th><td>300 s</td><td>kube-apiserver (admission plugin <code>DefaultTolerationSeconds</code>)</td><td>How long a Pod stays bound to a dead node before it is evicted.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code yaml" data-title="What the API server added to every Pod (kubectl get pod web-a -o yaml)">tolerations:
+- key: node.kubernetes.io/not-ready       # the kubelet itself reported NotReady
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 300                  # 5 minutes, then the Pod is evicted
+- key: node.kubernetes.io/unreachable     # the control plane lost contact
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 300</pre>
+          <div class="cols">
+            <div class="card"><h5>Pods of a ReplicaSet, Deployment, StatefulSet or Job</h5><p>They are recreated on another node. They are <em>new</em> Pods with new names and new IP addresses, not the old ones moved. A StatefulSet waits until the old Pod is confirmed gone, because two copies of <code>db-0</code> must never run at the same time.</p></div>
+            <div class="card"><h5>Bare Pods</h5><p>A Pod created with <code>kubectl run</code> or from a Pod manifest has no controller. Nobody notices that it is missing. This is the main reason you never run a real application as a bare Pod.</p></div>
+          </div>
+          <p class="deep"><strong>Go deeper.</strong> Older courses mention the flag <code>--pod-eviction-timeout=5m</code> on the controller manager. That flag is gone. The five minutes now come from the two tolerations above, which means you can tune them per Pod: a Pod with <code>tolerationSeconds: 30</code> fails over after about 80 seconds, a Pod with no <code>tolerationSeconds</code> at all stays bound to its node for ever.</p>
+
+          <h4>Now on purpose: cordon, drain, uncordon</h4>
+          <p>Waiting almost six minutes and losing bare Pods is not a maintenance plan. Three kubectl commands do the same job in a controlled way.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Command</th><th>What it changes</th><th>Running Pods</th><th>Use it when</th></tr></thead>
+            <tbody>
+              <tr><th><code>kubectl cordon node01</code></th><td>Sets <code>spec.unschedulable: true</code> on the Node. The node controller adds the taint <code>node.kubernetes.io/unschedulable:NoSchedule</code>.</td><td>Stay where they are.</td><td>You want no <em>new</em> Pods here, for example while you investigate a problem.</td></tr>
+              <tr><th><code>kubectl drain node01</code></th><td>Cordons the node, then evicts its Pods one by one through the Eviction API.</td><td>Are terminated gracefully. Their controllers create replacements on other nodes.</td><td>Before a reboot, a kernel patch, a kubelet minor upgrade or removing the node.</td></tr>
+              <tr><th><code>kubectl uncordon node01</code></th><td>Sets <code>spec.unschedulable</code> back to false.</td><td>Nothing moves back. Only Pods created from now on may land here.</td><td>The maintenance is finished.</td></tr>
+            </tbody>
+          </table></div>
+          <figure class="dg" data-stepper data-interval="2800" aria-label="kubectl drain step by step: cordon, eviction request per Pod, PodDisruptionBudget check, graceful termination, replacement on another node, uncordon">
+            <figcaption>What <span class="font-mono">kubectl drain node01 --ignore-daemonsets</span> does</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @2xl:grid-cols-[1fr_1.2fr_1.2fr]">
+              <div class="bx c-dark" data-on="1,2">kubectl drain<small>1 sets unschedulable<br>2 sends one Eviction per Pod</small></div>
+              <div class="bx c-indigo" data-on="2,3">kube-apiserver<small>POST .../pods/web-a/eviction<br>checks every PodDisruptionBudget that selects the Pod</small></div>
+              <div class="bx c-violet" data-on="3">PodDisruptionBudget<small>allowed: delete the Pod (201)<br>not allowed: <span class="font-mono">429 Too Many Requests</span>, kubectl retries after 5 s</small></div>
+            </div>
+            <div class="mt-3 grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+              <div class="zone c-amber" data-on="1,2,3,4,5">
+                <p class="lbl">node01 · SchedulingDisabled</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="chip" data-on="1,2,3"><span class="pod run"></span> web-a</span>
+                  <span class="chip c-amber" data-on="4"><span class="pod pend"></span> web-a Terminating</span>
+                  <span class="chip" data-on="1,2,3,4,5,6"><span class="pod run"></span> kube-proxy (ignored)</span>
+                </div>
+              </div>
+              <div class="zone c-sky" data-on="5,6">
+                <p class="lbl">node02</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="chip"><span class="pod run"></span> web-b</span>
+                  <span class="chip c-emerald" data-on="5,6"><span class="pod run"></span> web-x (replacement)</span>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Cordon.</strong> kubectl sets <code>spec.unschedulable: true</code>. The scheduler skips the node from now on. Output: <code>node/node01 cordoned</code>.</p>
+            <p data-cap="2"><strong>2. Eviction requests.</strong> For each Pod on the node, kubectl creates an <code>Eviction</code> object (API <code>policy/v1</code>, a subresource of the Pod). It does not call delete directly.</p>
+            <p data-cap="3"><strong>3. The budget check.</strong> The API server looks for PodDisruptionBudgets whose selector matches the Pod. If evicting it would leave fewer healthy Pods than the budget demands, the answer is <code>429</code> and kubectl tries again every 5 seconds.</p>
+            <p data-cap="4"><strong>4. Graceful termination.</strong> An allowed eviction is a normal delete: the kubelet runs the <code>preStop</code> hook, sends <code>SIGTERM</code>, waits up to <code>terminationGracePeriodSeconds</code> (30 s by default), then sends <code>SIGKILL</code>.</p>
+            <p data-cap="5"><strong>5. Replacement.</strong> The ReplicaSet controller sees one Pod fewer and creates a new one. The scheduler cannot use node01, so it lands on node02.</p>
+            <p data-cap="6"><strong>6. Done.</strong> <code>node/node01 drained</code>. Do the maintenance, then run <code>kubectl uncordon node01</code>. The DaemonSet Pod was never touched.</p>
+          </figure>
+
+          <h4>The three flags, and exactly when you need each one</h4>
+          <p>A plain <code>kubectl drain node01</code> fails on almost every real node. It refuses to do anything that loses something until you say, with a flag, that you accept the loss.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Flag</th><th>Needed when the node runs</th><th>The refusal you see without it</th><th>What you accept</th></tr></thead>
+            <tbody>
+              <tr><th><code>--ignore-daemonsets</code></th><td>DaemonSet Pods. Every kubeadm node runs <code>kube-proxy</code> and a CNI Pod, so: always.</td><td><code>cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): kube-system/kube-proxy-x7k2p</code></td><td>Nothing is lost. The DaemonSet Pods simply stay on the node. Evicting them would be pointless: the DaemonSet controller ignores the cordon and would put them straight back.</td></tr>
+              <tr><th><code>--delete-emptydir-data</code></th><td>Pods with an <code>emptyDir</code> volume (caches, scratch space, many sidecars).</td><td><code>cannot delete Pods with local storage (use --delete-emptydir-data to override): default/cache-5c9f</code></td><td>The content of the emptyDir is deleted with the Pod. The replacement starts with an empty directory.</td></tr>
+              <tr><th><code>--force</code></th><td>Pods that no controller owns: bare Pods.</td><td><code>cannot delete Pods that declare no controller (use --force to override): default/report</code></td><td>The Pod is deleted and <strong>nothing recreates it</strong>. Save its manifest first if you need it: <code>kubectl get pod report -o yaml &gt; report.yaml</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code sh"># the form you will type most often
+$ kubectl drain node01 --ignore-daemonsets
+# the node also has Pods with emptyDir volumes and a bare Pod
+$ kubectl drain node01 --ignore-daemonsets --delete-emptydir-data --force
+# look first, change nothing
+$ kubectl drain node01 --ignore-daemonsets --dry-run=client
+# after the maintenance
+$ kubectl uncordon node01</pre>
+          <pre class="code out">node/node01 cordoned
+Warning: ignoring DaemonSet-managed Pods: kube-system/kube-flannel-ds-8x2lv, kube-system/kube-proxy-x7k2p; deleting Pods that declare no controller: default/report
+evicting pod default/web-6d9c7b5f4-kq2xw
+evicting pod default/web-6d9c7b5f4-p8n5t
+evicting pod default/report
+pod/report evicted
+pod/web-6d9c7b5f4-kq2xw evicted
+pod/web-6d9c7b5f4-p8n5t evicted
+node/node01 drained</pre>
+          <ul class="facts">
+            <li><strong>Static Pods are not touched.</strong> A mirror Pod such as <code>etcd-controlplane</code> cannot be deleted through the API, so drain skips it without a flag. That is why draining a control plane node does not stop the control plane.</li>
+            <li><strong>Other useful flags:</strong> <code>--grace-period=30</code> overrides the Pods' own grace period, <code>--timeout=120s</code> gives up after that long, <code>--pod-selector=app=web</code> evicts only matching Pods, <code>--disable-eviction</code> deletes instead of evicting and so <em>bypasses PodDisruptionBudgets</em> (dangerous).</li>
+            <li><strong>Check the result:</strong> <code>kubectl get nodes</code> shows <code>Ready,SchedulingDisabled</code>, and <code>kubectl get pods -A -o wide --field-selector spec.nodeName=node01</code> lists only DaemonSet and static Pods.</li>
+          </ul>
+          <pre class="code out">NAME           STATUS                     ROLES           AGE   VERSION
+controlplane   Ready                      control-plane   41d   v1.38.0
+node01         Ready,SchedulingDisabled   &lt;none&gt;          41d   v1.38.0
+node02         Ready                      &lt;none&gt;          41d   v1.38.0</pre>
+
+          <h4>The Eviction API and PodDisruptionBudgets</h4>
+          <p>Drain is polite because of one design choice: it <em>asks</em>. The application owner can answer in advance with a <strong>PodDisruptionBudget</strong> (PDB): "at any moment I need at least two of my Pods healthy". The API server enforces the budget on every eviction request. A PDB guards against <strong>voluntary disruptions</strong> only: drains, the cluster autoscaler removing a node, a node upgrade on a managed cluster. It cannot stop a hardware failure, and it does not apply to <code>kubectl delete pod</code> or to a Deployment rollout, which has its own <code>maxUnavailable</code>.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="pdb.yaml">apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+spec:
+  minAvailable: 2          # a number or a percentage such as "50%"
+  # maxUnavailable: 1      # the other way to say it. Never both.
+  selector:
+    matchLabels:
+      app: web             # the Pods this budget protects</pre>
+            <div>
+              <pre class="code sh">$ kubectl create pdb web-pdb --selector=app=web --min-available=2
+$ kubectl get pdb</pre>
+              <pre class="code out">NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+web-pdb   2               N/A               1                     12s</pre>
+              <p><strong>ALLOWED DISRUPTIONS</strong> is the number to read: healthy Pods now, minus the minimum. With 3 healthy Pods and <code>minAvailable: 2</code> one eviction is allowed. After it, the value is 0 until the replacement Pod is Ready.</p>
+            </div>
+          </div>
+          <p>When the budget says no, the drain does not fail. It waits and repeats this line every five seconds:</p>
+          <pre class="code out">evicting pod default/web-6d9c7b5f4-kq2xw
+error when evicting pods/"web-6d9c7b5f4-kq2xw" -n "default" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Situation</th><th>What the drain does</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>3 replicas, <code>minAvailable: 2</code></th><td>Evicts one Pod, waits until its replacement is Ready elsewhere, evicts the next. Slow but it finishes.</td><td>Nothing to fix. This is the budget working.</td></tr>
+              <tr><th>3 replicas, <code>minAvailable: 3</code> (or <code>maxUnavailable: 0</code>)</th><td>Hangs for ever. Allowed disruptions is always 0.</td><td>Scale the Deployment up by one first, or lower the budget.</td></tr>
+              <tr><th>1 replica, <code>minAvailable: 1</code></th><td>Hangs for ever. A single Pod cannot be protected and moved at the same time.</td><td>Run two replicas, or delete the PDB for the maintenance.</td></tr>
+              <tr><th>Replacement Pods stay <code>Pending</code> (no room on the other nodes)</th><td>Hangs after the first eviction.</td><td><code>kubectl get pods</code> and <code>kubectl describe pod</code>: free capacity or add a node.</td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="sim" id="mt-sim-pdb">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Drain a node against a PodDisruptionBudget</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">A Deployment <span class="font-mono">web</span> is spread over three nodes. Set the replicas and the budget, then drain a node and watch which evictions the API server allows.</p>
+              <div class="mt-3 grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+                <label class="field">Replicas of web: <span id="mt-pdb-rv" class="font-mono text-slate-900"></span><input id="mt-pdb-r" type="range" min="1" max="9" value="4" class="mt-1 w-full accent-blue-600"></label>
+                <label class="field">Budget type<select id="mt-pdb-mode" class="inp"><option value="min">minAvailable</option><option value="max">maxUnavailable</option><option value="none">no PodDisruptionBudget</option></select></label>
+                <label class="field">Budget value: <span id="mt-pdb-bv" class="font-mono text-slate-900"></span><input id="mt-pdb-b" type="range" min="0" max="9" value="3" class="mt-1 w-full accent-violet-600"></label>
+              </div>
+              <div id="mt-pdb-nodes" class="mt-4 grid grid-cols-1 gap-2 @2xl:grid-cols-3"></div>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-pri btn-sm" data-mt-drain="0">kubectl drain node01</button>
+                <button type="button" class="btn btn-pri btn-sm" data-mt-drain="1">kubectl drain node02</button>
+                <button type="button" class="btn btn-pri btn-sm" data-mt-drain="2">kubectl drain node03</button>
+                <button type="button" class="btn btn-sm" id="mt-pdb-reset">Uncordon all and spread again</button>
+              </div>
+              <div class="mt-3 grid grid-cols-1 gap-3 @3xl:grid-cols-2">
+                <div id="mt-pdb-stat" class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs leading-6 text-slate-700"></div>
+                <pre id="mt-pdb-log" class="min-w-0 h-40 overflow-auto rounded-xl bg-slate-950 px-3 py-2 font-mono text-[11.5px] leading-5 whitespace-pre-wrap text-slate-100" aria-live="polite"></pre>
+              </div>
+              <p id="mt-pdb-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+
+          <p class="warn"><strong>Typical mistakes.</strong> Draining and forgetting to uncordon: new Pods stay <code>Pending</code> with <code>0/3 nodes are available: 1 node(s) were unschedulable</code>. Expecting Pods to return after uncordon: they do not, the node stays empty until something new is scheduled. Using <code>--force</code> without looking: check what would be lost with <code>--dry-run=client</code> first.</p>
+          <p class="tip"><strong>Exam tip.</strong> Type <code>kubectl drain NODE --ignore-daemonsets</code> first and read the error. It tells you exactly which further flag it wants and for which Pod. If the task mentions a Pod that must survive, it is a bare Pod: save it with <code>-o yaml</code> before you force the drain, or the task wants you to notice that it cannot be drained without loss.</p>
+        </article>
+
+        <article class="lesson" id="mt-lab-os" data-kind="lab" data-refs="CKA 6.3, CKA 6.4">
+          <h3>Lab: OS upgrades (drain, cordon, uncordon)</h3>
+          <p>These are practice tasks written for this page. The model cluster below starts with a Deployment <code>web</code> (4 replicas), a bare Pod <code>report</code> on node01 and the usual <code>kube-proxy</code> DaemonSet. The same commands work on any real cluster with two workers.</p>
+          <div class="sim" id="mt-sim-drain">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: take node01 out for maintenance</h4></div>
+            <div class="sim-body"><div id="mt-drain-host"></div></div>
+          </div>
+          <h4>More tasks for a real cluster</h4>
+          <ol class="steps">
+            <li>How many Pods run on node01, and which of them would a drain not move? Answer with one command.</li>
+            <li>Create a Deployment <code>shop</code> with 3 replicas and a PodDisruptionBudget <code>shop-pdb</code> with <code>minAvailable: 3</code>. Drain a node that runs one of its Pods. What happens? Fix it without deleting the budget.</li>
+            <li>Make node02 unschedulable <em>without</em> moving its Pods. Create a new Pod and show where it lands.</li>
+            <li>A Pod <code>cache</code> uses an <code>emptyDir</code>. Drain its node. Which flag do you need, and what is lost?</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <h5>The guided lab</h5>
+            <pre class="code sh"># 1. first attempt: read the two refusals (the node is cordoned anyway)
+$ kubectl drain node01
+# 2. accept both: DaemonSet Pods stay, the bare Pod is deleted for good
+$ kubectl get pod report -o yaml &gt; report.yaml      # keep its manifest
+$ kubectl drain node01 --ignore-daemonsets --force
+$ kubectl get pods -o wide                            # all web Pods on node02, report is gone
+# 3. maintenance done
+$ kubectl uncordon node01
+$ kubectl get pods -o wide                            # still nothing on node01
+# 4. only new Pods use the node again
+$ kubectl scale deployment web --replicas=6</pre>
+            <p>The first drain fails, but it has already cordoned the node: a failed drain leaves the node in <code>SchedulingDisabled</code>. After the forced drain the ReplicaSet recreated the two <code>web</code> Pods on node02, and nobody recreated <code>report</code>. Uncordon only allows scheduling again. The scheduler prefers the emptier node, so the two extra replicas land on node01.</p>
+            <h5>The extra tasks</h5>
+            <pre class="code sh"># 1. Pods on the node, with their owner
+$ kubectl get pods -A -o wide --field-selector spec.nodeName=node01
+$ kubectl get pods -A --field-selector spec.nodeName=node01 \
+    -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].kind
+# 2. a budget that allows no disruption at all
+$ kubectl create deployment shop --image=nginx --replicas=3
+$ kubectl create pdb shop-pdb --selector=app=shop --min-available=3
+$ kubectl drain node01 --ignore-daemonsets            # repeats "Cannot evict pod ..." every 5 s
+$ kubectl scale deployment shop --replicas=4          # in a second terminal: now 1 disruption is allowed
+# 3. cordon only
+$ kubectl cordon node02
+$ kubectl run probe --image=nginx
+$ kubectl get pod probe -o wide                       # never node02
+# 4. emptyDir
+$ kubectl drain node01 --ignore-daemonsets --delete-emptydir-data</pre>
+            <p>In task 2 the drain is not broken, it is waiting. With a fourth replica the budget of three leaves room for one eviction at a time, and the drain finishes by itself. In task 4 the files in the emptyDir are deleted with the Pod: an emptyDir lives exactly as long as its Pod.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="mt-releases" data-refs="CKA 6.5">
+          <h3>Kubernetes releases and version numbers</h3>
+          <p>Before you upgrade anything you must be able to read a version. <code>kubectl get nodes</code> prints something like <code>v1.38.0</code>. Each of the three numbers tells you how much changed and how careful you must be.</p>
+          <figure class="dg" aria-label="Anatomy of the version v1.38.0: major 1, minor 38, patch 0, with pre-release tags alpha, beta and rc before the release">
+            <figcaption>Reading <span class="font-mono">v1.38.0</span></figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="bx c-slate motion-safe:animate-build-1"><span class="font-mono text-2xl">1</span><small><strong>Major.</strong> Has been 1 since 2015. A change here would mean breaking the stable APIs.</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-2"><span class="font-mono text-2xl">38</span><small><strong>Minor.</strong> New features and API changes. About every four months: three per year. An upgrade task.</small></div>
+              <div class="bx c-emerald motion-safe:animate-build-3"><span class="font-mono text-2xl">0</span><small><strong>Patch.</strong> Bug and security fixes only, about once a month. Low risk, do it often.</small></div>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <span class="lbl">On the way to a minor release</span>
+              <span class="chip c-rose motion-safe:animate-build-3">v1.39.0-alpha.1</span><span class="dash-h max-w-10"></span>
+              <span class="chip c-amber motion-safe:animate-build-4">v1.39.0-beta.0</span><span class="dash-h max-w-10"></span>
+              <span class="chip c-sky motion-safe:animate-build-5">v1.39.0-rc.1</span><span class="dash-h max-w-10"></span>
+              <span class="chip c-emerald motion-safe:animate-build-6">v1.39.0</span>
+            </div>
+            <p class="dg-note">Tags with <span class="font-mono">-alpha</span>, <span class="font-mono">-beta</span> and <span class="font-mono">-rc</span> are test builds of the next release. Never install them on a cluster you care about.</p>
+          </figure>
+
+          <h4>What is current, and what is still supported</h4>
+          <div class="new"><strong>State on 26 December 2026.</strong> The newest release is <strong>v1.38.0</strong> (16 December 2026). The project maintains release branches for the <strong>three newest minor versions</strong>: 1.38, 1.37 (latest patch 1.37.4) and 1.36 (latest patch 1.36.8). Each minor gets patches for about one year. When v1.39 appears, v1.36 leaves support. The CKA and CKAD exams run <strong>v1.37</strong>: the exam environment follows a new release after about four to eight weeks.</div>
+          <figure class="dg" aria-label="Support window: the three newest minor versions 1.38, 1.37 and 1.36 are supported, 1.35 and older are not">
+            <figcaption>The support window slides with every release</figcaption>
+            <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-5">
+              <div class="bx opacity-50">v1.34<small>end of life</small></div>
+              <div class="bx opacity-50">v1.35<small>end of life</small></div>
+              <div class="bx c-emerald motion-safe:animate-signal adur-9000">v1.36<small>supported · 1.36.8</small></div>
+              <div class="bx c-emerald motion-safe:animate-signal adur-9000 ad-1500">v1.37<small>supported · 1.37.4 · the exam</small></div>
+              <div class="bx c-emerald motion-safe:animate-signal adur-9000 ad-3000">v1.38<small>newest · 1.38.0</small></div>
+            </div>
+            <p class="dg-note">Three minors a year and three supported minors means: a cluster that is never upgraded falls out of support after about twelve months.</p>
+          </figure>
+
+          <h4>Alpha, beta, stable: the life of a feature</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Stage</th><th>Default</th><th>API version looks like</th><th>What it means for you</th></tr></thead>
+            <tbody>
+              <tr><th>Alpha</th><td>Off. You must switch on a feature gate.</td><td><code>v1alpha1</code></td><td>May change or disappear in any release. For experiments only.</td></tr>
+              <tr><th>Beta</th><td>Feature gates are usually on. New beta <em>APIs</em> have been off by default since v1.24.</td><td><code>v1beta1</code></td><td>Well tested, details may still change. A beta API is served for at least 9 months or 3 releases after it is deprecated.</td></tr>
+              <tr><th>Stable (GA)</th><td>On, cannot be switched off.</td><td><code>v1</code></td><td>Stays for the whole major version. This is what the exam tests.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Which components share the Kubernetes version</h4>
+          <p>One release is one tarball of binaries built from the same source tree. They all carry the same number. Other parts of a cluster are separate projects with their own numbers, and kubeadm knows which of those versions belongs to which Kubernetes release.</p>
+          <div class="cols">
+            <div class="card"><h5>Same version as the release (v1.38.0)</h5><p><code>kube-apiserver</code>, <code>kube-controller-manager</code>, <code>kube-scheduler</code>, <code>kubelet</code>, <code>kube-proxy</code>, <code>kubectl</code>, <code>kubeadm</code>. They may differ from each other only inside the version skew rules of the next lesson.</p></div>
+            <div class="card"><h5>Own projects, own versions</h5><p><strong>etcd</strong> (3.6.x), <strong>CoreDNS</strong> (1.x), the <code>pause</code> image, the container runtime (containerd 2.x), the CNI plugin (Calico, Cilium, Flannel), CSI drivers, metrics-server, ingress and gateway controllers, Helm.</p></div>
+          </div>
+          <pre class="code sh"># client and server version (the server version is kube-apiserver)
+$ kubectl version
+# the kubelet version of every node
+$ kubectl get nodes
+# what is installed on this machine
+$ kubeadm version -o short
+$ kubelet --version
+# the versions of etcd and CoreDNS that this cluster runs
+$ kubectl -n kube-system get pods -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image</pre>
+          <pre class="code out">Client Version: v1.38.0
+Kustomize Version: v5.8.1
+Server Version: v1.38.0</pre>
+          <p class="tip"><strong>Exam tip.</strong> A task says "upgrade the cluster to v1.37.4" and means exactly that patch. Do not pick the newest version the repository offers. Read the number twice.</p>
+        </article>
+
+        <article class="lesson" id="mt-upg-intro" data-refs="CKA 6.7">
+          <h3>Cluster upgrade: version skew, order and strategy</h3>
+          <p>You cannot upgrade every component of a running cluster in the same second. For some minutes, or days, old and new versions run side by side. Kubernetes promises that this works, but only inside fixed limits called the <strong>version skew policy</strong>. The whole upgrade procedure is a direct consequence of four rules.</p>
+
+          <h4>The rules, with numbers</h4>
+          <p>Take <code>kube-apiserver</code> at <strong>v1.38</strong> as the fixed point. Everything else is measured against it, because every component talks to the API server and to nothing else.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Component</th><th>Rule</th><th>Allowed with an API server at 1.38</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><th>kube-apiserver (several, in HA)</th><td>Within 1 minor of each other.</td><td>1.38 and 1.37 together</td><td>During an upgrade one API server is already new while the others are still old.</td></tr>
+              <tr><th>kube-controller-manager, kube-scheduler</th><td>Never newer. At most 1 minor older.</td><td>1.38, 1.37</td><td>They use the newest APIs most heavily, so they stay close.</td></tr>
+              <tr><th>kubelet</th><td>Never newer. At most 3 minors older.</td><td>1.38, 1.37, 1.36, 1.35</td><td>Nodes are many and slow to upgrade. The API server keeps serving what old kubelets need.</td></tr>
+              <tr><th>kube-proxy</th><td>Never newer. At most 3 minors older. Also within 3 of the kubelet on its node.</td><td>1.38, 1.37, 1.36, 1.35</td><td>It runs on every node, like the kubelet.</td></tr>
+              <tr><th>kubectl</th><td>1 minor older or newer.</td><td>1.39, 1.38, 1.37</td><td>It is a client on somebody's laptop: it may be ahead.</td></tr>
+            </tbody>
+          </table></div>
+          <p>Two sentences sum it up. <strong>Nothing in the cluster may be newer than the API server</strong>, so the API server is upgraded first. <strong>And you move one minor version at a time</strong>: v1.36 to v1.38 is two upgrades, 1.36 to 1.37 and then 1.37 to 1.38. Skipping a minor is not supported, because each release only tests and migrates stored data from its direct predecessor.</p>
+
+          <div class="sim" id="mt-sim-skew">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Version skew checker and upgrade planner</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Pick a minor version for each component. Every pair is judged against the rule that applies to it.</p>
+              <div id="mt-skew-pick" class="mt-3 grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-5"></div>
+              <div id="mt-skew-rows" class="mt-4 space-y-2"></div>
+              <p id="mt-skew-verdict" class="verdict wait mt-3"></p>
+              <div class="mt-5 border-t border-amber-200 pt-4">
+                <p class="lbl">Upgrade planner</p>
+                <div class="mt-2 flex flex-wrap items-end gap-3">
+                  <label class="field">The cluster runs<select id="mt-plan-from" class="inp inp-mono"></select></label>
+                  <span class="pb-2 text-sm font-semibold text-slate-600">and must reach v1.38</span>
+                </div>
+                <ol id="mt-plan-out" class="steps mt-3"></ol>
+              </div>
+            </div>
+          </div>
+
+          <h4>The order of an upgrade</h4>
+          <figure class="dg" data-stepper data-interval="3000" aria-label="Upgrade order: kubeadm on the control plane node, then apiserver, controller-manager and scheduler, then the kubelet of the control plane node, then each worker node one at a time">
+            <figcaption>v1.37 to v1.38: who is upgraded when</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-3">
+              <div class="zone c-indigo">
+                <p class="lbl">controlplane</p>
+                <div class="mt-2 grid gap-1.5">
+                  <div class="bx" data-on="1"><span class="num">1</span>kubeadm <span class="chip">1.37 → 1.38</span></div>
+                  <div class="bx c-indigo" data-on="2"><span class="num">2</span>kube-apiserver, then controller-manager, scheduler<small>static Pods, replaced by <span class="font-mono">kubeadm upgrade apply</span>. Also CoreDNS, kube-proxy, etcd.</small></div>
+                  <div class="bx" data-on="3"><span class="num">3</span>kubelet + kubectl <span class="chip">1.37 → 1.38</span><small>drain, install, restart, uncordon</small></div>
+                </div>
+              </div>
+              <div class="zone c-sky">
+                <p class="lbl">node01</p>
+                <div class="mt-2 grid gap-1.5">
+                  <div class="bx" data-on="4"><span class="num">4</span>kubeadm, then <span class="font-mono">kubeadm upgrade node</span></div>
+                  <div class="bx" data-on="4">drain · kubelet <span class="chip">1.37 → 1.38</span> · restart · uncordon</div>
+                  <div class="flex flex-wrap gap-1"><span class="chip" data-on="1,2,3,5"><span class="pod run"></span> app</span><span class="chip" data-on="1,2,3,5"><span class="pod run"></span> app</span><span class="chip c-amber" data-on="4">Pods moved to node02</span></div>
+                </div>
+              </div>
+              <div class="zone c-sky">
+                <p class="lbl">node02</p>
+                <div class="mt-2 grid gap-1.5">
+                  <div class="bx" data-on="5"><span class="num">5</span>kubeadm, then <span class="font-mono">kubeadm upgrade node</span></div>
+                  <div class="bx" data-on="5">drain · kubelet <span class="chip">1.37 → 1.38</span> · restart · uncordon</div>
+                  <div class="flex flex-wrap gap-1"><span class="chip" data-on="1,2,3,4"><span class="pod run"></span> app</span><span class="chip" data-on="1,2,3,4"><span class="pod run"></span> app</span><span class="chip c-amber" data-on="5">Pods moved to node01</span></div>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. The tool first.</strong> <code>kubeadm</code> v1.38 knows how to build a v1.38 control plane. Upgrade only this package on the control plane node.</p>
+            <p data-cap="2"><strong>2. The control plane.</strong> <code>kubeadm upgrade apply v1.38.0</code> replaces the static Pod manifests one after the other: etcd if needed, kube-apiserver, kube-controller-manager, kube-scheduler. Then it updates the CoreDNS Deployment and the kube-proxy DaemonSet. All kubelets are still v1.37: one minor older than the API server, which is allowed.</p>
+            <p data-cap="3"><strong>3. The kubelet of the control plane node.</strong> The kubelet is a system service, not a Pod, so kubeadm cannot replace it. Drain the node, install the new <code>kubelet</code> and <code>kubectl</code> packages, restart the service, uncordon.</p>
+            <p data-cap="4"><strong>4. First worker.</strong> Its Pods move to node02 during the drain. Applications with more than one replica stay available.</p>
+            <p data-cap="5"><strong>5. Second worker.</strong> The same again. One node at a time, so there is always capacity for the Pods of the drained node.</p>
+          </figure>
+          <p><strong>What keeps working while the control plane is being upgraded?</strong> Everything that already runs. Pods, Services and the network on the workers do not need the control plane from second to second. What stops for a moment on a single control plane node is the management: <code>kubectl</code> gets connection errors while the API server Pod restarts, and no Pod is scheduled or healed until the scheduler and the controller manager are back.</p>
+
+          <h4>Three strategies for the nodes</h4>
+          <div class="cols-3">
+            <div class="card"><h5>All at once</h5><p>Drain nothing, upgrade every node together, accept downtime. Only for test clusters, or when a maintenance window makes the cluster free of users anyway.</p></div>
+            <div class="card"><h5>Rolling, node by node</h5><p>Drain one node, upgrade it, uncordon it, take the next. No downtime for replicated applications. Needs spare capacity for one node. This is the kubeadm procedure and the exam task.</p></div>
+            <div class="card"><h5>New nodes</h5><p>Add nodes that already run the new version, drain and delete the old ones. Nothing is changed in place. Natural in a cloud, where a node is cheap to replace.</p></div>
+          </div>
+          <p class="note"><strong>Managed clusters differ.</strong> On GKE, EKS or AKS the provider upgrades the control plane for you with one click or command, and you never see <code>kubeadm</code>. The worker nodes live in node pools or node groups that you upgrade separately, usually with the "new nodes" strategy (a surge of new nodes, then drain and delete). The skew rules are the same: control plane first, nodes may lag behind for a while.</p>
+          <p class="tip"><strong>Exam tip.</strong> The documentation page "Upgrading kubeadm clusters" is allowed in the exam and contains every command of the next lesson. Search for <span class="font-mono">kubeadm upgrade</span> on kubernetes.io, open it in the second tab, and replace the <code>x</code> in the commands with the patch version from the task.</p>
+        </article>
+
+        <article class="lesson" id="mt-upg-demo" data-refs="CKA 6.8">
+          <h3>Demo: upgrade a kubeadm cluster from v1.37 to v1.38</h3>
+          <p>The cluster of this walk-through has one control plane node and two workers on Ubuntu, all at <strong>v1.37.4</strong>. The target is <strong>v1.38.0</strong>. Commands that change the system need root: either <code>sudo -i</code> once, or <code>sudo</code> in front of each command.</p>
+          <pre class="code out">NAME           STATUS   ROLES           AGE   VERSION
+controlplane   Ready    control-plane   93d   v1.37.4
+node01         Ready    &lt;none&gt;          93d   v1.37.4
+node02         Ready    &lt;none&gt;          93d   v1.37.4</pre>
+
+          <h4>Step 0: point apt at the new minor version</h4>
+          <p>The package repository <code>pkgs.k8s.io</code> has <strong>one repository per minor version</strong>. A machine installed for v1.37 only sees v1.37 packages. Before each minor upgrade you edit one line, on <em>every</em> node. The old repositories <code>apt.kubernetes.io</code> and <code>yum.kubernetes.io</code> have been frozen since September 2023 and contain nothing new.</p>
+          <pre class="code sh" data-title="on every node, before its upgrade"># change v1.37 to v1.38 in the repository line
+$ sudo sed -i 's/v1.37/v1.38/' /etc/apt/sources.list.d/kubernetes.list
+$ cat /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-get update
+# which exact package versions exist?
+$ apt-cache madison kubeadm</pre>
+          <pre class="code out">deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.38/deb/ /
+
+   kubeadm | 1.38.0-1.1 | https://pkgs.k8s.io/core:/stable:/v1.38/deb  Packages</pre>
+          <p>The signing key is the same for all minors, so you do not need to download it again. The package version has a suffix: <code>1.38.0-1.1</code>. You may type it exactly, or write <code>'1.38.0-*'</code> in quotes.</p>
+
+          <h4>Step 1: the first control plane node</h4>
+          <pre class="code sh" data-title="controlplane"># 1a. the new kubeadm, and only kubeadm
+$ sudo apt-mark unhold kubeadm &amp;&amp; \
+  sudo apt-get update &amp;&amp; sudo apt-get install -y kubeadm='1.38.0-*' &amp;&amp; \
+  sudo apt-mark hold kubeadm
+$ kubeadm version -o short
+# 1b. what would happen?
+$ sudo kubeadm upgrade plan</pre>
+          <p>The packages are on <strong>hold</strong> so that a routine <code>apt-get upgrade</code> never changes Kubernetes behind your back. That is why every install is wrapped in <code>apt-mark unhold</code> and <code>apt-mark hold</code>. Without the unhold, apt answers <code>E: Held packages were changed and -y was used without --allow-change-held-packages.</code></p>
+          <pre class="code out" data-title="kubeadm upgrade plan (shortened; your etcd and CoreDNS versions will differ)">[preflight] Running pre-flight checks.
+[upgrade/config] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[upgrade] Running cluster health checks
+[upgrade] Fetching available versions to upgrade to
+[upgrade/versions] Cluster version: 1.37.4
+[upgrade/versions] kubeadm version: v1.38.0
+[upgrade/versions] Target version: v1.38.0
+[upgrade/versions] Latest version in the v1.37 series: v1.37.4
+
+Components that must be upgraded manually after you have upgraded the control plane with 'kubeadm upgrade apply':
+COMPONENT   NODE           CURRENT   TARGET
+kubelet     controlplane   v1.37.4   v1.38.0
+kubelet     node01         v1.37.4   v1.38.0
+kubelet     node02         v1.37.4   v1.38.0
+
+Upgrade to the latest stable version:
+
+COMPONENT                 NODE           CURRENT    TARGET
+kube-apiserver            controlplane   v1.37.4    v1.38.0
+kube-controller-manager   controlplane   v1.37.4    v1.38.0
+kube-scheduler            controlplane   v1.37.4    v1.38.0
+kube-proxy                               1.37.4     v1.38.0
+CoreDNS                                  v1.12.4    v1.13.1
+etcd                      controlplane   3.6.4-0    3.6.5-0
+
+You can now apply the upgrade by executing the following command:
+
+	kubeadm upgrade apply v1.38.0</pre>
+          <ul class="facts">
+            <li><strong>Read the plan.</strong> It checks that the API server answers, that all nodes are <code>Ready</code> and that the skew rules allow the step. It shows the current and target version of each control plane component, of CoreDNS, kube-proxy and etcd, and it says plainly that the <strong>kubelets are yours to upgrade</strong>.</li>
+            <li><strong>The target is limited by kubeadm.</strong> kubeadm v1.38.0 can install v1.38.x and nothing newer. If the plan offers only v1.37 versions, you forgot to upgrade kubeadm itself.</li>
+            <li><strong>Certificates.</strong> <code>kubeadm upgrade</code> also renews the certificates it manages on this node (they are valid for one year). A cluster that is upgraded at least once a year never has expired certificates. Opt out with <code>--certificate-renewal=false</code>.</li>
+          </ul>
+          <pre class="code sh" data-title="controlplane"># 1c. upgrade the control plane (asks for confirmation: answer y, or add -y)
+$ sudo kubeadm upgrade apply v1.38.0</pre>
+          <pre class="code out">[upgrade/version] You have chosen to upgrade the cluster version to "v1.38.0"
+[upgrade/versions] Cluster version: v1.37.4
+[upgrade/versions] kubeadm version: v1.38.0
+[upgrade] Are you sure you want to proceed? [y/N]: y
+[upgrade/preflight] Pulling images required for setting up a Kubernetes cluster
+[upgrade/control-plane] Upgrading your static Pod-hosted control plane to version "v1.38.0" (timeout: 5m0s)...
+[upgrade/staticpods] Writing new Static Pod manifests to "/etc/kubernetes/tmp/kubeadm-upgraded-manifests2941075763"
+[upgrade/staticpods] Moving new manifest to "/etc/kubernetes/manifests/kube-apiserver.yaml" and backing up old manifest
+[upgrade/staticpods] Waiting for the kubelet to restart the component
+[upgrade/staticpods] Component "kube-apiserver" upgraded successfully!
+[upgrade/staticpods] Component "kube-controller-manager" upgraded successfully!
+[upgrade/staticpods] Component "kube-scheduler" upgraded successfully!
+[upgrade/addon] Applied essential addon: CoreDNS
+[upgrade/addon] Applied essential addon: kube-proxy
+
+[upgrade/successful] SUCCESS! Your cluster was upgraded to "v1.38.0". Enjoy!
+
+[upgrade/kubelet] Now that your control plane is upgraded, please proceed with upgrading your kubelets if you haven't already done so.</pre>
+          <p>Now look at the nodes again. Nothing seems to have changed:</p>
+          <pre class="code out">$ kubectl get nodes
+NAME           STATUS   ROLES           AGE   VERSION
+controlplane   Ready    control-plane   93d   v1.37.4
+node01         Ready    &lt;none&gt;          93d   v1.37.4
+node02         Ready    &lt;none&gt;          93d   v1.37.4
+$ kubectl version
+Client Version: v1.37.4
+Kustomize Version: v5.8.1
+Server Version: v1.38.0</pre>
+          <p class="warn"><strong>The VERSION column is the kubelet version.</strong> Each kubelet reports its own version in <code>status.nodeInfo.kubeletVersion</code> of its Node object, and <code>kubectl get nodes</code> prints that field. It says nothing about the API server. The control plane <em>is</em> at v1.38.0 now: <code>kubectl version</code> shows it as the server version, and so does the image tag in <code>kubectl -n kube-system get pod kube-apiserver-controlplane -o yaml</code>.</p>
+          <pre class="code sh" data-title="controlplane"># 1d. the CNI plugin: follow its own upgrade notes if this Kubernetes version needs a newer one
+# 1e. the kubelet and kubectl of the control plane node
+$ kubectl drain controlplane --ignore-daemonsets
+$ sudo apt-mark unhold kubelet kubectl &amp;&amp; \
+  sudo apt-get update &amp;&amp; sudo apt-get install -y kubelet='1.38.0-*' kubectl='1.38.0-*' &amp;&amp; \
+  sudo apt-mark hold kubelet kubectl
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart kubelet
+$ kubectl uncordon controlplane</pre>
+          <p><code>daemon-reload</code> makes systemd read the unit files that the new package may have changed. <code>restart kubelet</code> starts the new binary. Only now does the VERSION of <code>controlplane</code> change to v1.38.0. The drain is required for a <em>minor</em> kubelet upgrade. For a patch upgrade it is optional, although all containers of the node restart either way.</p>
+          <details class="more"><summary>More control plane nodes (HA clusters)</summary><div class="more-body">
+            <p>Upgrade the control plane nodes one after the other, never in parallel. On the second and third node the steps are the same with one difference: run <code>sudo kubeadm upgrade node</code> instead of <code>kubeadm upgrade apply</code>. The cluster-wide decision "we are v1.38.0 now" was already stored by the first node in the ConfigMap <code>kubeadm-config</code>. <code>upgrade node</code> reads it, rewrites the static Pod manifests of this node, renews its certificates and updates its kubelet configuration. <code>kubeadm upgrade plan</code> is not needed again. Since v1.28 kubeadm waits with the CoreDNS and kube-proxy update until all control plane nodes are upgraded.</p>
+          </div></details>
+
+          <h4>Step 2: each worker node, one at a time</h4>
+          <p>Mind where each command runs. A worker has no admin kubeconfig, so <strong>every <code>kubectl</code> command runs on the control plane node</strong> (or wherever your kubectl is configured), and the <strong>package commands run on the worker</strong>, which you reach with <code>ssh</code>.</p>
+          <pre class="code sh" data-title="node01 (repeat for node02)"># on the worker: repository, then kubeadm
+$ ssh node01
+$ sudo sed -i 's/v1.37/v1.38/' /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-mark unhold kubeadm &amp;&amp; \
+  sudo apt-get update &amp;&amp; sudo apt-get install -y kubeadm='1.38.0-*' &amp;&amp; \
+  sudo apt-mark hold kubeadm
+# on the worker: fetch the new kubelet configuration from the cluster
+$ sudo kubeadm upgrade node
+$ exit
+
+# on the control plane: move the workloads away
+$ kubectl drain node01 --ignore-daemonsets
+
+# on the worker: the kubelet itself
+$ ssh node01
+$ sudo apt-mark unhold kubelet kubectl &amp;&amp; \
+  sudo apt-get update &amp;&amp; sudo apt-get install -y kubelet='1.38.0-*' kubectl='1.38.0-*' &amp;&amp; \
+  sudo apt-mark hold kubelet kubectl
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart kubelet
+$ exit
+
+# on the control plane: bring the node back
+$ kubectl uncordon node01
+$ kubectl get nodes</pre>
+          <pre class="code out" data-title="kubeadm upgrade node, on a worker">[upgrade] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[preflight] Running pre-flight checks
+[preflight] Skipping prepull. Not a control plane node.
+[upgrade] Skipping phase. Not a control plane node.
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[upgrade] The configuration for this node was successfully updated!
+[upgrade] Now you should go ahead and upgrade the kubelet package using your package manager.</pre>
+          <pre class="code out" data-title="after node01, before node02">NAME           STATUS   ROLES           AGE   VERSION
+controlplane   Ready    control-plane   93d   v1.38.0
+node01         Ready    &lt;none&gt;          93d   v1.38.0
+node02         Ready    &lt;none&gt;          93d   v1.37.4</pre>
+
+          <h4>Notes on the CNI plugin and on etcd</h4>
+          <ul class="facts">
+            <li><strong>CNI plugin.</strong> kubeadm does not manage Calico, Cilium or Flannel. Check the plugin's release notes for the supported Kubernetes versions and upgrade it by its own instructions, normally a new manifest or Helm chart applied once after the control plane upgrade. A plugin that runs as a DaemonSet needs nothing extra on the other nodes.</li>
+            <li><strong>etcd.</strong> With the default stacked topology, etcd is a static Pod and <code>kubeadm upgrade apply</code> upgrades it when the new release needs a newer etcd. In-flight API requests stall for a few seconds while the etcd Pod restarts. The flag <code>--etcd-upgrade=false</code> skips it. An external etcd cluster is never touched by kubeadm: you upgrade it yourself.</li>
+            <li><strong>Take an etcd snapshot before you start.</strong> kubeadm keeps a copy of the old manifests and of the local etcd data under <code>/etc/kubernetes/tmp</code> (<code>kubeadm-backup-manifests-…</code>, <code>kubeadm-backup-etcd-…</code>), and rolls a component back if it does not come up. Your own snapshot is still the only backup you control.</li>
+            <li><strong>If it fails halfway:</strong> run the same <code>kubeadm upgrade apply</code> again. The command is idempotent. <code>kubeadm upgrade apply --force</code> repairs a bad state without changing the version.</li>
+          </ul>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>Repository still points at v1.37</th><td><code>E: Version '1.38.0-*' for 'kubeadm' was not found</code></td><td>Edit <code>/etc/apt/sources.list.d/kubernetes.list</code>, then <code>apt-get update</code>.</td></tr>
+              <tr><th>kubeadm not upgraded first</th><td><code>Specified version to upgrade to "v1.38.0" is at least one minor release higher than the kubeadm minor release (38 &gt; 37). Such an upgrade is not supported</code></td><td>Install kubeadm 1.38.0, then plan and apply.</td></tr>
+              <tr><th>Trying to jump from v1.36 to v1.38</th><td><code>Specified version to upgrade to "v1.38.0" is too high; kubeadm can upgrade only 1 minor version at a time</code></td><td>Go to v1.37 first, on all nodes, then to v1.38.</td></tr>
+              <tr><th><code>kubeadm upgrade apply</code> on a worker</th><td><code>couldn't create a Kubernetes client from file "/etc/kubernetes/admin.conf"</code></td><td>Workers use <code>kubeadm upgrade node</code>.</td></tr>
+              <tr><th>kubelet package installed but the service not restarted</th><td><code>kubectl get nodes</code> still shows v1.37.4</td><td><code>systemctl daemon-reload &amp;&amp; systemctl restart kubelet</code></td></tr>
+              <tr><th>Node not uncordoned</th><td><code>Ready,SchedulingDisabled</code> and Pending Pods</td><td><code>kubectl uncordon NODE</code></td></tr>
+              <tr><th><code>kubectl</code> typed on the worker</th><td><code>The connection to the server localhost:8080 was refused</code></td><td><code>exit</code> back to the control plane node first.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+
+        <article class="lesson" id="mt-lab-upg" data-kind="lab" data-refs="CKA 6.9, CKA 6.10">
+          <h3>Lab: cluster upgrade</h3>
+          <p>Practise the whole procedure until the order is automatic. The simulator below knows the rules of the last two lessons and refuses a wrong step with the reason. Type the commands, click a command chip, or ask for the next step. <code>sudo</code> in front of a command is accepted and ignored: you are root.</p>
+          <div class="sim" id="mt-sim-upg">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Upgrade a three-node kubeadm cluster</h4></div>
+            <div class="sim-body">
+              <div class="flex flex-wrap items-end gap-2">
+                <label class="field">Start from<select id="mt-upg-start" class="inp inp-mono"><option value="37">v1.37.4 to v1.38.0 (one minor)</option><option value="36">v1.36.8 to v1.38.0 (two minors: try to skip one)</option></select></label>
+                <button type="button" class="btn btn-sm" id="mt-upg-reset">↺ Reset</button>
+                <button type="button" class="btn btn-sm" id="mt-upg-hint">Show the next step</button>
+                <button type="button" class="btn btn-sm btn-pri" id="mt-upg-next">Run the next step</button>
+              </div>
+              <div id="mt-upg-nodes" class="mt-3 grid grid-cols-1 gap-2 @3xl:grid-cols-3"></div>
+              <div class="mt-3 grid grid-cols-1 gap-3 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                <div class="min-w-0"><div id="mt-upg-term"></div><div id="mt-upg-chips"></div></div>
+                <div class="min-w-0">
+                  <p class="lbl">Progress</p>
+                  <ol id="mt-upg-tasks" class="mt-2 space-y-1.5"></ol>
+                  <p id="mt-upg-verdict" class="verdict wait mt-3"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h4>Tasks for a real cluster</h4>
+          <p>Use a kubeadm cluster that is one minor version behind the newest release, for example the Vagrant cluster of the installation chapter built with the v1.37 repository.</p>
+          <ol class="steps">
+            <li>Find the current version of the cluster, the number of nodes, and which nodes can run workloads (look at the taints).</li>
+            <li>What is the newest version this cluster can be upgraded to with the <code>kubeadm</code> that is installed right now? After you upgrade kubeadm?</li>
+            <li>Upgrade the control plane node to v1.38.0. Drain it first, and make it schedulable again at the end.</li>
+            <li>Upgrade node01 to v1.38.0 so that its workloads move to the other nodes first. Make it schedulable again.</li>
+            <li>Prove that the upgrade worked with two commands.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. look around
+$ kubectl get nodes
+$ kubectl describe nodes | grep -i -E 'name:|taints'
+# 2. the plan is limited by the installed kubeadm
+$ kubeadm version -o short
+$ sudo kubeadm upgrade plan
+
+# 3. control plane node
+$ sudo sed -i 's/v1.37/v1.38/' /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-mark unhold kubeadm &amp;&amp; sudo apt-get update &amp;&amp; sudo apt-get install -y kubeadm='1.38.0-*' &amp;&amp; sudo apt-mark hold kubeadm
+$ sudo kubeadm upgrade plan
+$ sudo kubeadm upgrade apply v1.38.0
+$ kubectl drain controlplane --ignore-daemonsets
+$ sudo apt-mark unhold kubelet kubectl &amp;&amp; sudo apt-get install -y kubelet='1.38.0-*' kubectl='1.38.0-*' &amp;&amp; sudo apt-mark hold kubelet kubectl
+$ sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart kubelet
+$ kubectl uncordon controlplane
+
+# 4. worker node01
+$ kubectl drain node01 --ignore-daemonsets
+$ ssh node01
+$ sudo sed -i 's/v1.37/v1.38/' /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-mark unhold kubeadm &amp;&amp; sudo apt-get update &amp;&amp; sudo apt-get install -y kubeadm='1.38.0-*' &amp;&amp; sudo apt-mark hold kubeadm
+$ sudo kubeadm upgrade node
+$ sudo apt-mark unhold kubelet kubectl &amp;&amp; sudo apt-get install -y kubelet='1.38.0-*' kubectl='1.38.0-*' &amp;&amp; sudo apt-mark hold kubelet kubectl
+$ sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart kubelet
+$ exit
+$ kubectl uncordon node01
+
+# 5. proof
+$ kubectl get nodes
+$ kubectl version</pre>
+            <p>Before kubeadm is upgraded, the plan can only offer patch versions of v1.37. In step 4 the drain may come before or after <code>kubeadm upgrade node</code>: what matters is that the node is drained before the new kubelet starts, and that the drain is typed on the control plane node. Draining early saves one <code>ssh</code> round trip, which counts in the exam. In a single control plane cluster the Pods on the control plane node are static Pods, DaemonSet Pods and CoreDNS, so its drain mostly moves CoreDNS.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="mt-backup" data-refs="CKA 6.11">
+          <h3>Backup and restore methods</h3>
+          <p>Somebody runs <code>kubectl delete namespace prod</code> in the wrong terminal. Or the disk of the control plane node dies. What do you need to have saved <em>before</em> that moment to get the cluster back? There are three different things, and each needs its own method.</p>
+          <figure class="dg" aria-label="Three things to back up: resource definitions in Git, the etcd database on the control plane node, and the data in persistent volumes">
+            <figcaption>Three things hold the state of a cluster</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="zone c-slate motion-safe:animate-signal adur-12000">
+                <p class="lbl">1 · What you declared</p>
+                <div class="bx mt-2">Manifests, Helm values, Kustomize overlays<small>the YAML files you applied</small></div>
+                <p class="dg-note">Back up with: a Git repository. Restore with: <span class="font-mono">kubectl apply</span>.</p>
+              </div>
+              <div class="zone c-indigo motion-safe:animate-signal adur-12000 ad-4000">
+                <p class="lbl">2 · What the cluster stores</p>
+                <div class="bx mt-2">etcd<small>every object, including the ones nobody has a file for: <span class="font-mono">/var/lib/etcd</span></small></div>
+                <p class="dg-note">Back up with: <span class="font-mono">etcdctl snapshot save</span>. Restore with: <span class="font-mono">etcdutl snapshot restore</span>.</p>
+              </div>
+              <div class="zone c-violet motion-safe:animate-signal adur-12000 ad-8000">
+                <p class="lbl">3 · What the applications store</p>
+                <div class="bx mt-2">Persistent volumes<small>database files, uploads. Not in etcd at all.</small></div>
+                <p class="dg-note">Back up with: storage or CSI volume snapshots, or the application's own dump.</p>
+              </div>
+            </div>
+          </figure>
+
+          <h4>Method 1: the resource configuration</h4>
+          <p>If every object was created from a file (the declarative way) and the files live in Git, then your backup already exists and the restore is <code>kubectl apply -f</code> on a new cluster. This is the best method, and it is the only one that works on a managed cluster where you cannot reach etcd. The weakness is human: somebody always creates something with <code>kubectl create</code> or <code>kubectl edit</code> and never writes it down.</p>
+          <p>So people query the API server instead and save what is really there:</p>
+          <pre class="code sh">$ kubectl get all --all-namespaces -o yaml &gt; all-deploy-services.yaml</pre>
+          <div class="warn"><strong><code>all</code> does not mean all.</strong> It is a short list of categories: Pods, Services, Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, ReplicationControllers and HorizontalPodAutoscalers. It misses ConfigMaps, Secrets, PersistentVolumeClaims, ServiceAccounts, Roles and RoleBindings, NetworkPolicies, Ingresses, CustomResourceDefinitions and every custom resource. A restore from that file gives you Deployments that cannot start, because their ConfigMaps and Secrets are gone. The output also contains status and generated fields (<code>uid</code>, <code>resourceVersion</code>, cluster IPs) that you must clean before you can apply it elsewhere.</div>
+          <p>Tools do this job properly. <strong>Velero</strong> (formerly Ark, by Heptio) backs up all API objects through the API server, can snapshot the persistent volumes with them, and restores into the same or another cluster.</p>
+
+          <h4>Method 2: the etcd snapshot</h4>
+          <p>etcd is the single place where the API server keeps everything: every object of every namespace, the Secrets, the RBAC rules, the Leases. One snapshot file of etcd is a backup of the whole cluster state at one moment. On a kubeadm cluster etcd runs as a static Pod on the control plane node and keeps its data in <code>/var/lib/etcd</code> on the host.</p>
+          <p>etcd only talks TLS and wants a client certificate. You do not have to remember any path: <strong>they are all in the static Pod manifest</strong>.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="/etc/kubernetes/manifests/etcd.yaml (the parts that matter)">spec:
+  containers:
+  - command:
+    - etcd
+    - --data-dir=/var/lib/etcd
+    - --listen-client-urls=https://127.0.0.1:2379,https://192.168.56.11:2379
+    - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+    - --key-file=/etc/kubernetes/pki/etcd/server.key
+    image: registry.k8s.io/etcd:3.6.5-0
+    name: etcd
+    volumeMounts:
+    - mountPath: /var/lib/etcd
+      name: etcd-data
+    - mountPath: /etc/kubernetes/pki/etcd
+      name: etcd-certs
+  volumes:
+  - hostPath:
+      path: /etc/kubernetes/pki/etcd
+      type: DirectoryOrCreate
+    name: etcd-certs
+  - hostPath:
+      path: /var/lib/etcd          # the restore changes this line
+      type: DirectoryOrCreate
+    name: etcd-data</pre>
+            <div>
+              <div class="tbl-wrap"><table class="cmp">
+                <thead><tr><th>In the manifest (server side)</th><th>etcdctl flag (client side)</th></tr></thead>
+                <tbody>
+                  <tr><th><code>--listen-client-urls</code></th><td><code>--endpoints=https://127.0.0.1:2379</code></td></tr>
+                  <tr><th><code>--trusted-ca-file</code></th><td><code>--cacert</code>: the CA that signed the server certificate</td></tr>
+                  <tr><th><code>--cert-file</code></th><td><code>--cert</code>: a certificate signed by the etcd CA</td></tr>
+                  <tr><th><code>--key-file</code></th><td><code>--key</code>: the private key of that certificate</td></tr>
+                </tbody>
+              </table></div>
+              <p class="note">Find them fast: <code>grep -E 'file|urls|data-dir' /etc/kubernetes/manifests/etcd.yaml</code>, or <code>kubectl -n kube-system describe pod etcd-controlplane</code> and read the <span class="font-mono">Command</span> section. The etcd CA is <strong>not</strong> the cluster CA: <code>/etc/kubernetes/pki/etcd/ca.crt</code>, not <code>/etc/kubernetes/pki/ca.crt</code>.</p>
+            </div>
+          </div>
+          <pre class="code sh" data-title="backup, on the control plane node">$ sudo ETCDCTL_API=3 etcdctl \
+    --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    snapshot save /opt/snapshot-pre-upgrade.db
+# is the file a real snapshot?
+$ sudo etcdutl --write-out=table snapshot status /opt/snapshot-pre-upgrade.db</pre>
+          <pre class="code out">Snapshot saved at /opt/snapshot-pre-upgrade.db
++----------+----------+------------+------------+
+|   HASH   | REVISION | TOTAL KEYS | TOTAL SIZE |
++----------+----------+------------+------------+
+| 7b2d91a4 |    48211 |       1163 |     5.1 MB |
++----------+----------+------------+------------+</pre>
+          <p>The snapshot is taken from the running server and does not slow it down. Copy the file off the node: a backup on the disk that just died is no backup.</p>
+
+          <h4>The restore, step by step</h4>
+          <figure class="dg" data-stepper data-interval="3200" aria-label="etcd backup and restore path: snapshot save from the running etcd to a file, etcdutl restore into a new data directory, the static Pod hostPath is changed, the kubelet restarts etcd and the API server reads the old state">
+            <figcaption>From snapshot to running cluster</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr]">
+              <div class="zone c-indigo" data-on="1,5">
+                <p class="lbl">etcd static Pod</p>
+                <div class="bx mt-2 c-indigo">etcd<small><span class="font-mono">--data-dir=/var/lib/etcd</span> (path inside the container)</small></div>
+                <div class="bx mt-2" data-on="1">hostPath <span class="chip">/var/lib/etcd</span><small>live data: today's state</small></div>
+                <div class="bx mt-2 c-emerald" data-on="4,5">hostPath <span class="chip">/var/lib/etcd-restore</span><small>after the manifest edit</small></div>
+              </div>
+              <span class="wire-h max-@3xl:hidden" data-on="1"><i></i></span>
+              <div class="zone c-violet" data-on="1,2,3">
+                <p class="lbl">A file on disk</p>
+                <div class="bx mt-2 c-violet" data-on="1,2,3">/opt/snapshot.db<small>written by <span class="font-mono">etcdctl snapshot save</span> over the network, port 2379, with TLS</small></div>
+                <div class="bx mt-2" data-on="2">etcdutl snapshot status<small>hash, revision, keys, size</small></div>
+              </div>
+              <span class="wire-h max-@3xl:hidden" data-on="3"><i></i></span>
+              <div class="zone c-emerald" data-on="3,4">
+                <p class="lbl">A new directory</p>
+                <div class="bx mt-2 c-emerald" data-on="3,4">/var/lib/etcd-restore<small>created by <span class="font-mono">etcdutl snapshot restore --data-dir</span>. No server needed.</small></div>
+                <div class="bx mt-2" data-on="4">edit <span class="font-mono">etcd.yaml</span><small>volume <span class="font-mono">etcd-data</span> → new path</small></div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Save.</strong> <code>etcdctl snapshot save</code> connects to the running etcd on port 2379 and streams a consistent copy of its database into one file.</p>
+            <p data-cap="2"><strong>2. Verify.</strong> <code>etcdutl snapshot status</code> reads the file and prints its hash, revision and number of keys. An empty or cut-off file fails here, not on the day you need it.</p>
+            <p data-cap="3"><strong>3. Restore into a new directory.</strong> <code>etcdutl snapshot restore</code> does not talk to any server. It unpacks the file into a fresh data directory and writes new cluster and member IDs into it. The directory must not exist yet.</p>
+            <p data-cap="4"><strong>4. Point etcd at it.</strong> In <code>/etc/kubernetes/manifests/etcd.yaml</code> change the <code>hostPath.path</code> of the volume <code>etcd-data</code> to the new directory. The container still sees it as <code>/var/lib/etcd</code>, so no flag changes.</p>
+            <p data-cap="5"><strong>5. The kubelet does the rest.</strong> It sees that the manifest changed, stops the etcd container and starts a new one on the restored data. The API server reconnects, and the cluster is back in the state of the snapshot.</p>
+          </figure>
+          <pre class="code sh" data-title="restore, on the control plane node"># 1. unpack the snapshot into a NEW directory
+$ sudo etcdutl --data-dir /var/lib/etcd-restore snapshot restore /opt/snapshot-pre-upgrade.db
+# 2. tell the etcd static Pod to use it: volume etcd-data, hostPath.path
+$ sudo vi /etc/kubernetes/manifests/etcd.yaml
+# 3. wait: the kubelet recreates etcd, then kube-apiserver comes back (one or two minutes)
+$ sudo crictl ps | grep -E 'etcd|kube-apiserver'
+$ kubectl get pods -A
+# if etcd did not restart by itself
+$ sudo systemctl restart kubelet</pre>
+          <pre class="code out" data-title="etcdutl snapshot restore">2026-12-26T10:41:07Z	info	snapshot/v3_snapshot.go:265	restoring snapshot	{"path": "/opt/snapshot-pre-upgrade.db", "wal-dir": "/var/lib/etcd-restore/member/wal", "data-dir": "/var/lib/etcd-restore", "snap-dir": "/var/lib/etcd-restore/member/snap"}
+2026-12-26T10:41:07Z	info	membership/cluster.go:421	added member	{"cluster-id": "cdf818194e3a8c32", "local-member-id": "0", "added-peer-id": "8e9e05c52164694d", "added-peer-peer-urls": ["http://localhost:2380"]}
+2026-12-26T10:41:07Z	info	snapshot/v3_snapshot.go:293	restored snapshot	{"path": "/opt/snapshot-pre-upgrade.db", "wal-dir": "/var/lib/etcd-restore/member/wal", "data-dir": "/var/lib/etcd-restore", "snap-dir": "/var/lib/etcd-restore/member/snap"}</pre>
+          <p class="warn"><strong>During the restore <code>kubectl</code> fails.</strong> For a minute you see <code>The connection to the server controlplane:6443 was refused - did you specify the right host or port?</code>. That is expected: the API server cannot work without etcd and restarts. Do not start changing other things. Watch the containers with <code>crictl ps</code> and wait.</p>
+
+          <h4>What state do you get after a restore?</h4>
+          <ul class="facts">
+            <li><strong>The API objects travel back in time.</strong> Everything created after the snapshot is unknown to the cluster. Everything deleted after the snapshot exists again. Changed objects have their old content.</li>
+            <li><strong>The nodes follow the API.</strong> Containers of Pods that no longer exist in the API are stopped by the kubelets. Pods that exist again are started. It takes a moment until reality matches.</li>
+            <li><strong>Volume data does not travel.</strong> A PersistentVolumeClaim object comes back, the files inside the volume are whatever they are now. An etcd restore does not undo a deleted database table.</li>
+            <li><strong>Restart the readers.</strong> The Kubernetes documentation recommends restarting <code>kube-scheduler</code>, <code>kube-controller-manager</code> and the kubelets after a restore, so that none of them works with data it cached before. On a kubeadm control plane node, <code>systemctl restart kubelet</code> and moving the two manifests out of <code>/etc/kubernetes/manifests</code> and back does it.</li>
+            <li><strong>With several API servers:</strong> stop all of them, restore every etcd member from the <em>same</em> snapshot, then start the API servers again.</li>
+          </ul>
+
+          <h4>Stacked etcd or external etcd?</h4>
+          <p>Everything above is for the kubeadm default: etcd as a static Pod on the control plane node (stacked). In the other topology etcd runs on its own machines as a systemd service. The snapshot commands are the same. Where you find the flags and how you restart etcd are different.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th>Stacked etcd (static Pod)</th><th>External etcd (systemd service)</th></tr></thead>
+            <tbody>
+              <tr><th>How to recognise it</th><td><code>kubectl -n kube-system get pods</code> shows <code>etcd-controlplane</code>. The API server has <code>--etcd-servers=https://127.0.0.1:2379</code>.</td><td>No etcd Pod. <code>--etcd-servers</code> in <code>kube-apiserver.yaml</code> lists other IP addresses.</td></tr>
+              <tr><th>Where the flags are</th><td><code>/etc/kubernetes/manifests/etcd.yaml</code></td><td><code>systemctl cat etcd</code> or <code>ps -ef | grep etcd</code> on the etcd host (unit file <code>/etc/systemd/system/etcd.service</code>)</td></tr>
+              <tr><th>Run the tools</th><td>On the control plane node.</td><td><code>ssh</code> to the etcd host, or use its address in <code>--endpoints</code>.</td></tr>
+              <tr><th>Make etcd use the restored directory</th><td>Edit <code>hostPath.path</code> of <code>etcd-data</code> in the manifest. The kubelet restarts the Pod.</td><td>Change <code>--data-dir</code> in the unit file, <code>chown -R etcd:etcd</code> the new directory, then <code>systemctl daemon-reload &amp;&amp; systemctl restart etcd</code>.</td></tr>
+              <tr><th>Afterwards</th><td>Wait for etcd and kube-apiserver.</td><td>Restart the control plane components (or the kubelet on the control plane nodes).</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code sh" data-title="external etcd: the restore on the etcd host">$ sudo etcdutl --data-dir /var/lib/etcd-from-backup snapshot restore /opt/snapshot.db
+$ sudo chown -R etcd:etcd /var/lib/etcd-from-backup
+$ sudo vi /etc/systemd/system/etcd.service        # --data-dir=/var/lib/etcd-from-backup
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart etcd
+$ sudo systemctl status etcd --no-pager</pre>
+          <p class="tip"><strong>Exam tip.</strong> The task gives you the snapshot path and often the certificate paths. Copy them from the task, not from memory. After a restore, prove it: the task usually names an object that must exist again (or be gone). If <code>kubectl</code> hangs for more than two minutes, look at <code>crictl ps -a | grep etcd</code> and <code>crictl logs</code> of the etcd container: a typo in the manifest path is the usual cause.</p>
+        </article>
+
+        <article class="lesson" id="mt-etcdtools" data-refs="CKA 6.12">
+          <h3>Working with etcdctl and etcdutl</h3>
+          <p>etcd comes with two command line tools, and old tutorials mix them up. The rule is easy once you see what each one talks to.</p>
+          <figure class="dg" aria-label="etcdctl is a network client of the running etcd server on port 2379; etcdutl works directly on snapshot files and data directories without a server">
+            <figcaption>Two tools: one for the server, one for files</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+              <div class="zone c-teal">
+                <p class="lbl">etcdctl · network client</p>
+                <div class="mt-2 flex items-center gap-2">
+                  <div class="bx c-dark flex-1">etcdctl<small>needs endpoint + certificates</small></div>
+                  <span class="wire-h"><i></i></span>
+                  <div class="bx c-indigo flex-1 motion-safe:animate-signal adur-6000">etcd server<small>:2379, TLS</small></div>
+                </div>
+                <p class="dg-note"><span class="font-mono">snapshot save</span>, <span class="font-mono">endpoint health</span>, <span class="font-mono">endpoint status</span>, <span class="font-mono">member list</span>, <span class="font-mono">get</span>, <span class="font-mono">put</span>, <span class="font-mono">del</span></p>
+              </div>
+              <div class="zone c-violet">
+                <p class="lbl">etcdutl · works on files</p>
+                <div class="mt-2 flex items-center gap-2">
+                  <div class="bx c-dark flex-1">etcdutl<small>no endpoint, no certificates</small></div>
+                  <span class="wire-h"><i></i></span>
+                  <div class="bx c-violet flex-1 motion-safe:animate-signal adur-6000 ad-3000">snapshot.db · data directory<small>files on this machine</small></div>
+                </div>
+                <p class="dg-note"><span class="font-mono">snapshot status</span>, <span class="font-mono">snapshot restore</span>, <span class="font-mono">defrag --data-dir</span>, <span class="font-mono">version</span></p>
+              </div>
+            </div>
+          </figure>
+          <div class="new"><strong>What changed.</strong> Until etcd 3.4, <code>etcdctl</code> did everything, including <code>etcdctl snapshot restore</code>. etcd 3.5 introduced <code>etcdutl</code> and marked <code>etcdctl snapshot restore</code> and <code>etcdctl snapshot status</code> as deprecated. In <strong>etcd 3.6 they are gone</strong> from etcdctl. Kubernetes v1.38 ships etcd 3.6, so on a current cluster the restore is <code>etcdutl snapshot restore</code>. The lesson title of the course names both tools for this reason. Also history: the variable <code>ETCDCTL_API=3</code> selected the v3 API when v2 was still the default. Since etcd 3.4 the default is 3, so the variable is harmless and no longer needed. You will still see it in the documentation and in exam tasks: typing it never hurts.</div>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Job</th><th>Command today (etcd 3.6)</th><th>What old material shows</th></tr></thead>
+            <tbody>
+              <tr><th>Save a snapshot</th><td><code>etcdctl snapshot save FILE</code> + endpoint and certificate flags</td><td>the same</td></tr>
+              <tr><th>Inspect a snapshot</th><td><code>etcdutl snapshot status FILE -w table</code></td><td><code>etcdctl snapshot status</code> (prints a deprecation warning in 3.5)</td></tr>
+              <tr><th>Restore a snapshot</th><td><code>etcdutl snapshot restore FILE --data-dir DIR</code></td><td><code>ETCDCTL_API=3 etcdctl snapshot restore FILE --data-dir DIR</code></td></tr>
+              <tr><th>Health of the server</th><td><code>etcdctl endpoint health</code></td><td>the same</td></tr>
+              <tr><th>Who is the leader, how big is the database</th><td><code>etcdctl endpoint status -w table</code></td><td>the same</td></tr>
+              <tr><th>Members of the cluster</th><td><code>etcdctl member list -w table</code></td><td>the same</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Talking to the server with etcdctl</h4>
+          <p>Every etcdctl command needs the same four flags. Put them in environment variables once and the commands become short. Each flag has a variable with the prefix <code>ETCDCTL_</code>.</p>
+          <pre class="code sh">$ export ETCDCTL_ENDPOINTS=https://127.0.0.1:2379
+$ export ETCDCTL_CACERT=/etc/kubernetes/pki/etcd/ca.crt
+$ export ETCDCTL_CERT=/etc/kubernetes/pki/etcd/server.crt
+$ export ETCDCTL_KEY=/etc/kubernetes/pki/etcd/server.key
+$ etcdctl endpoint health
+$ etcdctl member list -w table
+$ etcdctl endpoint status -w table
+# how Kubernetes stores its objects: keys under /registry
+$ etcdctl get /registry --prefix --keys-only | head -5</pre>
+          <pre class="code out">https://127.0.0.1:2379 is healthy: successfully committed proposal: took = 9.117ms
++------------------+---------+--------------+----------------------------+----------------------------+------------+
+|        ID        | STATUS  |     NAME     |         PEER ADDRS         |        CLIENT ADDRS        | IS LEARNER |
++------------------+---------+--------------+----------------------------+----------------------------+------------+
+| 8e9e05c52164694d | started | controlplane | https://192.168.56.11:2380 | https://192.168.56.11:2379 |      false |
++------------------+---------+--------------+----------------------------+----------------------------+------------+
++------------------------+------------------+---------+---------+-----------+------------+-----------+------------+
+|        ENDPOINT        |        ID        | VERSION | DB SIZE | IS LEADER | IS LEARNER | RAFT TERM | RAFT INDEX |
++------------------------+------------------+---------+---------+-----------+------------+-----------+------------+
+| https://127.0.0.1:2379 | 8e9e05c52164694d |   3.6.5 |  5.1 MB |      true |      false |         4 |      52310 |
++------------------------+------------------+---------+---------+-----------+------------+-----------+------------+
+/registry/apiregistration.k8s.io/apiservices/v1.
+/registry/apiregistration.k8s.io/apiservices/v1.admissionregistration.k8s.io
+/registry/apiregistration.k8s.io/apiservices/v1.apiextensions.k8s.io
+/registry/apiregistration.k8s.io/apiservices/v1.apps
+/registry/apiregistration.k8s.io/apiservices/v1.authentication.k8s.io</pre>
+          <p>The real <code>endpoint status</code> table has a few more columns (applied index, errors and, in 3.6, storage version and quota). The three to read are <strong>IS LEADER</strong>, <strong>DB SIZE</strong> and <strong>RAFT TERM</strong>: a term that keeps growing means the cluster keeps electing new leaders, which points at a slow disk or network.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>You forgot</th><th>What etcdctl prints</th></tr></thead>
+            <tbody>
+              <tr><th>all three certificate flags</th><td>a long warning line that ends in <code>x509: certificate signed by unknown authority</code> (with an <code>https://</code> endpoint) or <code>error reading server preface: EOF</code> (without one), then <code>Error: context deadline exceeded</code> after five seconds</td></tr>
+              <tr><th><code>--cert</code> and <code>--key</code></th><td>a warning with <code>remote error: tls: certificate required</code>, then <code>Error: context deadline exceeded</code></td></tr>
+              <tr><th>the right CA (you used <code>/etc/kubernetes/pki/ca.crt</code>)</th><td><code>x509: certificate signed by unknown authority</code>, then <code>Error: context deadline exceeded</code></td></tr>
+              <tr><th>a correct path</th><td><code>Error: open /etc/kubernetes/pki/etcd/server.cert: no such file or directory</code></td></tr>
+            </tbody>
+          </table></div>
+          <h4>Where are the binaries?</h4>
+          <p>The exam hosts have <code>etcdctl</code> and <code>etcdutl</code> installed when a task needs them. On your own kubeadm cluster they may be missing on the host. Both are inside the etcd image, so you can call them in the running Pod (the image has no shell, so name the binary directly):</p>
+          <pre class="code sh">$ kubectl -n kube-system exec etcd-controlplane -- etcdctl version
+$ kubectl -n kube-system exec etcd-controlplane -- etcdctl \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key endpoint health
+# or install the release binaries on the host: github.com/etcd-io/etcd/releases (etcd, etcdctl, etcdutl in one archive)</pre>
+          <p class="tip"><strong>Exam tip.</strong> <code>etcdctl snapshot save --help</code> and <code>etcdutl snapshot restore --help</code> print the flags in seconds. If <code>etcdctl snapshot restore</code> answers that the command is unknown, you are on etcd 3.6: use <code>etcdutl</code> with the same arguments.</p>
+        </article>
+
+        <article class="lesson" id="mt-lab-backup" data-kind="lab" data-refs="CKA 6.13, CKA 6.14">
+          <h3>Lab: backup and restore etcd</h3>
+          <p>The simulator is a control plane node with a running cluster. Take a snapshot, break something, restore, and watch the cluster state travel back. The terminal checks the flags the way the real tools do. Practice tasks for a real cluster follow below.</p>
+          <div class="sim" id="mt-sim-etcd">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>etcd snapshot, restore and the hostPath edit</h4></div>
+            <div class="sim-body">
+              <div class="grid grid-cols-1 gap-3 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+                <div class="min-w-0">
+                  <div id="mt-etcd-term"></div>
+                  <div id="mt-etcd-chips"></div>
+                  <div id="mt-etcd-edit" class="mt-3 hidden rounded-xl border border-slate-300 bg-white p-3">
+                    <div class="flex flex-wrap items-center gap-2"><span class="lbl">Editing /etc/kubernetes/manifests/etcd.yaml</span><button type="button" class="btn btn-sm btn-pri ml-auto" id="mt-etcd-save">Save (:wq)</button><button type="button" class="btn btn-sm" id="mt-etcd-cancel">Close without saving</button></div>
+                    <textarea id="mt-etcd-area" class="inp inp-mono mt-2 h-64 resize-y whitespace-pre" spellcheck="false" aria-label="etcd.yaml"></textarea>
+                  </div>
+                  <div class="mt-2 flex flex-wrap gap-2"><button type="button" class="btn btn-sm" id="mt-etcd-reset">↺ Reset</button><button type="button" class="btn btn-sm btn-danger" id="mt-etcd-accident">Simulate the accident</button></div>
+                </div>
+                <div class="min-w-0 space-y-3">
+                  <div class="rounded-xl border border-violet-200 bg-white p-3"><p class="lbl text-violet-800">Your tasks</p><ol id="mt-etcd-tasks" class="mt-2 space-y-1.5"></ol></div>
+                  <div id="mt-etcd-view" class="space-y-3"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h4>Tasks for a real cluster</h4>
+          <ol class="steps">
+            <li>Which etcd version does the cluster run? On which address does etcd listen for clients? Where are its server certificate and its CA certificate?</li>
+            <li>Create a Deployment <code>before</code>. Save a snapshot of etcd to <code>/opt/snapshot-pre-boot.db</code> and print its status as a table.</li>
+            <li>Create a Deployment <code>after</code> and delete the Deployment <code>before</code>.</li>
+            <li>Restore the snapshot into <code>/var/lib/etcd-from-backup</code> and make the cluster use it.</li>
+            <li>Prove that the restore worked.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. everything is in the static Pod manifest
+$ kubectl -n kube-system describe pod etcd-controlplane | grep -E 'Image:|listen-client-urls|cert-file|trusted-ca-file'
+$ sudo grep -E 'image:|file|urls|data-dir' /etc/kubernetes/manifests/etcd.yaml
+
+# 2. backup and check
+$ kubectl create deployment before --image=nginx
+$ sudo ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    snapshot save /opt/snapshot-pre-boot.db
+$ sudo etcdutl --write-out=table snapshot status /opt/snapshot-pre-boot.db
+
+# 3. the changes that the restore will undo
+$ kubectl create deployment after --image=nginx
+$ kubectl delete deployment before
+
+# 4. restore into a new directory, then edit the volume etcd-data
+$ sudo etcdutl --data-dir /var/lib/etcd-from-backup snapshot restore /opt/snapshot-pre-boot.db
+$ sudo sed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-from-backup#' /etc/kubernetes/manifests/etcd.yaml
+$ sudo grep -A3 'hostPath' /etc/kubernetes/manifests/etcd.yaml
+$ watch sudo crictl ps                      # wait for a new etcd and kube-apiserver container
+
+# 5. proof: "before" is back, "after" never existed
+$ kubectl get deployments
+$ kubectl -n kube-system get pods</pre>
+            <p>The <code>sed</code> pattern ends with <code>$</code> so that it changes only the line that is exactly <code>path: /var/lib/etcd</code> and leaves <code>/etc/kubernetes/pki/etcd</code> alone. Editing with <code>vi</code> is just as good: find <code>etcd-data</code> and change the <code>path</code> above it. The flag <code>--data-dir=/var/lib/etcd</code> and the <code>mountPath</code> stay as they are, because they are paths <em>inside</em> the container. If you prefer to change the flag instead, you must change the <code>mountPath</code> and the <code>hostPath</code> with it: three edits instead of one.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="mt-examtip" data-refs="CKA 6.15">
+          <h3>Certification exam tip: check your own work</h3>
+          <p>In a practice lab a green tick tells you that a task is done. <strong>The exam gives you no feedback at all.</strong> You type commands, the terminal answers, and whether you earned the points is decided later by a script that looks at the final state of the cluster. The only person who can check your work during the two hours is you. Build the habit now.</p>
+          <figure class="dg" data-stepper data-interval="2600" aria-label="A checking routine for every exam task: read the task, switch to the right host, do the work, verify the state, exit back">
+            <figcaption>The routine for every task</figcaption>
+            <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-5">
+              <div class="bx c-slate" data-on="1"><span class="num">1</span>Read<small>names, namespace, paths, version: exactly as written</small></div>
+              <div class="bx c-dark" data-on="2"><span class="num">2</span>ssh to the host<small>the task names it. <span class="font-mono">sudo -i</span> if you need root.</small></div>
+              <div class="bx c-indigo" data-on="3"><span class="num">3</span>Do the work<small>copy names from the task, do not retype them</small></div>
+              <div class="bx c-emerald" data-on="4"><span class="num">4</span>Verify<small>ask the cluster, not your memory</small></div>
+              <div class="bx c-slate" data-on="5"><span class="num">5</span>exit<small>back to the base host before the next task</small></div>
+            </div>
+            <p data-cap="1"><strong>1. Read the task twice.</strong> Most lost points are a wrong name, the wrong namespace or a file saved under another path. The checking script does not guess what you meant.</p>
+            <p data-cap="2"><strong>2. The right host.</strong> Each task starts with the host to work on: <code>ssh &lt;nodename&gt;</code>. A perfect answer on the wrong cluster earns nothing. Nested ssh is not supported, so always return to the base host first.</p>
+            <p data-cap="3"><strong>3. Do the work.</strong> Copy and paste names (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> in the terminal). One typo in a label breaks a selector without any error message.</p>
+            <p data-cap="4"><strong>4. Verify the state.</strong> Run the <code>get</code> or <code>describe</code> that would convince a stranger. "The command printed no error" is not proof.</p>
+            <p data-cap="5"><strong>5. Leave.</strong> Type <code>exit</code> until the prompt shows the base host again. If a task is worth few points and is not working after a few minutes, flag it and move on.</p>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>After you ...</th><th>Prove it with</th><th>What you want to see</th></tr></thead>
+            <tbody>
+              <tr><th>drained a node</th><td><code>kubectl get nodes</code> · <code>kubectl get pods -A -o wide | grep node01</code></td><td><code>Ready,SchedulingDisabled</code>, only DaemonSet and static Pods left</td></tr>
+              <tr><th>finished a maintenance</th><td><code>kubectl get nodes</code></td><td><code>Ready</code> without <code>SchedulingDisabled</code>: you did not forget to uncordon</td></tr>
+              <tr><th>upgraded a node</th><td><code>kubectl get nodes</code> · <code>kubectl version</code></td><td>the exact version of the task in the VERSION column, the server version for the control plane</td></tr>
+              <tr><th>saved an etcd snapshot</th><td><code>ls -l /opt/snapshot.db</code> · <code>etcdutl snapshot status /opt/snapshot.db -w table</code></td><td>the file exists at the path of the task and has keys in it</td></tr>
+              <tr><th>restored etcd</th><td><code>kubectl get pods -A</code> · the object the task names</td><td>the API answers again, etcd and kube-apiserver are <code>Running</code></td></tr>
+              <tr><th>created any object</th><td><code>kubectl get KIND NAME -n NS -o yaml</code> · <code>kubectl describe</code> · <code>kubectl get events -n NS --sort-by=.lastTimestamp</code></td><td>the fields of the task, Pods <code>Running</code> and <code>READY 1/1</code>, no warnings in the events</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Use the simulators and labs of this page the same way: before you look at the tick or open the solution, decide for yourself whether you are done and how you would prove it. That is the skill the exam measures.</p>
+        </article>
+
+        <article class="lesson" id="mt-refs" data-kind="note">
+          <h3>References for this section</h3>
+          <p>The course outline has two "References" entries in this section. They are link lists, not topics: there is nothing extra to study in them. These are the documentation pages that the lessons above were checked against. All of them are on <span class="font-mono">kubernetes.io</span> and may be opened during the exam, except the etcd project page.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>The pages to read</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 6.6"><th>References (after Kubernetes Releases)</th><td>Links about releases and versions.</td><td><a href="https://kubernetes.io/releases/" target="_blank" rel="noopener">Releases</a> (current versions and end-of-life dates) · <a href="https://kubernetes.io/releases/version-skew-policy/" target="_blank" rel="noopener">Version Skew Policy</a> · <a href="https://kubernetes.io/docs/reference/using-api/deprecation-policy/" target="_blank" rel="noopener">Kubernetes Deprecation Policy</a> · <a href="https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/" target="_blank" rel="noopener">Feature Gates</a></td></tr>
+              <tr data-refs="CKA 6.16"><th>References (end of the section)</th><td>Links about node maintenance, upgrades and etcd.</td><td><a href="https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/" target="_blank" rel="noopener">Safely Drain a Node</a> · <a href="https://kubernetes.io/docs/tasks/run-application/configure-pdb/" target="_blank" rel="noopener">Specifying a Disruption Budget</a> · <a href="https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/" target="_blank" rel="noopener">Upgrading kubeadm clusters</a> · <a href="https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/" target="_blank" rel="noopener">Upgrading Linux nodes</a> · <a href="https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/" target="_blank" rel="noopener">Operating etcd clusters for Kubernetes</a> · <a href="https://etcd.io/docs/v3.6/op-guide/recovery/" target="_blank" rel="noopener">etcd: Disaster recovery</a></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note">For the exam, bookmark nothing: bookmarks are not available. Learn the search words instead. <span class="font-mono">kubeadm upgrade</span>, <span class="font-mono">drain node</span> and <span class="font-mono">etcd snapshot</span> each bring up the right page as the first result on kubernetes.io.</p>
+        </article>
+      </section>
+<!--@JS-->
+/* ───── ch14: drain against a PodDisruptionBudget ───── */
+K.onShow('mt-sim-pdb', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const R = $('mt-pdb-r'), M = $('mt-pdb-mode'), B = $('mt-pdb-b');
+  const nodesEl = $('mt-pdb-nodes'), stat = $('mt-pdb-stat'), logEl = $('mt-pdb-log'), verdict = $('mt-pdb-verdict');
+  const NAMES = ['node01', 'node02', 'node03'], ABC = 'bcdfghjkmnpqrstvwxz24589';
+  let pods = [], cordon = [false, false, false], run = 0, lines = [];
+  const rid = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+  const desired = () => +R.value;
+  const minAvail = () => M.value === 'none' ? 0 : M.value === 'min' ? +B.value : Math.max(0, desired() - +B.value);
+  const healthy = () => pods.filter(p => p.st === 'run').length;
+  const allowed = () => M.value === 'none' ? 99 : Math.max(0, healthy() - minAvail());
+  const log = (t, cls) => { lines.push({ t, cls }); logEl.replaceChildren(...lines.slice(-40).map(l => h('div', { class: l.cls || '' }, l.t))); logEl.scrollTop = logEl.scrollHeight; };
+  const say = (kind, text) => { verdict.className = 'verdict mt-3 ' + kind; verdict.textContent = text; };
+  const place = () => { const free = [0, 1, 2].filter(i => !cordon[i]); if (!free.length) return -1; return free.sort((a, b) => pods.filter(p => p.node === a).length - pods.filter(p => p.node === b).length || a - b)[0]; };
+  const spread = () => { run++; cordon = [false, false, false]; pods = []; for (let i = 0; i < desired(); i++) pods.push({ name: 'web-' + rid(), node: i % 3, st: 'run' }); lines = []; logEl.textContent = ''; };
+  const paint = () => {
+    $('mt-pdb-rv').textContent = desired();
+    B.max = desired(); if (+B.value > desired()) B.value = desired();
+    B.disabled = M.value === 'none';
+    $('mt-pdb-bv').textContent = M.value === 'none' ? 'none' : B.value;
+    nodesEl.replaceChildren(...NAMES.map((nm, i) => h('div', { class: 'min-w-0 rounded-xl border-2 p-2.5 ' + (cordon[i] ? 'border-amber-300 bg-amber-50' : 'border-sky-200 bg-sky-50/60') },
+      h('div', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-xs font-bold text-slate-900' }, nm), cordon[i] ? h('span', { class: 'rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900' }, 'SchedulingDisabled') : h('span', { class: 'rounded bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-800' }, 'Ready')),
+      h('div', { class: 'mt-2 flex min-h-7 flex-wrap gap-1' }, pods.filter(p => p.node === i).map(p => h('span', { class: 'mt-p motion-safe:animate-pop ' + (p.st === 'run' ? '' : 'border-amber-300') }, h('i', { class: 'size-2 rounded-full ' + (p.st === 'run' ? 'bg-emerald-500' : 'bg-amber-400 motion-safe:animate-blink') }), p.name, p.st === 'term' ? ' Terminating' : p.st === 'pend' ? ' ContainerCreating' : '')), pods.some(p => p.node === i) ? null : h('span', { class: 'text-[11px] text-slate-400' }, 'no web Pods')))));
+    const pending = pods.filter(p => p.node === -1);
+    if (pending.length) nodesEl.append(h('div', { class: 'rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 p-2.5 @2xl:col-span-3' }, h('p', { class: 'text-[11px] font-bold text-amber-900' }, 'Pending: no schedulable node'), h('div', { class: 'mt-1 flex flex-wrap gap-1' }, pending.map(p => h('span', { class: 'mt-p border-amber-300' }, h('i', { class: 'size-2 rounded-full bg-amber-400' }), p.name)))));
+    const a = allowed();
+    stat.replaceChildren(
+      h('div', { class: 'text-slate-500' }, '$ kubectl get pdb web-pdb'),
+      M.value === 'none' ? h('div', {}, 'No resources found in default namespace.') : h('div', { class: 'overflow-x-auto whitespace-pre' }, K.table([['MIN AVAILABLE', 'MAX UNAVAILABLE', 'ALLOWED DISRUPTIONS'], [M.value === 'min' ? B.value : 'N/A', M.value === 'max' ? B.value : 'N/A', String(a)]])),
+      h('div', { class: 'mt-1 font-sans text-xs leading-5 text-slate-600' }, M.value === 'none' ? `${healthy()} of ${desired()} Pods healthy. Without a budget every eviction is allowed.` : `${healthy()} healthy Pods, the budget needs ${minAvail()} healthy: ${healthy()} − ${minAvail()} = ${a} eviction${a === 1 ? '' : 's'} allowed right now.`));
+  };
+  const idle = () => {
+    if (M.value === 'none') return say('wait', 'No budget: a drain evicts all Pods of the node at once. With few replicas the application can be down for a moment.');
+    const a = allowed();
+    if (minAvail() > desired()) return say('no', `minAvailable ${minAvail()} is more than the ${desired()} replicas that exist. Allowed disruptions is 0 for ever: no node with a web Pod can be drained.`);
+    if (a === 0) return say('no', `Allowed disruptions is 0: the budget needs all ${minAvail()} healthy Pods. Any drain of a node with a web Pod will hang. Scale up or lower the budget first.`);
+    say('wait', `The budget allows ${a} eviction${a === 1 ? '' : 's'} at a time. Drain a node to see it enforced.`);
+  };
+  const drain = async i => {
+    const me = ++run; let waits = 0;
+    if (pods.every(p => p.st === 'run')) { lines = []; }
+    log(`$ kubectl drain ${NAMES[i]} --ignore-daemonsets`, 'text-slate-400');
+    log(`node/${NAMES[i]} ${cordon[i] ? 'already cordoned' : 'cordoned'}`); cordon[i] = true; paint();
+    const victims = pods.filter(p => p.node === i && p.st === 'run');
+    if (!victims.length) { log(`node/${NAMES[i]} drained`, 'text-emerald-300'); return say('ok', `${NAMES[i]} has no web Pods. It is cordoned and drained at once.`); }
+    for (const v of victims) {
+      log(`evicting pod default/${v.name}`);
+      let tries = 0;
+      while (allowed() < 1) {
+        if (me !== run || host.offsetParent === null) return;
+        tries++; waits++;
+        log(`error when evicting pods/"${v.name}" -n "default" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.`, 'text-rose-300'); paint();
+        const coming = pods.some(p => p.st === 'pend' && p.node !== -1);
+        if (!coming && tries >= 2) {
+          const stuck = pods.some(p => p.node === -1);
+          return say('no', stuck ? `Blocked. The replacement Pod is Pending because every other node is cordoned, so the number of healthy Pods never rises above ${healthy()}. Uncordon a node.` : `Blocked for ever. ${healthy()} healthy Pods and a budget that needs ${minAvail()} leave 0 allowed disruptions, and no replacement is on its way. kubectl repeats this line every 5 seconds until you press Ctrl+C. Fix: scale the Deployment up, or lower the budget.`);
+        }
+        await K.sleep(1100);
+      }
+      if (me !== run) return;
+      v.st = 'term'; paint(); await K.sleep(650); if (me !== run) return;
+      pods = pods.filter(p => p !== v);
+      const np = { name: 'web-' + rid(), node: place(), st: 'pend' }; pods.push(np);
+      log(`pod/${v.name} evicted`); paint();
+      if (np.node !== -1) setTimeout(() => { if (me === run) { np.st = 'run'; paint(); } }, 1300);
+    }
+    log(`node/${NAMES[i]} drained`, 'text-emerald-300');
+    await K.sleep(1400); if (me !== run) return; paint();
+    say('ok', waits ? `Drained. The budget made kubectl wait ${waits} time${waits === 1 ? '' : 's'}: each eviction had to wait until the replacement of the previous one was Ready on another node. The application never had fewer than ${minAvail()} healthy Pods.` : (M.value === 'none' ? 'Drained. No budget: all Pods of the node were evicted together.' : `Drained without waiting: the budget allowed every eviction of this node at once (at least ${minAvail()} Pods stayed healthy).`));
+  };
+  [R, M, B].forEach(el => el.addEventListener('input', () => { if (el === R) spread(); else run++; pods.forEach(p => { if (p.st === 'pend' && p.node !== -1) p.st = 'run'; }); pods = pods.filter(p => p.st !== 'term'); paint(); idle(); }));
+  host.querySelectorAll('[data-mt-drain]').forEach(b => b.addEventListener('click', () => drain(+b.dataset.mtDrain)));
+  $('mt-pdb-reset').addEventListener('click', () => { spread(); paint(); idle(); });
+  spread(); paint(); idle();
+});
+
+/* ───── ch14: version skew checker and planner ───── */
+K.onShow('mt-sim-skew', () => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const comps = [['api', 'kube-apiserver', 38], ['cm', 'controller-manager, scheduler', 38], ['kubelet', 'kubelet', 37], ['proxy', 'kube-proxy', 37], ['kubectl', 'kubectl', 38]];
+  const sel = {};
+  $('mt-skew-pick').replaceChildren(...comps.map(([id, label, def]) => {
+    const s = h('select', { class: 'inp inp-mono', id: 'mt-skew-' + id }, [32, 33, 34, 35, 36, 37, 38].map(m => h('option', { value: m, selected: m === def }, '1.' + m)));
+    s.value = def; sel[id] = s; s.addEventListener('change', paint);
+    return h('label', { class: 'field' }, label, s);
+  }));
+  const judge = () => {
+    const v = Object.fromEntries(Object.entries(sel).map(([k, s]) => [k, +s.value])), rows = [];
+    const older = (name, x, max, why) => {
+      const d = v.api - x;
+      if (d < 0) return { ok: false, text: `${name} 1.${x} is newer than kube-apiserver 1.${v.api}. Nothing in the cluster may be newer than the API server.` };
+      if (d > max) return { ok: false, text: `${name} 1.${x} is ${d} minor versions older than kube-apiserver 1.${v.api}. The limit is ${max}. Oldest allowed: 1.${v.api - max}.` };
+      return { ok: true, text: d === 0 ? `Same minor version as the API server.` : `${d} minor version${d > 1 ? 's' : ''} older than the API server: allowed (up to ${max}). ${why}` };
+    };
+    rows.push({ pair: `controller-manager, scheduler 1.${v.cm}  ↔  kube-apiserver 1.${v.api}`, rule: 'Must not be newer than kube-apiserver. May be up to one minor version older.', ...older('kube-controller-manager / kube-scheduler', v.cm, 1, 'This is the state in the middle of a control plane upgrade.') });
+    rows.push({ pair: `kubelet 1.${v.kubelet}  ↔  kube-apiserver 1.${v.api}`, rule: 'Must not be newer than kube-apiserver. May be up to three minor versions older.', ...older('kubelet', v.kubelet, 3, 'This is why the control plane can be upgraded before the nodes.') });
+    const p = older('kube-proxy', v.proxy, 3, '');
+    if (p.ok && Math.abs(v.proxy - v.kubelet) > 3) { p.ok = false; p.text = `kube-proxy 1.${v.proxy} and the kubelet 1.${v.kubelet} on the same node are more than three minor versions apart.`; }
+    rows.push({ pair: `kube-proxy 1.${v.proxy}  ↔  kube-apiserver 1.${v.api}`, rule: 'Must not be newer than kube-apiserver. Up to three minors older, and within three of the kubelet on its node.', ...p });
+    const dk = v.kubectl - v.api;
+    rows.push({ pair: `kubectl 1.${v.kubectl}  ↔  kube-apiserver 1.${v.api}`, rule: 'Supported within one minor version, older or newer.', ok: Math.abs(dk) <= 1, text: dk === 0 ? 'Same minor version.' : Math.abs(dk) === 1 ? `kubectl is one minor ${dk > 0 ? 'newer' : 'older'}: allowed. A client may be ahead of the server.` : `kubectl is ${Math.abs(dk)} minors ${dk > 0 ? 'newer' : 'older'} than the API server. Supported: 1.${v.api - 1}, 1.${v.api}, 1.${v.api + 1}. It often still works, but new or removed fields can break commands.` });
+    return rows;
+  };
+  function paint() {
+    const rows = judge();
+    $('mt-skew-rows').replaceChildren(...rows.map(r => h('div', { class: 'rounded-xl border bg-white p-3 ' + (r.ok ? 'border-emerald-200' : 'border-rose-300 motion-safe:animate-shake') },
+      h('div', { class: 'flex flex-wrap items-center gap-2' }, h('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-bold ' + (r.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800') }, r.ok ? 'supported' : 'not supported'), h('span', { class: 'min-w-0 font-mono text-xs font-semibold whitespace-pre-wrap text-slate-900' }, r.pair)),
+      h('p', { class: 'mt-1.5 text-sm leading-6 text-slate-700' }, r.text), h('p', { class: 'mt-0.5 text-xs leading-5 text-slate-500' }, 'Rule: ' + r.rule))));
+    const bad = rows.filter(r => !r.ok).length, vd = $('mt-skew-verdict');
+    vd.className = 'verdict mt-3 ' + (bad ? 'no' : 'ok');
+    vd.textContent = bad ? `${bad} of 4 pairs break the version skew policy. This mix is not supported: fix it before you do anything else.` : 'All four pairs are inside the version skew policy. This cluster is in a supported state.';
+  }
+  const from = $('mt-plan-from'), out = $('mt-plan-out');
+  [30, 31, 32, 33, 34, 35, 36, 37].forEach(m => from.append(h('option', { value: m }, 'v1.' + m)));
+  from.value = 35;
+  const plan = () => {
+    const f = +from.value, items = [];
+    for (let m = f + 1; m <= 38; m++) items.push(h('li', {}, h('strong', {}, `v1.${m - 1} → v1.${m}. `), `Set the package repository to v1.${m} on every node. Control plane: kubeadm, `, h('code', {}, `kubeadm upgrade apply v1.${m}.x`), `. Then each node: drain, kubelet and kubectl 1.${m}, restart, uncordon.`, m - 1 < 36 ? h('span', { class: 'text-rose-700' }, ` v1.${m - 1} is out of support: do not stay here.`) : null));
+    items.push(h('li', {}, `That is ${38 - f} minor upgrade${38 - f > 1 ? 's' : ''}, each one a full pass over all nodes. There is no shortcut: `, h('code', {}, 'kubeadm upgrade apply v1.38.0'), ` on a v1.${f} cluster ` + (38 - f > 1 ? 'is refused with "kubeadm can upgrade only 1 minor version at a time".' : 'is exactly one step and is allowed.') + ' Before each hop read the release notes for removed APIs.'));
+    out.replaceChildren(...items);
+  };
+  from.addEventListener('change', plan);
+  paint(); plan();
+});
+
+/* ───── ch14: the drain lab in the cluster simulator ───── */
+K.onShow('mt-sim-drain', () => {
+  const own = p => ((p.metadata.ownerReferences || [])[0] || {}).kind;
+  const emptied = c => c.get('Node', 'node01').spec.unschedulable && c.nodePods('node01').every(p => own(p) === 'DaemonSet' || own(p) === 'Node' || p.metadata.deletionTimestamp);
+  const webOn = (c, node) => c.list('Pod', 'default').filter(p => (p.metadata.labels || {}).app === 'web' && p.spec.nodeName === node && c.podReady(p)).length;
+  K8sSim.mount(document.getElementById('mt-drain-host'), {
+    objects: [
+      { apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name: 'web', labels: { app: 'web' } }, spec: { replicas: 4, selector: { matchLabels: { app: 'web' } }, template: { metadata: { labels: { app: 'web' } }, spec: { containers: [{ name: 'nginx', image: 'nginx:1.29' }] } } } },
+      { apiVersion: 'v1', kind: 'Pod', metadata: { name: 'report', labels: { run: 'report' } }, spec: { nodeName: 'node01', containers: [{ name: 'report', image: 'nginx:1.29' }] } },
+    ],
+    intro: 'node01 needs a kernel patch. Empty it, then bring it back. Start with: kubectl get pods -o wide',
+    chips: ['kubectl get nodes', 'kubectl get pods -o wide', 'kubectl get pods -A -o wide', 'kubectl drain node01', 'kubectl drain node01 --ignore-daemonsets', 'kubectl drain node01 --ignore-daemonsets --force', 'kubectl uncordon node01', 'kubectl scale deployment web --replicas=6'],
+    tasks: [
+      { text: 'Run <code>kubectl drain node01</code> without any flag and read the two refusals. Then look at <code>kubectl get nodes</code>: the failed drain has cordoned the node anyway.', hint: 'kubectl drain node01', check: c => c.get('Node', 'node01').spec.unschedulable && !!c.get('Pod', 'report', 'default') },
+      { text: 'Drain node01 completely. Accept that the DaemonSet Pod stays and that the bare Pod <code>report</code> is lost.', hint: 'kubectl drain node01 --ignore-daemonsets --force', check: c => emptied(c) && !c.get('Pod', 'report', 'default') },
+      { text: 'Check with <code>kubectl get pods -o wide</code>: all four <code>web</code> Pods are Ready on node02, and nobody recreated <code>report</code>.', hint: 'kubectl get pods -o wide', check: c => !c.get('Pod', 'report', 'default') && emptied(c) && webOn(c, 'node02') === 4 },
+      { text: 'The maintenance is done: make node01 schedulable again. Notice that no Pod moves back.', hint: 'kubectl uncordon node01', check: c => !c.get('Node', 'node01').spec.unschedulable && !c.get('Pod', 'report', 'default') },
+      { text: 'Scale <code>web</code> to 6 replicas and see where the new Pods land.', hint: 'kubectl scale deployment web --replicas=6', check: c => { const d = c.get('Deployment', 'web', 'default'); return !!d && d.spec.replicas >= 6 && !c.get('Pod', 'report', 'default') && webOn(c, 'node01') >= 1; } },
+    ],
+    doneText: 'Done. Drain moved the controlled Pods, deleted the bare Pod for good, and uncordon only opened the node for new Pods.',
+  });
+});
+
+/* ───── ch14: cluster upgrade simulator ───── */
+K.onShow('mt-sim-upg', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const LATEST = { 36: 8, 37: 4, 38: 0 }, TARGET = 38, LIST = '/etc/apt/sources.list.d/kubernetes.list', ABC = 'bcdfghjkmnpqrstvwxz24589';
+  const fmt = x => `v1.${x.m}.${x.p}`, pkgv = x => `1.${x.m}.${x.p}-1.1`, same = (a, b) => a.m === b.m && a.p === b.p;
+  const rid = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+  let S, term, lastWhy = '';
+  class Refuse extends Error {}
+  const refuse = why => { lastWhy = why; throw new Refuse('✗ Refused by the simulator: ' + why); };
+  const init = start => {
+    const ver = () => ({ m: start, p: LATEST[start] });
+    S = { start, host: 'controlplane', cp: ver(), nodes: ['controlplane', 'node01', 'node02'].map((name, i) => ({ name, cp: i === 0, repo: start, index: start, kubeadm: ver(), kubelet: ver(), running: ver(), kubectl: ver(), hold: { kubeadm: true, kubelet: true, kubectl: true }, cordon: false, drained: false, cfg: start, planned: 0 })),
+      pods: Array.from({ length: 6 }, (_, i) => ({ name: 'web-7c9d8b6f5-' + rid(), node: i % 2 ? 'node02' : 'node01', isNew: false })) };
+    lastWhy = '';
+  };
+  const node = name => S.nodes.find(n => n.name === name);
+  const here = () => node(S.host);
+  const goal = () => S.cp.m < TARGET && S.nodes.every(n => n.running.m === S.cp.m && n.cfg === S.cp.m && !n.cordon) ? S.cp.m + 1 : S.cp.m;
+  const nodeDone = (n, g) => n.running.m === g && n.kubeadm.m === g && n.cfg === g && !n.cordon;
+  const held = n => n.hold.kubeadm && n.hold.kubelet && n.hold.kubectl;
+  const finished = () => S.cp.m === TARGET && S.nodes.every(n => nodeDone(n, TARGET));
+  const schedule = () => { S.pods.filter(p => !p.node).forEach(p => { const free = S.nodes.filter(n => !n.cp && !n.cordon); if (!free.length) return; p.node = free.sort((a, b) => S.pods.filter(x => x.node === a.name).length - S.pods.filter(x => x.node === b.name).length)[0].name; }); };
+
+  /* the command that a careful administrator would type next */
+  const nextCmd = () => {
+    if (finished()) return S.host === 'controlplane' ? (S.nodes.every(held) ? 'kubectl get nodes' : 'apt-mark hold kubeadm kubelet kubectl') : (held(here()) ? 'exit' : 'apt-mark hold kubeadm kubelet kubectl');
+    const g = goal(), gv = `1.${g}.${LATEST[g]}-1.1`, cpn = S.nodes[0];
+    const sed = n => `sed -i 's/v1.${n.repo}/v1.${g}/' ${LIST}`;
+    const adm = `apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm=${gv} && apt-mark hold kubeadm`;
+    const let_ = `apt-mark unhold kubelet kubectl && apt-get update && apt-get install -y kubelet=${gv} kubectl=${gv} && apt-mark hold kubelet kubectl`;
+    const go = name => S.host === name ? null : S.host === 'controlplane' ? 'ssh ' + name : 'exit';
+    if (S.cp.m < g) {
+      if (go('controlplane')) return 'exit';
+      if (cpn.repo !== g) return sed(cpn);
+      if (cpn.kubeadm.m !== g) return adm;
+      if (cpn.planned !== g) return 'kubeadm upgrade plan';
+      return `kubeadm upgrade apply v1.${g}.${LATEST[g]}`;
+    }
+    for (const n of S.nodes) {
+      if (nodeDone(n, g)) continue;
+      if (n.running.m < g) {
+        if (!n.cp && (n.kubeadm.m < g || n.cfg < g)) { if (go(n.name)) return go(n.name); if (n.repo !== g) return sed(n); if (n.kubeadm.m < g) return adm; return 'kubeadm upgrade node'; }
+        if (!n.drained) return go('controlplane') || `kubectl drain ${n.name} --ignore-daemonsets`;
+        if (go(n.name)) return go(n.name);
+        if (n.kubelet.m < g) return n.repo !== g ? sed(n) : let_;
+        return 'systemctl daemon-reload && systemctl restart kubelet';
+      }
+      if (n.cordon) return go('controlplane') || 'kubectl uncordon ' + n.name;
+    }
+    return 'kubectl get nodes';
+  };
+
+  const nodesTable = () => K.table([['NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION'], ...S.nodes.map(n => [n.name, 'Ready' + (n.cordon ? ',SchedulingDisabled' : ''), n.cp ? 'control-plane' : '<none>', '93d', fmt(n.running)])]);
+  const aptInstall = (n, args) => {
+    const pk = args.filter(a => !a.startsWith('-')).map(a => { const [name, ver] = a.replace(/['"]/g, '').split('='); return { name, ver }; });
+    if (!pk.length) throw new Error('E: no packages named');
+    const out = [];
+    pk.forEach(({ name, ver }) => {
+      if (!['kubeadm', 'kubelet', 'kubectl'].includes(name)) throw new Error(`E: Unable to locate package ${name}`);
+      let want;
+      if (!ver) want = { m: n.index, p: LATEST[n.index] };
+      else { const m = ver.match(/^1\.(\d+)\.(\d+|x|\*)/); if (!m) throw new Error(`E: Version '${ver}' for '${name}' was not found`); want = { m: +m[1], p: /\d/.test(m[2]) ? +m[2] : LATEST[+m[1]] }; }
+      if (want.m !== n.index || LATEST[want.m] === undefined || want.p > LATEST[want.m]) throw new Error(`E: Version '${ver || pkgv(want)}' for '${name}' was not found` + (want.m !== n.index ? `\n(this machine only knows the v1.${n.index} repository: look at ${LIST}, then run apt-get update)` : ''));
+      if (n.hold[name] && !same(want, n[name])) throw new Error('E: Held packages were changed and -y was used without --allow-change-held-packages.');
+      if (name === 'kubelet' && want.m !== n.running.m) {
+        if (want.m > S.cp.m) refuse(`kubelet v1.${want.m} would be newer than kube-apiserver ${fmt(S.cp)}. The skew policy never allows a kubelet that is newer than the API server. Upgrade the control plane first (kubeadm upgrade apply on the control plane node). On a real machine apt would install the package, and the trouble would start when the kubelet restarts.`);
+        if (!n.drained) refuse(`${n.name} is not drained. A minor kubelet upgrade must start from an empty node. Run this on the control plane node first: kubectl drain ${n.name} --ignore-daemonsets`);
+      }
+    });
+    pk.forEach(({ name }, i) => {
+      const a = pk[i], want = a.ver ? (() => { const m = a.ver.match(/^1\.(\d+)\.(\d+|x|\*)/); return { m: +m[1], p: /\d/.test(m[2]) ? +m[2] : LATEST[+m[1]] }; })() : { m: n.index, p: LATEST[n.index] };
+      if (same(want, n[name])) { out.push(`${name} is already the newest version (${pkgv(want)}).`); return; }
+      out.push(`Unpacking ${name} (${pkgv(want)}) over (${pkgv(n[name])}) ...`, `Setting up ${name} (${pkgv(want)}) ...`);
+      n[name] = want;
+    });
+    return out.join('\n');
+  };
+  const plan = n => {
+    if (!n.cp) throw new Error(`[upgrade/config] FATAL: couldn't create a Kubernetes client from file "/etc/kubernetes/admin.conf": failed to load admin kubeconfig: open /etc/kubernetes/admin.conf: no such file or directory\n(a worker node has no admin kubeconfig: plan and apply run on the control plane node)`);
+    if (n.kubeadm.m - S.cp.m > 1) throw new Error(`[upgrade/version] FATAL: the version argument is invalid due to these fatal errors:\n\n\t- Specified version to upgrade to "${fmt(n.kubeadm)}" is too high; kubeadm can upgrade only 1 minor version at a time`);
+    const up = n.kubeadm.m > S.cp.m, tgt = up ? n.kubeadm : (S.cp.m < TARGET ? { m: S.cp.m + 1, p: LATEST[S.cp.m + 1] } : S.cp);
+    if (same(tgt, S.cp)) return `[upgrade/versions] Cluster version: ${fmt(S.cp).slice(1)}\n[upgrade/versions] kubeadm version: ${fmt(n.kubeadm)}\n[upgrade/versions] Target version: ${fmt(S.cp)}\n\nAwesome, you're up-to-date! Enjoy!`;
+    if (up) n.planned = tgt.m;
+    return ['[preflight] Running pre-flight checks.', '[upgrade/config] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...', '[upgrade] Running cluster health checks', '[upgrade] Fetching available versions to upgrade to',
+      `[upgrade/versions] Cluster version: ${fmt(S.cp).slice(1)}`, `[upgrade/versions] kubeadm version: ${fmt(n.kubeadm)}`, `[upgrade/versions] Target version: ${fmt(tgt)}`, `[upgrade/versions] Latest version in the v1.${S.cp.m} series: v1.${S.cp.m}.${LATEST[S.cp.m]}`, '',
+      "Components that must be upgraded manually after you have upgraded the control plane with 'kubeadm upgrade apply':",
+      K.table([['COMPONENT', 'NODE', 'CURRENT', 'TARGET'], ...S.nodes.map(x => ['kubelet', x.name, fmt(x.running), fmt(tgt)])]), '', 'Upgrade to the latest stable version:', '',
+      K.table([['COMPONENT', 'NODE', 'CURRENT', 'TARGET'], ...['kube-apiserver', 'kube-controller-manager', 'kube-scheduler'].map(c => [c, 'controlplane', fmt(S.cp), fmt(tgt)]), ['kube-proxy', '', fmt(S.cp).slice(1), fmt(tgt)]]), '',
+      'You can now apply the upgrade by executing the following command:', '', `\tkubeadm upgrade apply ${fmt(tgt)}`, ...(up ? [] : ['', `Note: Before you can perform this upgrade, you have to update kubeadm to ${fmt(tgt)}.`])].join('\n');
+  };
+  const apply = async (n, args, api) => {
+    if (!n.cp) throw new Error(`[upgrade/config] FATAL: couldn't create a Kubernetes client from file "/etc/kubernetes/admin.conf": failed to load admin kubeconfig: open /etc/kubernetes/admin.conf: no such file or directory\n(this is a worker: kubeadm upgrade apply belongs on the first control plane node. Workers use kubeadm upgrade node.)`);
+    const m = (args.find(a => /^v?1\.\d+\.\d+$/.test(a)) || '').match(/^v?1\.(\d+)\.(\d+)$/);
+    if (!m) throw new Error('missing version: for example kubeadm upgrade apply v1.38.0');
+    const t = { m: +m[1], p: +m[2] }, fatal = msg => { throw new Error('[upgrade/version] FATAL: the version argument is invalid due to these fatal errors:\n\n\t- ' + msg + '\n\nPlease fix the misalignments highlighted above and try upgrading again'); };
+    if (t.m > n.kubeadm.m) fatal(`Specified version to upgrade to "${fmt(t)}" is at least one minor release higher than the kubeadm minor release (${t.m} > ${n.kubeadm.m}). Such an upgrade is not supported`);
+    if (t.m - S.cp.m > 1) fatal(`Specified version to upgrade to "${fmt(t)}" is too high; kubeadm can upgrade only 1 minor version at a time`);
+    if (t.m < S.cp.m) fatal(`Specified version to upgrade to "${fmt(t)}" is lower than the current cluster version "${fmt(S.cp)}". Downgrades are not supported`);
+    if (t.p > LATEST[t.m] || (t.m === n.kubeadm.m && t.p > n.kubeadm.p)) fatal(`Specified version to upgrade to "${fmt(t)}" is higher than the kubeadm version "${fmt(n.kubeadm)}". Upgrade kubeadm first using the tool you used to install kubeadm`);
+    if (same(t, S.cp)) return `[upgrade/version] The cluster is already at "${fmt(t)}". Nothing to do.`;
+    const old = fmt(S.cp);
+    api.print(`[upgrade/version] You have chosen to upgrade the cluster version to "${fmt(t)}"\n[upgrade/versions] Cluster version: ${old}\n[upgrade/versions] kubeadm version: ${fmt(n.kubeadm)}\n[upgrade] Are you sure you want to proceed? [y/N]: y\n[upgrade/preflight] Pulling images required for setting up a Kubernetes cluster`);
+    await K.sleep(500);
+    api.print(`[upgrade/control-plane] Upgrading your static Pod-hosted control plane to version "${fmt(t)}" (timeout: 5m0s)...`);
+    for (const c of ['kube-apiserver', 'kube-controller-manager', 'kube-scheduler']) { await K.sleep(450); api.print(`[upgrade/staticpods] Component "${c}" upgraded successfully!`); }
+    S.cp = t; n.cfg = t.m; paint();
+    await K.sleep(300);
+    return { text: `[upgrade/addon] Applied essential addon: CoreDNS\n[upgrade/addon] Applied essential addon: kube-proxy\n\n[upgrade/successful] SUCCESS! Your cluster was upgraded to "${fmt(t)}". Enjoy!\n\n[upgrade/kubelet] Now that your control plane is upgraded, please proceed with upgrading your kubelets if you haven't already done so.`, cls: 't-ok' };
+  };
+  const kubectl = async (n, a, api) => {
+    if (!n.cp) throw new Error('The connection to the server localhost:8080 was refused - did you specify the right host or port?\n(a worker has no kubeconfig: type exit and run kubectl on the control plane node)');
+    const flags = a.filter(x => x.startsWith('-')), pos = a.filter(x => !x.startsWith('-') && x !== 'wide');
+    if (pos[0] === 'version') { const d = n.kubectl.m - S.cp.m; return `Client Version: ${fmt(n.kubectl)}\nKustomize Version: v5.8.1\nServer Version: ${fmt(S.cp)}` + (Math.abs(d) > 1 ? `\nWARNING: version difference between client (1.${n.kubectl.m}) and server (1.${S.cp.m}) exceeds the supported minor version skew of +/-1` : ''); }
+    if (pos[0] === 'get' && /^(no|node|nodes)$/.test(pos[1] || '')) return nodesTable();
+    if (pos[0] === 'get' && /^(po|pod|pods)$/.test(pos[1] || '')) return K.table([['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE', 'NODE'], ...S.pods.map(p => [p.name, p.node ? '1/1' : '0/1', p.node ? 'Running' : 'Pending', '0', p.isNew ? '1m' : '6d', p.node || '<none>'])]);
+    if (['drain', 'cordon', 'uncordon'].includes(pos[0])) {
+      const t = node(pos[1]); if (!t) throw new Error(`Error from server (NotFound): nodes "${pos[1] || ''}" not found`);
+      if (pos[0] === 'cordon') { const was = t.cordon; t.cordon = true; return `node/${t.name} ${was ? 'already cordoned' : 'cordoned'}`; }
+      if (pos[0] === 'uncordon') { const was = t.cordon; t.cordon = false; t.drained = false; schedule(); return `node/${t.name} ${was ? 'uncordoned' : 'already uncordoned'}`; }
+      const was = t.cordon; t.cordon = true; paint();
+      const first = `node/${t.name} ${was ? 'already cordoned' : 'cordoned'}`, ds = `kube-system/kube-proxy-${t.name === 'controlplane' ? 'h7x2d' : t.name === 'node01' ? 'p4k9s' : 'z8m5c'}`;
+      if (!flags.includes('--ignore-daemonsets')) throw new Error(`${first}\nerror: unable to drain node "${t.name}" due to error: cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): ${ds}, continuing command...\nThere are pending nodes to be drained:\n ${t.name}\ncannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): ${ds}`);
+      const mine = S.pods.filter(p => p.node === t.name), out = [first, `Warning: ignoring DaemonSet-managed Pods: ${ds}`];
+      mine.forEach(p => out.push(`evicting pod default/${p.name}`)); api.print(out.join('\n'));
+      for (const p of mine) { await K.sleep(280); api.print(`pod/${p.name} evicted`); p.name = 'web-7c9d8b6f5-' + rid(); p.node = null; p.isNew = true; schedule(); paint(); }
+      t.drained = true;
+      return `node/${t.name} drained` + (S.pods.some(p => !p.node) ? '\n(simulator: some Pods are Pending now, because no other worker is schedulable)' : '');
+    }
+    throw new Error('simulator: this kubectl knows  get nodes | get pods -o wide | version | drain | cordon | uncordon');
+  };
+  const one = async (cmd, api) => {
+    const a = cmd.trim().replace(/^sudo\s+/, '').split(/\s+/), n = here();
+    switch (a[0]) {
+      case 'ssh': { if (S.host !== 'controlplane') refuse('nested ssh is not supported, in the exam as well. Type exit first to return to the control plane node.'); if (!node(a[1]) || a[1] === 'controlplane') throw new Error(`ssh: Could not resolve hostname ${a[1] || ''}: Name or service not known`); S.host = a[1]; return `Welcome to Ubuntu 24.04.3 LTS\nroot@${a[1]}:~#  (you are on ${a[1]} now)`; }
+      case 'exit': case 'logout': { if (S.host === 'controlplane') return 'You are already on the control plane node.'; const o = S.host; S.host = 'controlplane'; return `logout\nConnection to ${o} closed.`; }
+      case 'cat': if (a[1] === LIST) return `deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.${n.repo}/deb/ /`; throw new Error(`cat: ${a[1] || ''}: No such file or directory`);
+      case 'vi': case 'vim': case 'nano': return `simulator: no editor here. Change the minor version with: sed -i 's/v1.${n.repo}/v1.${goal()}/' ${LIST}`;
+      case 'sed': { const m = cmd.match(/s(.)v?1\.(\d+)\1v?1\.(\d+)\1/); if (!m || !cmd.includes(LIST)) throw new Error(`simulator: use  sed -i 's/v1.${n.repo}/v1.${goal()}/' ${LIST}`); if (+m[2] === n.repo) n.repo = +m[3]; return ''; }
+      case 'apt': case 'apt-get': case 'apt-cache': case 'apt-mark': {
+        const sub = a[1], rest = a.slice(2);
+        if (a[0] === 'apt-mark') { if (!['hold', 'unhold'].includes(sub)) throw new Error('E: Invalid operation ' + sub); return rest.map(p => { if (!(p in n.hold)) return `E: Unable to locate package ${p}`; const was = n.hold[p]; n.hold[p] = sub === 'hold'; return sub === 'hold' ? (was ? `${p} was already set on hold.` : `${p} set on hold.`) : (was ? `Canceled hold on ${p}.` : `${p} was already not on hold.`); }).join('\n'); }
+        if (sub === 'update') { if (LATEST[n.repo] === undefined) throw new Error(`Err:1 https://pkgs.k8s.io/core:/stable:/v1.${n.repo}/deb  InRelease\n  404  Not Found\nE: The repository 'https://pkgs.k8s.io/core:/stable:/v1.${n.repo}/deb  InRelease' is not signed.\n(there is no v1.${n.repo} repository: the newest release is v1.38)`); n.index = n.repo; return `Get:1 https://pkgs.k8s.io/core:/stable:/v1.${n.repo}/deb  InRelease [1,227 B]\nReading package lists... Done`; }
+        if (sub === 'madison') { const p = rest[0] || 'kubeadm'; return Array.from({ length: LATEST[n.index] + 1 }, (_, i) => `   ${p} | 1.${n.index}.${LATEST[n.index] - i}-1.1 | https://pkgs.k8s.io/core:/stable:/v1.${n.index}/deb  Packages`).join('\n'); }
+        if (sub === 'install') return aptInstall(n, rest);
+        throw new Error(`E: Invalid operation ${sub || ''}`);
+      }
+      case 'kubeadm': {
+        if (a[1] === 'version') return a.includes('short') || a.join(' ').includes('-o short') ? fmt(n.kubeadm) : `kubeadm version: &version.Info{Major:"1", Minor:"${n.kubeadm.m}", GitVersion:"${fmt(n.kubeadm)}", GoVersion:"go1.26.1", Platform:"linux/amd64"}`;
+        if (a[1] !== 'upgrade') throw new Error('simulator: this kubeadm knows  version | upgrade plan | upgrade apply vX.Y.Z | upgrade node');
+        if (a[2] === 'plan') return plan(n);
+        if (a[2] === 'apply') return apply(n, a.slice(3), api);
+        if (a[2] === 'node') {
+          if (n.kubeadm.m < S.cp.m) throw new Error(`simulator: kubeadm on ${n.name} is still ${fmt(n.kubeadm)}, the cluster is ${fmt(S.cp)}. Upgrade the kubeadm package on this node first.`);
+          n.cfg = S.cp.m;
+          const txt = n.cp ? `[upgrade] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...\n[upgrade] Upgrading your Static Pod-hosted control plane instance to version "${fmt(S.cp)}"...\n[upgrade] The control plane instance for this node was successfully updated!\n[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"\n[upgrade] The configuration for this node was successfully updated!` : `[upgrade] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...\n[preflight] Running pre-flight checks\n[preflight] Skipping prepull. Not a control plane node.\n[upgrade] Skipping phase. Not a control plane node.\n[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"\n[upgrade] The configuration for this node was successfully updated!\n[upgrade] Now you should go ahead and upgrade the kubelet package using your package manager.`;
+          return txt + (n.kubeadm.m > S.cp.m ? `\n(simulator: nothing changed for the cluster. The kubeadm-config ConfigMap still says ${fmt(S.cp)}: the control plane is upgraded with kubeadm upgrade apply on the control plane node.)` : '');
+        }
+        throw new Error('simulator: kubeadm upgrade plan | apply vX.Y.Z | node');
+      }
+      case 'kubelet': return `Kubernetes ${fmt(n.kubelet)}`;
+      case 'kubectl': case 'k': return kubectl(n, a.slice(1), api);
+      case 'systemctl': {
+        if (a[1] === 'daemon-reload') return '';
+        if (a[1] === 'restart' && a[2] === 'kubelet') { if (!same(n.running, n.kubelet)) { await K.sleep(500); n.running = { ...n.kubelet }; } return ''; }
+        if (a[1] === 'status' && a[2] === 'kubelet') return `● kubelet.service - kubelet: The Kubernetes Node Agent\n     Active: active (running)\n   Main PID: 1284 (kubelet)  ${fmt(n.running)}` + (same(n.running, n.kubelet) ? '' : `\n(the installed package is ${fmt(n.kubelet)}: the old binary keeps running until you restart the service)`);
+        throw new Error('simulator: systemctl daemon-reload | restart kubelet | status kubelet');
+      }
+      case 'help': return 'Commands: kubectl get nodes | get pods -o wide | version | drain | cordon | uncordon,  kubeadm version | upgrade plan | upgrade apply | upgrade node,\napt-mark hold|unhold, apt-get update, apt-get install -y PKG=VERSION, apt-cache madison kubeadm, sed -i on the repository file, cat, systemctl, ssh NODE, exit.\nJoin commands with &&.';
+      default: throw new Error(`${a[0]}: command not found (type help)`);
+    }
+  };
+  const runLine = async (line, api) => {
+    for (const part of line.split('&&')) {
+      if (!part.trim()) continue;
+      try { const r = await one(part, api); if (r && typeof r === 'object') api.print(r.text, r.cls); else if (r) api.print(r); lastWhy = ''; }
+      catch (e) { api.print(e.message, 't-err'); if (!(e instanceof Refuse)) lastWhy = ''; paint(); return; }
+      paint();
+    }
+  };
+
+  const nodesEl = $('mt-upg-nodes'), tasksEl = $('mt-upg-tasks'), verdict = $('mt-upg-verdict'), chipsEl = $('mt-upg-chips');
+  let chipSig = '';
+  function paint() {
+    term.setPrompt(`root@${S.host}:~#`);
+    const vchip = (label, x, base) => h('span', { class: 'mt-v' + (x.m > base ? ' is-new' : '') }, label + ' ', fmt(x));
+    nodesEl.replaceChildren(...S.nodes.map(n => h('div', { class: 'mt-card' + (S.host === n.name ? ' is-here' : '') },
+      h('div', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-xs font-bold text-slate-900' }, n.name), n.cp ? h('span', { class: 'rounded bg-indigo-100 px-1.5 text-[10px] font-bold text-indigo-800' }, 'control-plane') : null,
+        h('span', { class: 'rounded px-1.5 text-[10px] font-bold ' + (n.cordon ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800') }, n.cordon ? 'Ready,SchedulingDisabled' : 'Ready'), S.host === n.name ? h('span', { class: 'ml-auto rounded bg-blue-600 px-1.5 text-[10px] font-bold text-white' }, 'your shell') : null),
+      h('div', { class: 'mt-2 flex items-baseline gap-2' }, h('span', { class: 'lbl' }, 'VERSION'), h('span', { class: 'font-mono text-lg font-bold ' + (n.running.m === TARGET ? 'text-emerald-700' : 'text-slate-900') }, fmt(n.running)), h('span', { class: 'text-[11px] text-slate-500' }, 'the running kubelet')),
+      n.cp ? h('div', { class: 'mt-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold ' + (S.cp.m === TARGET ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-indigo-200 bg-indigo-50 text-indigo-900') }, 'apiserver · controller-manager · scheduler ', h('span', { class: 'font-mono' }, fmt(S.cp))) : null,
+      h('div', { class: 'mt-2 flex flex-wrap gap-1' }, h('span', { class: 'mt-v' + (n.repo > S.start ? ' is-new' : '') }, 'repo v1.' + n.repo), vchip('kubeadm', n.kubeadm, S.start), h('span', { class: 'mt-v' + (same(n.kubelet, n.running) ? (n.kubelet.m > S.start ? ' is-new' : '') : ' is-mid') }, 'kubelet pkg ' + fmt(n.kubelet) + (same(n.kubelet, n.running) ? '' : ' (not restarted)')), vchip('kubectl', n.kubectl, S.start), h('span', { class: 'mt-v' + (held(n) ? '' : ' is-mid') }, held(n) ? 'on hold' : 'hold released')),
+      n.cp ? h('p', { class: 'mt-2 text-[11px] text-slate-500' }, 'Tainted: runs only static Pods, kube-proxy and CoreDNS.') : h('div', { class: 'mt-2 flex min-h-6 flex-wrap gap-1' }, S.pods.filter(p => p.node === n.name).map(p => h('span', { class: 'mt-p' + (p.isNew ? ' motion-safe:animate-pop border-emerald-300' : ''), title: p.name }, h('i', { class: 'size-2 rounded-full bg-emerald-500' }), p.name.slice(-5))), S.pods.some(p => p.node === n.name) ? null : h('span', { class: 'text-[11px] text-slate-400' }, 'no application Pods')))));
+    const pend = S.pods.filter(p => !p.node);
+    if (pend.length) nodesEl.append(h('div', { class: 'rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 p-2.5 @3xl:col-span-3' }, h('p', { class: 'text-[11px] font-bold text-amber-900' }, `${pend.length} Pods Pending: no schedulable worker. Uncordon a node.`)));
+    const T = `v1.${TARGET}.${LATEST[TARGET]}`, w = name => { const n = node(name); return nodeDone(n, TARGET); };
+    const items = [
+      [`kubeadm ${T} on controlplane`, S.nodes[0].kubeadm.m === TARGET],
+      [`Control plane at ${T} (kubeadm upgrade plan, then apply)`, S.cp.m === TARGET],
+      ['controlplane: drained, kubelet upgraded and restarted, uncordoned', S.nodes[0].running.m === TARGET && !S.nodes[0].cordon],
+      ['node01: kubeadm, kubeadm upgrade node, drain, kubelet, restart, uncordon', w('node01')],
+      ['node02: the same', w('node02')],
+      ['All packages on hold again on every node', S.nodes.every(held) && finished()],
+    ];
+    tasksEl.replaceChildren(...items.map(([t, ok], i) => h('li', { class: 'flex items-start gap-2 text-sm leading-6 ' + (ok ? 'text-emerald-800' : 'text-slate-700') }, h('span', { class: 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ' + (ok ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600') }, ok ? '✓' : String(i + 1)), h('span', { class: 'min-w-0' }, t))));
+    const all = items.every(x => x[1]);
+    verdict.className = 'verdict mt-3 ' + (lastWhy ? 'no' : all ? 'ok' : 'wait');
+    verdict.textContent = lastWhy ? lastWhy : all ? `Finished: kubectl get nodes shows ${T} on all three nodes, nothing is cordoned, packages are on hold. Reset and do it again without the hint button.` : finished() ? 'The cluster is upgraded. One thing is left: put the packages on hold again (apt-mark hold kubeadm kubelet kubectl) on each node.' : S.cp.m < goal() ? `Current hop: v1.${S.cp.m} to v1.${goal()}. The control plane comes first.` : `The control plane is ${fmt(S.cp)}. Kubelets still at v1.${Math.min(...S.nodes.map(n => n.running.m))} are inside the skew limit, so take the nodes one at a time.`;
+    const g = goal(), gv = `1.${g}.${LATEST[g]}-1.1`;
+    const chips = ['kubectl get nodes', 'kubectl get pods -o wide', 'kubectl version', `cat ${LIST}`, `sed -i 's/v1.${here().repo}/v1.${g}/' ${LIST}`, 'apt-cache madison kubeadm',
+      `apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm=${gv} && apt-mark hold kubeadm`, 'kubeadm upgrade plan', `kubeadm upgrade apply v1.${g}.${LATEST[g]}`, 'kubeadm upgrade node',
+      ...S.nodes.map(n => `kubectl drain ${n.name} --ignore-daemonsets`), `apt-mark unhold kubelet kubectl && apt-get update && apt-get install -y kubelet=${gv} kubectl=${gv} && apt-mark hold kubelet kubectl`,
+      'systemctl daemon-reload && systemctl restart kubelet', ...S.nodes.map(n => `kubectl uncordon ${n.name}`), 'ssh node01', 'ssh node02', 'exit'];
+    if (chips.join('|') !== chipSig) { chipSig = chips.join('|'); chipsEl.textContent = ''; K.chips(chipsEl, term, chips); }
+  }
+  term = K.term($('mt-upg-term'), { prompt: 'root@controlplane:~#', height: '20rem', label: 'Upgrade simulator terminal', intro: 'You are root on the control plane node of a kubeadm cluster. Upgrade it. Type help for the commands.', run: runLine });
+  const reset = () => { init(+$('mt-upg-start').value); term.clear(); term.print(`Cluster at v1.${S.start}.${LATEST[S.start]}. Target: v1.38.0. Start with: kubectl get nodes`, 't-dim'); chipSig = ''; paint(); };
+  $('mt-upg-reset').addEventListener('click', reset);
+  $('mt-upg-start').addEventListener('change', reset);
+  $('mt-upg-hint').addEventListener('click', () => term.print('Next step: ' + nextCmd(), 't-dim'));
+  $('mt-upg-next').addEventListener('click', () => term.exec(nextCmd()));
+  host.mtUpg = { next: nextCmd, state: () => S, finished: () => finished() && S.nodes.every(held) };
+  init(37); paint();
+});
+
+/* ───── ch14: etcd backup and restore simulator ───── */
+K.onShow('mt-sim-etcd', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const MAN = '/etc/kubernetes/manifests/etcd.yaml', PKI = '/etc/kubernetes/pki/etcd/';
+  const MANIFEST = `apiVersion: v1
+kind: Pod
+metadata:
+  name: etcd
+  namespace: kube-system
+  labels:
+    component: etcd
+    tier: control-plane
+spec:
+  containers:
+  - command:
+    - etcd
+    - --advertise-client-urls=https://192.168.56.11:2379
+    - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+    - --client-cert-auth=true
+    - --data-dir=/var/lib/etcd
+    - --key-file=/etc/kubernetes/pki/etcd/server.key
+    - --listen-client-urls=https://127.0.0.1:2379,https://192.168.56.11:2379
+    - --name=controlplane
+    - --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt
+    - --peer-key-file=/etc/kubernetes/pki/etcd/peer.key
+    - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    image: registry.k8s.io/etcd:3.6.5-0
+    name: etcd
+    volumeMounts:
+    - mountPath: /var/lib/etcd
+      name: etcd-data
+    - mountPath: /etc/kubernetes/pki/etcd
+      name: etcd-certs
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  volumes:
+  - hostPath:
+      path: /etc/kubernetes/pki/etcd
+      type: DirectoryOrCreate
+    name: etcd-certs
+  - hostPath:
+      path: /var/lib/etcd
+      type: DirectoryOrCreate
+    name: etcd-data
+`;
+  const PAIRS = { [PKI + 'server.crt']: PKI + 'server.key', [PKI + 'peer.crt']: PKI + 'peer.key', [PKI + 'healthcheck-client.crt']: PKI + 'healthcheck-client.key', '/etc/kubernetes/pki/apiserver-etcd-client.crt': '/etc/kubernetes/pki/apiserver-etcd-client.key' };
+  const OTHER = ['/etc/kubernetes/pki/ca.crt', '/etc/kubernetes/pki/ca.key', '/etc/kubernetes/pki/apiserver.crt', '/etc/kubernetes/pki/apiserver.key', PKI + 'ca.crt', PKI + 'ca.key'];
+  const FILES = new Set([...Object.keys(PAIRS), ...Object.values(PAIRS), ...OTHER]);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const abs = p => p.startsWith('/') ? p.replace(/\/+$/, '') || '/' : '/root/' + p.replace(/^\.\//, '').replace(/\/+$/, '');
+  let S, term, token = 0;
+  const init = () => {
+    token++;
+    S = { manifest: MANIFEST, etcd: 'up', api: 'up', live: '/var/lib/etcd', why: '', restarts: 0, env: {}, verified: false, restoredTo: null, lastSnap: null,
+      dirs: new Map([['/var/lib/etcd', { objs: [{ name: 'web', image: 'nginx:1.29', replicas: 3 }, { name: 'api', image: 'httpd:2.4', replicas: 2 }, { name: 'payments', image: 'redis:8', replicas: 1 }], rev: 48211 }]]), snaps: new Map() };
+  };
+  const db = () => S.dirs.get(S.live);
+  const hashOf = s => { let x = 2166136261; for (const c of JSON.stringify(s)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } return x.toString(16).padStart(8, '0'); };
+  const keysOf = d => 1160 + d.objs.reduce((a, o) => a + 2 + o.replicas, 0);
+  const apiDown = () => { throw new Error('The connection to the server 192.168.56.11:6443 was refused - did you specify the right host or port?' + (S.etcd === 'up' ? '\n(kube-apiserver is restarting: it lost its etcd connection. Wait a few seconds.)' : S.why ? '\n(' + S.why + ')' : '\n(etcd is restarting, and the API server cannot work without it. Wait a few seconds.)')); };
+
+  /* read the manifest the way the kubelet and the container would */
+  const evalManifest = () => {
+    let doc; try { doc = K.parseYaml(S.manifest)[0]; } catch (e) { return { bad: 'the kubelet cannot parse etcd.yaml (' + e.message + '), so there is no etcd Pod at all' }; }
+    const c = doc && doc.spec && doc.spec.containers && doc.spec.containers[0];
+    if (!c || !Array.isArray(c.command)) return { bad: 'etcd.yaml has no container command any more, so the kubelet cannot start etcd' };
+    const dd = (c.command.find(x => String(x).startsWith('--data-dir=')) || '--data-dir=default.etcd').split('=')[1];
+    const mount = (c.volumeMounts || []).find(m => m.mountPath === dd), vol = mount && (doc.spec.volumes || []).find(v => v.name === mount.name);
+    if (!vol || !vol.hostPath) return { path: null, dd };
+    return { path: abs(String(vol.hostPath.path)), dd };
+  };
+  const restartEtcd = (note) => {
+    const me = ++token, r = evalManifest();
+    S.etcd = 'restarting'; S.api = 'down'; S.why = ''; paint();
+    setTimeout(() => {
+      if (me !== token) return;
+      if (r.bad) { S.etcd = 'broken'; S.why = r.bad; paint(); return; }
+      if (r.path === null) { S.live = '(inside the container)'; S.dirs.set(S.live, { objs: [], rev: 1 }); S.why = `--data-dir=${r.dd} is not on any mounted volume, so etcd started on an empty directory inside the container`; }
+      else { if (!S.dirs.has(r.path)) { S.dirs.set(r.path, { objs: [], rev: 1, created: true }); S.why = `${r.path} did not exist. hostPath type DirectoryOrCreate created it empty, so etcd started as a brand-new empty database`; } S.live = r.path; }
+      S.etcd = 'up'; S.restarts++; paint();
+      setTimeout(() => { if (me !== token) return; S.api = 'up'; paint(); if (note) term.print(note, 't-dim'); }, 2200);
+    }, 2000);
+  };
+
+  /* etcdctl: flags, environment, the TLS handshake */
+  const parseFlags = (a, names) => { const f = {}, pos = []; for (let i = 0; i < a.length; i++) { const t = a[i]; if (t.startsWith('-')) { let [k, v] = t.replace(/^--?/, '').split(/=(.*)/); if (v === undefined && names.includes(k)) v = a[++i]; f[k] = v === undefined ? true : v.replace(/^['"]|['"]$/g, ''); } else pos.push(t); } return { f, pos }; };
+  const connect = async f => {
+    const ep = f.endpoints || S.env.ETCDCTL_ENDPOINTS || '127.0.0.1:2379', ca = f.cacert || S.env.ETCDCTL_CACERT, cert = f.cert || S.env.ETCDCTL_CERT, key = f.key || S.env.ETCDCTL_KEY;
+    for (const p of [ca, cert, key]) if (p && !FILES.has(p)) throw new Error(`Error: open ${p}: no such file or directory`);
+    if (!!cert !== !!key) throw new Error(`Error: KeyFile and CertFile must both be present[key: ${key || ''}, cert: ${cert || ''}]`);
+    if (cert && PAIRS[cert] !== key) throw new Error(cert in PAIRS ? 'Error: tls: private key does not match public key' : 'Error: tls: failed to find any PEM data in certificate input');
+    const hostport = ep.replace(/^https?:\/\//, ''), tls = ep.startsWith('https://') || !!ca || !!cert;
+    const dead = async why => { await K.sleep(900); throw new Error(`{"level":"warn","ts":"2026-12-26T10:40:07.118Z","logger":"etcd-client","caller":"v3/retry_interceptor.go:63","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0xc0003c8000/${hostport}","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = latest balancer error: last connection error: connection error: desc = \\"${why}\\""}\nError: context deadline exceeded`); };
+    if (!/^(127\.0\.0\.1|localhost|192\.168\.56\.11|controlplane):2379$/.test(hostport) || S.etcd !== 'up') await dead(`transport: Error while dialing: dial tcp ${hostport}: connect: connection refused`);
+    if (!tls) await dead('error reading server preface: EOF');
+    if (ca !== PKI + 'ca.crt') await dead('transport: authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority');
+    if (!cert) await dead('error reading server preface: remote error: tls: certificate required');
+    return hostport;
+  };
+  const tableBox = rows => { const w = rows[0].map((_, i) => Math.max(...rows.map(r => String(r[i]).length))); const line = '+' + w.map(n => '-'.repeat(n + 2)).join('+') + '+'; const fmtRow = (r, mid) => '|' + r.map((c, i) => { c = String(c); const pad = w[i] - c.length; return mid ? ' ' + ' '.repeat(Math.floor(pad / 2)) + c + ' '.repeat(Math.ceil(pad / 2)) + ' ' : ' ' + ' '.repeat(pad) + c + ' '; }).join('|') + '|'; return [line, fmtRow(rows[0], true), line, ...rows.slice(1).map(r => fmtRow(r)), line].join('\n'); };
+  const wantsTable = f => (f.w || f['write-out']) === 'table';
+  const etcdctl = async a => {
+    const { f, pos } = parseFlags(a, ['endpoints', 'cacert', 'cert', 'key', 'w', 'write-out', 'data-dir']);
+    if (pos[0] === 'version') return 'etcdctl version: 3.6.5\nAPI version: 3.6';
+    if (pos[0] === 'snapshot') {
+      if (pos[1] === 'restore' || pos[1] === 'status') throw new Error(`Error: unknown command "${pos[1]}" for "etcdctl snapshot"\nRun 'etcdctl snapshot --help' for usage.\n(etcd 3.6: this subcommand moved to etcdutl. Use: etcdutl snapshot ${pos[1]} ...)`);
+      if (pos[1] !== 'save') throw new Error("Usage:\n  etcdctl snapshot [command]\n\nAvailable Commands:\n  save        Stores an etcd node backend snapshot to a given file");
+      if (pos.length !== 3) throw new Error('Error: snapshot save expects one argument');
+      await connect(f);
+      const path = abs(pos[2]), d = db();
+      S.snaps.set(path, { objs: clone(d.objs), rev: d.rev, keys: keysOf(d), hash: hashOf(d) }); S.lastSnap = path;
+      return { text: `{"level":"info","ts":"2026-12-26T10:40:12.402Z","caller":"snapshot/v3_snapshot.go:83","msg":"created temporary db file","path":"${path}.part"}\n{"level":"info","ts":"2026-12-26T10:40:12.448Z","caller":"snapshot/v3_snapshot.go:96","msg":"fetching snapshot","endpoint":"${f.endpoints || S.env.ETCDCTL_ENDPOINTS || '127.0.0.1:2379'}"}\n{"level":"info","ts":"2026-12-26T10:40:12.530Z","caller":"snapshot/v3_snapshot.go:111","msg":"fetched snapshot","size":"5.1 MB","took":"now"}\n{"level":"info","ts":"2026-12-26T10:40:12.531Z","caller":"snapshot/v3_snapshot.go:121","msg":"saved","path":"${path}"}\nSnapshot saved at ${path}\nServer version 3.6.5`, cls: 't-ok' };
+    }
+    if (pos[0] === 'endpoint' && pos[1] === 'health') { const hp = await connect(f); return `${hp} is healthy: successfully committed proposal: took = 9.117ms`; }
+    if (pos[0] === 'endpoint' && pos[1] === 'status') { const hp = await connect(f), d = db(); return wantsTable(f) ? tableBox([['ENDPOINT', 'ID', 'VERSION', 'DB SIZE', 'IS LEADER', 'IS LEARNER', 'RAFT TERM', 'RAFT INDEX'], [hp, '8e9e05c52164694d', '3.6.5', '5.1 MB', 'true', 'false', 4 + S.restarts, d.rev + 4099]]) : `${hp}, 8e9e05c52164694d, 3.6.5, 5.1 MB, true, false, ${4 + S.restarts}, ${d.rev + 4099}`; }
+    if (pos[0] === 'member' && pos[1] === 'list') { await connect(f); return wantsTable(f) ? tableBox([['ID', 'STATUS', 'NAME', 'PEER ADDRS', 'CLIENT ADDRS', 'IS LEARNER'], ['8e9e05c52164694d', 'started', 'controlplane', 'https://192.168.56.11:2380', 'https://192.168.56.11:2379', 'false']]) : '8e9e05c52164694d, started, controlplane, https://192.168.56.11:2380, https://192.168.56.11:2379, false'; }
+    if (pos[0] === 'get') { await connect(f); return db().objs.map(o => `/registry/deployments/default/${o.name}`).concat(['/registry/namespaces/default', '/registry/namespaces/kube-system', '/registry/secrets/kube-system/bootstrap-token-abcdef']).sort().join('\n') || '(no keys)'; }
+    throw new Error('simulator: this etcdctl knows  snapshot save FILE | endpoint health | endpoint status -w table | member list -w table | get / --prefix --keys-only | version');
+  };
+  const etcdutl = a => {
+    const { f, pos } = parseFlags(a, ['w', 'write-out', 'data-dir']);
+    if (pos[0] === 'version') return 'etcdutl version: 3.6.5\nAPI version: 3.6';
+    if (pos[0] !== 'snapshot' || !['status', 'restore'].includes(pos[1])) throw new Error('Usage:\n  etcdutl snapshot [command]\n\nAvailable Commands:\n  restore     Restores an etcd member snapshot to an etcd directory\n  status      Gets backend snapshot status of a given file');
+    if (!pos[2]) throw new Error(`Error: snapshot ${pos[1]} requires exactly one argument`);
+    const path = abs(pos[2]), s = S.snaps.get(path);
+    if (!s) throw new Error(`Error: open ${path}: no such file or directory`);
+    if (pos[1] === 'status') { S.verified = true; return wantsTable(f) ? tableBox([['HASH', 'REVISION', 'TOTAL KEYS', 'TOTAL SIZE'], [s.hash, s.rev, s.keys, '5.1 MB']]) : `${s.hash}, ${s.rev}, ${s.keys}, 5.1 MB`; }
+    const dir = abs(typeof f['data-dir'] === 'string' ? f['data-dir'] : 'default.etcd');
+    if (S.dirs.has(dir)) throw new Error(`Error: data-dir "${dir}" not empty or could not be read`);
+    S.dirs.set(dir, { objs: clone(s.objs), rev: s.rev, from: path }); S.restoredTo = dir;
+    return `2026-12-26T10:41:07Z\tinfo\tsnapshot/v3_snapshot.go:265\trestoring snapshot\t{"path": "${path}", "wal-dir": "${dir}/member/wal", "data-dir": "${dir}", "snap-dir": "${dir}/member/snap"}\n2026-12-26T10:41:07Z\tinfo\tmembership/cluster.go:421\tadded member\t{"cluster-id": "cdf818194e3a8c32", "local-member-id": "0", "added-peer-id": "8e9e05c52164694d", "added-peer-peer-urls": ["http://localhost:2380"]}\n2026-12-26T10:41:07Z\tinfo\tsnapshot/v3_snapshot.go:293\trestored snapshot\t{"path": "${path}", "data-dir": "${dir}"}` + (typeof f['data-dir'] === 'string' ? '\n(the files are on disk. etcd does not use them yet: its static Pod still mounts ' + S.live + ')' : '\n(no --data-dir given: the restore went to ./default.etcd in the current directory)');
+  };
+  const kubectl = a => {
+    const { f, pos } = parseFlags(a, ['n', 'namespace', 'image', 'replicas', 'o']);
+    if (S.api !== 'up') apiDown();
+    const ns = f.n || f.namespace || (f.A || f['all-namespaces'] ? '*' : 'default'), d = db(), kind = (pos[1] || '').toLowerCase();
+    const sys = () => K.table([['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE'], ['coredns-7d764666f9-4xk2p', '1/1', 'Running', '0', '41d'], ['etcd-controlplane', '1/1', 'Running', String(S.restarts), S.restarts ? '40s' : '41d'], ['kube-apiserver-controlplane', '1/1', 'Running', String(S.restarts), '41d'], ['kube-controller-manager-controlplane', '1/1', 'Running', String(S.restarts), '41d'], ['kube-proxy-h7x2d', '1/1', 'Running', '0', '41d'], ['kube-scheduler-controlplane', '1/1', 'Running', String(S.restarts), '41d']]);
+    const deps = () => d.objs.length ? K.table([['NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE', 'AGE'], ...d.objs.map(o => [o.name, `${o.replicas}/${o.replicas}`, o.replicas, o.replicas, o.fresh ? '30s' : '9d'])]) : 'No resources found in default namespace.';
+    if (pos[0] === 'get') {
+      if (/^(deploy|deployment|deployments|deployments\.apps|all)$/.test(kind)) return ns === 'kube-system' ? K.table([['NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE', 'AGE'], ['coredns', '2/2', 2, 2, '41d']]) : deps();
+      if (/^(po|pod|pods)$/.test(kind)) return ns === 'kube-system' ? sys() : (d.objs.length ? K.table([['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE'], ...d.objs.flatMap(o => Array.from({ length: o.replicas }, (_, i) => [`${o.name}-${hashOf(o.name).slice(0, 8)}-${hashOf(o.name + i).slice(0, 5)}`, '1/1', 'Running', '0', o.fresh ? '30s' : '9d']))]) : 'No resources found in default namespace.');
+      if (/^(no|node|nodes)$/.test(kind)) return K.table([['NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION'], ['controlplane', 'Ready', 'control-plane', '41d', 'v1.38.0']]);
+      throw new Error('simulator: kubectl get deployments | pods | pods -n kube-system | nodes');
+    }
+    if (pos[0] === 'describe' && /etcd-controlplane/.test(pos.join(' '))) return 'Name:         etcd-controlplane\nNamespace:    kube-system\nNode:         controlplane/192.168.56.11\nContainers:\n  etcd:\n    Image:      registry.k8s.io/etcd:3.6.5-0\n    Command:\n' + S.manifest.split('\n').filter(l => /^\s{4}- (etcd|--)/.test(l)).map(l => '      ' + l.trim().slice(2)).join('\n') + '\n    State:      Running\nVolumes:\n  etcd-data:\n    Type:  HostPath\n    Path:  ' + S.live;
+    if (pos[0] === 'create' && /^deploy/.test(kind)) { const name = pos[2]; if (!name || !f.image) throw new Error('error: required flag(s) "image" not set'); if (d.objs.some(o => o.name === name)) throw new Error(`error: failed to create deployment: deployments.apps "${name}" already exists`); d.objs.push({ name, image: f.image, replicas: +f.replicas || 1, fresh: true }); d.rev += 7; return `deployment.apps/${name} created`; }
+    if (pos[0] === 'delete' && /^deploy/.test(kind)) { const i = d.objs.findIndex(o => o.name === pos[2]); if (i < 0) throw new Error(`Error from server (NotFound): deployments.apps "${pos[2] || ''}" not found`); d.objs.splice(i, 1); d.rev += 5; return `deployment.apps "${pos[2]}" deleted`; }
+    if (pos[0] === 'scale' && f.replicas) { const o = d.objs.find(x => x.name === (pos[2] || pos[1].split('/')[1])); if (!o) throw new Error('Error from server (NotFound): deployment not found'); o.replicas = +f.replicas; d.rev += 4; return `deployment.apps/${o.name} scaled`; }
+    if (pos[0] === 'delete' && /^(po|pod|pods)$/.test(kind) && pos[2] === 'etcd-controlplane') { restartEtcd(); return 'pod "etcd-controlplane" deleted\n(the kubelet recreates the static Pod from its manifest)'; }
+    throw new Error('simulator: kubectl get deployments | get pods [-n kube-system] | create deployment NAME --image=IMG | delete deployment NAME | describe pod etcd-controlplane -n kube-system');
+  };
+  const ls = p => {
+    p = abs(p || '/root');
+    if (p === '/opt' || p === '/root') { const out = [...S.snaps.keys()].filter(k => k.startsWith(p + '/')).map(k => k.slice(p.length + 1)).concat([...S.dirs.keys()].filter(k => k.startsWith(p + '/')).map(k => k.slice(p.length + 1) + '/')); return out.join('  '); }
+    if (p === '/var/lib') return [...S.dirs.keys()].filter(k => k.startsWith('/var/lib/')).map(k => k.slice(9) + '/').concat(['containerd/', 'kubelet/']).sort().join('  ');
+    if (S.dirs.has(p)) return S.dirs.get(p).objs.length || !S.dirs.get(p).created ? 'member' : 'member';
+    if (S.snaps.has(p)) return p;
+    if (p === '/etc/kubernetes/manifests') return 'etcd.yaml  kube-apiserver.yaml  kube-controller-manager.yaml  kube-scheduler.yaml';
+    if (p === '/etc/kubernetes/pki/etcd') return 'ca.crt  ca.key  healthcheck-client.crt  healthcheck-client.key  peer.crt  peer.key  server.crt  server.key';
+    if (p === '/etc/kubernetes/pki') return 'apiserver.crt  apiserver.key  apiserver-etcd-client.crt  apiserver-etcd-client.key  ca.crt  ca.key  etcd  front-proxy-ca.crt  sa.key  sa.pub';
+    throw new Error(`ls: cannot access '${p}': No such file or directory`);
+  };
+  const applyManifest = text => { if (text === S.manifest) return false; S.manifest = text; restartEtcd(); return true; };
+  const run = async line => {
+    let cmd = line.trim().replace(/^sudo\s+/, '').replace(/^(?:[A-Z_]+=\S+\s+)+/, '');
+    const pipe = cmd.split('|').map(s => s.trim()), a = pipe[0].match(/'[^']*'|"[^"]*"|\S+/g).map(t => t.replace(/^(['"])(.*)\1$/, '$2'));
+    const grep = (text, args) => { const g = args.filter(x => !/^-[A-Za-z]*\d*$/.test(x) && !/^\d+$/.test(x)); const re = new RegExp(g[0] || '', args.some(x => /^-[a-zA-Z]*i/.test(x)) ? 'i' : ''); const am = args.join(' ').match(/-A\s*(\d+)/), after = am ? +am[1] : 0, L = String(text).split('\n'), keep = new Set(); L.forEach((l, i) => { if (re.test(l)) for (let j = i; j <= i + after && j < L.length; j++) keep.add(j); }); return L.filter((_, i) => keep.has(i)).join('\n'); };
+    let out;
+    switch (a[0]) {
+      case 'etcdctl': out = await etcdctl(a.slice(1)); break;
+      case 'etcdutl': out = etcdutl(a.slice(1)); break;
+      case 'kubectl': case 'k': out = kubectl(a.slice(1)); break;
+      case 'export': { const m = (a[1] || '').match(/^(\w+)=(.*)$/); if (m) S.env[m[1]] = m[2]; out = ''; break; }
+      case 'ls': out = ls(a.filter(x => !x.startsWith('-'))[1]); break;
+      case 'cat': if (abs(a[1] || '') !== MAN) throw new Error(`cat: ${a[1] || ''}: No such file or directory`); out = S.manifest; break;
+      case 'grep': { const fi = a.findIndex(x => abs(x) === MAN); if (fi < 0) throw new Error('simulator: grep PATTERN ' + MAN); out = grep(S.manifest, a.slice(1, fi)); break; }
+      case 'vi': case 'vim': case 'nano': if (abs(a[1] || '') !== MAN) throw new Error('simulator: the only file you can edit here is ' + MAN); $('mt-etcd-area').value = S.manifest; $('mt-etcd-edit').classList.remove('hidden'); $('mt-etcd-area').focus({ preventScroll: true }); out = '(the editor is open below the terminal: change the file, then press Save)'; break;
+      case 'sed': { const m = (a.find(x => /^s[^\w\s]/.test(x)) || '').match(/^s(.)(.+?)\1(.*?)\1(g?)$/), file = a[a.length - 1]; if (!m || abs(file) !== MAN) throw new Error(`simulator: sed -i 's#OLD#NEW#' ${MAN}`); let re; try { re = new RegExp(m[2], m[4] ? 'g' : ''); } catch { throw new Error('sed: -e expression #1: unterminated `s\' command'); } const next = S.manifest.split('\n').map(l => l.replace(re, m[3])).join('\n'); if (!a.includes('-i')) { out = next; break; } out = applyManifest(next) ? '' : '(sed changed nothing: the pattern did not match any line)'; break; }
+      case 'systemctl': if (a[1] === 'restart' && /^kubelet/.test(a[2] || '')) { restartEtcd(); out = ''; } else if (a[1] === 'daemon-reload') out = ''; else throw new Error('simulator: systemctl restart kubelet'); break;
+      case 'crictl': out = K.table([['CONTAINER', 'IMAGE', 'CREATED', 'STATE', 'NAME', 'ATTEMPT', 'POD'], ...(S.etcd === 'up' ? [['3f1c9b7d2a4e1', 'registry.k8s.io/etcd:3.6.5-0', S.restarts ? '20 seconds ago' : '5 weeks ago', 'Running', 'etcd', S.restarts, 'etcd-controlplane']] : a.includes('-a') ? [['3f1c9b7d2a4e1', 'registry.k8s.io/etcd:3.6.5-0', '1 second ago', 'Exited', 'etcd', S.restarts, 'etcd-controlplane']] : []), ...(S.api === 'up' ? [['a82e5d0c6f913', 'registry.k8s.io/kube-apiserver:v1.38.0', S.restarts ? '10 seconds ago' : '5 weeks ago', 'Running', 'kube-apiserver', S.restarts, 'kube-apiserver-controlplane']] : []), ['c4d7e1a9b3f52', 'registry.k8s.io/kube-scheduler:v1.38.0', '5 weeks ago', 'Running', 'kube-scheduler', S.restarts, 'kube-scheduler-controlplane']]); break;
+      case 'rm': { const p = abs(a.filter(x => !x.startsWith('-'))[1] || ''); if (S.snaps.delete(p)) { out = ''; break; } if (p === S.live) throw new Error('simulator: that is the directory etcd is using right now. Not deleting it.'); if (S.dirs.delete(p)) { out = ''; break; } throw new Error(`rm: cannot remove '${p}': No such file or directory`); }
+      case 'help': out = 'etcdctl snapshot save FILE --endpoints=... --cacert=... --cert=... --key=...   |  endpoint health  |  endpoint status -w table  |  member list -w table\netcdutl snapshot status FILE -w table   |   etcdutl snapshot restore FILE --data-dir DIR\nkubectl get deployments | create deployment NAME --image=nginx | delete deployment NAME | get pods -n kube-system | describe pod etcd-controlplane -n kube-system\ncat, grep, vi and sed -i on /etc/kubernetes/manifests/etcd.yaml, ls DIR, crictl ps, systemctl restart kubelet, export NAME=value'; break;
+      default: throw new Error(`${a[0]}: command not found (type help)`);
+    }
+    paint();
+    if (out && typeof out === 'object') return pipe[1] && /^grep\b/.test(pipe[1]) ? grep(out.text, pipe[1].split(/\s+/).slice(1)) : out;
+    for (const p of pipe.slice(1)) { const t = p.match(/'[^']*'|"[^"]*"|\S+/g).map(x => x.replace(/^(['"])(.*)\1$/, '$2')); if (t[0] === 'grep') out = grep(out, t.slice(1)); else if (t[0] === 'head') out = String(out).split('\n').slice(0, +(t[1] || '-10').replace(/^-n?/, '') || 10).join('\n'); }
+    return out;
+  };
+
+  const tasksEl = $('mt-etcd-tasks'), view = $('mt-etcd-view');
+  function paint() {
+    const snap = S.lastSnap && S.snaps.get(S.lastSnap), d = db() || { objs: [], rev: 0 };
+    const changed = !!snap && JSON.stringify(snap.objs.map(o => o.name).sort()) !== JSON.stringify((S.dirs.get('/var/lib/etcd') || d).objs.map(o => o.name).sort());
+    const restored = S.restoredTo && S.live === S.restoredTo && S.api === 'up';
+    const items = [
+      ['Save a snapshot of etcd to <code>/opt/snapshot.db</code>. The certificate paths are in the manifest.', S.snaps.size > 0],
+      ['Check the file with <code>etcdutl snapshot status</code>.', S.verified],
+      ['Change the cluster after the backup: delete <code>payments</code> and create a Deployment <code>oops</code> (or press "Simulate the accident").', changed || !!S.restoredTo && S.snaps.size > 0 && changedOnce],
+      ['Restore the snapshot into the new directory <code>/var/lib/etcd-restore</code>.', !!S.restoredTo],
+      ['Make etcd use the restored directory: edit the <code>hostPath</code> of the volume <code>etcd-data</code>. Wait for the API server.', !!restored],
+    ];
+    if (changed) changedOnce = true;
+    tasksEl.replaceChildren(...items.map(([t, ok], i) => h('li', { class: 'flex items-start gap-2 text-sm leading-6 ' + (ok ? 'text-emerald-800' : 'text-slate-700') }, h('span', { class: 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ' + (ok ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600') }, ok ? '✓' : String(i + 1)), h('span', { class: 'min-w-0', html: t }))));
+    const badge = (label, st) => h('span', { class: 'inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] font-semibold ' + (st === 'up' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : st === 'broken' ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-amber-300 bg-amber-50 text-amber-900 motion-safe:animate-blink') }, h('i', { class: 'size-2 rounded-full ' + (st === 'up' ? 'bg-emerald-500' : st === 'broken' ? 'bg-rose-500' : 'bg-amber-400') }), label + ': ' + (st === 'up' ? 'Running' : st === 'broken' ? 'not running' : st === 'down' ? 'down' : 'restarting'));
+    const names = new Set(d.objs.map(o => o.name)), inSnap = new Set(snap ? snap.objs.map(o => o.name) : []);
+    const chips = S.api === 'up' ? [
+      ...d.objs.map(o => h('span', { class: 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] motion-safe:animate-pop ' + (snap && !inSnap.has(o.name) ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-white text-slate-800'), title: snap && !inSnap.has(o.name) ? 'created after the backup' : '' }, h('i', { class: 'size-2 rounded-full bg-emerald-500' }), `${o.name} ${o.replicas}/${o.replicas}`, snap && !inSnap.has(o.name) ? ' · after the backup' : '')),
+      ...(snap ? snap.objs.filter(o => !names.has(o.name)).map(o => h('span', { class: 'inline-flex items-center gap-1 rounded-md border border-dashed border-rose-300 bg-rose-50 px-1.5 py-0.5 font-mono text-[11px] text-rose-800', title: 'exists in the backup only' }, o.name + ' · deleted after the backup')) : []),
+      d.objs.length || snap ? null : h('span', { class: 'text-xs text-rose-700' }, 'No Deployments at all.')] : [h('span', { class: 'text-xs font-semibold text-amber-800' }, 'The API server does not answer. Nobody can read the cluster state right now.')];
+    const hp = evalManifest();
+    view.replaceChildren(
+      h('div', { class: 'rounded-xl border border-slate-200 bg-white p-3' }, h('p', { class: 'lbl' }, 'Control plane'), h('div', { class: 'mt-2 flex flex-wrap gap-1.5' }, badge('etcd', S.etcd), badge('kube-apiserver', S.api)), S.why ? h('p', { class: 'mt-2 text-xs leading-5 font-semibold text-rose-800' }, 'Warning: ' + S.why + '.') : null),
+      h('div', { class: 'rounded-xl border border-slate-200 bg-white p-3' }, h('p', { class: 'lbl' }, 'Cluster state: kubectl get deployments'), h('div', { class: 'mt-2 flex flex-wrap gap-1.5' }, chips), S.api === 'up' ? h('p', { class: 'mt-2 font-mono text-[11px] text-slate-500' }, 'etcd revision ' + d.rev) : null),
+      h('div', { class: 'rounded-xl border border-slate-200 bg-white p-3' }, h('p', { class: 'lbl' }, 'On the disk of the control plane node'),
+        h('ul', { class: 'mt-2 space-y-1 font-mono text-[11px] leading-5 text-slate-700' },
+          [...S.dirs.entries()].map(([p, x]) => h('li', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'rounded bg-violet-100 px-1.5 font-bold text-violet-800' }, 'dir'), p, h('span', { class: 'text-slate-500' }, `rev ${x.rev}` + (x.from ? ', restored from ' + x.from : '')), p === S.live ? h('span', { class: 'rounded bg-emerald-600 px-1.5 font-bold text-white' }, 'used by etcd') : null)),
+          [...S.snaps.entries()].map(([p, x]) => h('li', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'rounded bg-slate-200 px-1.5 font-bold text-slate-700' }, 'file'), p, h('span', { class: 'text-slate-500' }, `snapshot, rev ${x.rev}, ${x.keys} keys`)))),
+        h('p', { class: 'mt-2 text-[11px] leading-5 text-slate-600' }, 'etcd.yaml, volume etcd-data, hostPath: ', h('span', { class: 'font-mono font-semibold text-slate-900' }, hp.bad ? 'manifest broken' : hp.path || 'no volume for the data dir'))),
+      restored ? h('p', { class: 'verdict ok motion-safe:animate-pop' }, 'Restored. etcd runs on ' + S.live + ' and the cluster is in the state of the snapshot: what was created after the backup is gone, what was deleted is back.') : null);
+  }
+  let changedOnce = false;
+  term = K.term($('mt-etcd-term'), { prompt: 'root@controlplane:~#', height: '21rem', label: 'etcd simulator terminal', intro: 'Control plane node of a kubeadm cluster, etcd 3.6.5 as a static Pod. Type help for the commands.\nStart with: kubectl get deployments', run });
+  K.chips($('mt-etcd-chips'), term, ['kubectl get deployments', `grep -E 'file|urls|data-dir' ${MAN}`, 'etcdctl snapshot save /opt/snapshot.db', 'etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /opt/snapshot.db', 'etcdutl snapshot status /opt/snapshot.db -w table', 'kubectl delete deployment payments', 'kubectl create deployment oops --image=nginx', 'etcdctl snapshot restore /opt/snapshot.db --data-dir /var/lib/etcd-restore', 'etcdutl snapshot restore /opt/snapshot.db --data-dir /var/lib/etcd-restore', `vi ${MAN}`, `sed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-restore#' ${MAN}`, 'crictl ps', 'ls /var/lib']);
+  $('mt-etcd-save').addEventListener('click', () => { const ch = applyManifest($('mt-etcd-area').value.replace(/\t/g, '  ')); $('mt-etcd-edit').classList.add('hidden'); term.print(ch ? '(saved. The kubelet sees the changed manifest and recreates the etcd Pod)' : '(saved, nothing changed)', 't-dim'); paint(); });
+  $('mt-etcd-cancel').addEventListener('click', () => $('mt-etcd-edit').classList.add('hidden'));
+  $('mt-etcd-reset').addEventListener('click', () => { init(); changedOnce = false; term.clear(); term.print('Reset. Start with: kubectl get deployments', 't-dim'); $('mt-etcd-edit').classList.add('hidden'); paint(); });
+  $('mt-etcd-accident').addEventListener('click', async () => { if (S.api !== 'up') return term.print('(the API server is down: nothing can be changed right now)', 't-dim'); if (db().objs.some(o => o.name === 'payments')) await term.exec('kubectl delete deployment payments'); if (!db().objs.some(o => o.name === 'oops')) await term.exec('kubectl create deployment oops --image=nginx'); });
+  host.mtEtcd = { state: () => S };
+  init(); paint();
+});

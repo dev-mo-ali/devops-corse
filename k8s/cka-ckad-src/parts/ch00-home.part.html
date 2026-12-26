@@ -1,0 +1,87 @@
+<!--@CSS-->
+      .home-card { @apply flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 no-underline transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md; }
+      .home-card .n { @apply grid size-9 shrink-0 place-items-center rounded-xl bg-blue-100 font-display text-sm font-bold text-blue-800; }
+      .home-stat { @apply rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600; }
+<!--@HTML-->
+      <section class="ch" id="home" data-num="0" data-title="CKA + CKAD: the complete Kubernetes course" data-nav="Start here">
+        <p class="ch-lead">One page for both certificates. It follows the combined curriculum of the two well-known CKA and CKAD video courses entry by entry, explains every topic from the ground up, and lets you try things in simulators that run in the browser before you touch a real cluster.</p>
+        <div class="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+          <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">Checked against kubernetes.io · December 2026</span>
+          <span class="home-stat">Kubernetes v1.38 · the exams run v1.37</span>
+          <span class="home-stat">554 curriculum entries · <span id="home-nch"></span> chapters</span>
+          <span class="home-stat" id="home-counts"></span>
+        </div>
+
+        <figure class="dg" aria-label="How to study with this page: read, try in a simulator, repeat on a real cluster">
+          <figcaption>How to study with this page</figcaption>
+          <div class="grid gap-3 @2xl:grid-cols-[1fr_auto_1fr_auto_1fr] @2xl:items-stretch">
+            <div class="bx c-blue motion-safe:animate-signal adur-9000 text-left">
+              <span class="num">1</span>
+              <p class="text-sm font-bold">Read the lesson</p>
+              <small>The problem first, then how Kubernetes solves it, then the YAML and the commands. Animated diagrams show what moves where.</small>
+            </div>
+            <span class="wire-h @max-2xl:hidden"><i></i></span>
+            <div class="bx c-amber motion-safe:animate-signal adur-9000 ad-3000 text-left">
+              <span class="num">2</span>
+              <p class="text-sm font-bold">Try it in a simulator</p>
+              <small>A model cluster with a real <span class="font-mono">kubectl</span> prompt, a scheduler, rollouts, RBAC checks, network policies and more. Nothing to install.</small>
+            </div>
+            <span class="wire-h @max-2xl:hidden"><i class="ad-1200"></i></span>
+            <div class="bx c-violet motion-safe:animate-signal adur-9000 ad-6000 text-left">
+              <span class="num">3</span>
+              <p class="text-sm font-bold">Do the lab on a real cluster</p>
+              <small>Every lab lists tasks and hides a full solution. Use minikube, kind or kubeadm: the <a class="font-semibold text-violet-800 underline" href="k8s-setup.html">setup page</a> compares them.</small>
+            </div>
+          </div>
+        </figure>
+
+        <div class="mt-6 grid gap-4 @3xl:grid-cols-2">
+          <div class="note"><strong>What the coloured labels mean.</strong> Each block carries the curriculum entries it covers, such as <span class="ref ref-cka">CKA 2.13</span> (CKA course, section 2, entry 13) or <span class="ref ref-ckad">CKAD 2.4</span>. A block is a <span class="kind kind-lesson">Lesson</span>, a <span class="kind kind-lab">Lab</span> with a hidden solution, a <span class="kind kind-sim">Simulator</span>, <span class="kind kind-exam">Exam practice</span>, or a short <span class="kind kind-note">Course note</span> for entries that are announcements, not topics. The <a class="font-semibold underline" href="#ch-index">curriculum index</a> lists all 554 entries and opens the right block.</div>
+          <div class="warn"><strong>What this page is not.</strong> It is an independent study companion. The lesson titles come from the public course outlines; the explanations, diagrams, labs and simulators are written for this page from the Kubernetes documentation. It does not copy the video courses or their hosted labs, and the simulators are teaching models, not Kubernetes itself. Press <kbd>/</kbd> to search, and tick <em>Mark done</em> to track progress in this browser.</div>
+        </div>
+
+        <div class="new">
+          <p><strong>What changed since many of the videos were recorded.</strong> The page teaches the current state and says so where a lesson title refers to something older.</p>
+          <ul class="facts">
+            <li><strong>ingress-nginx is retired.</strong> The community NGINX Ingress controller stopped receiving releases and security fixes in March 2026. The Ingress API still works but is frozen; new work goes to the <a href="#ch-network">Gateway API</a>.</li>
+            <li><strong>Helm 4</strong> is the current major version (4.3). Helm 3 gets security fixes only until February 2027. <code>--atomic</code> is now <code>--rollback-on-failure</code>.</li>
+            <li><strong>In-place Pod resize</strong> is stable: CPU and memory of a running Pod can change without a restart. <strong>Native sidecar containers</strong> are stable too.</li>
+            <li><strong>etcd restore</strong> is done with <code>etcdutl</code>, not <code>etcdctl</code>. <strong>kube-proxy IPVS mode</strong> is deprecated; <code>nftables</code> is the planned default.</li>
+            <li><strong>Weave Net</strong> is an archived project. <strong>Docker Engine</strong> needs <code>cri-dockerd</code> since dockershim left in v1.24. Kustomize deprecated <code>commonLabels</code>, <code>bases</code> and <code>patchesStrategicMerge</code>.</li>
+          </ul>
+        </div>
+
+        <h3 class="mt-12 font-display text-2xl font-bold tracking-tight text-slate-950">Chapters</h3>
+        <p class="mt-2 max-w-3xl leading-7 text-slate-600">The order follows a learner, not the exam blueprint: first the objects, then where Pods land, how apps are configured and observed, then security, storage and networking, and last the cluster itself. Colours show which course a chapter draws from.</p>
+        <div id="home-grid" class="mt-5 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3"></div>
+
+        <div class="sim" id="home-sim">
+          <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Two minutes with a cluster</h4><span class="sim-help">Type the commands, or click a grey button to run it. The picture updates as the controllers work.</span></div>
+          <div class="sim-body"><div id="home-sim-host"></div></div>
+        </div>
+      </section>
+<!--@JS-->
+const grid = document.getElementById('home-grid');
+const chs = K.$$('main .ch').filter(c => c.id !== 'home');
+let nl = 0, nlab = 0, nsim = 0;
+chs.forEach(ch => {
+  const ls = K.$$('.lesson', ch), labs = ls.filter(l => l.dataset.kind === 'lab').length, sims = K.$$('.sim', ch).length;
+  nl += ls.length; nlab += labs; nsim += sims;
+  const src = (ch.dataset.src || '').split('|').map(s => s.trim()).filter(Boolean);
+  grid.append(K.h('a', { class: 'home-card', href: '#' + ch.id },
+    K.h('div', { class: 'flex items-start gap-3' }, K.h('span', { class: 'n' }, ch.dataset.num), K.h('div', { class: 'min-w-0' }, K.h('p', { class: 'font-display text-base leading-6 font-bold text-slate-950' }, ch.dataset.title), ch.dataset.blurb ? K.h('p', { class: 'mt-1 text-sm leading-6 text-slate-600' }, ch.dataset.blurb) : null)),
+    K.h('div', { class: 'mt-3 flex flex-wrap gap-1.5 pt-1 text-[11px] font-semibold' }, src.map(s => K.h('span', { class: 'ref ' + (s.startsWith('CKAD') ? 'ref-ckad' : s.startsWith('CKA') ? 'ref-cka' : 'bg-slate-100 text-slate-600') }, s.replace(/^(CKAD?) (§\d+).*$/, '$1 $2'))),
+      ls.length ? K.h('span', { class: 'rounded-full bg-slate-100 px-2 py-0.5 text-slate-600' }, ls.length + ' parts') : null, labs ? K.h('span', { class: 'rounded-full bg-violet-100 px-2 py-0.5 text-violet-800' }, labs + ' labs') : null, sims ? K.h('span', { class: 'rounded-full bg-amber-100 px-2 py-0.5 text-amber-900' }, sims + (sims > 1 ? ' simulators' : ' simulator')) : null)));
+});
+document.getElementById('home-nch').textContent = chs.filter(c => c.id !== 'ch-index').length;
+document.getElementById('home-counts').textContent = `${nl} blocks · ${nlab} labs · ${nsim} simulators`;
+
+K.onShow('home-sim', () => K8sSim.mount(document.getElementById('home-sim-host'), {
+  intro: 'A three-node cluster is running. Try the buttons under this terminal, in order.',
+  chips: ['kubectl get nodes', 'kubectl create deployment web --image=nginx --replicas=3', 'kubectl get pods -o wide', 'kubectl expose deployment web --port=80', 'kubectl run tmp --rm -it --image=busybox -- wget -qO- web', 'kubectl set image deployment/web nginx=nginx:1.29', 'kubectl rollout status deployment/web'],
+  tasks: [
+    { text: 'Create a Deployment named <code>web</code> with three <code>nginx</code> Pods.', hint: 'kubectl create deployment web --image=nginx --replicas=3', check: c => { const d = c.get('Deployment', 'web', 'default'); return d && c.depStatus(d).ready === 3; } },
+    { text: 'Delete one of its Pods and watch the ReplicaSet replace it.', hint: 'kubectl delete pod NAME', check: c => c.events.some(e => e.reason === 'SuccessfulCreate') && c.list('Pod', 'default').filter(p => p.metadata.labels.app === 'web' && c.podReady(p)).length === 3 && c.list('Pod', 'default').filter(p => p.metadata.labels.app === 'web').some(p => c.now() - p.metadata.creationTimestamp < 6e4) && (c._homeDel = c._homeDel || c.events.some(e => e.reason === 'Killing')) },
+    { text: 'Put a Service in front of the Pods and fetch the page through it.', hint: 'kubectl expose deployment web --port=80', check: c => { const s = c.get('Service', 'web', 'default'); return s && c.endpoints(s).length === 3; } },
+  ],
+}));

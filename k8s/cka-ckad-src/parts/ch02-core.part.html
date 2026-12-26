@@ -1,0 +1,1726 @@
+<!--@CSS-->
+      .core-comp { @apply relative min-w-0 cursor-pointer rounded-xl border-2 border-emerald-300 bg-white px-2.5 py-2 text-center text-xs leading-5 font-semibold text-slate-800 transition select-none; }
+      .core-comp > small { @apply mt-0.5 block text-[11px] leading-4 font-normal text-slate-500; }
+      .core-comp.is-down { @apply border-rose-400 bg-rose-50 text-rose-900 line-through; }
+      .core-ytree { @apply min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 font-mono text-[12px] leading-6 text-slate-700; }
+<!--@HTML-->
+      <section class="ch" id="ch-core" data-num="2" data-title="Cluster architecture and Pods"
+               data-src="CKA §2 Core Concepts | CKAD §2 Core Concepts" data-blurb="Every control plane and node component, what happens after kubectl run, etcd, container runtimes, Pods and YAML.">
+        <p class="ch-lead">A Kubernetes cluster is a handful of programs that watch one database and react to it. This chapter takes them apart one by one, follows a Pod from your keyboard to a running container, and then teaches the Pod itself and the YAML you describe it with.</p>
+
+        <article class="lesson" id="core-intro" data-refs="CKA 2.1">
+          <h3>Core concepts: what this chapter builds</h3>
+          <p>You can use Kubernetes for months without knowing what a scheduler is. Then one day a Pod stays <code>Pending</code>, or <code>kubectl</code> answers <code>connection refused</code>, and nothing you know helps. The cause is always one of a small set of components not doing its job. So before any workload, this chapter gives you the mental model of the cluster: which program does what, who talks to whom, and where each one lives on disk.</p>
+          <figure class="dg" aria-label="The four parts of this chapter in order">
+            <figcaption>The road through this chapter</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
+              <a href="#core-arch" class="bx c-indigo text-left no-underline motion-safe:animate-build-1"><span class="num">1</span><span class="text-sm font-bold">The big picture</span><small>Control plane and nodes, and the nine steps from <span class="font-mono">kubectl run</span> to a running container.</small></a>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <a href="#core-runtime" class="bx c-sky text-left no-underline motion-safe:animate-build-2"><span class="num">2</span><span class="text-sm font-bold">Each component</span><small>Runtime, etcd, API server, controller manager, scheduler, kubelet, kube-proxy: job, flags, port, files.</small></a>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-600"></i></span>
+              <a href="#core-pods" class="bx c-emerald text-left no-underline motion-safe:animate-build-3"><span class="num">3</span><span class="text-sm font-bold">The Pod</span><small>Why Kubernetes wraps containers in Pods, what they share, and how to write one in YAML.</small></a>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-1200"></i></span>
+              <a href="#core-lab-pods" class="bx c-violet text-left no-underline motion-safe:animate-build-4"><span class="num">4</span><span class="text-sm font-bold">Hands on</span><small>An etcd terminal, a YAML playground, a Pod lab, and a cluster you may break on purpose.</small></a>
+            </div>
+          </figure>
+          <p>The CKA exam asks about the components directly: troubleshooting a broken control plane is its largest domain. The CKAD exam does not, but every status you will read there (<code>Pending</code>, <code>ContainerCreating</code>, <code>ImagePullBackOff</code>) is one of these components telling you where it got stuck. Both exams need the second half of the chapter, Pods and YAML, in every single task.</p>
+        </article>
+
+        <article class="lesson" id="core-arch" data-refs="CKA 2.2, CKAD 2.1">
+          <h3>Cluster architecture</h3>
+          <p>One container on one machine needs no Kubernetes. The problem starts with many containers on many machines: somebody must decide which machine runs which container, notice when one dies, start a replacement, and keep a record of what should be running. Kubernetes splits that work in two. The <strong>control plane</strong> makes the decisions and keeps the record. The <strong>nodes</strong> (also called worker nodes) run the containers.</p>
+          <p>The idea that holds it together is <strong>desired state</strong>. You never tell Kubernetes "start a container". You store an object that says "there should be a Pod like this", and a set of programs works, in a loop that never ends, to make the real world match what is stored.</p>
+
+          <figure class="dg" aria-label="A cluster: the control plane with its four components and two worker nodes with kubelet, kube-proxy and a container runtime">
+            <figcaption>The parts of a cluster and the ports they listen on</figcaption>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="mx-auto bx c-dark px-6 motion-safe:animate-signal adur-9000">you · <span class="font-mono">kubectl</span><small>HTTPS, with a client certificate from <span class="font-mono">~/.kube/config</span></small></div>
+              <span class="wire-v"><i></i></span>
+              <div class="zone c-indigo">
+                <p class="lbl">Control plane node</p>
+                <div class="mt-2 grid grid-cols-2 gap-2 @3xl:grid-cols-4">
+                  <div class="bx motion-safe:animate-signal adur-9000 ad-1500 [--pulse:#4f46e5]">kube-apiserver<small><span class="chip">:6443</span> the only door</small></div>
+                  <div class="bx motion-safe:animate-signal adur-9000 ad-3000 [--pulse:#7c3aed]">etcd<small><span class="chip">:2379</span> <span class="chip">:2380</span> the record</small></div>
+                  <div class="bx motion-safe:animate-signal adur-9000 ad-4500 [--pulse:#4f46e5]">kube-scheduler<small><span class="chip">:10259</span> picks a node</small></div>
+                  <div class="bx motion-safe:animate-signal adur-9000 ad-4500 [--pulse:#4f46e5]">kube-controller-manager<small><span class="chip">:10257</span> the control loops</small></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3"><span class="wire-v"><i class="ad-600"></i></span><span class="wire-v up"><i class="ad-1200"></i></span></div>
+              <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+                <div class="zone c-sky">
+                  <p class="lbl">node01</p>
+                  <div class="mt-2 grid grid-cols-3 gap-2">
+                    <div class="bx motion-safe:animate-signal adur-9000 ad-6000 [--pulse:#0284c7]">kubelet<small><span class="chip">:10250</span></small></div>
+                    <div class="bx">kube-proxy<small><span class="chip">:10256</span></small></div>
+                    <div class="bx">containerd<small>CRI socket</small></div>
+                  </div>
+                  <p class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600"><span class="pod run motion-safe:animate-float"></span> web-1 <span class="pod run motion-safe:animate-float ad-400"></span> web-2 <span class="pod run motion-safe:animate-float ad-800"></span> api-1</p>
+                </div>
+                <div class="zone c-sky">
+                  <p class="lbl">node02</p>
+                  <div class="mt-2 grid grid-cols-3 gap-2">
+                    <div class="bx motion-safe:animate-signal adur-9000 ad-6000 [--pulse:#0284c7]">kubelet<small><span class="chip">:10250</span></small></div>
+                    <div class="bx">kube-proxy<small><span class="chip">:10256</span></small></div>
+                    <div class="bx">containerd<small>CRI socket</small></div>
+                  </div>
+                  <p class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600"><span class="pod run motion-safe:animate-float ad-600"></span> web-3 <span class="pod run motion-safe:animate-float ad-1000"></span> db-1</p>
+                </div>
+              </div>
+            </div>
+            <p class="dg-note">Every arrow in a cluster starts or ends at the API server. The scheduler, the controllers, every kubelet and every kube-proxy are its clients. Only the API server reads and writes etcd.</p>
+          </figure>
+
+          <h4>Who does what</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Component</th><th>Its job in one sentence</th><th>Runs as (kubeadm cluster)</th><th>Port</th></tr></thead>
+            <tbody>
+              <tr><th>kube-apiserver</th><td>Serves the Kubernetes API: checks who you are and what you may do, validates the object, stores it.</td><td>Static Pod on the control plane node</td><td>6443</td></tr>
+              <tr><th>etcd</th><td>Key-value database that holds every object of the cluster.</td><td>Static Pod on the control plane node</td><td>2379 clients, 2380 peers</td></tr>
+              <tr><th>kube-scheduler</th><td>Finds Pods that have no node yet and chooses a node for each.</td><td>Static Pod on the control plane node</td><td>10259</td></tr>
+              <tr><th>kube-controller-manager</th><td>Runs the control loops: Deployment, ReplicaSet, Node, Job, EndpointSlice and many more.</td><td>Static Pod on the control plane node</td><td>10257</td></tr>
+              <tr><th>kubelet</th><td>The agent on every node: starts the containers of the Pods given to its node and reports their state.</td><td>systemd service on <strong>every</strong> node</td><td>10250</td></tr>
+              <tr><th>Container runtime</th><td>Pulls images and runs containers. Usually containerd.</td><td>systemd service on every node</td><td>Unix socket</td></tr>
+              <tr><th>kube-proxy</th><td>Writes the packet rules on each node that make Service IPs reach Pods.</td><td>DaemonSet: one Pod per node</td><td>10256 health</td></tr>
+              <tr><th>CoreDNS (add-on)</th><td>Answers DNS names such as <code>web.default.svc.cluster.local</code>.</td><td>Deployment with two Pods</td><td>53</td></tr>
+            </tbody>
+          </table></div>
+          <p>On a cloud you may meet a fifth control plane component, the <strong>cloud-controller-manager</strong>. It holds the loops that talk to the cloud provider, for example to create a load balancer for a Service. A cluster on your own machines does not have it. kube-proxy is marked optional in the documentation, because some network plugins (Cilium, for example) do its job themselves.</p>
+
+          <h4>What happens after <code>kubectl run</code></h4>
+          <p>Follow one Pod from the command line to a running container. Nine steps, and no component ever calls another one directly: each watches the API server and reacts to what it sees there.</p>
+          <figure class="dg" data-stepper data-interval="3400" aria-label="The nine steps from kubectl run to a running Pod, naming each component">
+            <figcaption><span class="font-mono text-sm">kubectl run web --image=nginx</span>, step by step</figcaption>
+            <div class="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
+              <div class="bx c-dark" data-on="1,9">kubectl<small>your terminal</small></div>
+              <div class="bx c-indigo" data-on="1,2,3,5,8">kube-apiserver<small><span class="chip">:6443</span></small></div>
+              <div class="bx c-violet" data-on="3,5,8">etcd<small><span class="chip">:2379</span></small></div>
+              <div class="bx c-indigo" data-on="4,5">kube-scheduler<small>filter, score, bind</small></div>
+              <div class="bx c-sky" data-on="6,7,8">kubelet on node01<small><span class="chip">:10250</span></small></div>
+              <div class="bx c-sky" data-on="7">containerd<small>CRI, CNI, runc</small></div>
+              <div class="bx c-emerald" data-on="7,8,9"><span class="pod run"></span> Pod <span class="font-mono">web</span><small>10.244.1.5</small></div>
+              <div class="bx c-teal" data-on="9">controllers, kube-proxy<small>react to the new Pod</small></div>
+            </div>
+            <p data-cap="1"><strong>1. kubectl sends the request.</strong> It reads the server address and your credentials from <code>~/.kube/config</code>, builds a Pod object and sends it as <code>POST /api/v1/namespaces/default/pods</code> over HTTPS to port 6443.</p>
+            <p data-cap="2"><strong>2. The API server checks it.</strong> Authentication: is this a known user? Authorization: may this user create Pods in <code>default</code>? Admission: plugins add defaults (the ServiceAccount, tolerations) and may reject the object. Validation: is it a correct Pod?</p>
+            <p data-cap="3"><strong>3. The Pod is stored.</strong> The API server writes it to etcd under <code>/registry/pods/default/web</code> and answers <code>pod/web created</code>. Nothing runs yet. The Pod is <code>Pending</code> and its <code>spec.nodeName</code> is empty.</p>
+            <p data-cap="4"><strong>4. The scheduler notices.</strong> It watches the API server for Pods without a node. It filters out the nodes that cannot run the Pod, scores the rest and picks the best: <code>node01</code>.</p>
+            <p data-cap="5"><strong>5. The scheduler binds.</strong> It does not start anything. It sends a Binding to the API server, which stores <code>spec.nodeName: node01</code> in etcd.</p>
+            <p data-cap="6"><strong>6. The kubelet on node01 notices.</strong> Every kubelet watches the API server for Pods whose <code>nodeName</code> is its own node. The status becomes <code>ContainerCreating</code>.</p>
+            <p data-cap="7"><strong>7. The runtime builds the Pod.</strong> Over the CRI socket the kubelet asks containerd to create the Pod sandbox (the network namespace; the CNI plugin gives it an IP), pull the image <code>nginx</code>, and create and start the container.</p>
+            <p data-cap="8"><strong>8. The kubelet reports back.</strong> It sends the Pod status (phase <code>Running</code>, the Pod IP, container started) to the API server, which stores it in etcd.</p>
+            <p data-cap="9"><strong>9. Everybody else reacts.</strong> <code>kubectl get pods</code> now shows <code>Running</code>. If a Service selects this Pod, the EndpointSlice controller adds its IP, and kube-proxy on every node updates its rules.</p>
+          </figure>
+          <p>A Deployment adds two steps in front: the Deployment controller sees the new Deployment and creates a ReplicaSet, the ReplicaSet controller sees that and creates the Pods. From there on each Pod walks the nine steps above. The <a href="#ch-workloads">workloads chapter</a> shows those controllers at work.</p>
+
+          <h4>See the components on a real cluster</h4>
+          <pre class="code sh">$ kubectl get nodes -o wide
+$ kubectl get pods -n kube-system -o wide</pre>
+          <pre class="code out">NAME                                   READY   STATUS    RESTARTS   AGE   IP              NODE
+coredns-7c65d6cfc9-4x2kq               1/1     Running   0          12d   10.244.0.3      controlplane
+coredns-7c65d6cfc9-tn8wz               1/1     Running   0          12d   10.244.0.2      controlplane
+etcd-controlplane                      1/1     Running   0          12d   192.168.56.10   controlplane
+kube-apiserver-controlplane            1/1     Running   0          12d   192.168.56.10   controlplane
+kube-controller-manager-controlplane   1/1     Running   0          12d   192.168.56.10   controlplane
+kube-proxy-7hx9d                       1/1     Running   0          12d   192.168.56.11   node01
+kube-proxy-q2m4l                       1/1     Running   0          12d   192.168.56.10   controlplane
+kube-scheduler-controlplane            1/1     Running   0          12d   192.168.56.10   controlplane</pre>
+          <p>Read three things from this list. The four control plane Pods carry the node name as a suffix (<code>-controlplane</code>): that marks a <strong>static Pod</strong>, started by the kubelet from a file in <code>/etc/kubernetes/manifests/</code>, not by the API server. kube-proxy has a random suffix and one Pod per node: a <strong>DaemonSet</strong>. And the kubelet is not in the list at all: it is not a Pod, it is the program that starts Pods.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Installed with</th><th>Control plane components run as</th><th>Where you look for their options</th></tr></thead>
+            <tbody>
+              <tr><th>kubeadm (the exam clusters)</th><td>Static Pods in the <code>kube-system</code> namespace</td><td><code>/etc/kubernetes/manifests/*.yaml</code> on the control plane node</td></tr>
+              <tr><th>By hand ("the hard way")</th><td>systemd services on the control plane machine</td><td><code>/etc/systemd/system/kube-apiserver.service</code> and its neighbours, or <code>ps aux | grep kube-apiserver</code></td></tr>
+              <tr><th>Managed service (EKS, GKE, AKS)</th><td>Hidden. The provider runs them.</td><td>You only see the nodes and the API endpoint.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> For CKA, learn the table of jobs and the path <code>/etc/kubernetes/manifests</code> by heart. A troubleshooting task rarely says which component is broken. You find it by asking: what is the first step of the nine that did not happen? No node chosen: scheduler. Node chosen but no container: kubelet or runtime. Fewer Pods than replicas: controller manager.</p>
+        </article>
+
+        <article class="lesson" id="core-runtime" data-refs="CKA 2.3, CKAD 2.2">
+          <h3>Docker vs containerd</h3>
+          <p>Old tutorials say "Kubernetes runs Docker containers". Today a node has no Docker on it, <code>docker ps</code> prints <code>command not found</code>, and the containers run anyway. To see why, you need the short history of how Kubernetes and Docker grew apart, and one interface: the <strong>CRI</strong>.</p>
+
+          <figure class="dg" aria-label="Timeline from Docker-only Kubernetes to the removal of dockershim in version 1.24">
+            <figcaption>How Docker moved out of Kubernetes</figcaption>
+            <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-3 @5xl:grid-cols-6">
+              <div class="bx c-slate text-left motion-safe:animate-build-1"><span class="lbl">2014</span><small class="text-slate-700">Kubernetes starts. Docker is the only runtime; the kubelet calls it directly.</small></div>
+              <div class="bx c-blue text-left motion-safe:animate-build-2"><span class="lbl">2016 · v1.5</span><small class="text-slate-700">The <strong>Container Runtime Interface</strong> arrives. Any runtime that speaks CRI can plug in.</small></div>
+              <div class="bx c-amber text-left motion-safe:animate-build-3"><span class="lbl">dockershim</span><small class="text-slate-700">Docker does not speak CRI, so the kubelet carries an adapter for it, the dockershim.</small></div>
+              <div class="bx c-sky text-left motion-safe:animate-build-4"><span class="lbl">2017</span><small class="text-slate-700">Docker gives its core, <strong>containerd</strong>, to the CNCF. It gets a CRI plugin of its own.</small></div>
+              <div class="bx c-amber text-left motion-safe:animate-build-5"><span class="lbl">2020 · v1.20</span><small class="text-slate-700">dockershim is deprecated: keeping a special case for one vendor costs too much.</small></div>
+              <div class="bx c-rose text-left motion-safe:animate-build-6"><span class="lbl">2022 · v1.24</span><small class="text-slate-700">dockershim is <strong>removed</strong> from the kubelet. containerd and CRI-O are the usual runtimes.</small></div>
+            </div>
+          </figure>
+
+          <h4>What Docker is made of</h4>
+          <p>Docker is not one program. It is a stack: the <code>docker</code> CLI, the Docker daemon with its API, the image build system, volumes, networks, registry login, and at the bottom <strong>containerd</strong>, which manages containers and calls <strong>runc</strong>, the small tool that actually creates a container with Linux namespaces and cgroups. Kubernetes has its own answers for networks, volumes and scheduling. From the whole stack it needs only the bottom: pull an image, start a container, stop it. So it talks to containerd directly and skips the rest.</p>
+
+          <figure class="dg" aria-label="The kubelet reaches a container through the CRI: directly with containerd or CRI-O, or through cri-dockerd for Docker Engine">
+            <figcaption>From the kubelet to a container: three possible paths</figcaption>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="grid grid-cols-1 items-center gap-2 @3xl:grid-cols-[9rem_auto_1fr_auto_6rem_auto_7rem]">
+                <div class="bx c-sky @3xl:row-span-3 @3xl:self-stretch @3xl:content-center">kubelet<small>speaks CRI (gRPC over a Unix socket)</small></div>
+                <span class="wire-h @max-3xl:hidden"><i></i></span>
+                <div class="bx c-emerald motion-safe:animate-signal adur-9000">containerd<small><span class="chip">/run/containerd/containerd.sock</span> the default on kubeadm clusters</small></div>
+                <span class="wire-h @max-3xl:hidden"><i class="ad-400"></i></span>
+                <div class="bx @3xl:row-span-3 @3xl:self-stretch @3xl:content-center">runc<small>OCI runtime</small></div>
+                <span class="wire-h @max-3xl:hidden @3xl:row-span-3"><i class="ad-800"></i></span>
+                <div class="bx c-dark @3xl:row-span-3 @3xl:self-stretch @3xl:content-center">container<small>a Linux process</small></div>
+                <span class="wire-h @max-3xl:hidden"><i class="ad-200"></i></span>
+                <div class="bx c-emerald motion-safe:animate-signal adur-9000 ad-3000">CRI-O<small><span class="chip">/var/run/crio/crio.sock</span> built only for Kubernetes</small></div>
+                <span class="wire-h @max-3xl:hidden"><i class="ad-600"></i></span>
+                <span class="wire-h @max-3xl:hidden"><i class="ad-400"></i></span>
+                <div class="bx c-amber motion-safe:animate-signal adur-9000 ad-6000">cri-dockerd → Docker Engine → containerd<small><span class="chip">/run/cri-dockerd.sock</span> an external adapter, if you must keep Docker</small></div>
+                <span class="wire-h @max-3xl:hidden"><i class="ad-1000"></i></span>
+              </div>
+            </div>
+            <p class="dg-note">All three paths end at runc and at the same kind of container. The image format is the same too, which is why an image built with Docker runs on any of them.</p>
+          </figure>
+
+          <div class="cols">
+            <div class="card"><h5>CRI: Container Runtime Interface</h5><p>The contract between the kubelet and a runtime: "create a Pod sandbox", "pull this image", "start this container", "give me its logs". Defined by Kubernetes. A runtime that implements it works with any kubelet.</p></div>
+            <div class="card"><h5>OCI: Open Container Initiative</h5><p>Two standards from the container industry: the <strong>image spec</strong> (how an image is packed) and the <strong>runtime spec</strong> (how a container is started). Docker images are OCI images. That is why nothing changed for the images you build.</p></div>
+          </div>
+
+          <h4>Three command line tools for containerd</h4>
+          <p>Without Docker on the node there is no <code>docker</code> command either. Three tools exist in its place, with very different purposes. Mixing them up costs time in the exam.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th><code>ctr</code></th><th><code>nerdctl</code></th><th><code>crictl</code></th></tr></thead>
+            <tbody>
+              <tr><th>Comes from</th><td>containerd itself. Installed with it.</td><td>The containerd project. Installed separately.</td><td>The Kubernetes project (cri-tools). Installed with kubeadm.</td></tr>
+              <tr><th>Made for</th><td>Debugging containerd. Few features, unfriendly.</td><td>People. A Docker-compatible CLI for containerd.</td><td>Debugging a Kubernetes node through the CRI.</td></tr>
+              <tr><th>Works with</th><td>containerd only</td><td>containerd only</td><td>Any CRI runtime: containerd, CRI-O, cri-dockerd</td></tr>
+              <tr><th>Knows about Pods</th><td>No</td><td>No</td><td><strong>Yes</strong>: <code>crictl pods</code></td></tr>
+              <tr><th>Can build images</th><td>No</td><td>Yes: <code>nerdctl build</code></td><td>No</td></tr>
+              <tr><th>Use it to run containers?</th><td>Only for a quick test</td><td>Yes, like Docker</td><td>No. The kubelet deletes containers it did not create.</td></tr>
+              <tr><th>Pull an image</th><td><code>ctr images pull docker.io/library/redis:alpine</code></td><td><code>nerdctl pull redis:alpine</code></td><td><code>crictl pull redis:alpine</code></td></tr>
+              <tr><th>Run a container</th><td><code>ctr run docker.io/library/redis:alpine redis</code></td><td><code>nerdctl run -d --name redis -p 6379:6379 redis:alpine</code></td><td>not meant for it</td></tr>
+              <tr><th>List containers of the cluster</th><td><code>ctr -n k8s.io containers list</code></td><td><code>nerdctl -n k8s.io ps</code></td><td><code>crictl ps</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>containerd namespaces are not Kubernetes namespaces.</strong> containerd sorts its containers into its own namespaces. The kubelet uses the one called <code>k8s.io</code>; <code>ctr</code> and <code>nerdctl</code> look at <code>default</code> unless you add <code>-n k8s.io</code>. That is why <code>ctr containers list</code> on a busy node prints nothing.</p>
+
+          <h4><code>crictl</code>: the one you need in the exam</h4>
+          <p>The commands look like Docker on purpose. The difference: <code>crictl</code> also lists Pods, and it has no <code>run</code>, no <code>build</code> and no <code>volume</code>.</p>
+          <div class="cols">
+            <pre class="code sh" data-title="on a node, as root"># Pods and containers the runtime knows
+$ crictl pods
+$ crictl ps            # running containers
+$ crictl ps -a         # also the exited ones
+# why did a control plane container die?
+$ crictl ps -a | grep kube-apiserver
+$ crictl logs 3f1c9a7b2d4e1
+$ crictl inspect 3f1c9a7b2d4e1
+# images on this node
+$ crictl images
+$ crictl exec -it 3f1c9a7b2d4e1 sh</pre>
+            <pre class="code yaml" data-title="/etc/crictl.yaml">runtime-endpoint: unix:///run/containerd/containerd.sock
+image-endpoint: unix:///run/containerd/containerd.sock
+timeout: 10
+debug: false</pre>
+          </div>
+          <pre class="code out">CONTAINER       IMAGE           CREATED       STATE     NAME                      ATTEMPT   POD ID          POD
+8c2f5b1e90a3d   6a4bf5ab5a3c1   2 hours ago   Running   kube-apiserver            0         1d9e0f7a6b5c4   kube-apiserver-controlplane
+5e7d3c2b1a0f9   2e96e5913fc06   2 hours ago   Running   etcd                      0         7b6a5c4d3e2f1   etcd-controlplane
+a1b2c3d4e5f60   9d5c8f4e3b2a1   2 hours ago   Running   kube-proxy                0         0f9e8d7c6b5a4   kube-proxy-q2m4l</pre>
+          <p>If <code>crictl</code> does not know which socket to use, it prints a warning and tries a list of default sockets, which is slow and deprecated. The file <code>/etc/crictl.yaml</code> or the flag <code>--runtime-endpoint</code> names the socket. The kubelet has the same setting: <code>containerRuntimeEndpoint</code> in <code>/var/lib/kubelet/config.yaml</code>.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>You used to type</th><th>On a Kubernetes node type</th><th>Remark</th></tr></thead>
+            <tbody>
+              <tr><th><code>docker ps</code></th><td><code>crictl ps</code></td><td>Add <code>-a</code> for exited containers.</td></tr>
+              <tr><th><code>docker logs ID</code></th><td><code>crictl logs ID</code></td><td>Works when the API server is down and <code>kubectl logs</code> cannot.</td></tr>
+              <tr><th><code>docker images</code></th><td><code>crictl images</code></td><td></td></tr>
+              <tr><th><code>docker exec -it ID sh</code></th><td><code>crictl exec -it ID sh</code></td><td></td></tr>
+              <tr><th><code>docker inspect ID</code></th><td><code>crictl inspect ID</code>, <code>crictl inspectp POD</code></td><td><code>inspectp</code> is for a Pod sandbox.</td></tr>
+              <tr><th><code>docker build</code>, <code>docker run</code></th><td>Not on the node. Build on your own machine and push to a registry.</td><td><code>nerdctl</code> can do both if it is installed.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> When <code>kubectl</code> does not answer because the API server is down, <code>crictl ps -a</code> and <code>crictl logs</code> on the control plane node are your eyes. They talk to containerd, which keeps working without any control plane.</p>
+        </article>
+
+        <article class="lesson" id="core-dockershim" data-refs="CKA 2.4, CKAD 2.3">
+          <h3>A note on Docker deprecation</h3>
+          <p>"Kubernetes deprecated Docker" was a headline that frightened many people for no reason. One small adapter inside the kubelet was removed. Docker as a tool for developers was never touched. This note sorts out what changed for you and what did not.</p>
+          <div class="cols">
+            <div class="card border-emerald-200 bg-emerald-50/60"><h5>Did not change</h5>
+              <ul class="facts text-sm"><li>Images built with <code>docker build</code> run on every cluster. They are OCI images.</li><li>Docker Desktop, minikube and kind on your laptop still work. They run containerd <em>inside</em> their node containers.</li><li>Your manifests. A Pod spec never mentioned Docker.</li><li><code>kubectl</code>, in every command.</li></ul></div>
+            <div class="card border-rose-200 bg-rose-50/60"><h5>Did change, since v1.24</h5>
+              <ul class="facts text-sm"><li><code>docker ps</code> on a node shows no Kubernetes containers (or Docker is not installed at all). Use <code>crictl ps</code>.</li><li>Pods that mount <code>/var/run/docker.sock</code> to build images or to watch containers find no socket.</li><li>The kubelet flags for Docker (<code>--container-runtime=docker</code>, <code>--network-plugin</code>) are gone.</li><li>A node that must keep Docker Engine needs the external adapter <strong>cri-dockerd</strong>.</li></ul></div>
+          </div>
+
+          <h4>Which runtime does my cluster use?</h4>
+          <pre class="code sh">$ kubectl get nodes -o wide</pre>
+          <pre class="code out">NAME           STATUS   ROLES           AGE   VERSION   INTERNAL-IP     OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+controlplane   Ready    control-plane   12d   v1.38.0   192.168.56.10   Ubuntu 24.04.3 LTS   6.8.0-87-generic    containerd://2.1.4
+node01         Ready    &lt;none&gt;          12d   v1.38.0   192.168.56.11   Ubuntu 24.04.3 LTS   6.8.0-87-generic    containerd://2.1.4</pre>
+          <p>The last column answers the question. <code>containerd://</code> or <code>cri-o://</code>: nothing to do. <code>docker://</code>: the node runs Docker Engine through cri-dockerd.</p>
+
+          <h4>If a node has to keep Docker Engine</h4>
+          <p>Mirantis and Docker maintain the old adapter as a separate program, <code>cri-dockerd</code>. It listens on its own socket and translates CRI calls into Docker API calls. You point the kubelet at that socket when you create or join the cluster:</p>
+          <pre class="code sh">$ kubeadm init --cri-socket unix:///run/cri-dockerd.sock
+# when several runtimes are installed, kubeadm refuses to guess and asks for this flag
+$ kubeadm join 192.168.56.10:6443 --token ... --cri-socket unix:///run/cri-dockerd.sock</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Your situation</th><th>Affected?</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><th>I build images with Docker and deploy them to a cluster</th><td>No</td><td>Nothing.</td></tr>
+              <tr><th>I log in to nodes and use <code>docker ps</code> / <code>docker logs</code> to debug</th><td>Yes</td><td>Learn <code>crictl ps</code>, <code>crictl logs</code>, <code>crictl inspect</code>.</td></tr>
+              <tr><th>My CI Pods mount the Docker socket to build images</th><td>Yes</td><td>Build with a tool that needs no daemon (BuildKit, Kaniko, Buildah), or outside the cluster.</td></tr>
+              <tr><th>A monitoring agent reads container data from the Docker socket</th><td>Yes</td><td>Use a version of the agent that reads from the CRI or from the kubelet.</td></tr>
+              <tr><th>I use a managed cluster (EKS, GKE, AKS)</th><td>Already done</td><td>The providers moved their nodes to containerd years ago.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="new"><strong>Where things stand now.</strong> Dockershim has been gone since v1.24. Clusters built with kubeadm today use containerd 2.x, and the exam nodes do too. On the exam there is no <code>docker</code> command on the nodes: container work on a node means <code>crictl</code>. A CKAD task that asks you to build or save an image names the tool to use for it, usually <code>docker</code> or <code>podman</code>. Building an image and running a cluster are separate jobs done by separate tools.</div>
+        </article>
+
+        <article class="lesson" id="core-etcd-basics" data-refs="CKA 2.5">
+          <h3>etcd for beginners</h3>
+          <p>Every program that manages something needs a place to remember it. Kubernetes remembers everything, every Pod, every Secret, every node, in one small database called <strong>etcd</strong>. Before you look at how Kubernetes uses it, look at etcd on its own. It is a simple tool: it stores a value under a key and gives it back.</p>
+
+          <h4>Key-value store against table</h4>
+          <figure class="dg" aria-label="A relational table with fixed columns next to a key-value store where every key has its own document">
+            <figcaption>Two ways to store the same people</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
+              <div class="zone c-slate">
+                <p class="lbl">Relational table</p>
+                <div class="mt-2 overflow-x-auto"><table class="w-full min-w-64 border-collapse text-left font-mono text-[11px] text-slate-700">
+                  <thead><tr class="border-b border-slate-300 text-slate-500"><th class="py-1 pr-2">name</th><th class="pr-2">age</th><th class="pr-2">city</th><th class="pr-2">salary</th><th>grade</th></tr></thead>
+                  <tbody>
+                    <tr class="border-b border-slate-200"><td class="py-1 pr-2">Aisha</td><td>34</td><td>Cairo</td><td>5000</td><td class="text-slate-400">NULL</td></tr>
+                    <tr class="border-b border-slate-200"><td class="py-1 pr-2">Omar</td><td>9</td><td>Amman</td><td class="text-slate-400">NULL</td><td>A</td></tr>
+                    <tr><td class="py-1 pr-2">Lina</td><td>41</td><td>Tunis</td><td>7200</td><td class="text-slate-400">NULL</td></tr>
+                  </tbody>
+                </table></div>
+                <p class="dg-note">Every row has every column. A new kind of fact means a new column for everybody, and many empty cells.</p>
+              </div>
+              <div class="zone c-violet">
+                <p class="lbl">Key-value store</p>
+                <div class="mt-2 grid gap-1.5 font-mono text-[11px]">
+                  <div class="flex min-w-0 flex-wrap items-center gap-1.5 motion-safe:animate-signal adur-8000 rounded-lg bg-white px-2 py-1 ring-1 ring-violet-200"><span class="chip c-violet">/people/aisha</span><span class="min-w-0 break-all text-slate-600">{"age":34,"city":"Cairo","salary":5000}</span></div>
+                  <div class="flex min-w-0 flex-wrap items-center gap-1.5 motion-safe:animate-signal adur-8000 ad-2500 rounded-lg bg-white px-2 py-1 ring-1 ring-violet-200"><span class="chip c-violet">/people/omar</span><span class="min-w-0 break-all text-slate-600">{"age":9,"city":"Amman","grade":"A"}</span></div>
+                  <div class="flex min-w-0 flex-wrap items-center gap-1.5 motion-safe:animate-signal adur-8000 ad-5000 rounded-lg bg-white px-2 py-1 ring-1 ring-violet-200"><span class="chip c-violet">/people/lina</span><span class="min-w-0 break-all text-slate-600">{"age":41,"city":"Tunis","salary":7200}</span></div>
+                </div>
+                <p class="dg-note">One key, one value. The value is a small document, and each document holds only what applies to it. Looking up one key is very fast.</p>
+              </div>
+            </div>
+          </figure>
+          <p>etcd is a key-value store with three extra qualities, and Kubernetes needs all three:</p>
+          <ul class="facts">
+            <li><strong>Distributed and consistent.</strong> It can run as three or five members on different machines. They agree on every write with the Raft algorithm: one member is the leader, and a write counts only when more than half of the members have stored it. If one machine dies, no data is lost and no two members ever disagree.</li>
+            <li><strong>Every change has a number.</strong> The whole store has a <em>revision</em> that grows by one with each write. A client can ask "give me everything that changed since revision 4071".</li>
+            <li><strong>Watches.</strong> A client can subscribe to a key or a prefix and is told at once when it changes. This is what lets the scheduler and the kubelets react within milliseconds, without polling.</li>
+          </ul>
+          <p>The name is a small joke from Linux: <code>/etc</code> is the directory for configuration, and the "d" stands for distributed.</p>
+
+          <h4>Run it and talk to it</h4>
+          <p>etcd is a single binary. Download a release, start it, and it listens for clients on port <strong>2379</strong>. The client tool is <code>etcdctl</code>.</p>
+          <div class="cols">
+            <pre class="code sh" data-title="install and start (any Linux machine)">$ curl -LO https://github.com/etcd-io/etcd/releases/download/v3.6.5/etcd-v3.6.5-linux-amd64.tar.gz
+$ tar xzf etcd-v3.6.5-linux-amd64.tar.gz
+$ cd etcd-v3.6.5-linux-amd64
+$ ./etcd          # listens on 127.0.0.1:2379</pre>
+            <pre class="code sh" data-title="a second terminal">$ ./etcdctl put key1 value1
+$ ./etcdctl get key1
+$ ./etcdctl get key1 --print-value-only
+$ ./etcdctl get key --prefix --keys-only
+$ ./etcdctl del key1</pre>
+          </div>
+          <pre class="code out">OK
+key1
+value1
+value1
+key1
+
+1</pre>
+          <p>Notice the shapes of the answers. <code>put</code> answers <code>OK</code>. <code>get</code> prints the key on one line and the value on the next. <code>--prefix</code> returns every key that <em>starts with</em> the text you gave: there are no real folders in etcd, a slash is an ordinary character, and "everything under <code>/registry/pods/</code>" just means "every key with that prefix". <code>del</code> answers with the number of keys it removed.</p>
+
+          <h4>Version 2 and version 3 commands</h4>
+          <p>etcd changed its API between major versions 2 and 3, and <code>etcdctl</code> changed its commands with it. You will meet both spellings in old notes and forum answers. Only the v3 column works today.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Task</th><th>API v2 (history)</th><th>API v3 (now)</th></tr></thead>
+            <tbody>
+              <tr><th>Write</th><td><code>etcdctl set key1 value1</code></td><td><code>etcdctl put key1 value1</code></td></tr>
+              <tr><th>Read</th><td><code>etcdctl get key1</code></td><td><code>etcdctl get key1</code></td></tr>
+              <tr><th>List</th><td><code>etcdctl ls /</code></td><td><code>etcdctl get / --prefix --keys-only</code></td></tr>
+              <tr><th>Health</th><td><code>etcdctl cluster-health</code></td><td><code>etcdctl endpoint health</code></td></tr>
+              <tr><th>Backup</th><td><code>etcdctl backup</code></td><td><code>etcdctl snapshot save FILE</code></td></tr>
+              <tr><th>Which API am I using?</th><td colspan="2"><code>etcdctl version</code> prints <code>etcdctl version: 3.6.5</code> and <code>API version: 3.6</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>About <code>ETCDCTL_API=3</code>.</strong> Old releases of <code>etcdctl</code> spoke v2 unless you set this environment variable, so every guide wrote it in front of the command. Since etcd 3.4 the v3 API is the default. Writing <code>ETCDCTL_API=3</code> today changes nothing and does no harm; you may leave it out.</p>
+
+          <div class="sim" id="core-sim-etcd">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>An etcd terminal</h4><span class="sim-help">A small key-value store, loaded with the kind of keys a Kubernetes cluster writes.</span></div>
+            <div class="sim-body">
+              <div class="mb-3 rounded-xl border border-violet-200 bg-white p-3"><p class="lbl mb-2 text-violet-800">Your tasks: each one is checked against the store</p><ol id="core-etcd-tasks" class="space-y-1.5"></ol></div>
+              <div class="grid gap-3 @4xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+                <div class="min-w-0"><div id="core-etcd-term"></div><div id="core-etcd-chips"></div></div>
+                <div class="min-w-0 space-y-2">
+                  <div class="flex flex-wrap items-center gap-2"><span class="lbl">The store, live</span><span class="chip c-violet" id="core-etcd-rev"></span><span class="chip" id="core-etcd-count"></span></div>
+                  <div id="core-etcd-tree" class="grid gap-1.5"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="lesson" id="core-etcd-k8s" data-refs="CKA 2.6">
+          <h3>etcd in Kubernetes</h3>
+          <p>When <code>kubectl get pods</code> prints a list, the list comes from etcd. When you create a Deployment, it "exists" at the moment the API server has written it to etcd, long before any container starts. etcd is the single source of truth of the cluster. Lose it without a backup and the cluster forgets everything it was running, even though the containers on the nodes are still alive.</p>
+
+          <figure class="dg" aria-label="Only the API server talks to etcd; every other component talks to the API server">
+            <figcaption>One door to the data</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr]">
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bx c-dark">kubectl</div>
+                <div class="bx c-indigo">kube-scheduler</div>
+                <div class="bx c-indigo">controller-manager</div>
+                <div class="bx c-sky">kubelet, kube-proxy</div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-indigo motion-safe:animate-signal adur-6000">kube-apiserver<small>the only etcd client<br><span class="chip">--etcd-servers=https://127.0.0.1:2379</span></small></div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-900"></i></span>
+              <div class="zone c-violet">
+                <p class="lbl">etcd</p>
+                <div class="mt-2 grid gap-2">
+                  <div class="bx motion-safe:animate-signal adur-6000 ad-2000 [--pulse:#7c3aed]">client port <span class="chip">2379</span><small>the API server connects here, with a client certificate</small></div>
+                  <div class="bx">peer port <span class="chip">2380</span><small>etcd members talk to each other here</small></div>
+                  <div class="bx">data <span class="chip">/var/lib/etcd</span><small>on the disk of the control plane node</small></div>
+                </div>
+              </div>
+            </div>
+            <p class="dg-note">Because nothing else can reach etcd, every rule of the cluster (authentication, RBAC, admission, validation) is enforced in one place: the API server. Whoever can write to etcd directly is above all of those rules.</p>
+          </figure>
+
+          <h4>How the keys are laid out</h4>
+          <p>Kubernetes stores every object under one root, <code>/registry</code>. The pattern is the same for every kind:</p>
+          <figure class="dg" aria-label="The parts of an etcd key for a Pod">
+            <figcaption>Anatomy of a key</figcaption>
+            <div class="flex flex-wrap items-stretch gap-1.5 font-mono text-xs">
+              <div class="bx c-slate motion-safe:animate-build-1">/registry<small class="font-sans">root of all Kubernetes data</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-2">/pods<small class="font-sans">resource type, plural</small></div>
+              <div class="bx c-teal motion-safe:animate-build-3">/default<small class="font-sans">namespace (missing for cluster-wide kinds)</small></div>
+              <div class="bx c-emerald motion-safe:animate-build-4">/web<small class="font-sans">object name</small></div>
+            </div>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Object</th><th>Key in etcd</th><th>Remark</th></tr></thead>
+            <tbody>
+              <tr><th>Pod <code>web</code> in <code>default</code></th><td><code>/registry/pods/default/web</code></td><td></td></tr>
+              <tr><th>Deployment <code>web</code></th><td><code>/registry/deployments/default/web</code></td><td></td></tr>
+              <tr><th>Service <code>web</code></th><td><code>/registry/services/specs/default/web</code></td><td>Services have the extra segment <code>specs</code>.</td></tr>
+              <tr><th>Node <code>node01</code></th><td><code>/registry/minions/node01</code></td><td>Nodes were called minions in the first releases. The key kept the name. No namespace.</td></tr>
+              <tr><th>Namespace <code>dev</code></th><td><code>/registry/namespaces/dev</code></td><td>Cluster-wide, so no namespace segment.</td></tr>
+              <tr><th>Secret <code>db-password</code></th><td><code>/registry/secrets/default/db-password</code></td><td>Stored readable unless encryption at rest is switched on.</td></tr>
+              <tr><th>Role <code>reader</code></th><td><code>/registry/roles/default/reader</code></td><td></td></tr>
+            </tbody>
+          </table></div>
+          <p>The values are not YAML and not JSON. The API server stores objects in a compact binary format (protobuf) that begins with the bytes <code>k8s</code>. If you print one with <code>etcdctl</code>, you see unreadable characters with the strings of the object in between: names, labels, image names. That matters for Secrets. A Secret's data sits in etcd as plain bytes by default. The base64 you see in <code>kubectl get secret -o yaml</code> is only a way to print it, not protection. The <a href="#ch-security">security chapter</a> shows how to switch on encryption at rest.</p>
+
+          <h4>Two ways etcd is set up</h4>
+          <div class="cols">
+            <div class="card"><h5>kubeadm: a static Pod (the exam setup)</h5><p><code>kubeadm init</code> writes <code>/etc/kubernetes/manifests/etcd.yaml</code>. The kubelet starts it as the Pod <code>etcd-controlplane</code> in <code>kube-system</code>. The data directory <code>/var/lib/etcd</code> of the node is mounted into the Pod as a <code>hostPath</code> volume, and the certificates come from <code>/etc/kubernetes/pki/etcd</code>.</p></div>
+            <div class="card"><h5>By hand: a systemd service</h5><p>You download the etcd binary and write <code>/etc/systemd/system/etcd.service</code> yourself, with the same options as command line flags. Typical for clusters built "the hard way" and for an etcd cluster on its own machines, apart from the control plane.</p></div>
+          </div>
+          <pre class="code sh"># kubeadm cluster: the Pod and its options
+$ kubectl -n kube-system get pod etcd-controlplane
+$ sudo cat /etc/kubernetes/manifests/etcd.yaml
+# cluster built by hand: the service and its options
+$ systemctl status etcd
+$ ps aux | grep etcd</pre>
+
+          <h4>The flags worth knowing</h4>
+          <pre class="code yaml" data-title="/etc/kubernetes/manifests/etcd.yaml (the command, shortened)">spec:
+  containers:
+  - name: etcd
+    image: registry.k8s.io/etcd:3.6.5-0
+    command:
+    - etcd
+    - --name=controlplane                                    # name of this member
+    - --data-dir=/var/lib/etcd                               # where the database lives: this is what you back up
+    - --listen-client-urls=https://127.0.0.1:2379,https://192.168.56.10:2379   # clients connect here
+    - --advertise-client-urls=https://192.168.56.10:2379     # the address it tells clients to use
+    - --listen-peer-urls=https://192.168.56.10:2380          # other etcd members connect here
+    - --initial-advertise-peer-urls=https://192.168.56.10:2380
+    - --initial-cluster=controlplane=https://192.168.56.10:2380   # all members, name=peer-url, comma separated
+    - --cert-file=/etc/kubernetes/pki/etcd/server.crt        # the server certificate of etcd
+    - --key-file=/etc/kubernetes/pki/etcd/server.key
+    - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt      # CA that signed the client certificates
+    - --client-cert-auth=true                                # no client certificate, no access
+    - --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt
+    - --peer-key-file=/etc/kubernetes/pki/etcd/peer.key
+    - --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    - --listen-metrics-urls=http://127.0.0.1:2381            # health and metrics, plain HTTP on localhost only
+  volumes:
+  - name: etcd-data
+    hostPath:
+      path: /var/lib/etcd                                    # change this path to point etcd at restored data
+      type: DirectoryOrCreate</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Port</th><th>Who connects</th><th>Flag</th></tr></thead>
+            <tbody>
+              <tr><th>2379</th><td>Clients: the API server, <code>etcdctl</code></td><td><code>--listen-client-urls</code>, <code>--advertise-client-urls</code></td></tr>
+              <tr><th>2380</th><td>The other etcd members (Raft traffic)</td><td><code>--listen-peer-urls</code>, <code>--initial-cluster</code></td></tr>
+              <tr><th>2381</th><td>Health checks and metrics on localhost</td><td><code>--listen-metrics-urls</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>In a highly available cluster there are three or five etcd members, and <code>--initial-cluster</code> lists all of them. The API server on the other side lists them in <code>--etcd-servers</code>. With kubeadm the usual layout is "stacked": one etcd member on each control plane node, each API server talking to the member next to it. Quorum, the layouts and backup are taught in the <a href="#ch-install">installation</a> and <a href="#ch-maint">maintenance</a> chapters.</p>
+          <p class="warn"><strong>etcd has its own certificate authority.</strong> The files under <code>/etc/kubernetes/pki/etcd/</code> (<code>ca.crt</code>, <code>server.crt</code>, <code>peer.crt</code>) are signed by a different CA than the rest of the cluster. Mixing up <code>/etc/kubernetes/pki/ca.crt</code> and <code>/etc/kubernetes/pki/etcd/ca.crt</code> is the most common reason an <code>etcdctl</code> command fails with a certificate error.</p>
+          <p class="tip"><strong>Exam tip.</strong> When a task needs the etcd endpoint or certificate paths, do not guess them. Read them from the running Pod: <code>kubectl -n kube-system describe pod etcd-controlplane</code> lists the whole command, or <code>grep -E 'cert|key|ca|listen-client' /etc/kubernetes/manifests/etcd.yaml</code>.</p>
+        </article>
+
+        <article class="lesson" id="core-etcd-cmd" data-refs="CKA 2.7">
+          <h3>etcd commands (optional)</h3>
+          <p>The local etcd of the beginners' lesson answered without any flags. The etcd of a cluster does not: it listens on HTTPS and refuses clients without a certificate. So every <code>etcdctl</code> command against a cluster carries the same four pieces of information: where the server is, which CA to trust, and your client certificate and key.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Flag</th><th>Meaning</th><th>Value in a kubeadm cluster</th><th>Environment variable</th></tr></thead>
+            <tbody>
+              <tr><th><code>--endpoints</code></th><td>Address of etcd</td><td><code>https://127.0.0.1:2379</code></td><td><code>ETCDCTL_ENDPOINTS</code></td></tr>
+              <tr><th><code>--cacert</code></th><td>CA that signed etcd's server certificate</td><td><code>/etc/kubernetes/pki/etcd/ca.crt</code></td><td><code>ETCDCTL_CACERT</code></td></tr>
+              <tr><th><code>--cert</code></th><td>Your client certificate</td><td><code>/etc/kubernetes/pki/etcd/server.crt</code></td><td><code>ETCDCTL_CERT</code></td></tr>
+              <tr><th><code>--key</code></th><td>The key of that certificate</td><td><code>/etc/kubernetes/pki/etcd/server.key</code></td><td><code>ETCDCTL_KEY</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>The default endpoint of <code>etcdctl</code> is <code>127.0.0.1:2379</code>. On a kubeadm control plane node that is where etcd listens, so the command also works without <code>--endpoints</code>. Write it anyway: it costs a few characters and it is the first thing to change when etcd runs on another machine.</p>
+
+          <h4>Where you run it</h4>
+          <div data-tabs>
+            <div class="flex flex-wrap gap-1.5"><button data-tab="node">On the control plane node</button><button data-tab="pod">Inside the etcd Pod</button><button data-tab="env">With environment variables</button></div>
+            <div data-pane="node">
+              <p>If <code>etcdctl</code> is installed on the node, run it as root. The certificate files are readable by root only.</p>
+              <pre class="code sh">$ sudo -i
+$ etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    get / --prefix --keys-only --limit=10</pre>
+            </div>
+            <div data-pane="pod">
+              <p>The etcd image contains <code>etcdctl</code>, and the certificates are mounted at the same paths inside the Pod. So you can run the tool there without installing anything.</p>
+              <pre class="code sh">$ kubectl -n kube-system exec etcd-controlplane -- etcdctl \
+    --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    get / --prefix --keys-only --limit=10</pre>
+              <p class="warn">Older guides wrap this in <code>sh -c "ETCDCTL_API=3 etcdctl ..."</code>. Current etcd images are minimal and may contain no shell at all; then that form fails with <code>exec: "sh": executable file not found</code>. Call <code>etcdctl</code> directly, as above.</p>
+            </div>
+            <div data-pane="env">
+              <p>Typing four long flags in every command is slow. Export them once per shell session:</p>
+              <pre class="code sh">$ export ETCDCTL_ENDPOINTS=https://127.0.0.1:2379
+$ export ETCDCTL_CACERT=/etc/kubernetes/pki/etcd/ca.crt
+$ export ETCDCTL_CERT=/etc/kubernetes/pki/etcd/server.crt
+$ export ETCDCTL_KEY=/etc/kubernetes/pki/etcd/server.key
+$ etcdctl endpoint health
+$ etcdctl member list -w table</pre>
+            </div>
+          </div>
+          <pre class="code out">/registry/apiregistration.k8s.io/apiservices/v1.
+/registry/apiregistration.k8s.io/apiservices/v1.apps
+/registry/apiregistration.k8s.io/apiservices/v1.batch
+/registry/clusterrolebindings/cluster-admin
+/registry/clusterroles/admin</pre>
+
+          <h4>The commands you may need</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Command (after the four flags)</th><th>What it tells you</th></tr></thead>
+            <tbody>
+              <tr><th><code>endpoint health</code></th><td><code>https://127.0.0.1:2379 is healthy: successfully committed proposal: took = 9.6ms</code></td></tr>
+              <tr><th><code>endpoint status -w table</code></th><td>Version, database size, who is the leader, the current Raft term.</td></tr>
+              <tr><th><code>member list -w table</code></th><td>Every member with its name, peer URL and client URL.</td></tr>
+              <tr><th><code>get / --prefix --keys-only</code></th><td>Every key Kubernetes has stored. Add <code>| grep pods</code> or <code>--limit=20</code>.</td></tr>
+              <tr><th><code>get /registry/pods/default/web</code></th><td>One object, in binary form.</td></tr>
+              <tr><th><code>get /registry/pods --prefix --count-only</code></th><td>How many keys have this prefix.</td></tr>
+              <tr><th><code>snapshot save /backup/snap.db</code></th><td>Writes a backup of the whole database to a file.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="new"><strong>Restore moved to another tool.</strong> <code>etcdctl snapshot save</code> is still the way to take a backup. Checking and restoring a snapshot file is now done with <code>etcdutl</code>, which works on files and needs no running etcd: <code>etcdutl snapshot status snap.db -w table</code> and <code>etcdutl snapshot restore snap.db --data-dir /var/lib/etcd-restore</code>. <code>etcdctl snapshot restore</code> was deprecated in etcd 3.5 and removed in 3.6. The full backup and restore procedure is in the <a href="#ch-maint">maintenance chapter</a>.</div>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Error</th><th>Cause</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th><code>Error: context deadline exceeded</code></th><td>etcdctl got no answer in time: a wrong address or port, or the certificate flags are missing, so the TLS connection is never set up.</td><td>Give <code>--endpoints=https://127.0.0.1:2379</code> and all three certificate flags.</td></tr>
+              <tr><th><code>x509: certificate signed by unknown authority</code></th><td><code>--cacert</code> points at the cluster CA, not at the etcd CA.</td><td>Use <code>/etc/kubernetes/pki/etcd/ca.crt</code>.</td></tr>
+              <tr><th><code>open /etc/kubernetes/pki/etcd/server.key: permission denied</code></th><td>You are not root.</td><td><code>sudo -i</code> first, or <code>sudo</code> in front.</td></tr>
+              <tr><th><code>Error: unknown command "set" for "etcdctl"</code></th><td>A v2 command from an old guide.</td><td>Use <code>put</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="deep"><strong>Never write to <code>/registry</code> by hand.</strong> Reading keys is a safe way to learn how Kubernetes stores things. Writing or deleting them bypasses validation, admission and every controller's expectations, and can leave objects the API server cannot decode. In real life you touch etcd for three things only: health checks, backup and restore.</p>
+        </article>
+
+        <article class="lesson" id="core-apiserver" data-refs="CKA 2.8">
+          <h3>kube-apiserver</h3>
+          <p>Many programs want to change the cluster: you with <code>kubectl</code>, the scheduler, the controllers, every kubelet. If each of them wrote to the database directly, nobody could say who is allowed to do what, and one bad write could corrupt everything. So Kubernetes puts one program in front of the data. The <strong>kube-apiserver</strong> is the only component that talks to etcd, and every other component is its client. It is a plain HTTPS server with a REST API; <code>kubectl</code> is nothing more than a comfortable HTTP client for it.</p>
+
+          <figure class="dg" data-stepper data-interval="3000" aria-label="The path of a request through the API server: authentication, authorization, mutating admission, validation, validating admission, etcd">
+            <figcaption>What the API server does with one request</figcaption>
+            <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-4 @5xl:grid-cols-7">
+              <div class="bx c-dark" data-on="1,7"><span class="num">1</span>Request<small>HTTPS :6443</small></div>
+              <div class="bx c-indigo" data-on="2"><span class="num">2</span>Authentication<small>who are you?</small></div>
+              <div class="bx c-indigo" data-on="3"><span class="num">3</span>Authorization<small>may you do this?</small></div>
+              <div class="bx c-amber" data-on="4"><span class="num">4</span>Mutating admission<small>add defaults, change</small></div>
+              <div class="bx c-blue" data-on="5"><span class="num">5</span>Validation<small>schema, then validating admission</small></div>
+              <div class="bx c-violet" data-on="6"><span class="num">6</span>etcd<small>stored: now it exists</small></div>
+              <div class="bx c-emerald" data-on="7"><span class="num">7</span>Answer and watch events<small>201 Created</small></div>
+            </div>
+            <p data-cap="1"><strong>1. The request arrives</strong> over TLS: <code>POST https://controlplane:6443/api/v1/namespaces/default/pods</code> with the Pod as the body.</p>
+            <p data-cap="2"><strong>2. Authentication.</strong> The server looks for proof of identity: a client certificate signed by the cluster CA, or a bearer token. It ends with a user name and groups. No valid proof: <code>401 Unauthorized</code>.</p>
+            <p data-cap="3"><strong>3. Authorization.</strong> The configured modes (on a kubeadm cluster <code>Node,RBAC</code>) are asked whether this user may <code>create</code> <code>pods</code> in <code>default</code>. No rule allows it: <code>403 Forbidden</code>, with a message that names the user, the verb and the resource.</p>
+            <p data-cap="4"><strong>4. Mutating admission.</strong> Plugins may change the object: set the <code>default</code> ServiceAccount, add default tolerations, apply a LimitRange. Webhooks of add-ons can inject whole containers here.</p>
+            <p data-cap="5"><strong>5. Validation.</strong> The object is checked against the schema of its kind (a Pod needs at least one container with a name and an image). Then validating admission plugins and policies may still say no, for example ResourceQuota or Pod Security.</p>
+            <p data-cap="6"><strong>6. Persist.</strong> The object is written to etcd. Only now does the Pod exist. Everything before this step left no trace.</p>
+            <p data-cap="7"><strong>7. Answer and notify.</strong> The client gets <code>201 Created</code>. Every component that has a watch open on Pods, the scheduler first of all, receives an event about the new object.</p>
+          </figure>
+          <p>Reading is shorter: a <code>GET</code> passes authentication and authorization, and the answer comes from etcd (or from the server's cache). Steps 4 and 5 are for writes only. Each step has its own chapter: authentication, authorization and RBAC in <a href="#ch-security">security</a>, admission controllers in <a href="#ch-secext">admission and extensibility</a>.</p>
+
+          <h4>Seeing the HTTP under <code>kubectl</code></h4>
+          <pre class="code sh"># raise the log level and kubectl shows its requests
+$ kubectl get pods -v=6
+# ask for a raw API path
+$ kubectl get --raw /version
+$ kubectl get --raw /api/v1/namespaces/default/pods | head -c 300
+# health endpoints of the API server itself
+$ kubectl get --raw '/readyz?verbose'</pre>
+          <pre class="code out">GET https://controlplane:6443/api/v1/namespaces/default/pods?limit=500  200 OK in 14 milliseconds
+NAME   READY   STATUS    RESTARTS   AGE
+web    1/1     Running   0          3m</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>API path</th><th>What lives there</th><th><code>apiVersion</code> in YAML</th></tr></thead>
+            <tbody>
+              <tr><th><code>/api/v1/...</code></th><td>The core group: Pods, Services, ConfigMaps, Secrets, Nodes, Namespaces, PersistentVolumes</td><td><code>v1</code></td></tr>
+              <tr><th><code>/apis/apps/v1/...</code></th><td>Deployments, ReplicaSets, DaemonSets, StatefulSets</td><td><code>apps/v1</code></td></tr>
+              <tr><th><code>/apis/batch/v1/...</code></th><td>Jobs, CronJobs</td><td><code>batch/v1</code></td></tr>
+              <tr><th><code>/apis/networking.k8s.io/v1/...</code></th><td>Ingresses, NetworkPolicies</td><td><code>networking.k8s.io/v1</code></td></tr>
+              <tr><th><code>/healthz</code>, <code>/livez</code>, <code>/readyz</code>, <code>/version</code>, <code>/metrics</code></th><td>The server itself, not objects</td><td></td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Where it runs and how it is configured</h4>
+          <div class="cols">
+            <div>
+              <p>On a kubeadm cluster the API server is the static Pod <code>kube-apiserver-controlplane</code>. Its whole configuration is the list of flags in one file:</p>
+              <pre class="code sh">$ sudo cat /etc/kubernetes/manifests/kube-apiserver.yaml
+$ kubectl -n kube-system get pod kube-apiserver-controlplane -o yaml
+# cluster built by hand
+$ cat /etc/systemd/system/kube-apiserver.service
+$ ps aux | grep kube-apiserver</pre>
+              <p>The kubelet watches that directory. Save a change to the file and the kubelet stops the old container and starts a new one with the new flags. During that minute <code>kubectl</code> answers <code>The connection to the server controlplane:6443 was refused</code>. That is normal. If it does not come back, the flag you wrote is wrong.</p>
+            </div>
+            <pre class="code yaml" data-title="kube-apiserver.yaml: the flags that matter">    - kube-apiserver
+    - --advertise-address=192.168.56.10        # address other components use to reach it
+    - --secure-port=6443
+    - --etcd-servers=https://127.0.0.1:2379    # where the data is
+    - --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt
+    - --etcd-certfile=/etc/kubernetes/pki/apiserver-etcd-client.crt
+    - --etcd-keyfile=/etc/kubernetes/pki/apiserver-etcd-client.key
+    - --client-ca-file=/etc/kubernetes/pki/ca.crt          # authentication by certificate
+    - --authorization-mode=Node,RBAC                       # authorization
+    - --enable-admission-plugins=NodeRestriction           # admission, added to the defaults
+    - --service-cluster-ip-range=10.96.0.0/12              # the range of Service IPs
+    - --service-account-key-file=/etc/kubernetes/pki/sa.pub
+    - --service-account-issuer=https://kubernetes.default.svc.cluster.local
+    - --tls-cert-file=/etc/kubernetes/pki/apiserver.crt    # its own server certificate
+    - --tls-private-key-file=/etc/kubernetes/pki/apiserver.key
+    - --kubelet-client-certificate=/etc/kubernetes/pki/apiserver-kubelet-client.crt
+    - --kubelet-client-key=/etc/kubernetes/pki/apiserver-kubelet-client.key</pre>
+          </div>
+          <p>The last two flags show that the API server is also a client: for <code>kubectl logs</code> and <code>kubectl exec</code> it connects to the kubelet of the node on port 10250 and passes the stream through to you.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>What you see</th><th>Which step said no</th><th>Where to look</th></tr></thead>
+            <tbody>
+              <tr><th><code>The connection to the server controlplane:6443 was refused</code></th><td>None: the API server is not running.</td><td>On the node: <code>crictl ps -a | grep kube-apiserver</code>, <code>crictl logs ID</code>, <code>journalctl -u kubelet</code>, the manifest file.</td></tr>
+              <tr><th><code>error: You must be logged in to the server (Unauthorized)</code></th><td>Authentication</td><td>The certificate or token in your kubeconfig.</td></tr>
+              <tr><th><code>Error from server (Forbidden): pods is forbidden: User "jane" cannot list resource "pods" in API group "" in the namespace "default"</code></th><td>Authorization</td><td>Roles and RoleBindings: <code>kubectl auth can-i list pods --as jane</code>.</td></tr>
+              <tr><th><code>The Pod "web" is invalid: spec.containers[0].image: Required value</code></th><td>Validation</td><td>Your manifest.</td></tr>
+              <tr><th><code>Error from server (AlreadyExists): pods "web" already exists</code></th><td>Storage: the key is taken.</td><td>Use <code>kubectl apply</code>, or another name.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Before you edit a static Pod manifest, copy it to a place <em>outside</em> the manifests directory: <code>cp /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/</code>. A backup left inside <code>/etc/kubernetes/manifests</code> is read by the kubelet as a second Pod and causes trouble of its own.</p>
+        </article>
+
+        <article class="lesson" id="core-kcm" data-refs="CKA 2.9">
+          <h3>kube-controller-manager</h3>
+          <p>The API server stores what you want. It does nothing to make it happen. If you store "three replicas" and one Pod dies, the stored number is still three and the real number is two. Something has to notice the gap and close it. That something is a <strong>controller</strong>: a small loop that watches one kind of object, compares the desired state with the actual state, and acts on the difference. Kubernetes has dozens of them. They are compiled into one program, the <strong>kube-controller-manager</strong>.</p>
+
+          <figure class="dg" aria-label="A control loop: observe, compare, act, repeated forever, with the ReplicaSet controller as the example">
+            <figcaption>One control loop</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[auto_1fr]">
+              <div class="relative mx-auto grid size-36 place-items-center">
+                <div class="absolute inset-0 rounded-full border-4 border-dashed border-indigo-300 motion-safe:animate-spin-slow"></div>
+                <div class="text-center text-xs leading-5 font-bold text-indigo-900">observe<br>compare<br>act</div>
+              </div>
+              <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-3">
+                <div class="bx c-indigo text-left motion-safe:animate-signal adur-9000"><span class="lbl">1 · observe</span><small class="text-slate-700">Watch the API server: ReplicaSet <span class="font-mono">web</span> wants <strong>3</strong> Pods with label <span class="chip">app=web</span>.</small></div>
+                <div class="bx c-amber text-left motion-safe:animate-signal adur-9000 ad-3000"><span class="lbl">2 · compare</span><small class="text-slate-700">Count the Pods that match: <span class="pod run"></span> <span class="pod run"></span> <span class="pod off motion-safe:animate-blink"></span> only <strong>2</strong> are alive.</small></div>
+                <div class="bx c-emerald text-left motion-safe:animate-signal adur-9000 ad-6000"><span class="lbl">3 · act</span><small class="text-slate-700">Create one Pod through the API server. Then go back to step 1. The loop never ends.</small></div>
+              </div>
+            </div>
+            <p class="dg-note">A controller never starts a container itself. It only creates, changes or deletes objects through the API server. The scheduler and the kubelet do the rest.</p>
+          </figure>
+
+          <h4>Some of the controllers in the one binary</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Controller</th><th>Watches</th><th>Makes sure that</th></tr></thead>
+            <tbody>
+              <tr><th>Deployment</th><td>Deployments</td><td>a ReplicaSet exists for the current Pod template, and old ones are scaled down step by step</td></tr>
+              <tr><th>ReplicaSet</th><td>ReplicaSets, Pods</td><td>the number of matching Pods equals <code>spec.replicas</code></td></tr>
+              <tr><th>DaemonSet, StatefulSet, Job, CronJob</th><td>their own kind, Pods</td><td>one Pod per node; ordered Pods with identity; Pods that finish; Jobs on a schedule</td></tr>
+              <tr><th>Node lifecycle</th><td>Nodes and their heartbeats</td><td>a node that stops reporting is marked NotReady and its Pods are moved away</td></tr>
+              <tr><th>EndpointSlice</th><td>Services, Pods</td><td>each Service has a current list of the IPs of its ready Pods</td></tr>
+              <tr><th>Namespace</th><td>Namespaces</td><td>everything inside a deleted namespace is removed</td></tr>
+              <tr><th>ServiceAccount</th><td>Namespaces</td><td>every namespace has a ServiceAccount named <code>default</code></td></tr>
+              <tr><th>PersistentVolume</th><td>PVs, PVCs</td><td>a claim is bound to a matching volume</td></tr>
+              <tr><th>Garbage collector</th><td>owner references</td><td>objects whose owner was deleted are deleted too (the Pods of a deleted ReplicaSet)</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>The node controller and its timings</h4>
+          <p>How does the control plane learn that a node died? The node cannot tell: it is dead. So the kubelet sends a heartbeat while it is alive, and the node lifecycle controller reacts when the heartbeats stop.</p>
+          <figure class="dg" aria-label="Timeline of a node failure: heartbeats every 10 seconds, NotReady after 50 seconds, Pods evicted 5 minutes later">
+            <figcaption>What happens when a node stops answering</figcaption>
+            <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @5xl:grid-cols-4">
+              <div class="bx c-emerald text-left motion-safe:animate-build-1"><span class="lbl">healthy</span><small class="text-slate-700">The kubelet renews its Lease in <span class="font-mono">kube-node-lease</span> every <strong>10 s</strong>. The controller checks all nodes every <strong>5 s</strong>.</small></div>
+              <div class="bx c-amber text-left motion-safe:animate-build-2"><span class="lbl">0 s · node fails</span><small class="text-slate-700">No more heartbeats. Nothing visible yet: one missed heartbeat could be a network hiccup.</small></div>
+              <div class="bx c-rose text-left motion-safe:animate-build-3"><span class="lbl">50 s · NotReady</span><small class="text-slate-700">The grace period is over. The node's Ready condition becomes <span class="font-mono">Unknown</span> and the node gets the taint <span class="font-mono">node.kubernetes.io/unreachable:NoExecute</span>.</small></div>
+              <div class="bx c-indigo text-left motion-safe:animate-build-4"><span class="lbl">5 min later · eviction</span><small class="text-slate-700">Pods tolerate that taint for <strong>300 s</strong>. Then they are deleted, and their ReplicaSet creates replacements on healthy nodes.</small></div>
+            </div>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Setting</th><th>Default</th><th>Where</th></tr></thead>
+            <tbody>
+              <tr><th>Heartbeat (Lease renewal)</th><td>every 10 s</td><td>kubelet</td></tr>
+              <tr><th><code>--node-monitor-period</code></th><td>5 s</td><td>kube-controller-manager: how often it looks at the nodes</td></tr>
+              <tr><th><code>--node-monitor-grace-period</code></th><td>50 s</td><td>kube-controller-manager: silence allowed before the node is marked unhealthy</td></tr>
+              <tr><th><code>tolerationSeconds</code> for <code>not-ready</code> and <code>unreachable</code></th><td>300 s</td><td>Added to every Pod by the admission plugin DefaultTolerationSeconds. A Pod can set its own value.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="new"><strong>Two numbers that changed.</strong> Older material gives the grace period as 40 seconds and names a flag <code>--pod-eviction-timeout=5m0s</code>. The default grace period is now 50 seconds, and the eviction flag no longer exists. Eviction is driven by the <code>NoExecute</code> taint and the Pod's toleration of 300 seconds. The result, about five minutes until Pods are replaced, is the same.</div>
+
+          <h4>Where to see its options</h4>
+          <pre class="code sh">$ sudo cat /etc/kubernetes/manifests/kube-controller-manager.yaml
+$ kubectl -n kube-system get pod kube-controller-manager-controlplane -o yaml
+# cluster built by hand
+$ cat /etc/systemd/system/kube-controller-manager.service
+$ ps aux | grep kube-controller-manager</pre>
+          <pre class="code yaml" data-title="kube-controller-manager.yaml: the flags that matter">    - kube-controller-manager
+    - --kubeconfig=/etc/kubernetes/controller-manager.conf    # how it logs in to the API server
+    - --controllers=*,bootstrapsigner,tokencleaner            # * = all that are on by default; -name switches one off
+    - --leader-elect=true                                     # with several control plane nodes, only one is active
+    - --cluster-cidr=10.244.0.0/16                            # the range of Pod IPs
+    - --allocate-node-cidrs=true                              # give each node a slice of that range
+    - --service-cluster-ip-range=10.96.0.0/12
+    - --cluster-signing-cert-file=/etc/kubernetes/pki/ca.crt  # it signs certificate requests with the cluster CA
+    - --cluster-signing-key-file=/etc/kubernetes/pki/ca.key
+    - --root-ca-file=/etc/kubernetes/pki/ca.crt
+    - --service-account-private-key-file=/etc/kubernetes/pki/sa.key   # it signs ServiceAccount tokens
+    - --use-service-account-credentials=true                  # each controller uses its own ServiceAccount</pre>
+          <p>The process listens on port <strong>10257</strong> for health checks and metrics. In a cluster with three control plane nodes, three controller managers run, but only the one that holds the lease works; the others wait. You can see who it is: <code>kubectl -n kube-system get lease kube-controller-manager</code>.</p>
+          <p class="warn"><strong>When it is down, nothing complains.</strong> <code>kubectl</code> works, objects are stored, running Pods keep running. But a scaled Deployment gets no new Pods, a deleted Pod is not replaced, a new namespace gets no <code>default</code> ServiceAccount, and a dead node is never noticed. "I changed it and nothing happens" is the signature of a stopped controller manager. Try it in the <a href="#core-down">simulator below</a>.</p>
+        </article>
+
+        <article class="lesson" id="core-scheduler" data-refs="CKA 2.10">
+          <h3>kube-scheduler</h3>
+          <p>A new Pod has to land on some node. The choice is not trivial: the node needs enough free CPU and memory, it must accept the Pod (taints), the Pod may insist on certain nodes (affinity), and the load should spread. The <strong>kube-scheduler</strong> makes this one decision, for every Pod, and does nothing else. It does not start the Pod. It only writes the name of the chosen node into the Pod, and the kubelet of that node takes over.</p>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="The scheduler filters four nodes, scores the two that remain and binds the Pod to the best one">
+            <figcaption>Filter, score, bind: placing a Pod that requests 2 CPU</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-[minmax(0,12rem)_1fr]">
+              <div class="bx c-dark @3xl:self-center" data-on="1,2,3,4,5"><span class="pod pend"></span> Pod <span class="font-mono">api</span><small>requests <span class="font-mono">cpu: 2</span><br>nodeName: <span class="font-mono" data-on="1,2,3">(empty)</span><span class="font-mono" data-on="4,5"> node04</span></small></div>
+              <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+                <div class="bx c-sky" data-on="1">node01<small>1 CPU free<span class="mt-1 block font-semibold text-rose-700" data-on="2,3,4,5">✗ Insufficient cpu</span></small></div>
+                <div class="bx c-sky" data-on="1">node02<small>8 CPU free, taint <span class="font-mono">env=prod:NoSchedule</span><span class="mt-1 block font-semibold text-rose-700" data-on="2,3,4,5">✗ untolerated taint</span></small></div>
+                <div class="bx c-sky" data-on="1,2,3">node03<small>3 CPU free<span class="mt-1 block font-semibold text-emerald-700" data-on="2,3,4,5">✓ fits</span><span class="mt-1 block font-semibold text-indigo-700" data-on="3,4,5">score 54</span></small></div>
+                <div class="bx c-sky" data-on="1,2,3,4,5">node04<small>6 CPU free<span class="mt-1 block font-semibold text-emerald-700" data-on="2,3,4,5">✓ fits</span><span class="mt-1 block font-semibold text-indigo-700" data-on="3,4,5">score 82 · winner</span></small></div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Queue.</strong> The scheduler watches for Pods whose <code>spec.nodeName</code> is empty. Pod <code>api</code> appears. Four nodes are candidates.</p>
+            <p data-cap="2"><strong>2. Filter.</strong> Every node that <em>cannot</em> run the Pod is removed. node01 has 1 CPU free and the Pod requests 2. node02 has a taint the Pod does not tolerate. Two nodes remain.</p>
+            <p data-cap="3"><strong>3. Score.</strong> The remaining nodes get points from several plugins: how balanced the node would be after placing the Pod, whether the image is already there, spreading rules, preferred affinity. The points are added up.</p>
+            <p data-cap="4"><strong>4. Bind.</strong> The node with the highest score wins. The scheduler sends a Binding to the API server, which sets <code>spec.nodeName: node04</code>. If two nodes have the same score, one is picked at random.</p>
+            <p data-cap="5"><strong>5. Hand over.</strong> The scheduler is done. The kubelet on node04 sees a Pod with its node name and starts the containers. If that fails (image not found), the scheduler is not involved again.</p>
+          </figure>
+
+          <div class="cols">
+            <div class="card"><h5>What the filter phase checks</h5>
+              <ul class="facts text-sm"><li>Enough unrequested CPU and memory for the Pod's <strong>requests</strong> (<code>NodeResourcesFit</code>)</li><li>Taints the Pod does not tolerate (<code>TaintToleration</code>)</li><li><code>nodeSelector</code> and required node affinity (<code>NodeAffinity</code>)</li><li>The node is not cordoned (<code>NodeUnschedulable</code>)</li><li>A requested host port is free (<code>NodePorts</code>)</li><li>The Pod's volumes can be attached there (<code>VolumeBinding</code>)</li></ul></div>
+            <div class="card"><h5>What the score phase prefers</h5>
+              <ul class="facts text-sm"><li>Nodes whose CPU and memory use stays balanced (<code>NodeResourcesBalancedAllocation</code>)</li><li>Nodes that already hold the image (<code>ImageLocality</code>)</li><li>Spreading Pods of one app over nodes and zones (<code>PodTopologySpread</code>)</li><li><em>Preferred</em> node affinity and Pod affinity (<code>NodeAffinity</code>, <code>InterPodAffinity</code>)</li><li>Nodes with fewer <code>PreferNoSchedule</code> taints</li></ul></div>
+          </div>
+          <p>The scheduler counts <strong>requests</strong>, not real usage. A node whose Pods request 4 CPU in total is "full" for the scheduler at 4 CPU, even if the processes are idle. A Pod without requests fits everywhere on paper. The rules themselves (taints, affinity, priorities, your own scheduler) fill the <a href="#ch-sched">scheduling chapter</a>.</p>
+
+          <h4>When no node passes the filter</h4>
+          <p>The Pod stays <code>Pending</code> and the scheduler records why, in an event on the Pod. It tries again when something in the cluster changes.</p>
+          <pre class="code sh">$ kubectl get pods
+$ kubectl describe pod api | tail -n 4</pre>
+          <pre class="code out">NAME   READY   STATUS    RESTARTS   AGE
+api    0/1     Pending   0          40s
+
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  38s   default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 Insufficient cpu. preemption: 0/3 nodes are available: 1 Preemption is not helpful for scheduling, 2 No preemption victims found for incoming pod.</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>A Pod is Pending and...</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><th>there is a <code>FailedScheduling</code> event</th><td>The scheduler works and found no node. The message counts the reasons: read it word by word.</td></tr>
+              <tr><th>there are <strong>no events at all</strong> and <code>NODE</code> is <code>&lt;none&gt;</code></th><td>Nobody looked at the Pod. The scheduler is not running: <code>kubectl -n kube-system get pods</code>.</td></tr>
+              <tr><th>the event says <code>Successfully assigned</code>, status <code>ContainerCreating</code> for a long time</th><td>Scheduling is done. The problem is on the node: kubelet, image, volume or network plugin.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Where it runs</h4>
+          <pre class="code sh">$ sudo cat /etc/kubernetes/manifests/kube-scheduler.yaml
+$ kubectl -n kube-system logs kube-scheduler-controlplane
+$ ps aux | grep kube-scheduler</pre>
+          <pre class="code yaml" data-title="kube-scheduler.yaml: the whole command">    - kube-scheduler
+    - --kubeconfig=/etc/kubernetes/scheduler.conf                 # how it logs in to the API server
+    - --authentication-kubeconfig=/etc/kubernetes/scheduler.conf
+    - --authorization-kubeconfig=/etc/kubernetes/scheduler.conf
+    - --bind-address=127.0.0.1                                    # health and metrics on port 10259
+    - --leader-elect=true</pre>
+          <p>The command is short because the scheduler has little to configure with flags. Its behaviour (which plugins run, with which weights) comes from a <code>KubeSchedulerConfiguration</code> file passed with <code>--config</code>; without one it uses the defaults.</p>
+          <p class="tip"><strong>Exam tip.</strong> Without a scheduler you can still place a Pod yourself: set <code>spec.nodeName: node01</code> in the manifest before you create it. The kubelet of that node starts it at once, and no filter is applied. This "manual scheduling" is a classic CKA task.</p>
+        </article>
+
+        <article class="lesson" id="core-kubelet" data-refs="CKA 2.11">
+          <h3>kubelet</h3>
+          <p>The control plane only writes objects into a database. Somebody on each machine has to turn "this Pod belongs to node01" into running processes, and keep telling the control plane how they are doing. That is the <strong>kubelet</strong>: the agent of Kubernetes on every node, the control plane node included. It is the only component that touches containers.</p>
+
+          <figure class="dg" aria-label="The kubelet between the API server, the container runtime, the static Pod directory and the containers">
+            <figcaption>What the kubelet does on its node</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1.1fr_auto_1fr]">
+              <div class="grid gap-2">
+                <div class="bx c-indigo motion-safe:animate-signal adur-9000">kube-apiserver<small>"which Pods have <span class="font-mono">nodeName: node01</span>?"</small></div>
+                <div class="bx c-slate">/etc/kubernetes/manifests<small>static Pods: files, no API server needed</small></div>
+              </div>
+              <div class="grid gap-6 @max-3xl:hidden"><span class="wire-h"><i></i></span><span class="wire-h back"><i class="ad-1200"></i></span></div>
+              <div class="zone c-sky">
+                <p class="lbl">kubelet · systemd service · <span class="font-mono normal-case">:10250</span></p>
+                <ul class="mt-2 grid gap-1 text-[11.5px] leading-5 text-slate-700">
+                  <li>① registers the node and renews its Lease every 10 s</li>
+                  <li>② watches for Pods assigned to its node</li>
+                  <li>③ tells the runtime to pull images and start containers</li>
+                  <li>④ mounts volumes, injects ConfigMaps and Secrets</li>
+                  <li>⑤ runs liveness, readiness and startup probes</li>
+                  <li>⑥ restarts containers that exit, by <span class="font-mono">restartPolicy</span></li>
+                  <li>⑦ reports Pod and node status to the API server</li>
+                </ul>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-600"></i></span>
+              <div class="grid gap-2">
+                <div class="bx c-emerald motion-safe:animate-signal adur-9000 ad-4000">containerd<small>CRI over <span class="font-mono">/run/containerd/containerd.sock</span></small></div>
+                <div class="bx"><span class="pod run"></span> <span class="pod run"></span> <span class="pod run"></span> containers<small>plain Linux processes on the node</small></div>
+              </div>
+            </div>
+          </figure>
+
+          <h4>Not a Pod, and not installed by kubeadm</h4>
+          <p>Every other component can run as a Pod, because a kubelet is there to start it. The kubelet has nobody below it. It must be an ordinary program on the machine, started by systemd at boot. For the same reason <code>kubeadm</code> does not deploy it: <code>kubeadm init</code> and <code>kubeadm join</code> expect a kubelet that is already installed, and only write its configuration. You install it from the package repository on <strong>every</strong> node, before anything else:</p>
+          <pre class="code sh">$ sudo apt-get install -y kubelet kubeadm kubectl
+$ sudo apt-mark hold kubelet kubeadm kubectl
+$ systemctl status kubelet
+$ ps aux | grep kubelet</pre>
+          <p>This also explains how a control plane can start from nothing. systemd starts the kubelet. The kubelet reads the files in <code>/etc/kubernetes/manifests</code> and starts etcd, the API server, the controller manager and the scheduler as static Pods. Only then is there an API server to talk to.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>File on the node</th><th>What it holds</th></tr></thead>
+            <tbody>
+              <tr><th><code>/var/lib/kubelet/config.yaml</code></th><td>The main configuration, kind <code>KubeletConfiguration</code>: static Pod path, cluster DNS, cgroup driver, runtime socket.</td></tr>
+              <tr><th><code>/etc/kubernetes/kubelet.conf</code></th><td>Its kubeconfig: the address of the API server and the client certificate it logs in with.</td></tr>
+              <tr><th><code>/var/lib/kubelet/kubeadm-flags.env</code></th><td>A few extra command line flags that kubeadm chose for this node.</td></tr>
+              <tr><th><code>/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf</code></th><td>The systemd drop-in that ties the three files above into the start command.</td></tr>
+              <tr><th><code>/var/lib/kubelet/pki/</code></th><td>The kubelet's own certificates, rotated automatically.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code yaml" data-title="/var/lib/kubelet/config.yaml (the important lines)">apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+authentication:
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt     # who may call the kubelet API on :10250
+cgroupDriver: systemd                            # must match the container runtime
+clusterDNS:
+- 10.96.0.10                                     # written into every Pod's /etc/resolv.conf
+clusterDomain: cluster.local
+containerRuntimeEndpoint: unix:///run/containerd/containerd.sock
+staticPodPath: /etc/kubernetes/manifests         # the directory of static Pod files</pre>
+
+          <h4>When the kubelet has a problem</h4>
+          <pre class="code sh">$ kubectl get nodes                      # from the control plane: who is NotReady?
+$ ssh node01
+$ systemctl status kubelet               # active (running), or activating (auto-restart)?
+$ journalctl -u kubelet --no-pager | tail -n 30
+$ sudo systemctl restart kubelet         # after you fixed the file it complained about
+# after changing a systemd unit file (not needed for config.yaml)
+$ sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart kubelet</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Line in <code>journalctl -u kubelet</code></th><th>Cause</th></tr></thead>
+            <tbody>
+              <tr><th><code>failed to load kubelet config file ... open /var/lib/kubelet/config.yaml: no such file or directory</code></th><td>The config path in the systemd drop-in is wrong, or the node never joined.</td></tr>
+              <tr><th><code>unable to load client CA file /etc/kubernetes/pki/WRONG-ca.crt</code></th><td>A wrong path in <code>config.yaml</code>.</td></tr>
+              <tr><th><code>dial tcp 192.168.56.10:6553: connect: connection refused</code></th><td>Wrong API server address or port in <code>/etc/kubernetes/kubelet.conf</code> (the right port is 6443).</td></tr>
+              <tr><th><code>validate service connection: ... /run/containerd/containerd.sock: connect: no such file or directory</code></th><td>The container runtime is stopped: <code>systemctl status containerd</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> A stopped kubelet does not kill the containers on its node; they keep running. But the node turns <code>NotReady</code> after about 50 seconds and no new Pod starts there. In a "node is NotReady" task the order is always the same: <code>ssh</code> to the node, <code>systemctl status kubelet</code>, <code>journalctl -u kubelet</code>, fix the file the log names, <code>systemctl restart kubelet</code>. The <a href="#ch-trouble">troubleshooting chapter</a> drills this.</p>
+        </article>
+
+        <article class="lesson" id="core-kproxy" data-refs="CKA 2.12">
+          <h3>kube-proxy</h3>
+          <p>Pods come and go, and each new Pod gets a new IP. A <strong>Service</strong> gives a group of Pods one stable IP, the ClusterIP. But that IP is virtual. No network card has it, nothing listens on it, and you cannot ping it. So how does a packet sent to <code>10.96.120.15:80</code> end up in an nginx Pod? Through rules in the Linux kernel of every node, and <strong>kube-proxy</strong> is the program that writes them.</p>
+
+          <figure class="dg" aria-label="A packet to a Service IP is rewritten by kernel rules on the node to the IP of one of the Service's Pods">
+            <figcaption>A packet to a Service IP</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1.2fr_auto_1fr]">
+              <div class="bx c-emerald"><span class="pod run"></span> Pod <span class="font-mono">shop</span><small>sends to <span class="chip">10.96.120.15:80</span><br>the ClusterIP of Service <span class="font-mono">web</span></small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="zone c-teal">
+                <p class="lbl">Kernel of the node · rules written by kube-proxy</p>
+                <div class="mt-2 grid gap-1.5 font-mono text-[11px] text-slate-700">
+                  <div class="rounded-lg bg-white px-2 py-1 ring-1 ring-teal-200 motion-safe:animate-signal adur-8000 [--pulse:#0d9488]">KUBE-SERVICES: dst 10.96.120.15:80 → KUBE-SVC-web</div>
+                  <div class="rounded-lg bg-white px-2 py-1 ring-1 ring-teal-200 motion-safe:animate-signal adur-8000 ad-2000 [--pulse:#0d9488]">KUBE-SVC-web: pick one endpoint at random</div>
+                  <div class="rounded-lg bg-white px-2 py-1 ring-1 ring-teal-200 motion-safe:animate-signal adur-8000 ad-4000 [--pulse:#0d9488]">KUBE-SEP-…: DNAT → 10.244.2.7:80</div>
+                </div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-1000"></i></span>
+              <div class="grid gap-2">
+                <div class="bx opacity-60"><span class="pod run"></span> web-1<small>10.244.1.5:80</small></div>
+                <div class="bx c-emerald motion-safe:animate-signal adur-8000 ad-6000"><span class="pod run"></span> web-2<small>10.244.2.7:80 · chosen</small></div>
+                <div class="bx opacity-60"><span class="pod run"></span> web-3<small>10.244.2.9:80</small></div>
+              </div>
+            </div>
+            <p class="dg-note">The destination address is rewritten (DNAT) before the packet leaves the node. The Pod network then carries it to the real Pod IP. kube-proxy itself never sees the packet.</p>
+          </figure>
+          <p>kube-proxy runs on every node. It watches the API server for <strong>Services</strong> and <strong>EndpointSlices</strong> (the lists of ready Pod IPs behind each Service). Whenever one changes, it rewrites the rules on its node. Despite the name it is not a proxy that traffic flows through. It is a controller whose output is kernel configuration.</p>
+
+          <h4>Three ways to write the rules</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mode</th><th>How</th><th>Status in v1.38</th></tr></thead>
+            <tbody>
+              <tr><th><code>iptables</code></th><td>Chains of iptables NAT rules, as in the picture. Simple and proven; slow to update with many thousands of Services.</td><td><strong>The default on Linux.</strong></td></tr>
+              <tr><th><code>nftables</code></th><td>The successor of iptables in the kernel (needs kernel 5.13 or newer). Faster updates and lookups.</td><td>Stable. Planned to become the default.</td></tr>
+              <tr><th><code>ipvs</code></th><td>The kernel's load balancer, with several balancing algorithms.</td><td><strong>Deprecated since v1.35.</strong> Off by default from v1.40, removal planned for v1.43.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="new"><strong>If your notes say "use IPVS for large clusters":</strong> that advice is outdated. IPVS mode is deprecated and on its way out; the mode for large clusters is now <code>nftables</code>. The documentation also lists kube-proxy as optional, because some network plugins (Cilium with eBPF, for example) implement Services themselves and run without it.</div>
+
+          <h4>Where it runs and how to check it</h4>
+          <p>kubeadm deploys kube-proxy as a <strong>DaemonSet</strong>, so every node, present and future, gets exactly one kube-proxy Pod. Its configuration is a ConfigMap. In a cluster built by hand it is a systemd service on each node.</p>
+          <pre class="code sh">$ kubectl -n kube-system get daemonset kube-proxy
+$ kubectl -n kube-system get pods -l k8s-app=kube-proxy -o wide
+# the mode: an empty string means the default, iptables
+$ kubectl -n kube-system get configmap kube-proxy -o yaml | grep -n 'mode:'
+$ kubectl -n kube-system logs ds/kube-proxy | grep -i proxier
+# the rules for one Service, on any node, as root
+$ iptables -t nat -L KUBE-SERVICES -n | grep web
+$ nft list table ip kube-proxy          # in nftables mode</pre>
+          <pre class="code out">NAME         DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE
+kube-proxy   3         3         3       3            3           kubernetes.io/os=linux   12d
+
+    mode: ""
+I1226 09:02:11.403817       1 server_linux.go:66] "Using iptables Proxier"
+KUBE-SVC-LOLE4ISW44XBNF3G  tcp  --  0.0.0.0/0  10.96.120.15  /* default/web cluster IP */ tcp dpt:80</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Symptom</th><th>Think of</th></tr></thead>
+            <tbody>
+              <tr><th>Pod IP answers, Service IP does not, on one node only</th><td>kube-proxy on that node: is its Pod running, what does its log say?</td></tr>
+              <tr><th>Service IP answers nowhere, endpoints exist</th><td>The kube-proxy DaemonSet or its ConfigMap (a wrong <code>mode</code> or a broken kubeconfig makes every Pod crash).</td></tr>
+              <tr><th>Service has no endpoints</th><td>Not kube-proxy at all. The selector of the Service matches no ready Pod.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> A Service problem is a label problem far more often than a kube-proxy problem. Check <code>kubectl get endpointslices</code> (or <code>kubectl describe service NAME</code>, line <code>Endpoints</code>) first. Services, their types and DNS are taught in the <a href="#ch-workloads">workloads</a> and <a href="#ch-network">networking</a> chapters.</p>
+        </article>
+
+        <article class="lesson" id="core-down" data-kind="sim">
+          <h3>What breaks when a component is down</h3>
+          <p>The fastest way to understand what a component does is to switch it off and watch what stops. A cluster does not fall over when one part fails. It degrades in a very specific way, and that pattern is how you recognise the broken part in a troubleshooting task.</p>
+
+          <div class="sim" id="core-sim-down">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Switch components off</h4><span class="sim-help">Click a component to stop it. Click again to start it. Several may be down together.</span></div>
+            <div class="sim-body">
+              <div class="grid gap-3 @3xl:grid-cols-[1.4fr_1fr]">
+                <div class="zone c-indigo"><p class="lbl">Control plane</p><div class="mt-2 grid grid-cols-2 gap-2" id="core-down-cp"></div></div>
+                <div class="zone c-sky"><p class="lbl">node01 and add-ons</p><div class="mt-2 grid grid-cols-2 gap-2" id="core-down-node"></div></div>
+              </div>
+              <div class="tbl-wrap"><table class="cmp"><thead><tr><th>You try this</th><th>Result</th><th>Why</th></tr></thead><tbody id="core-down-rows"></tbody></table></div>
+              <p id="core-down-verdict" class="verdict ok mt-3"></p>
+            </div>
+          </div>
+
+          <h4>Now do it to a cluster</h4>
+          <p>The model cluster below runs its control plane the kubeadm way: four static Pod files in <code>/etc/kubernetes/manifests</code> on <code>controlplane</code>. Move a file out of that directory and the kubelet stops that component. Move it back and the kubelet starts it again. This is exactly how you stop, break and repair control plane components on a real kubeadm cluster.</p>
+          <div class="sim" id="core-sim-break">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Break and repair the control plane</h4></div>
+            <div class="sim-body"><div id="core-break-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ mv /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/
+$ kubectl get pods -n kube-system            # kube-scheduler-controlplane is gone
+$ kubectl run web --image=nginx
+$ kubectl get pods -o wide                   # Pending, NODE &lt;none&gt;
+$ kubectl describe pod web                   # no events: nobody looked at it
+$ mv /tmp/kube-scheduler.yaml /etc/kubernetes/manifests/
+$ kubectl get pods -o wide                   # Running on a node
+
+$ mv /etc/kubernetes/manifests/kube-controller-manager.yaml /tmp/
+$ kubectl scale deployment shop --replicas=4
+$ kubectl get deployment shop                # READY stays 2/4
+$ mv /tmp/kube-controller-manager.yaml /etc/kubernetes/manifests/
+$ kubectl get deployment shop                # 4/4
+
+$ ssh node01
+$ systemctl stop kubelet
+$ exit
+$ kubectl get nodes                          # node01 NotReady after a few seconds
+$ ssh node01
+$ systemctl start kubelet
+$ exit</pre>
+            <p>In the simulator time is compressed: a node turns NotReady after about 3 seconds and its Pods are evicted about 8 seconds later. On a real cluster the numbers are 50 seconds and 5 minutes. On a real cluster you also need <code>sudo</code> for the <code>mv</code>, and the kubelet takes up to 20 seconds to notice a changed manifest directory.</p>
+          </div></details>
+          <p class="tip"><strong>Exam tip.</strong> Also try moving <code>kube-apiserver.yaml</code> away in the simulator. Every <code>kubectl</code> command then fails with <code>connection refused</code>, yet <code>crictl ps</code> on the node still lists the running containers. When <code>kubectl</code> is dead, work on the node with <code>crictl</code>, <code>journalctl</code> and the manifest files.</p>
+        </article>
+
+        <article class="lesson" id="core-pods" data-refs="CKA 2.13, CKAD 2.4">
+          <h3>Pods</h3>
+          <p>You have an application packed as a container image, and a cluster that is ready. You might expect Kubernetes to run the container on a node. It does not, at least not directly. Kubernetes never handles a bare container. It wraps every container in an object called a <strong>Pod</strong>, and the Pod is the smallest thing you can create, schedule, scale and delete.</p>
+
+          <h4>Why a wrapper?</h4>
+          <ul class="facts">
+            <li><strong>One unit to place.</strong> The scheduler needs something that goes to one node as a whole, with one IP address and one set of volumes. That unit is the Pod, whatever container runtime sits below.</li>
+            <li><strong>Helpers that must live next to the app.</strong> Some applications need a second process beside them: a log shipper, a proxy, a program that fetches configuration. It must start with the app, die with the app, reach it on <code>localhost</code> and read the same files. Two containers in one Pod get all of that for free.</li>
+            <li><strong>A stable place for status.</strong> Containers are restarted and replaced. The Pod stays and carries the history: restart count, conditions, events.</li>
+          </ul>
+
+          <figure class="dg" aria-label="Inside a Pod: two containers share one network namespace and a volume, each has its own filesystem">
+            <figcaption>Inside a Pod</figcaption>
+            <div class="zone c-emerald">
+              <p class="lbl">Pod <span class="font-mono normal-case">web</span> · IP <span class="font-mono normal-case">10.244.1.5</span> · on node01</p>
+              <div class="mt-2 grid grid-cols-1 gap-2 @2xl:grid-cols-3">
+                <div class="bx c-sky motion-safe:animate-signal adur-8000">container <span class="font-mono">nginx</span><small>own filesystem from its image<br>listens on <span class="chip">:80</span></small></div>
+                <div class="bx c-sky motion-safe:animate-signal adur-8000 ad-2600">container <span class="font-mono">log-agent</span><small>own filesystem from its image<br>talks to <span class="chip">localhost:80</span></small></div>
+                <div class="bx c-slate opacity-80">pause container<small>does nothing. It holds the network namespace, so the IP survives a restart of the other containers.</small></div>
+              </div>
+              <div class="mt-2 grid grid-cols-1 gap-2 @2xl:grid-cols-2">
+                <div class="bx c-teal">shared network namespace<small>one IP, one <span class="font-mono">localhost</span>, one set of ports</small></div>
+                <div class="bx c-violet">volume <span class="font-mono">logs</span><small>shared only by the containers that mount it</small></div>
+              </div>
+            </div>
+            <p class="dg-note">The <span class="font-mono">pause</span> container is created by the runtime as the "Pod sandbox". You see it with <span class="font-mono">crictl pods</span>, never with <span class="font-mono">kubectl</span>.</p>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Containers of one Pod</th><th>Shared?</th><th>Consequence</th></tr></thead>
+            <tbody>
+              <tr><th>Network: IP, ports, <code>localhost</code></th><td>Yes, always</td><td>Two containers cannot both listen on port 80. They reach each other on <code>localhost</code>.</td></tr>
+              <tr><th>Volumes</th><td>Only if both mount the volume</td><td>The way to pass files between containers.</td></tr>
+              <tr><th>Filesystem of the image</th><td>No</td><td>A file written to <code>/tmp</code> in one container is invisible in the other.</td></tr>
+              <tr><th>Processes</th><td>No (yes with <code>shareProcessNamespace: true</code>)</td><td><code>ps</code> in one container does not show the other's processes.</td></tr>
+              <tr><th>CPU and memory limits</th><td>No, set per container</td><td>The scheduler adds the requests of all containers.</td></tr>
+              <tr><th>Node and lifetime</th><td>Yes</td><td>They are scheduled together and deleted together.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>One Pod, one instance. Scale with more Pods</h4>
+          <p>The normal Pod has <strong>one</strong> container that runs <strong>one</strong> main process. When more users arrive, you do not add containers to the Pod: you add Pods. A second container belongs in a Pod only when it is a helper for the first one. Two copies of the same app in one Pod would fight for the same port and could not be scaled or placed apart.</p>
+          <figure class="dg" aria-label="Scaling: more users lead to more Pods, and when the node is full, to Pods on another node">
+            <figcaption>Scaling out means adding Pods</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="zone c-sky motion-safe:animate-build-1"><p class="lbl">few users · node01</p><div class="mt-2 flex flex-wrap gap-2"><span class="bx c-emerald"><span class="pod run"></span> web-1</span></div></div>
+              <div class="zone c-sky motion-safe:animate-build-3"><p class="lbl">more users · node01</p><div class="mt-2 flex flex-wrap gap-2"><span class="bx c-emerald"><span class="pod run"></span> web-1</span><span class="bx c-emerald"><span class="pod run"></span> web-2</span><span class="bx c-emerald"><span class="pod run"></span> web-3</span></div></div>
+              <div class="zone c-sky motion-safe:animate-build-5"><p class="lbl">node01 is full · node02 joins</p><div class="mt-2 flex flex-wrap gap-2"><span class="bx c-emerald"><span class="pod run"></span> web-4</span><span class="bx c-emerald"><span class="pod run"></span> web-5</span></div></div>
+            </div>
+            <p class="dg-note">Every Pod is a full copy with its own IP. A Service in front of them spreads the traffic.</p>
+          </figure>
+          <p class="warn"><strong>A Pod is mortal.</strong> Kubernetes never repairs or moves a Pod. When its node dies or the Pod is deleted, it is gone, and a <em>new</em> Pod with a new name and a new IP may take its place, but only if a controller (a ReplicaSet, through a Deployment) asked for it. A Pod you created by hand is not replaced by anyone. That is why real workloads use Deployments, the subject of the <a href="#ch-workloads">next chapter</a>. Multi-container patterns (sidecar, init container) are in the <a href="#ch-config">configuration chapter</a>.</p>
+
+          <h4>Create one and look at it</h4>
+          <pre class="code sh">$ kubectl run nginx --image=nginx
+$ kubectl get pods
+$ kubectl get pods -o wide
+$ kubectl describe pod nginx
+$ kubectl logs nginx
+$ kubectl exec -it nginx -- sh
+$ kubectl delete pod nginx</pre>
+          <pre class="code out">pod/nginx created
+NAME    READY   STATUS              RESTARTS   AGE
+nginx   0/1     ContainerCreating   0          3s
+NAME    READY   STATUS    RESTARTS   AGE   IP           NODE     NOMINATED NODE   READINESS GATES
+nginx   1/1     Running   0          11s   10.244.1.5   node01   &lt;none&gt;           &lt;none&gt;</pre>
+          <p><code>kubectl run</code> creates exactly one Pod. The image is pulled from Docker Hub unless the name contains another registry. Read the columns like this: <strong>READY</strong> <code>1/1</code> = ready containers / containers in the Pod. <strong>STATUS</strong> is a summary made by <code>kubectl</code>. <strong>RESTARTS</strong> counts how often the kubelet restarted a container of this Pod.</p>
+          <div class="cols">
+            <div class="tbl-wrap"><table class="cmp min-w-0">
+              <thead><tr><th>Phase (<code>status.phase</code>)</th><th>Meaning</th></tr></thead>
+              <tbody>
+                <tr><th>Pending</th><td>Accepted, but not all containers run yet: waiting for a node or pulling images.</td></tr>
+                <tr><th>Running</th><td>On a node, at least one container is running or restarting.</td></tr>
+                <tr><th>Succeeded</th><td>All containers ended with exit code 0 and will not restart.</td></tr>
+                <tr><th>Failed</th><td>All containers ended, at least one with an error.</td></tr>
+                <tr><th>Unknown</th><td>The node does not report.</td></tr>
+              </tbody>
+            </table></div>
+            <div class="tbl-wrap"><table class="cmp min-w-0">
+              <thead><tr><th>STATUS you also see</th><th>Who is stuck</th></tr></thead>
+              <tbody>
+                <tr><th>ContainerCreating</th><td>kubelet: pulling the image, setting up network or volumes.</td></tr>
+                <tr><th>ErrImagePull, ImagePullBackOff</th><td>The image name or tag is wrong, or the registry needs a login.</td></tr>
+                <tr><th>CrashLoopBackOff</th><td>The container starts and exits again and again. Read <code>kubectl logs --previous</code>.</td></tr>
+                <tr><th>Completed</th><td>The process ended with code 0.</td></tr>
+                <tr><th>Terminating</th><td>Deleted; the containers get up to 30 s to stop.</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p class="tip"><strong>Exam tip.</strong> <code>kubectl describe pod NAME</code> and its <strong>Events</strong> at the bottom answer most "why does it not run" questions. Read them from the last line upwards.</p>
+        </article>
+
+        <article class="lesson" id="core-yaml" data-refs="CKAD 2.5">
+          <h3>YAML basics</h3>
+          <p>Every Kubernetes object is written as a YAML file, and in the exam you edit YAML under time pressure in a plain editor. YAML has very little syntax, but it uses <strong>indentation as structure</strong>: two spaces too many, and a field belongs to a different parent or the file does not parse at all. Three building blocks are all you need.</p>
+          <div class="cols-3">
+            <div><pre class="code yaml" data-title="1 · key: value">name: web
+replicas: 3
+ready: true
+image: "nginx:1.29"</pre><p class="text-sm">A <strong>scalar</strong>: a text, a number, or true/false. One space after the colon is required.</p></div>
+            <div><pre class="code yaml" data-title="2 · map (dictionary)">metadata:
+  name: web
+  labels:
+    app: shop
+    tier: front</pre><p class="text-sm">A <strong>map</strong>: keys that belong to one thing, indented under it. Order does not matter. A key may appear once.</p></div>
+            <div><pre class="code yaml" data-title="3 · list (array)">args:
+- sleep
+- "3600"
+ports:
+  - 80
+  - 443</pre><p class="text-sm">A <strong>list</strong>: each item starts with a dash and a space. Order matters. The dash may sit under the key or two spaces in: both are valid.</p></div>
+          </div>
+
+          <h4>The shape Kubernetes uses everywhere: a list of maps</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="containers is a list; each item is a map">spec:
+  containers:
+  - name: nginx          # the dash starts item 1
+    image: nginx:1.29    # same item: aligned with "name"
+    ports:
+    - containerPort: 80
+  - name: log-agent      # the dash starts item 2
+    image: busybox:1.37</pre>
+            <pre class="code json" data-title="the same data as JSON">{
+  "spec": {
+    "containers": [
+      { "name": "nginx", "image": "nginx:1.29",
+        "ports": [ { "containerPort": 80 } ] },
+      { "name": "log-agent", "image": "busybox:1.37" }
+    ]
+  }
+}</pre>
+          </div>
+          <p>The rule that prevents most mistakes: <strong>after a dash, the keys of one item line up with the first key, not with the dash</strong>. A map says "one thing with properties". A list says "several things of the same kind". If the field name is plural (<code>containers</code>, <code>ports</code>, <code>volumes</code>, <code>env</code>, <code>args</code>), it wants a list.</p>
+
+          <h4>Details that bite</h4>
+          <ul class="facts">
+            <li><strong>Spaces only.</strong> A tab character is a syntax error. Two spaces per level is the convention.</li>
+            <li><strong>Quote what could be read as something else.</strong> <code>"3600"</code>, <code>"true"</code>, <code>"1.30"</code> are texts; without quotes they are a number, a boolean and the number 1.3. Environment variable values, labels and annotations must be texts.</li>
+            <li><strong>Comments</strong> start with <code>#</code>. <strong>Several objects</strong> in one file are separated by a line with <code>---</code>.</li>
+            <li><strong>Long text:</strong> <code>|</code> after the key keeps the line breaks of the indented block below it (used for config files in ConfigMaps); <code>&gt;</code> folds them into spaces.</li>
+            <li><strong>Case matters.</strong> <code>apiVersion</code> is not <code>apiversion</code>, and <code>Pod</code> is not <code>pod</code>.</li>
+          </ul>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What <code>kubectl apply</code> says</th></tr></thead>
+            <tbody>
+              <tr><th>A tab in the file</th><td><code>error converting YAML to JSON: yaml: line 7: found character that cannot start any token</code></td></tr>
+              <tr><th>A key indented one space too far</th><td><code>yaml: line 8: did not find expected key</code>, or <code>mapping values are not allowed in this context</code></td></tr>
+              <tr><th>A field under the wrong parent, or a typo in its name</th><td><code>Error from server (BadRequest): ... strict decoding error: unknown field "spec.containers[0].imagee"</code></td></tr>
+              <tr><th>A map where a list is expected</th><td><code>... cannot unmarshal object into Go struct field PodSpec.spec.containers of type []v1.Container</code></td></tr>
+              <tr><th>An unquoted number as an env value</th><td><code>... cannot unmarshal number into Go struct field EnvVar.spec.containers.env.value of type string</code></td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="sim" id="core-sim-yaml">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>YAML playground with Kubernetes checks</h4><span class="sim-help">Edit the text. The tree shows how YAML reads it; the checks say what a cluster would object to.</span></div>
+            <div class="sim-body">
+              <div class="flex flex-wrap gap-1.5" id="core-yaml-samples"></div>
+              <div class="mt-3 grid gap-3 @4xl:grid-cols-2">
+                <label class="field">Manifest<textarea id="core-yaml-in" class="inp inp-mono h-80 resize-y whitespace-pre" spellcheck="false" wrap="off"></textarea></label>
+                <div class="min-w-0"><p class="field">How YAML reads it</p><div id="core-yaml-tree" class="core-ytree mt-1 h-80 overflow-y-auto"></div></div>
+              </div>
+              <p id="core-yaml-verdict" class="verdict wait mt-3"></p>
+              <ul id="core-yaml-issues" class="mt-2 grid gap-1.5"></ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="lesson" id="core-pod-yaml" data-refs="CKA 2.14, CKAD 2.6">
+          <h3>Pods with YAML</h3>
+          <p><code>kubectl run</code> is quick, but it can set only a handful of fields, and nobody can review or repeat a command you typed last week. A manifest file describes the object completely, can be stored in Git, and can be applied again and again. Every manifest, of every kind, has the same four top-level fields. Learn them once with a Pod and you can read any Kubernetes file.</p>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="The four top-level fields of a manifest: apiVersion, kind, metadata, spec">
+            <figcaption>The four top-level fields</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-[1.1fr_1fr]">
+              <div class="rounded-xl bg-slate-900 p-3 font-mono text-[12.5px] leading-6 text-slate-100">
+                <div data-on="1"><span class="text-sky-300">apiVersion</span>: v1</div>
+                <div data-on="2"><span class="text-sky-300">kind</span>: Pod</div>
+                <div data-on="3"><span class="text-sky-300">metadata</span>:<br>&nbsp;&nbsp;<span class="text-sky-300">name</span>: web<br>&nbsp;&nbsp;<span class="text-sky-300">labels</span>:<br>&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-sky-300">app</span>: shop</div>
+                <div data-on="4"><span class="text-sky-300">spec</span>:<br>&nbsp;&nbsp;<span class="text-sky-300">containers</span>:<br>&nbsp;&nbsp;- <span class="text-sky-300">name</span>: nginx<br>&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-sky-300">image</span>: nginx:1.29</div>
+              </div>
+              <div class="grid content-start gap-2">
+                <div class="bx c-indigo text-left" data-on="1">apiVersion<small>which API group and version defines this kind</small></div>
+                <div class="bx c-indigo text-left" data-on="2">kind<small>the type of object</small></div>
+                <div class="bx c-teal text-left" data-on="3">metadata<small>data <em>about</em> the object: name, namespace, labels</small></div>
+                <div class="bx c-emerald text-left" data-on="4">spec<small>the desired state. Different for every kind.</small></div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>apiVersion</strong> is a text. For Pods it is <code>v1</code>, the core group. Other kinds live in named groups: a Deployment is <code>apps/v1</code>. The wrong value gives <code>no matches for kind "Pod" in version "apps/v1"</code>.</p>
+            <p data-cap="2"><strong>kind</strong> is a text, case-sensitive, singular: <code>Pod</code>, <code>Service</code>, <code>Deployment</code>.</p>
+            <p data-cap="3"><strong>metadata</strong> is a map. <code>name</code> is required and must be unique for this kind in the namespace. <code>labels</code> is a map of your own key-value pairs. You may not invent other keys directly under <code>metadata</code>: only the ones Kubernetes defines are accepted.</p>
+            <p data-cap="4"><strong>spec</strong> is a map whose content depends on the kind. For a Pod the one required field is <code>containers</code>: a list, because a Pod can have several. Each item needs a <code>name</code> and an <code>image</code>.</p>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>kind</th><th>apiVersion</th><th>kind</th><th>apiVersion</th></tr></thead>
+            <tbody>
+              <tr><th>Pod</th><td><code>v1</code></td><th>Deployment</th><td><code>apps/v1</code></td></tr>
+              <tr><th>Service</th><td><code>v1</code></td><th>ReplicaSet</th><td><code>apps/v1</code></td></tr>
+              <tr><th>ConfigMap, Secret</th><td><code>v1</code></td><th>DaemonSet, StatefulSet</th><td><code>apps/v1</code></td></tr>
+              <tr><th>Namespace</th><td><code>v1</code></td><th>Job, CronJob</th><td><code>batch/v1</code></td></tr>
+              <tr><th>PersistentVolumeClaim</th><td><code>v1</code></td><th>Ingress, NetworkPolicy</th><td><code>networking.k8s.io/v1</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>You do not have to remember the table. <code>kubectl api-resources</code> lists every kind with its API version and short name, and <code>kubectl explain pod</code> prints the version at the top.</p>
+
+          <h4>A complete Pod manifest</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  labels:
+    app: shop
+    tier: front
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.29
+    ports:
+    - containerPort: 80     # documentation only
+    env:
+    - name: MODE
+      value: "production"</pre>
+            <div>
+              <pre class="code sh">$ kubectl apply -f pod.yaml
+$ kubectl get pods
+$ kubectl describe pod web
+# the full object, with everything the cluster added
+$ kubectl get pod web -o yaml</pre>
+              <pre class="code out">pod/web created
+NAME   READY   STATUS    RESTARTS   AGE
+web    1/1     Running   0          9s</pre>
+              <p><code>kubectl create -f</code> works only when the object does not exist yet. <code>kubectl apply -f</code> creates it or updates it, so it can be run again after an edit. Use <code>apply</code> as your habit.</p>
+            </div>
+          </div>
+          <p>What you wrote is the <strong>desired state</strong>. When you read the object back with <code>-o yaml</code> there is a fifth top-level field, <code>status</code>, written by the kubelet: the Pod IP, the state of each container, the conditions. You never write <code>status</code> yourself.</p>
+
+          <h4>Do not type manifests: generate them</h4>
+          <pre class="code sh"># print the manifest that kubectl run would send, and send nothing
+$ kubectl run web --image=nginx:1.29 --labels=app=shop,tier=front --port=80 --dry-run=client -o yaml &gt; pod.yaml
+$ vi pod.yaml          # add what the command line cannot express
+$ kubectl apply -f pod.yaml
+# what fields exist, and what type are they?
+$ kubectl explain pod.spec.containers
+$ kubectl explain pod.spec.containers.ports --recursive</pre>
+          <p><code>--dry-run=client</code> means "build the object, do not send it"; <code>-o yaml</code> prints it. The generated file contains a few harmless empty fields (<code>creationTimestamp: null</code>, <code>resources: {}</code>, <code>status: {}</code>). You may leave them in.</p>
+          <p class="tip"><strong>Exam tip.</strong> This one line is the most valuable habit for both exams. A manifest typed by hand takes two minutes and one indentation error. A generated one takes ten seconds and is correct.</p>
+        </article>
+
+        <article class="lesson" id="core-pod-demo" data-refs="CKA 2.15, CKAD 2.7">
+          <h3>Demo: creating a Pod from a YAML file</h3>
+          <p>A complete run from an empty directory to a running Pod and back, with two mistakes made on purpose so that you have seen their error messages before the exam shows them to you. Type along on your practice cluster.</p>
+          <ol class="steps">
+            <li><strong>Write the file.</strong> Open <code>vi pod.yaml</code>, press <kbd>i</kbd>, type the manifest, then <kbd>Esc</kbd> and <code>:wq</code>.
+              <pre class="code yaml" data-title="pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx
+  labels:
+    app: nginx
+    tier: frontend
+spec:
+  containers:
+  - name: nginx
+    image: nginx</pre></li>
+            <li><strong>Check it without creating anything.</strong> The API server validates the file and stores nothing.
+              <pre class="code sh">$ kubectl apply -f pod.yaml --dry-run=server</pre>
+              <pre class="code out">pod/nginx created (server dry run)</pre></li>
+            <li><strong>Create the Pod and watch it start.</strong> <code>-w</code> keeps the command open and prints each change; stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.
+              <pre class="code sh">$ kubectl apply -f pod.yaml
+$ kubectl get pods -w</pre>
+              <pre class="code out">pod/nginx created
+NAME    READY   STATUS              RESTARTS   AGE
+nginx   0/1     ContainerCreating   0          1s
+nginx   1/1     Running             0          6s</pre></li>
+            <li><strong>Read its story.</strong> The events at the end of <code>describe</code> are the steps of the architecture lesson, with the component that reported each one.
+              <pre class="code sh">$ kubectl describe pod nginx</pre>
+              <pre class="code out">Name:             nginx
+Namespace:        default
+Node:             node01/192.168.56.11
+Labels:           app=nginx
+                  tier=frontend
+Status:           Running
+IP:               10.244.1.5
+Containers:
+  nginx:
+    Image:          nginx
+    State:          Running
+    Ready:          True
+    Restart Count:  0
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  20s   default-scheduler  Successfully assigned default/nginx to node01
+  Normal  Pulling    19s   kubelet            Pulling image "nginx"
+  Normal  Pulled     15s   kubelet            Successfully pulled image "nginx" in 3.9s
+  Normal  Created    15s   kubelet            Created container: nginx
+  Normal  Started    15s   kubelet            Started container nginx</pre></li>
+            <li><strong>Mistake 1: indentation.</strong> Move <code>image</code> two spaces to the left, so it lines up with the dash, and apply again.
+              <pre class="code out"><span class="bad">Error from server (BadRequest): error when creating "pod.yaml": Pod in version "v1" cannot be handled as a Pod: strict decoding error: unknown field "spec.image"</span></pre>
+              The file is still valid YAML, but it now says something else: <code>image</code> has become a field of <code>spec</code>, next to <code>containers</code>, and a Pod spec has no such field. Other slips give a YAML error with a line number (<code>did not find expected key</code>) or a <code>Required value</code> from the API server. All of them mean the same: look at the columns.</li>
+            <li><strong>Mistake 2: the kind.</strong> Fix the indentation, change <code>kind: Pod</code> to <code>kind: Pods</code>, apply.
+              <pre class="code out"><span class="bad">error: resource mapping not found for name: "nginx" namespace: "" from "pod.yaml": no matches for kind "Pods" in version "v1"
+ensure CRDs are installed first</span></pre>
+              The pair of <code>apiVersion</code> and <code>kind</code> does not exist. Either the kind is misspelled or the apiVersion belongs to another kind.</li>
+            <li><strong>Clean up.</strong> Delete by file or by name. A Pod gets 30 seconds to shut down; in the exam you rarely want to wait.
+              <pre class="code sh">$ kubectl delete -f pod.yaml
+$ kubectl delete pod nginx --now                      # grace period 1 second
+$ kubectl delete pod nginx --force --grace-period=0   # remove the object at once</pre></li>
+          </ol>
+          <p class="note"><strong>Editor help while you learn.</strong> On your own machine, an editor with a YAML plugin that knows the Kubernetes schema (for example the YAML extension for VS Code) underlines wrong fields as you type. In the exam there is only <code>vi</code>, so keep practising there too. Three lines in <code>~/.vimrc</code> make it bearable: <code>set expandtab</code>, <code>set tabstop=2</code>, <code>set shiftwidth=2</code>.</p>
+        </article>
+
+        <article class="lesson" id="core-lab-pods" data-kind="lab" data-refs="CKA 2.19, CKA 2.20, CKAD 2.12, CKAD 2.13">
+          <h3>Lab: Pods</h3>
+          <p>Five tasks in the style of the exams. Do them first in the model cluster below, where each task is checked for you. Then repeat them on a real cluster: create the starting Pods with the commands in the box, and check your work with <code>kubectl get pods -o wide</code>. These are practice tasks written for this page.</p>
+          <details class="more"><summary>Starting state for a real cluster</summary><div class="more-body">
+            <pre class="code sh">$ kubectl run cache --image=redis
+$ kubectl run shop-ui --image=nginx:1.29-typo
+$ kubectl run reports --image=nginx</pre>
+          </div></details>
+          <div class="sim" id="core-sim-lab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided Pod lab in a model cluster</h4></div>
+            <div class="sim-body"><div id="core-lab-host"></div></div>
+          </div>
+          <h4>More to try on a real cluster</h4>
+          <ul class="facts">
+            <li>How many Pods exist in the <code>kube-system</code> namespace, and which of them are static Pods?</li>
+            <li>Which image does Pod <code>reports</code> use, and what is its Pod IP?</li>
+            <li>Open a shell in <code>web</code> and fetch its own start page with <code>curl localhost</code>.</li>
+          </ul>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1 · a Pod, imperatively
+$ kubectl run web --image=nginx
+# 2 · generate the manifest, then create from the file
+$ kubectl run store --image=redis --dry-run=client -o yaml &gt; store.yaml
+$ kubectl apply -f store.yaml
+# 3 · find the reason, fix the image
+$ kubectl get pods                      # shop-ui: ImagePullBackOff
+$ kubectl describe pod shop-ui          # Events: Failed to pull image "nginx:1.29-typo"
+$ kubectl set image pod/shop-ui shop-ui=nginx:1.29
+# 4 · the node of a Pod
+$ kubectl get pod reports -o wide       # column NODE
+$ echo node02 &gt; node.txt                # write the name you saw
+# 5 · delete
+$ kubectl delete pod cache</pre>
+            <p><strong>Task 3</strong> works in place because the image is one of the few Pod fields that may change. The container name in <code>set image</code> is the name <code>kubectl run</code> gave it: the same as the Pod. <code>kubectl edit pod shop-ui</code> and changing the <code>image:</code> line does the same on a real cluster.</p>
+            <p><strong>Task 4</strong> without reading a table: <code>kubectl get pod reports -o jsonpath='{.spec.nodeName}' &gt; node.txt</code>.</p>
+            <p><strong>The extra questions:</strong> <code>kubectl get pods -n kube-system --no-headers | wc -l</code>; static Pods are the ones whose name ends with the node name. <code>kubectl describe pod reports | grep -E 'Image:|^IP:'</code>. <code>kubectl exec -it web -- curl -s localhost</code> (or <code>sh</code> first, then the command).</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="core-edit" data-refs="CKAD 2.14">
+          <h3>Edit Pods</h3>
+          <p>Sooner or later a task says "change the Pod so that...". You open <code>kubectl edit pod</code>, change a line, save, and the API server refuses. This is not a bug. A running Pod is mostly <strong>immutable</strong>: its spec is the record of what the kubelet started, and Kubernetes does not rebuild a running Pod around a new spec. To change it, you replace it.</p>
+          <div class="cols">
+            <div class="card border-emerald-200 bg-emerald-50/60"><h5>What you can change in an existing Pod</h5>
+              <ul class="facts text-sm"><li><code>spec.containers[*].image</code> and <code>spec.initContainers[*].image</code></li><li><code>spec.activeDeadlineSeconds</code></li><li><code>spec.tolerations</code>: you may only add entries</li><li><code>spec.terminationGracePeriodSeconds</code>, in a narrow case</li><li>Labels and annotations in <code>metadata</code></li></ul></div>
+            <div class="card border-rose-200 bg-rose-50/60"><h5>What you cannot</h5>
+              <ul class="facts text-sm"><li>Environment variables, command and args</li><li>Ports, volumes and volume mounts</li><li>ServiceAccount, security context, probes</li><li>Adding or removing a container</li><li>The name, the namespace and the node</li></ul></div>
+          </div>
+          <div class="new"><strong>One newer exception: CPU and memory.</strong> Since in-place Pod resize became stable (v1.35), the <code>resources</code> of a container can be changed on a running Pod, but only through a separate door, the <code>resize</code> subresource: <code>kubectl patch pod web --subresource resize --patch '{"spec":{"containers":[{"name":"web","resources":{"requests":{"cpu":"500m"}}}]}}'</code>. A plain <code>kubectl edit</code> of those fields is still refused. See the <a href="#ch-lifecycle">lifecycle and scaling chapter</a>.</div>
+
+          <h4>What <code>kubectl edit</code> does when the change is not allowed</h4>
+          <figure class="dg" data-stepper data-interval="3200" aria-label="kubectl edit on a Pod: the change is refused, kubectl saves your version to a file in /tmp, you delete the Pod and create it from that file">
+            <figcaption><span class="font-mono text-sm">kubectl edit pod webapp</span>, when you change a forbidden field</figcaption>
+            <div class="grid grid-cols-2 gap-2 @3xl:grid-cols-5">
+              <div class="bx c-dark" data-on="1"><span class="num">1</span>Editor opens<small>the live object in vi</small></div>
+              <div class="bx c-amber" data-on="2"><span class="num">2</span>You change <span class="font-mono">env</span><small>and save with :wq</small></div>
+              <div class="bx c-rose" data-on="3"><span class="num">3</span>API server refuses<small>Forbidden: pod updates may not change...</small></div>
+              <div class="bx c-blue" data-on="4"><span class="num">4</span>Copy in /tmp<small>kubectl-edit-1395347318.yaml</small></div>
+              <div class="bx c-emerald" data-on="5"><span class="num">5</span>Replace the Pod<small>delete, then create from the copy</small></div>
+            </div>
+            <p data-cap="1"><strong>1.</strong> <code>kubectl edit</code> downloads the object, opens it in your editor, and sends your version back when you save.</p>
+            <p data-cap="2"><strong>2.</strong> You change something outside the short list, for example an environment variable, and save.</p>
+            <p data-cap="3"><strong>3.</strong> The editor opens again with the reason as a comment at the top: <code># pods "webapp" was not valid: # * spec: Forbidden: pod updates may not change fields other than `spec.containers[*].image`, ...</code>. Leave it with <code>:q!</code>.</p>
+            <p data-cap="4"><strong>4.</strong> kubectl does not throw your work away. It prints: <code>A copy of your changes has been stored to "/tmp/kubectl-edit-1395347318.yaml"</code> and <code>error: Edit cancelled, no valid changes were saved.</code></p>
+            <p data-cap="5"><strong>5.</strong> Delete the running Pod and create a new one from that file: <code>kubectl delete pod webapp</code>, then <code>kubectl create -f /tmp/kubectl-edit-1395347318.yaml</code>. Or do both in one command: <code>kubectl replace --force -f /tmp/kubectl-edit-1395347318.yaml</code>.</p>
+          </figure>
+
+          <h4>Three ways to change a Pod, from fastest to most general</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Change</th><th>Command</th><th>Pod restarted?</th></tr></thead>
+            <tbody>
+              <tr><th>The image</th><td><code>kubectl set image pod/webapp webapp=nginx:1.29</code></td><td>Same Pod; the container is restarted with the new image.</td></tr>
+              <tr><th>Labels, annotations</th><td><code>kubectl label pod webapp tier=front</code>, <code>kubectl annotate ...</code></td><td>No.</td></tr>
+              <tr><th>Anything else</th><td>Export, edit the file, replace:<br><code>kubectl get pod webapp -o yaml &gt; webapp.yaml</code><br><code>vi webapp.yaml</code><br><code>kubectl replace --force -f webapp.yaml</code></td><td>A new Pod: deleted and created again. New IP, restart count 0.</td></tr>
+            </tbody>
+          </table></div>
+          <p>The exported file contains the whole live object, including <code>status</code>, <code>uid</code>, <code>resourceVersion</code> and <code>creationTimestamp</code>. You can leave them: the API server ignores them on create. One field deserves a look: <code>spec.nodeName</code>. It is in the export, so the new Pod goes straight back to the same node without passing the scheduler. Delete that line if the Pod should be scheduled afresh.</p>
+          <p class="warn"><strong><code>kubectl replace</code> without <code>--force</code></strong> is an in-place update and fails with the same "Forbidden" message. <code>kubectl apply -f</code> fails the same way. Only <code>--force</code> (delete, then create) or a manual delete and create gets around it.</p>
+
+          <h4>Why a Deployment is easier</h4>
+          <p>A Deployment does not hold a Pod: it holds a <strong>Pod template</strong>. Every field of the template can be edited at any time. When it changes, the Deployment controller creates new Pods from the new template and removes the old ones, a few at a time. So for a Pod that belongs to a Deployment, never touch the Pod. Edit the Deployment:</p>
+          <pre class="code sh">$ kubectl edit deployment my-deployment          # any field of spec.template
+$ kubectl set env deployment/my-deployment MODE=debug
+$ kubectl rollout status deployment/my-deployment</pre>
+          <p>If you edit a Pod that a ReplicaSet owns and delete it to recreate it, the ReplicaSet has already made a replacement from the old template before you finish typing. Rollouts are the subject of the <a href="#ch-workloads">workloads chapter</a>.</p>
+
+          <div class="sim" id="core-sim-edit">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Change a running Pod, both ways</h4></div>
+            <div class="sim-body"><div id="core-edit-host"></div></div>
+          </div>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl set image pod/webapp webapp=nginx:1.29
+$ kubectl get pod worker -o yaml &gt; worker.yaml
+$ vi worker.yaml                         # in the Files panel: change "3600" to "7200", Save
+$ kubectl apply -f worker.yaml           # refused: Forbidden: pod updates may not change fields other than ...
+$ kubectl replace --force -f worker.yaml
+$ kubectl get pods</pre>
+            <p>The simulator has no interactive editor, so <code>kubectl edit</code> answers with a hint. The export, edit and <code>replace --force</code> path is the one that always works, on a real cluster too.</p>
+          </div></details>
+          <p class="tip"><strong>Exam tip.</strong> In the exam, <code>kubectl replace --force -f FILE</code> waits for the old Pod's grace period. Add <code>--grace-period=0</code> to save half a minute per Pod.</p>
+        </article>
+
+        <article class="lesson" id="core-notes" data-kind="note">
+          <h3>Course notices in this section</h3>
+          <p>These entries of the course outlines explain how the video courses' own hosted practice environment works. They are not exam topics. This page does not include or copy those hosted labs; it has its own labs and simulators.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>What to do instead</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 2.16, CKAD 2.9"><th>Practice Test Introduction · Introduction to Kubernetes Practice Test</th><td>An introduction to the practice tests that belong to the video courses.</td><td>Every topic here ends with a lab block with tasks and a hidden solution, and the <a href="#ch-exam">exam practice chapter</a> has timed, exam-style sets.</td></tr>
+              <tr data-refs="CKA 2.17, CKAD 2.10"><th>Demo: Accessing Labs</th><td>A demonstration of how to open the course provider's lab environment.</td><td>The simulators on this page open with the chapter. Nothing to log in to.</td></tr>
+              <tr data-refs="CKA 2.18, CKAD 2.11"><th>Course setup - accessing the labs</th><td>Set-up instructions for the same lab environment.</td><td>For a real cluster of your own, the <a href="k8s-setup.html">setup page</a> compares minikube, kind and kubeadm and gets you one in a few minutes.</td></tr>
+              <tr data-refs="CKAD 2.8"><th>Note!</th><td>A short written notice between two lectures of the course.</td><td>Nothing to study. Continue with the Pod lab above.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+      </section>
+<!--@JS-->
+const h = K.h, $id = id => document.getElementById(id);
+/* the shell's stepper toggles is-on with an undefined flag for parts that have no data-from: give every part one */
+K.$$('#ch-core [data-stepper] [data-on]:not([data-from])').forEach(e => { e.dataset.from = '999'; });
+
+const taskList = (box, tasks) => () => {
+  box.replaceChildren(...tasks.map((t, i) => h('li', { class: 'flex items-start gap-2 text-sm leading-6 ' + (t.done ? 'text-emerald-800' : 'text-slate-700') },
+    h('span', { class: 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ' + (t.done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600') }, t.done ? '✓' : String(i + 1)),
+    h('span', { class: 'min-w-0', html: t.text + (t.hint && !t.done ? ` <details class="inline"><summary class="inline cursor-pointer text-xs font-semibold text-blue-700">hint</summary> <code class="font-mono text-xs">${K.esc(t.hint)}</code></details>` : '') }))));
+  if (tasks.every(t => t.done)) box.append(h('li', { class: 'verdict ok motion-safe:animate-pop' }, 'All tasks done. You have used every etcdctl command a Kubernetes administrator needs for reading.'));
+};
+
+/* ───────── (a) the etcd terminal ───────── */
+K.onShow('core-sim-etcd', () => {
+  const store = new Map(); let rev = 1, last = null;
+  const b64 = s => btoa(unescape(encodeURIComponent(s)));
+  const set = (k, v) => { rev++; const o = store.get(k); store.set(k, o ? { v, create: o.create, mod: rev, ver: o.ver + 1 } : { v, create: rev, mod: rev, ver: 1 }); last = k; };
+  const bin = (kind, name, ns, extra) => `k8s\u0000\n\u000b\n\u0002v1\u0012\u0003${kind}\u0012Ñ\u0002\n${name}\u0012\u0000\u001a${ns || ''}"\u0000*$8f1c2d3e-5a6b-4c7d-9e0f-1a2b3c4d5e6f2\u00008\u0000B\b\bÈñ¹Ë\u0006\u0010\u0000 ${extra}\u001a\u0000"\u0000`;
+  [
+    ['/registry/clusterrolebindings/cluster-admin', bin('ClusterRoleBinding', 'cluster-admin', '', 'system:masters ClusterRole cluster-admin')],
+    ['/registry/configmaps/kube-system/coredns', bin('ConfigMap', 'coredns', 'kube-system', 'Corefile .:53 { errors health kubernetes cluster.local forward . /etc/resolv.conf cache 30 }')],
+    ['/registry/configmaps/kube-system/kube-proxy', bin('ConfigMap', 'kube-proxy', 'kube-system', 'config.conf mode: ""')],
+    ['/registry/daemonsets/kube-system/kube-proxy', bin('DaemonSet', 'kube-proxy', 'kube-system', 'k8s-app kube-proxy registry.k8s.io/kube-proxy:v1.38.0')],
+    ['/registry/deployments/default/web', bin('Deployment', 'web', 'default', 'app web replicas 2 nginx:1.29 RollingUpdate 25% 25%')],
+    ['/registry/deployments/kube-system/coredns', bin('Deployment', 'coredns', 'kube-system', 'k8s-app kube-dns registry.k8s.io/coredns/coredns:v1.13.1')],
+    ['/registry/leases/kube-node-lease/controlplane', bin('Lease', 'controlplane', 'kube-node-lease', 'holderIdentity controlplane leaseDurationSeconds 40')],
+    ['/registry/leases/kube-node-lease/node01', bin('Lease', 'node01', 'kube-node-lease', 'holderIdentity node01 leaseDurationSeconds 40')],
+    ['/registry/minions/controlplane', bin('Node', 'controlplane', '', 'node-role.kubernetes.io/control-plane 192.168.56.10 containerd://2.1.4 v1.38.0 Ready')],
+    ['/registry/minions/node01', bin('Node', 'node01', '', '192.168.56.11 containerd://2.1.4 v1.38.0 Ready')],
+    ['/registry/namespaces/default', bin('Namespace', 'default', '', 'kubernetes.io/metadata.name default Active')],
+    ['/registry/namespaces/kube-system', bin('Namespace', 'kube-system', '', 'kubernetes.io/metadata.name kube-system Active')],
+    ['/registry/pods/default/web-7d9c5b6f4-2xkqp', bin('Pod', 'web-7d9c5b6f4-2xkqp', 'default', 'app web pod-template-hash 7d9c5b6f4 ReplicaSet web-7d9c5b6f4 nginx nginx:1.29 node01 Running 10.244.1.5')],
+    ['/registry/pods/default/web-7d9c5b6f4-h8v5n', bin('Pod', 'web-7d9c5b6f4-h8v5n', 'default', 'app web pod-template-hash 7d9c5b6f4 ReplicaSet web-7d9c5b6f4 nginx nginx:1.29 node01 Running 10.244.1.6')],
+    ['/registry/pods/kube-system/etcd-controlplane', bin('Pod', 'etcd-controlplane', 'kube-system', 'component etcd tier control-plane registry.k8s.io/etcd:3.6.5-0 controlplane Running 192.168.56.10')],
+    ['/registry/pods/kube-system/kube-apiserver-controlplane', bin('Pod', 'kube-apiserver-controlplane', 'kube-system', 'component kube-apiserver tier control-plane registry.k8s.io/kube-apiserver:v1.38.0 controlplane Running 192.168.56.10')],
+    ['/registry/replicasets/default/web-7d9c5b6f4', bin('ReplicaSet', 'web-7d9c5b6f4', 'default', 'app web pod-template-hash 7d9c5b6f4 Deployment web replicas 2')],
+    ['/registry/secrets/default/db-password', bin('Secret', 'db-password', 'default', 'password S3cr3t-Pa55w0rd username shopadmin Opaque')],
+    ['/registry/serviceaccounts/default/default', bin('ServiceAccount', 'default', 'default', '')],
+    ['/registry/services/specs/default/kubernetes', bin('Service', 'kubernetes', 'default', 'component apiserver https 443 6443 10.96.0.1 ClusterIP')],
+    ['/registry/services/specs/default/web', bin('Service', 'web', 'default', 'app web 80 80 10.96.120.15 ClusterIP')],
+  ].forEach(([k, v]) => set(k, v));
+  last = null;
+  const seen = { keysOnly: false, secret: false, json: false, had: false };
+  const tasks = [
+    { text: 'Store the key <code>course</code> with the value <code>cka</code>.', hint: 'etcdctl put course cka', check: () => (store.get('course') || {}).v === 'cka' || seen.had },
+    { text: 'List the keys of all Pods, without their values.', hint: 'etcdctl get /registry/pods --prefix --keys-only', check: () => seen.keysOnly },
+    { text: 'Read the Secret <code>db-password</code> of namespace <code>default</code> and find the password in the output. It is stored readable.', hint: 'etcdctl get /registry/secrets/default/db-password', check: () => seen.secret },
+    { text: 'Overwrite <code>course</code> with <code>ckad</code>, then show it as JSON and find <code>"version":2</code>.', hint: 'etcdctl put course ckad   then   etcdctl get course -w json', check: () => seen.json },
+    { text: 'Delete the key <code>course</code>.', hint: 'etcdctl del course', check: () => seen.had && !store.has('course') },
+  ];
+  const paintTasks = taskList($id('core-etcd-tasks'), tasks);
+  const paint = () => {
+    $id('core-etcd-rev').textContent = 'revision ' + rev; $id('core-etcd-count').textContent = store.size + ' keys';
+    const groups = new Map();
+    [...store.keys()].sort().forEach(k => { const m = k.match(/^\/registry\/([^/]+)/); const g = m ? '/registry/' + m[1] : 'your own keys'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); });
+    $id('core-etcd-tree').replaceChildren(...[...groups].map(([g, ks]) => { const hot = ks.includes(last); return h('details', { class: 'rounded-lg border bg-white px-2.5 py-1 text-[11.5px] ' + (hot ? 'border-violet-400 motion-safe:animate-pop' : 'border-slate-200'), open: hot || g === 'your own keys' },
+      h('summary', { class: 'cursor-pointer font-mono font-semibold text-slate-800' }, g + ' ', h('span', { class: 'font-normal text-slate-500' }, '(' + ks.length + ')')),
+      h('div', { class: 'mt-1 grid gap-0.5 pb-1 font-mono text-[11px] text-slate-600' }, ks.map(k => h('div', { class: 'flex min-w-0 flex-wrap gap-x-2' + (k === last ? ' font-semibold text-violet-800' : '') }, h('span', { class: 'min-w-0 break-all' }, k), h('span', { class: 'text-slate-400' }, 'mod ' + store.get(k).mod + ' · v' + store.get(k).ver))))); }));
+    tasks.forEach(t => { if (!t.done && t.check()) t.done = true; });
+    paintTasks();
+  };
+  const tokens = s => (s.match(/"[^"]*"|'[^']*'|\S+/g) || []).map(t => /^(".*"|'.*')$/.test(t) ? t.slice(1, -1) : t);
+  const VALUE_FLAGS = ['endpoints', 'cacert', 'cert', 'key', 'limit', 'w', 'write-out', 'dial-timeout', 'command-timeout'];
+  const etcdctl = argv => {
+    const flags = {}, pos = [];
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i];
+      if (a.startsWith('--') || /^-[a-z]$/.test(a)) { const [k, v] = a.replace(/^-+/, '').split(/=(.*)/); if (v !== undefined) flags[k] = v; else if (VALUE_FLAGS.includes(k)) flags[k] = argv[++i]; else flags[k] = true; }
+      else pos.push(a);
+    }
+    const out = flags.w || flags['write-out'];
+    const cmd = pos.shift();
+    const want = pfx => [...store.keys()].sort().filter(k => flags.prefix ? k.startsWith(pfx) : k === pfx);
+    switch (cmd) {
+      case 'put': { if (pos.length < 2) throw new Error('Error: put command needs 2 arguments: a key and a value'); set(pos[0], pos.slice(1).join(' ')); if (pos[0] === 'course') seen.had = true; return 'OK'; }
+      case 'get': {
+        if (!pos.length) throw new Error('Error: get command needs one argument as key and an optional argument as range_end');
+        let ks = want(pos[0]); const total = ks.length;
+        if (flags.limit) ks = ks.slice(0, +flags.limit);
+        if (flags.prefix && flags['keys-only'] && /^\/registry\/pods\/?$/.test(pos[0])) seen.keysOnly = true;
+        if (pos[0] === '/registry/secrets/default/db-password' && !flags['keys-only']) seen.secret = true;
+        if (flags['count-only']) return String(total);
+        if (out === 'json') { if (pos[0] === 'course' && store.has('course') && store.get('course').ver >= 2) seen.json = true; return JSON.stringify({ header: { cluster_id: 14841639068965178000, member_id: 10276657743932975000, revision: rev, raft_term: 2 }, kvs: ks.map(k => { const o = store.get(k); return { key: b64(k), create_revision: o.create, mod_revision: o.mod, version: o.ver, ...(flags['keys-only'] ? {} : { value: b64(o.v) }) }; }), count: total }); }
+        if (flags['keys-only']) return ks.join('\n\n');
+        if (flags['print-value-only']) return ks.map(k => store.get(k).v).join('\n');
+        return ks.map(k => k + '\n' + store.get(k).v).join('\n');
+      }
+      case 'del': { if (!pos.length) throw new Error('Error: del command needs one argument as key and an optional argument as range_end'); const ks = want(pos[0]); ks.forEach(k => store.delete(k)); if (ks.length) { rev++; last = null; } return String(ks.length); }
+      case 'version': return 'etcdctl version: 3.6.5\nAPI version: 3.6';
+      case 'endpoint': if (pos[0] === 'health') return '127.0.0.1:2379 is healthy: successfully committed proposal: took = 2.31ms'; if (pos[0] === 'status') return K.table([['ENDPOINT', 'ID', 'VERSION', 'DB SIZE', 'IS LEADER', 'RAFT TERM', 'RAFT INDEX'], ['127.0.0.1:2379', '8e9e05c52164694d', '3.6.5', '4.1 MB', 'true', '2', String(rev + 4000)]]); throw new Error('Error: use "etcdctl endpoint health" or "etcdctl endpoint status"');
+      case 'member': return out === 'table' ? K.table([['ID', 'STATUS', 'NAME', 'PEER ADDRS', 'CLIENT ADDRS', 'IS LEARNER'], ['8e9e05c52164694d', 'started', 'controlplane', 'https://192.168.56.10:2380', 'https://192.168.56.10:2379', 'false']]) : '8e9e05c52164694d, started, controlplane, https://192.168.56.10:2380, https://192.168.56.10:2379, false';
+      case 'snapshot': if (pos[0] === 'save' && pos[1]) return 'Snapshot saved at ' + pos[1] + '\n(a real snapshot is one file with the whole database: see the maintenance chapter for backup and restore)'; if (pos[0] === 'restore' || pos[0] === 'status') throw new Error(`Error: unknown command "${pos[0]}" for "etcdctl snapshot"\n(restore and status moved to etcdutl in etcd 3.6)`); throw new Error('Error: use "etcdctl snapshot save FILE"');
+      case 'set': case 'ls': case 'mk': case 'mkdir': case 'cluster-health': case 'backup': throw new Error(`Error: unknown command "${cmd}" for "etcdctl"\n(that is an API v2 command. v3: ${{ set: 'put KEY VALUE', ls: 'get PREFIX --prefix --keys-only', mk: 'put KEY VALUE', mkdir: 'no directories exist, a slash is part of the key', 'cluster-health': 'endpoint health', backup: 'snapshot save FILE' }[cmd]})`);
+      case undefined: case 'help': return 'etcdctl put KEY VALUE\netcdctl get KEY [--prefix] [--keys-only] [--print-value-only] [--limit=N] [--count-only] [-w json]\netcdctl del KEY [--prefix]\netcdctl version | endpoint health | endpoint status | member list -w table | snapshot save FILE\nAfter a command: | grep TEXT, | wc -l, | head -N';
+      default: throw new Error(`Error: unknown command "${cmd}" for "etcdctl"\nRun 'etcdctl --help' for usage.`);
+    }
+  };
+  const run = line => {
+    const segs = line.split(/\s+\|\s+/); let argv = tokens(segs[0]);
+    while (argv[0] && /^\w+=/.test(argv[0])) { if (argv[0] === 'ETCDCTL_API=2') throw new Error('Error: ETCDCTL_API=2 is not supported by this etcdctl. The v2 API is history; leave the variable out.'); argv.shift(); }
+    if (argv[0] === 'sudo') argv.shift();
+    if (!argv.length || argv[0] === 'export') return '';
+    if (argv[0] === 'help') return etcdctl(['help']);
+    if (argv[0] === 'kubectl' || argv[0] === 'k') throw new Error('This terminal has only etcdctl. It shows what the API server keeps behind kubectl.');
+    if (argv[0] !== 'etcdctl' && argv[0] !== './etcdctl') throw new Error(argv[0] + ': command not found (try: etcdctl get / --prefix --keys-only)');
+    let text = etcdctl(argv.slice(1));
+    segs.slice(1).forEach(s => { const a = tokens(s);
+      if (a[0] === 'grep') { const v = a.includes('-v'), pat = a.filter(x => !x.startsWith('-'))[1] || ''; text = text.split('\n').filter(l => l.includes(pat) !== v && (l !== '' || v)).join('\n'); }
+      else if (a[0] === 'wc') text = String(text.split('\n').filter(l => l !== '').length);
+      else if (a[0] === 'head') { const n = +(String(a[1] || '').replace(/^-n?/, '') || a[2] || 10); text = text.split('\n').slice(0, n).join('\n'); }
+      else throw new Error(a[0] + ': only grep, wc -l and head are available after a pipe');
+    });
+    return text;
+  };
+  const term = K.term($id('core-etcd-term'), { prompt: 'controlplane $', height: '20rem', label: 'etcd terminal', intro: 'etcd 3.6.5 with the keys of a small cluster. Type help for the commands.\nValues under /registry are binary (protobuf): you see the bytes, with the readable strings in between.', run: line => { try { const r = run(line); paint(); return r; } catch (e) { paint(); return { text: e.message, cls: 't-err' }; } } });
+  K.chips($id('core-etcd-chips'), term, ['etcdctl put course cka', 'etcdctl get course', 'etcdctl get / --prefix --keys-only --limit=8', 'etcdctl get /registry/pods --prefix --keys-only', 'etcdctl get /registry/minions --prefix --keys-only', 'etcdctl get /registry/secrets/default/db-password', 'etcdctl get course -w json', 'etcdctl get / --prefix --keys-only | grep registry | wc -l', 'etcdctl endpoint health', 'etcdctl del course']);
+  paint();
+});
+
+/* ───────── (d) what breaks when a component is down ───────── */
+K.onShow('core-sim-down', () => {
+  const COMPS = [
+    { k: 'api', n: 'kube-apiserver', s: ':6443', box: 'core-down-cp' }, { k: 'etcd', n: 'etcd', s: ':2379', box: 'core-down-cp' },
+    { k: 'sched', n: 'kube-scheduler', s: ':10259', box: 'core-down-cp' }, { k: 'kcm', n: 'kube-controller-manager', s: ':10257', box: 'core-down-cp' },
+    { k: 'kubelet', n: 'kubelet on node01', s: 'systemd service', box: 'core-down-node' }, { k: 'proxy', n: 'kube-proxy on node01', s: 'DaemonSet Pod', box: 'core-down-node' },
+    { k: 'dns', n: 'CoreDNS', s: 'Deployment', box: 'core-down-node' },
+  ];
+  const down = new Set();
+  const NAME = Object.fromEntries(COMPS.map(c => [c.k, c.n]));
+  /* each row: the components it needs, and the reason per missing component */
+  const ROWS = [
+    { t: 'kubectl get pods', need: { api: 'kubectl prints "The connection to the server controlplane:6443 was refused". Nothing can be read or changed.', etcd: 'The API server is up but cannot reach its database. Requests hang and end with a timeout or "etcdserver: request timed out".' }, ok: 'The API server answers from etcd.' },
+    { t: 'Pods that already run on node01 keep running', need: {}, ok: 'Always, for a while. Containers are plain processes on the node and need no control plane to stay alive.', note: { kubelet: 'They still run, but nobody watches them. After about 50 s node01 is NotReady; 5 minutes later its Pods are marked for deletion and recreated on other nodes.' } },
+    { t: 'A container on node01 crashes and is restarted', need: { kubelet: 'The kubelet is the one that restarts containers. Without it a crashed container stays dead.' }, ok: 'The kubelet restarts it on its own. It does not need the API server for that.' },
+    { t: 'kubectl run web: the new Pod gets a node', need: { api: 'The Pod cannot even be created.', etcd: 'The Pod cannot be stored.', sched: 'The Pod is stored but stays Pending with NODE <none> and no events: nobody chooses a node.' }, ok: 'The scheduler binds it to a node within a second.' },
+    { t: '...and its container starts on node01', need: { api: 'No Pod exists.', etcd: 'No Pod exists.', sched: 'No node was chosen (unless you set spec.nodeName yourself).', kubelet: 'The Pod is bound to node01 but stays Pending: no kubelet picks it up.' }, ok: 'The kubelet on node01 starts it.' },
+    { t: 'kubectl scale deployment shop --replicas=4 creates Pods', need: { api: 'The change cannot be sent.', etcd: 'The change cannot be stored.', kcm: 'The number 4 is stored, and that is all. No controller compares it with reality, so no Pod is created. READY stays 2/4.' }, ok: 'The Deployment and ReplicaSet controllers create two more Pods.' },
+    { t: 'A failed node is noticed and its Pods are replaced', need: { api: 'Controllers cannot read or write anything.', etcd: 'Controllers cannot read or write anything.', kcm: 'The node lifecycle controller lives in the controller manager. Without it a dead node stays "Ready" forever.' }, ok: 'NotReady after about 50 s, Pods replaced about 5 minutes later.' },
+    { t: 'A Service on node01 reaches a Pod created just now', need: { api: 'kube-proxy gets no updates.', kcm: 'The EndpointSlice controller does not add the new Pod IP to the Service.', proxy: 'The rules on node01 are frozen. Old Pods are still reached, new Pods are not, and deleted Pods still get traffic.' }, ok: 'kube-proxy adds the new Pod IP to the rules of the node.' },
+    { t: 'A Pod resolves the name web.default.svc', need: { dns: 'Nobody answers on 10.96.0.10. The lookup fails; connecting to the Service IP directly still works.' }, ok: 'CoreDNS answers with the ClusterIP.' },
+  ];
+  const paint = () => {
+    COMPS.forEach(c => { c.el.classList.toggle('is-down', down.has(c.k)); c.el.setAttribute('aria-pressed', down.has(c.k)); c.el.lastChild.textContent = down.has(c.k) ? 'stopped · click to start' : c.s; });
+    let broken = 0;
+    $id('core-down-rows').replaceChildren(...ROWS.map(r => {
+      const miss = Object.keys(r.need).filter(k => down.has(k)), notes = Object.keys(r.note || {}).filter(k => down.has(k));
+      if (miss.length) broken++;
+      return h('tr', {}, h('th', { class: 'font-mono text-[12px]' }, r.t),
+        h('td', {}, h('span', { class: 'rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ' + (miss.length ? 'bg-rose-100 text-rose-800 motion-safe:animate-pop' : notes.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800') }, miss.length ? '✗ broken' : notes.length ? '✓ for now' : '✓ works')),
+        h('td', {}, miss.length ? h('span', {}, h('strong', {}, NAME[miss[0]] + ' is down. '), r.need[miss[0]]) : notes.length ? r.note[notes[0]] : r.ok));
+    }));
+    const v = $id('core-down-verdict');
+    if (!down.size) { v.className = 'verdict ok mt-3'; v.textContent = 'Everything is up. Stop one component and read which rows turn red: that pattern is the fingerprint of the component.'; }
+    else { v.className = 'verdict ' + (broken ? 'no' : 'wait') + ' mt-3'; v.textContent = `${[...down].map(k => NAME[k]).join(' and ')} stopped: ${broken} of ${ROWS.length} actions fail. ` + (down.has('api') || down.has('etcd') ? 'Without the API server or etcd the cluster cannot be changed at all, but note what still works: the containers that already run.' : down.has('kcm') ? 'Typical for the controller manager: every command succeeds and nothing follows from it.' : down.has('sched') ? 'Typical for the scheduler: only new Pods are affected, and they wait in Pending without a single event.' : down.has('kubelet') ? 'Typical for a kubelet: the problem is limited to one node, which turns NotReady.' : down.has('proxy') ? 'Typical for kube-proxy: Pods are fine, Service traffic on one node goes stale.' : 'Typical for DNS: names fail, IP addresses work.'); }
+  };
+  COMPS.forEach(c => { c.el = h('button', { type: 'button', class: 'core-comp', onclick: () => { down.has(c.k) ? down.delete(c.k) : down.add(c.k); paint(); } }, c.n, h('small', {}, c.s)); $id(c.box).append(c.el); });
+  paint();
+});
+
+const pod = (name, image, extra) => ({ apiVersion: 'v1', kind: 'Pod', metadata: { name, labels: { run: name } }, spec: { containers: [{ name, image, ...(extra || {}) }] } });
+
+K.onShow('core-sim-break', () => K8sSim.mount($id('core-break-host'), {
+  showSystem: true,
+  nodes: [{ name: 'controlplane', role: 'control-plane' }, { name: 'node01' }, { name: 'node02' }],
+  objects: [{ apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name: 'shop', labels: { app: 'shop' } }, spec: { replicas: 2, selector: { matchLabels: { app: 'shop' } }, template: { metadata: { labels: { app: 'shop' } }, spec: { containers: [{ name: 'nginx', image: 'nginx:1.29' }] } } } }],
+  intro: 'You are root on controlplane. The control plane runs as static Pods from /etc/kubernetes/manifests.\nStart with: ls /etc/kubernetes/manifests',
+  chips: ['ls /etc/kubernetes/manifests', 'kubectl get pods -n kube-system', 'mv /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/', 'kubectl run web --image=nginx', 'kubectl get pods -o wide', 'mv /tmp/kube-scheduler.yaml /etc/kubernetes/manifests/', 'kubectl get deployment shop', 'kubectl get nodes', 'crictl ps'],
+  tasks: [
+    { text: 'Stop the scheduler: move its manifest out of <code>/etc/kubernetes/manifests</code> to <code>/tmp</code>.', hint: 'mv /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/', check: c => c._s1 || (c._s1 = !c.compUp('kube-scheduler') && !c.files.has('controlplane:/etc/kubernetes/manifests/kube-scheduler.yaml')) },
+    { text: 'Create a Pod <code>web</code> (image <code>nginx</code>) and see it stay <code>Pending</code> without a node.', hint: 'kubectl run web --image=nginx   then   kubectl get pods -o wide', check: c => c._s2 || (c._s2 = (() => { const p = c.get('Pod', 'web', 'default'); return !!p && !p.spec.nodeName && !c.compUp('kube-scheduler'); })()) },
+    { text: 'Bring the scheduler back. <code>web</code> must reach <code>Running</code>.', hint: 'mv /tmp/kube-scheduler.yaml /etc/kubernetes/manifests/', check: c => { const p = c.get('Pod', 'web', 'default'); return !!c._s2 && c.compUp('kube-scheduler') && !!p && c.podReady(p); } },
+    { text: 'Stop the controller manager, then scale Deployment <code>shop</code> to 4. Watch READY stay at 2.', hint: 'mv /etc/kubernetes/manifests/kube-controller-manager.yaml /tmp/   then   kubectl scale deployment shop --replicas=4', check: c => c._s4 || (c._s4 = (() => { const d = c.get('Deployment', 'shop', 'default'); return !!d && d.spec.replicas === 4 && !c.compUp('kube-controller-manager') && c.depStatus(d).ready < 4; })()) },
+    { text: 'Bring the controller manager back. <code>shop</code> must show 4 ready Pods.', hint: 'mv /tmp/kube-controller-manager.yaml /etc/kubernetes/manifests/', check: c => { const d = c.get('Deployment', 'shop', 'default'); return !!c._s4 && !!d && c.compUp('kube-controller-manager') && c.depStatus(d).ready === 4; } },
+    { text: 'Stop the kubelet on <code>node01</code>, see the node turn <code>NotReady</code>, then start it again.', hint: 'ssh node01   systemctl stop kubelet   exit   kubectl get nodes   ssh node01   systemctl start kubelet   exit', check: c => { const n = c.get('Node', 'node01'); if (!n.status.ready) c._nr = true; return !!c._nr && n.status.ready && n.sim.kubelet === 'active'; } },
+  ],
+  doneText: 'All done. You stopped three components and recognised each one by what stopped working. Press Reset and try the API server next.',
+}));
+
+/* ───────── (b) the YAML playground ───────── */
+K.onShow('core-sim-yaml', () => {
+  const SAMPLES = {
+    'Valid Pod': 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\n  labels:\n    app: shop\nspec:\n  containers:\n  - name: nginx\n    image: nginx:1.29\n    ports:\n    - containerPort: 80\n',
+    'A tab': 'apiVersion: v1\nkind: Pod\nmetadata:\n\tname: web\nspec:\n  containers:\n  - name: nginx\n    image: nginx:1.29\n',
+    'List written as a map': 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers:\n    name: nginx\n    image: nginx:1.29\n',
+    'Wrong apiVersion': 'apiVersion: v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: nginx\n        image: nginx:1.29\n',
+    'Missing fields': 'kind: Pod\nmetadata:\n  labels:\n    app: shop\nspec:\n  containers:\n  - image: nginx:1.29\n',
+    'Bad indentation': 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\n   labels:\n    app: shop\nspec:\n  containers:\n  - name: nginx\n    image: nginx:1.29\n',
+    'Image under the dash': 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers:\n  - name: nginx\n  image: nginx:1.29\n',
+    'Selector mismatch': 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: shop\n    spec:\n      containers:\n      - name: nginx\n        image: nginx\n        env:\n        - name: PORT\n          value: 8080\n',
+  };
+  const API = { Pod: 'v1', Service: 'v1', ConfigMap: 'v1', Secret: 'v1', Namespace: 'v1', ServiceAccount: 'v1', PersistentVolume: 'v1', PersistentVolumeClaim: 'v1', Deployment: 'apps/v1', ReplicaSet: 'apps/v1', DaemonSet: 'apps/v1', StatefulSet: 'apps/v1', Job: 'batch/v1', CronJob: 'batch/v1', Ingress: 'networking.k8s.io/v1', NetworkPolicy: 'networking.k8s.io/v1', Role: 'rbac.authorization.k8s.io/v1', RoleBinding: 'rbac.authorization.k8s.io/v1', ClusterRole: 'rbac.authorization.k8s.io/v1', ClusterRoleBinding: 'rbac.authorization.k8s.io/v1', HorizontalPodAutoscaler: 'autoscaling/v2', StorageClass: 'storage.k8s.io/v1' };
+  const TOP = ['apiVersion', 'kind', 'metadata', 'spec', 'status', 'data', 'stringData', 'binaryData', 'type', 'immutable', 'rules', 'subjects', 'roleRef', 'provisioner', 'parameters', 'reclaimPolicy', 'volumeBindingMode', 'allowVolumeExpansion', 'automountServiceAccountToken', 'secrets', 'imagePullSecrets'];
+  const META = ['name', 'namespace', 'labels', 'annotations', 'generateName', 'finalizers', 'ownerReferences', 'creationTimestamp', 'uid', 'resourceVersion', 'generation', 'managedFields', 'deletionGracePeriodSeconds', 'deletionTimestamp'];
+  const PODSPEC = ['containers', 'initContainers', 'volumes', 'restartPolicy', 'nodeName', 'nodeSelector', 'affinity', 'tolerations', 'serviceAccountName', 'securityContext', 'imagePullSecrets', 'hostNetwork', 'dnsPolicy', 'terminationGracePeriodSeconds', 'priorityClassName', 'schedulerName', 'activeDeadlineSeconds', 'topologySpreadConstraints', 'hostname', 'subdomain', 'shareProcessNamespace', 'automountServiceAccountToken', 'resources', 'runtimeClassName', 'enableServiceLinks', 'hostPID', 'hostIPC', 'dnsConfig', 'readinessGates', 'ephemeralContainers', 'preemptionPolicy', 'priority', 'schedulingGates', 'hostAliases', 'os', 'overhead', 'setHostnameAsFQDN', 'hostUsers', 'resourceClaims', 'serviceAccount'];
+  const CTR = ['name', 'image', 'command', 'args', 'env', 'envFrom', 'ports', 'resources', 'volumeMounts', 'livenessProbe', 'readinessProbe', 'startupProbe', 'imagePullPolicy', 'securityContext', 'workingDir', 'lifecycle', 'stdin', 'tty', 'terminationMessagePath', 'terminationMessagePolicy', 'restartPolicy', 'resizePolicy', 'volumeDevices', 'stdinOnce', 'restartPolicyRules'];
+  const isMap = v => v && typeof v === 'object' && !Array.isArray(v);
+  const near = (w, list) => list.find(x => x.toLowerCase() === w.toLowerCase()) || list.find(x => { if (Math.abs(x.length - w.length) > 2) return false; let d = 0; const a = x.toLowerCase(), b = w.toLowerCase(); for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d++; return d <= 2 || a.startsWith(b) || b.startsWith(a); });
+  const unknown = (obj, allowed, path, out) => Object.keys(obj).forEach(k => { if (!allowed.includes(k)) { const n = near(k, allowed); out.push(['bad', `<code>${K.esc(path + k)}</code> is not a field Kubernetes knows here.` + (n ? ` Did you mean <code>${n}</code>? Field names are case-sensitive.` : ' A field in the wrong place is usually an indentation problem: check which key it sits under.') + ` The API server answers <code>strict decoding error: unknown field "${K.esc(path + k)}"</code>.`]); } });
+  const podSpec = (s, path, out, name) => {
+    if (!isMap(s)) { out.push(['bad', `<code>${path}</code> must be a map with the field <code>containers</code>.`]); return; }
+    unknown(Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'image' && k !== 'name')), PODSPEC, path + '.', out);
+    if (s.image !== undefined || s.name !== undefined) out.push(['bad', `<code>${path}.${s.image !== undefined ? 'image' : 'name'}</code> sits at the level of <code>containers</code>. It belongs to a container: indent it so that it lines up with the first key after the dash.`]);
+    const cs = s.containers;
+    if (cs === undefined || cs === null) { out.push(['bad', `<code>${path}.containers</code> is missing. A Pod needs at least one container: <code>The Pod "${K.esc(name)}" is invalid: ${path}.containers: Required value</code>.`]); return; }
+    if (isMap(cs)) { out.push(['bad', `<code>${path}.containers</code> is written as a <strong>map</strong>, but it must be a <strong>list</strong>, because a Pod can have several containers. Put a dash in front of the first key of each container: <code>- name: nginx</code>. The API server says <code>cannot unmarshal object into Go struct field PodSpec.${path}.containers of type []v1.Container</code>.`]); return; }
+    if (!Array.isArray(cs)) { out.push(['bad', `<code>${path}.containers</code> must be a list of maps, each starting with a dash.`]); return; }
+    cs.forEach((c, i) => {
+      const p = `${path}.containers[${i}]`;
+      if (!isMap(c)) { out.push(['bad', `<code>${p}</code> is a plain value. Each container is a map with at least <code>name</code> and <code>image</code>.`]); return; }
+      unknown(c, CTR, p + '.', out);
+      if (!c.name) out.push(['bad', `<code>${p}.name</code> is missing: <code>${p}.name: Required value</code>. Every container needs a name that is unique in the Pod.`]);
+      if (!c.image) out.push(['bad', `<code>${p}.image</code> is missing: <code>${p}.image: Required value</code>.`]);
+      else if (typeof c.image === 'string' && !/[:@]/.test(c.image.split('/').pop())) out.push(['info', `<code>${p}.image: ${K.esc(c.image)}</code> has no tag, so it means <code>${K.esc(c.image)}:latest</code> and is pulled on every start. Pin a version for anything real.`]);
+      if (Array.isArray(c.env)) c.env.forEach((e, j) => { if (isMap(e) && (typeof e.value === 'number' || typeof e.value === 'boolean')) out.push(['bad', `<code>${p}.env[${j}].value: ${e.value}</code> is a ${typeof e.value}. Environment values must be text: write <code>value: "${e.value}"</code>. Otherwise: <code>cannot unmarshal ${typeof e.value === 'number' ? 'number' : 'bool'} into Go struct field EnvVar...value of type string</code>.`]); });
+      else if (c.env !== undefined) out.push(['bad', `<code>${p}.env</code> must be a list: <code>- name: KEY</code> and <code>value: "text"</code> per item.`]);
+      if (c.ports !== undefined && !Array.isArray(c.ports)) out.push(['bad', `<code>${p}.ports</code> must be a list: <code>- containerPort: 80</code>.`]);
+      ['command', 'args'].forEach(f => { if (c[f] !== undefined && !Array.isArray(c[f])) out.push(['bad', `<code>${p}.${f}</code> must be a list of texts, for example <code>["sleep", "3600"]</code>.`]); });
+    });
+  };
+  const check = (doc, out) => {
+    if (!isMap(doc)) { out.push(['bad', 'The top level of a manifest must be a map with the keys <code>apiVersion</code>, <code>kind</code>, <code>metadata</code> and <code>spec</code>. This document is ' + (Array.isArray(doc) ? 'a list' : 'a single value') + '.']); return; }
+    unknown(doc, TOP, '', out);
+    const kind = doc.kind, av = doc.apiVersion;
+    if (!av) out.push(['bad', '<code>apiVersion</code> is missing. kubectl says <code>error validating data: apiVersion not set</code>.']);
+    if (!kind) out.push(['bad', '<code>kind</code> is missing. kubectl says <code>error validating data: kind not set</code>.']);
+    let known = kind && API[kind];
+    if (kind && !known) { const n = near(String(kind), Object.keys(API)); out.push([n ? 'bad' : 'info', n ? `<code>kind: ${K.esc(kind)}</code> does not exist. Did you mean <code>${n}</code>? Kinds are singular and start with a capital letter.` : `<code>kind: ${K.esc(kind)}</code> is not one of the kinds this playground knows, so only the general checks run.`]); }
+    if (known && av && String(av) !== known) out.push(['bad', `<code>apiVersion: ${K.esc(av)}</code> is wrong for a ${kind}. A ${kind} lives in <code>${known}</code>. kubectl says <code>no matches for kind "${kind}" in version "${K.esc(av)}"</code>.`]);
+    const md = doc.metadata;
+    if (md === undefined || md === null) out.push(['bad', '<code>metadata</code> is missing. Every object needs at least <code>metadata.name</code>.']);
+    else if (!isMap(md)) out.push(['bad', '<code>metadata</code> must be a map (<code>name:</code>, <code>labels:</code> indented under it), not ' + (Array.isArray(md) ? 'a list. Remove the dashes.' : 'a single value.')]);
+    else {
+      unknown(md, META, 'metadata.', out);
+      if (md.name === undefined || md.name === null) out.push(['bad', '<code>metadata.name</code> is missing: <code>error validating data: [metadata.name: Required value]</code>.']);
+      else if (!/^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?$/.test(String(md.name))) out.push(['bad', `<code>metadata.name: ${K.esc(md.name)}</code> is not a valid name. Use lower case letters, digits and <code>-</code>, starting and ending with a letter or digit. No capitals, no underscore.`]);
+      ['labels', 'annotations'].forEach(f => { if (md[f] !== undefined && md[f] !== null) { if (!isMap(md[f])) out.push(['bad', `<code>metadata.${f}</code> must be a map of <code>key: value</code> pairs, not a list.`]); else Object.entries(md[f]).forEach(([k, v]) => { if (typeof v !== 'string') out.push(['bad', `<code>metadata.${f}.${K.esc(k)}: ${K.esc(v)}</code> is a ${v === null ? 'null' : typeof v}. Label and annotation values must be text: put it in quotes.`]); }); } });
+    }
+    const name = isMap(md) && md.name || '';
+    if (kind === 'Pod') { if (doc.spec === undefined || doc.spec === null) out.push(['bad', '<code>spec</code> is missing. A Pod without a spec has no containers.']); else podSpec(doc.spec, 'spec', out, name); }
+    if (['Deployment', 'ReplicaSet', 'DaemonSet', 'StatefulSet'].includes(kind)) {
+      const s = doc.spec;
+      if (!isMap(s)) { out.push(['bad', `<code>spec</code> is missing. A ${kind} needs <code>selector</code> and <code>template</code>.`]); return; }
+      const sel = isMap(s.selector) && s.selector.matchLabels;
+      if (!isMap(sel) || !Object.keys(sel).length) out.push(['bad', `<code>spec.selector.matchLabels</code> is missing. It tells the ${kind} which Pods are its own.`]);
+      if (!isMap(s.template)) { out.push(['bad', '<code>spec.template</code> is missing. It is the Pod the controller will create: a <code>metadata</code> with labels and a <code>spec</code> with containers.']); return; }
+      const tl = isMap(s.template.metadata) && s.template.metadata.labels || {};
+      if (isMap(sel) && !Object.entries(sel).every(([k, v]) => String(tl[k]) === String(v))) out.push(['bad', `The selector <code>${K.esc(Object.entries(sel).map(e => e.join('=')).join(','))}</code> does not match the template labels <code>${K.esc(Object.entries(tl).map(e => e.join('=')).join(',') || '(none)')}</code>. The API server refuses: <code>\`selector\` does not match template \`labels\`</code>.`]);
+      if (kind === 'DaemonSet' && s.replicas !== undefined) out.push(['bad', '<code>spec.replicas</code> does not exist in a DaemonSet: it runs one Pod per node.']);
+      if (s.replicas !== undefined && typeof s.replicas !== 'number') out.push(['bad', `<code>spec.replicas: ${K.esc(JSON.stringify(s.replicas))}</code> must be a number without quotes.`]);
+      podSpec(s.template.spec, 'spec.template.spec', out, name);
+    }
+    if (kind === 'Service' && isMap(doc.spec)) { if (!Array.isArray(doc.spec.ports)) out.push(['bad', '<code>spec.ports</code> must be a list: <code>- port: 80</code>.']); if (doc.spec.selector && isMap(doc.spec.selector.matchLabels)) out.push(['bad', 'A Service selector is a plain map of labels. <code>matchLabels</code> belongs to Deployments, not to Services.']); }
+    if (doc.status !== undefined) out.push(['info', '<code>status</code> is written by the cluster. It is ignored when you create an object, so you can delete it from the file.']);
+  };
+  const tree = (v, key, depth) => {
+    const pad = { style: 'padding-left:' + (depth * 14) + 'px' };
+    const badge = (t, cls) => h('span', { class: 'ml-1.5 rounded px-1 text-[10px] font-semibold ' + cls }, t);
+    const k = key == null ? null : h('span', { class: typeof key === 'number' ? 'text-amber-700' : 'text-sky-700' }, typeof key === 'number' ? '[' + key + ']' : key + ':');
+    if (Array.isArray(v)) return [h('div', pad, k, badge('list · ' + v.length + (v.length === 1 ? ' item' : ' items'), 'bg-amber-100 text-amber-900')), ...v.flatMap((x, i) => tree(x, i, depth + 1))];
+    if (isMap(v)) return [h('div', pad, k, badge('map · ' + Object.keys(v).length + (Object.keys(v).length === 1 ? ' key' : ' keys'), 'bg-sky-100 text-sky-900')), ...Object.entries(v).flatMap(([kk, x]) => tree(x, kk, depth + 1))];
+    const t = v === null ? 'null' : typeof v;
+    return [h('div', pad, k, ' ', h('span', { class: 'text-slate-900' }, t === 'string' ? JSON.stringify(v) : String(v)), badge(t === 'string' ? 'text' : t, t === 'string' ? 'bg-slate-100 text-slate-600' : t === 'number' ? 'bg-violet-100 text-violet-800' : t === 'boolean' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'))];
+  };
+  const inp = $id('core-yaml-in'), treeBox = $id('core-yaml-tree'), verdict = $id('core-yaml-verdict'), issues = $id('core-yaml-issues');
+  const paint = () => {
+    const text = inp.value, out = []; let docs = [];
+    const tabs = text.split('\n').map((l, i) => /^\s*\t/.test(l) || /\t/.test(l) ? i + 1 : 0).filter(Boolean);
+    if (tabs.length) out.push(['bad', `Line ${tabs.join(', ')} contains a <strong>tab</strong> character. YAML allows only spaces for indentation. kubectl says <code>error converting YAML to JSON: yaml: line ${tabs[0]}: found character that cannot start any token</code>. Replace each tab with two spaces.`]);
+    else {
+      try { docs = K.parseYaml(text); }
+      catch (e) { const m = String(e.message), bad = m.replace(/^.*?line: /, ''), ln = text.split('\n').findIndex(l => l.trim() === bad) + 1;
+        out.push(['bad', (ln ? `Line ${ln}: ` : '') + `<code>${K.esc(bad)}</code> cannot be read. ` + (/indentation/.test(m) ? 'It is indented deeper than the key above it, but that key already has a value or sits at another level. Keys of the same map must start in the same column. kubectl would say <code>yaml: line ' + (ln || 'N') + ': mapping values are not allowed in this context</code> or <code>did not find expected key</code>.' : 'A line inside a map must look like <code>key: value</code>, with a space after the colon.')]); }
+      if (!out.length && !docs.length) out.push(['info', 'The document is empty. Pick a sample above or start typing.']);
+      docs.forEach((d, i) => { const o = []; check(d, o); o.forEach(x => out.push(docs.length > 1 ? [x[0], `Document ${i + 1}: ` + x[1]] : x)); });
+    }
+    treeBox.replaceChildren(...(docs.length ? docs.flatMap((d, i) => [docs.length > 1 ? h('div', { class: 'mt-1 text-[10px] font-bold text-slate-400 uppercase' }, '--- document ' + (i + 1)) : null, ...tree(d, null, 0)]).filter(Boolean) : [h('p', { class: 'font-sans text-xs text-slate-500' }, 'No tree: the text could not be read as YAML. Fix the first problem listed below.')]));
+    const bad = out.filter(x => x[0] === 'bad').length;
+    verdict.className = 'verdict mt-3 ' + (bad ? 'no' : docs.length ? 'ok' : 'wait');
+    verdict.textContent = bad ? `${bad} problem${bad > 1 ? 's' : ''}: a cluster would refuse this manifest.` : docs.length ? `Valid YAML and a well-formed ${isMap(docs[0]) && docs[0].kind || 'object'}${docs.length > 1 ? ' (and ' + (docs.length - 1) + ' more)' : ''}. kubectl apply would accept the structure.` : 'Nothing to check yet.';
+    issues.replaceChildren(...out.map(([lvl, html]) => h('li', { class: 'rounded-xl border px-3 py-2 text-sm leading-6 ' + (lvl === 'bad' ? 'border-rose-200 bg-rose-50 text-rose-950' : 'border-blue-100 bg-blue-50 text-blue-950'), html: (lvl === 'bad' ? '<strong>✗</strong> ' : '<strong>i</strong> ') + html })));
+  };
+  $id('core-yaml-samples').replaceChildren(...Object.keys(SAMPLES).map(n => h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { inp.value = SAMPLES[n]; paint(); } }, n)));
+  inp.addEventListener('input', paint);
+  inp.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && !e.altKey && e.ctrlKey) { e.preventDefault(); inp.setRangeText('\t', inp.selectionStart, inp.selectionEnd, 'end'); paint(); } });
+  inp.value = SAMPLES['Valid Pod']; paint();
+});
+
+/* ───────── (c) the Pod lab ───────── */
+K.onShow('core-sim-lab', () => K8sSim.mount($id('core-lab-host'), {
+  objects: [pod('cache', 'redis'), pod('shop-ui', 'nginx:1.29-typo'), pod('reports', 'nginx')],
+  intro: 'Three Pods exist already. Start with: kubectl get pods',
+  chips: ['kubectl get pods', 'kubectl get pods -o wide', 'kubectl describe pod shop-ui', 'kubectl run web --image=nginx --dry-run=client -o yaml'],
+  tasks: [
+    { text: 'Create a Pod named <code>web</code> with the image <code>nginx</code>, with one command.', hint: 'kubectl run web --image=nginx', check: c => { const p = c.get('Pod', 'web', 'default'); return !!p && /^nginx(:|$)/.test(p.spec.containers[0].image) && c.podReady(p); } },
+    { text: 'Generate a manifest for a Pod <code>store</code> (image <code>redis</code>) into the file <code>store.yaml</code> without creating the Pod. Then create the Pod from the file.', hint: 'kubectl run store --image=redis --dry-run=client -o yaml > store.yaml   then   kubectl apply -f store.yaml', check: c => { const f = c.files.get('controlplane:/root/store.yaml'), p = c.get('Pod', 'store', 'default'); return !!f && /kind:\s*Pod/.test(f) && !!p && /^redis(:|$)/.test(p.spec.containers[0].image); } },
+    { text: 'Pod <code>shop-ui</code> does not start. Find the reason and repair it. The image should be <code>nginx:1.29</code>.', hint: 'kubectl describe pod shop-ui   then   kubectl set image pod/shop-ui shop-ui=nginx:1.29', check: c => { const p = c.get('Pod', 'shop-ui', 'default'); return !!p && p.spec.containers[0].image === 'nginx:1.29' && c.podReady(p); } },
+    { text: 'On which node does Pod <code>reports</code> run? Write the node name into the file <code>node.txt</code>.', hint: 'kubectl get pod reports -o wide   then   echo NODENAME > node.txt', check: c => { const p = c.get('Pod', 'reports', 'default'), f = c.files.get('controlplane:/root/node.txt'); return !!p && !!f && f.trim() === p.spec.nodeName; } },
+    { text: 'Delete the Pod <code>cache</code>.', hint: 'kubectl delete pod cache', check: c => !c.get('Pod', 'cache', 'default') },
+  ],
+  doneText: 'All five done. Press Reset and repeat them without the hints: these five moves appear in almost every exam task.',
+}));
+
+/* ───────── Edit Pods ───────── */
+K.onShow('core-sim-edit', () => K8sSim.mount($id('core-edit-host'), {
+  objects: [pod('webapp', 'nginx:1.27'), pod('worker', 'busybox', { command: ['sleep', '3600'] })],
+  setup: c => { c._w = c.get('Pod', 'webapp', 'default').metadata.uid; c._k = c.get('Pod', 'worker', 'default').metadata.uid; },
+  intro: 'Two Pods are running. One change is allowed in place, the other is not.',
+  chips: ['kubectl get pods', 'kubectl set image pod/webapp webapp=nginx:1.29', 'kubectl get pod worker -o yaml > worker.yaml', 'vi worker.yaml', 'kubectl apply -f worker.yaml', 'kubectl replace --force -f worker.yaml'],
+  tasks: [
+    { text: 'Change the image of Pod <code>webapp</code> to <code>nginx:1.29</code> <strong>without</strong> deleting the Pod.', hint: 'kubectl set image pod/webapp webapp=nginx:1.29', check: c => { const p = c.get('Pod', 'webapp', 'default'); return !!p && p.spec.containers[0].image === 'nginx:1.29' && p.metadata.uid === c._w; } },
+    { text: 'Pod <code>worker</code> runs <code>sleep 3600</code>. Export it to <code>worker.yaml</code> and change the number to <code>7200</code> in the Files panel. Try <code>kubectl apply</code> first and read the error.', hint: 'kubectl get pod worker -o yaml > worker.yaml   then   vi worker.yaml   (edit, Save)   then   kubectl apply -f worker.yaml', check: c => /7200/.test(c.files.get('controlplane:/root/worker.yaml') || '') },
+    { text: 'Replace the Pod from the file. <code>worker</code> must run <code>sleep 7200</code>.', hint: 'kubectl replace --force -f worker.yaml', check: c => { const p = c.get('Pod', 'worker', 'default'); return !!p && (p.spec.containers[0].command || []).map(String).includes('7200') && p.metadata.uid !== c._k && c.podReady(p); } },
+  ],
+  doneText: 'Done. The image changed inside the same Pod; the command needed a new Pod. That is the whole rule.',
+}));

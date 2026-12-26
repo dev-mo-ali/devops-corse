@@ -1,0 +1,1315 @@
+<!--@CSS-->
+<!--@HTML-->
+      <section class="ch" id="ch-design" data-num="8" data-title="Pod design and deployment strategies"
+               data-src="CKAD §6 POD Design" data-blurb="Labels, selectors and annotations, updating and rolling back Deployments, blue-green and canary releases, Jobs and CronJobs.">
+        <p class="ch-lead">This chapter is about how you organise and release workloads. Labels and selectors are the glue that connects every object to its Pods. On top of that glue you build releases: the rolling update that Deployments do for you, and the blue-green and canary strategies that you build yourself from two Deployments and one Service. The chapter ends with work that is meant to finish: Jobs and CronJobs.</p>
+
+        <article class="lesson" id="des-labels" data-refs="CKAD 6.1">
+          <h3>Labels, selectors and annotations</h3>
+          <p>A cluster holds thousands of objects and has no folders. Something must say "these five Pods belong to that Service" and "this Deployment owns those Pods". Kubernetes does not use names or lists for that. It uses <strong>labels</strong>: small <code>key: value</code> pairs that you attach to any object. A <strong>selector</strong> is a question about labels: "give me everything where <code>app</code> is <code>shop</code>". Every connection between objects in this chapter is a selector.</p>
+
+          <figure class="dg" aria-label="One set of Pod labels is used by a Service, a Deployment, a NetworkPolicy and kubectl">
+            <figcaption>One set of labels, many selectors</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1.2fr]">
+              <div class="grid gap-2">
+                <div class="bx c-teal motion-safe:animate-signal adur-12000">Service <span class="font-mono">shop</span><small>selector <span class="chip">app=shop</span> <span class="chip">tier=web</span></small></div>
+                <div class="bx c-indigo motion-safe:animate-signal adur-12000 ad-3000">Deployment <span class="font-mono">shop-web</span><small>matchLabels <span class="chip">app=shop</span> <span class="chip">tier=web</span></small></div>
+                <div class="bx c-rose motion-safe:animate-signal adur-12000 ad-6000">NetworkPolicy <span class="font-mono">db-access</span><small>podSelector <span class="chip">tier=db</span></small></div>
+                <div class="bx c-dark motion-safe:animate-signal adur-12000 ad-9000">kubectl get pods -l<small><span class="font-mono">'env in (prod),tier!=db'</span></small></div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span><span class="wire-v @3xl:hidden"><i></i></span>
+              <div class="zone c-sky grid gap-2 @md:grid-cols-2">
+                <div class="bx motion-safe:animate-signal adur-12000 ad-600 [--pulse:#059669]"><span class="pod run"></span> web-1<small>app=shop, tier=web, env=prod</small></div>
+                <div class="bx motion-safe:animate-signal adur-12000 ad-3600 [--pulse:#059669]"><span class="pod run"></span> web-2<small>app=shop, tier=web, env=prod</small></div>
+                <div class="bx motion-safe:animate-signal adur-12000 ad-6600 [--pulse:#e11d48]"><span class="pod run"></span> db-1<small>app=shop, tier=db, env=prod</small></div>
+                <div class="bx"><span class="pod off"></span> web-test<small>app=shop, tier=web, env=dev</small></div>
+              </div>
+            </div>
+            <p class="dg-note">The Service does not know the Deployment. Both simply ask for the same labels. That loose coupling is what makes blue-green and canary releases possible later in this chapter.</p>
+          </figure>
+
+          <h4>Labels: the rules</h4>
+          <ul class="facts">
+            <li>Labels live under <code>metadata.labels</code>. A key is unique per object, a value is a string.</li>
+            <li><strong>Key:</strong> an optional prefix and a name, <code>prefix/name</code>. The name has at most 63 characters: letters, digits, <code>-</code>, <code>_</code> and <code>.</code>, beginning and ending with a letter or digit. The prefix is a DNS name such as <code>app.kubernetes.io</code>. Prefixes <code>kubernetes.io/</code> and <code>k8s.io/</code> are reserved for Kubernetes itself.</li>
+            <li><strong>Value:</strong> at most 63 characters of the same kind, and it may be empty. A number must be quoted in YAML: <code>version: "2"</code>.</li>
+            <li>Labels are for <em>identifying and grouping</em>. They are indexed, so selecting by label is fast.</li>
+          </ul>
+          <pre class="code yaml" data-title="pod.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: web-1
+  labels:                          # for selecting
+    app: shop
+    tier: web
+    env: prod
+  annotations:                     # for people and tools, never selected
+    owner: "team-checkout@example.com"
+    kubernetes.io/change-cause: "release 2.4.1"
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.29</pre>
+
+          <h4>Selectors: two kinds</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Kind</th><th>On the command line</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><th>Equality</th><td><code>-l app=shop</code>, <code>-l app==shop</code></td><td>the label has this value</td></tr>
+              <tr><th></th><td><code>-l tier!=db</code></td><td>the value differs, <em>or the label is missing</em></td></tr>
+              <tr><th>Set</th><td><code>-l 'env in (prod,staging)'</code></td><td>the value is one of the list</td></tr>
+              <tr><th></th><td><code>-l 'env notin (dev)'</code></td><td>the value is not in the list, or the label is missing</td></tr>
+              <tr><th></th><td><code>-l canary</code></td><td>the label exists, any value</td></tr>
+              <tr><th></th><td><code>-l '!canary'</code></td><td>the label does not exist</td></tr>
+              <tr><th>Combined</th><td><code>-l 'app=shop,env in (prod),!canary'</code></td><td>a comma means AND. There is no OR between terms.</td></tr>
+            </tbody>
+          </table></div>
+          <p>In manifests the same two kinds appear in two shapes. Older objects take only a plain map. Newer ones take <code>matchLabels</code> and <code>matchExpressions</code>, and all conditions must hold.</p>
+          <div class="cols">
+            <pre class="code yaml" data-title="Service: a plain map (equality only)">spec:
+  selector:
+    app: shop
+    tier: web</pre>
+            <pre class="code yaml" data-title="Deployment, ReplicaSet, Job, NetworkPolicy ...">spec:
+  selector:
+    matchLabels:
+      app: shop
+    matchExpressions:
+    - key: env
+      operator: In            # In, NotIn, Exists, DoesNotExist
+      values: [prod, staging]</pre>
+          </div>
+
+          <h4>Where selectors appear</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Object</th><th>Field</th><th>What it selects</th></tr></thead>
+            <tbody>
+              <tr><th>Service</th><td><code>spec.selector</code></td><td>the Pods that receive its traffic</td></tr>
+              <tr><th>Deployment, ReplicaSet, StatefulSet, DaemonSet, Job</th><td><code>spec.selector</code>, which must match <code>spec.template.metadata.labels</code></td><td>the Pods the controller owns and counts</td></tr>
+              <tr><th>NetworkPolicy</th><td><code>spec.podSelector</code>, <code>namespaceSelector</code></td><td>the Pods the rule applies to, and the peers it allows</td></tr>
+              <tr><th>Pod</th><td><code>spec.nodeSelector</code>, node and Pod affinity</td><td>nodes (by node labels) or neighbouring Pods</td></tr>
+              <tr><th>PersistentVolumeClaim</th><td><code>spec.selector</code></td><td>the PersistentVolumes it may bind</td></tr>
+              <tr><th>kubectl</th><td><code>-l</code> / <code>--selector</code></td><td>whatever you list, delete, label or log</td></tr>
+            </tbody>
+          </table></div>
+          <p class="warn"><strong>Three label blocks in one Deployment.</strong> <code>metadata.labels</code> labels the Deployment object itself. <code>spec.template.metadata.labels</code> labels the Pods it creates. <code>spec.selector.matchLabels</code> finds those Pods. The last two must agree, or the API server answers <code>`selector` does not match template `labels`</code>. The selector of a Deployment cannot be changed after creation (<code>field is immutable</code>).</p>
+
+          <h4>Working with labels</h4>
+          <pre class="code sh">$ kubectl get pods --show-labels
+$ kubectl get pods -L app,env                     # labels as extra columns
+$ kubectl get pods -l app=shop,tier=web
+$ kubectl get pods -l 'env in (prod,staging)' --no-headers | wc -l
+$ kubectl get all -l app=shop                     # across kinds
+$ kubectl label pod web-1 release=stable          # add
+$ kubectl label pod web-1 release=canary --overwrite    # change
+$ kubectl label pod web-1 release-                # remove (key and a minus)
+$ kubectl label pods -l tier=web owner=checkout   # label many at once
+$ kubectl delete pods -l env=dev                  # act on a selection
+$ kubectl run tmp --image=nginx --labels="app=shop,tier=web"</pre>
+
+          <h4>Recommended labels</h4>
+          <p>You may invent any labels. To let tools understand each other, Kubernetes recommends a common set with the prefix <code>app.kubernetes.io</code>. Helm charts and dashboards use them.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Label</th><th>Example</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><th><code>app.kubernetes.io/name</code></th><td><code>mysql</code></td><td>the name of the application</td></tr>
+              <tr><th><code>app.kubernetes.io/instance</code></th><td><code>mysql-shop</code></td><td>this installation of it</td></tr>
+              <tr><th><code>app.kubernetes.io/version</code></th><td><code>"8.4.3"</code></td><td>the version running</td></tr>
+              <tr><th><code>app.kubernetes.io/component</code></th><td><code>database</code></td><td>its role in the architecture</td></tr>
+              <tr><th><code>app.kubernetes.io/part-of</code></th><td><code>shop</code></td><td>the larger application it belongs to</td></tr>
+              <tr><th><code>app.kubernetes.io/managed-by</code></th><td><code>Helm</code></td><td>the tool that manages it</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Annotations: notes for people and tools</h4>
+          <p>Annotations look like labels but do a different job. They hold information that <em>nobody selects on</em>: a contact address, a build number, a link to the repository, a configuration switch for a controller. The key rules are the same as for labels. The values may be long and contain any characters (all annotations of one object together may take up to 256 KiB).</p>
+          <pre class="code sh">$ kubectl annotate deployment web kubernetes.io/change-cause="image to 1.29"
+$ kubectl annotate pod web-1 owner=team-checkout
+$ kubectl annotate pod web-1 owner-               # remove
+$ kubectl get pod web-1 -o jsonpath='{.metadata.annotations}'</pre>
+          <ul class="facts">
+            <li><code>kubernetes.io/change-cause</code>: shown by <code>kubectl rollout history</code>.</li>
+            <li><code>kubectl.kubernetes.io/last-applied-configuration</code>: written by <code>kubectl apply</code> to compute the next change.</li>
+            <li><code>kubectl.kubernetes.io/default-container</code>: the container <code>kubectl logs</code> and <code>exec</code> use when you give no <code>-c</code>.</li>
+            <li><code>deployment.kubernetes.io/revision</code>: the revision number of a Deployment and its ReplicaSets.</li>
+            <li>Many controllers read their own annotations, for example ingress and gateway controllers or Prometheus scraping rules.</li>
+          </ul>
+
+          <div class="sim" id="des-sim-sel">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Write a selector, see what it matches</h4></div>
+            <div class="sim-body">
+              <label class="field">Selector, as after <span class="font-mono">kubectl get pods -l</span><input id="des-sel-inp" class="inp inp-mono" value="app=shop,env in (prod,staging),!canary" spellcheck="false" autocomplete="off"></label>
+              <div id="des-sel-chips" class="cmd-chips"></div>
+              <div id="des-sel-pods" class="mt-3 grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3"></div>
+              <p id="des-sel-verdict" class="verdict wait mt-3"></p>
+              <ul id="des-sel-why" class="mt-2 space-y-1 text-sm leading-6 text-slate-700"></ul>
+            </div>
+          </div>
+          <p class="tip"><strong>Exam tip.</strong> "How many Pods have …" is answered with <code>kubectl get pods -l … --no-headers | wc -l</code>. Quote a selector that contains spaces, brackets or <code>!</code>, or the shell will eat it.</p>
+        </article>
+
+        <article class="lesson" id="des-lab-labels" data-kind="lab" data-refs="CKAD 6.2, CKAD 6.3">
+          <h3>Lab: labels, selectors and annotations</h3>
+          <p>Create the Pods first, then answer with one command per task.</p>
+          <pre class="code sh">$ kubectl run web-1 --image=nginx --labels="app=shop,tier=web,env=prod"
+$ kubectl run web-2 --image=nginx --labels="app=shop,tier=web,env=prod"
+$ kubectl run web-test --image=nginx --labels="app=shop,tier=web,env=dev"
+$ kubectl run db-1 --image=redis --labels="app=shop,tier=db,env=prod"
+$ kubectl run tool --image=nginx --labels="app=admin,env=prod"</pre>
+          <ol class="steps">
+            <li>How many Pods run in the <span class="font-mono">prod</span> environment? How many of them are not in the <span class="font-mono">web</span> tier?</li>
+            <li>Show the Pods of application <span class="font-mono">shop</span> with their <span class="font-mono">tier</span> and <span class="font-mono">env</span> as columns.</li>
+            <li>Mark <span class="font-mono">web-2</span> as a canary: add the label <span class="font-mono">canary=true</span>. Then list all <span class="font-mono">shop</span> Pods that are <em>not</em> canaries.</li>
+            <li>Change the environment of <span class="font-mono">web-test</span> to <span class="font-mono">staging</span>. List the Pods whose environment is <span class="font-mono">prod</span> or <span class="font-mono">staging</span>.</li>
+            <li>Create a Service <span class="font-mono">shop-web</span> on port 80 that sends traffic only to the web tier of shop in prod. How many endpoints does it have?</li>
+            <li>Annotate every Pod of the <span class="font-mono">db</span> tier with <span class="font-mono">backup=nightly</span> and print the annotation of <span class="font-mono">db-1</span>.</li>
+            <li>Remove the <span class="font-mono">canary</span> label again and delete all Pods of application <span class="font-mono">admin</span> with a selector.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1
+$ kubectl get pods -l env=prod --no-headers | wc -l            # 4
+$ kubectl get pods -l 'env=prod,tier!=web' --no-headers | wc -l   # 2: db-1 and tool (tool has no tier label)
+# 2
+$ kubectl get pods -l app=shop -L tier,env
+# 3
+$ kubectl label pod web-2 canary=true
+$ kubectl get pods -l 'app=shop,!canary'
+# 4
+$ kubectl label pod web-test env=staging --overwrite
+$ kubectl get pods -l 'env in (prod,staging)'
+# 5
+$ kubectl expose pod web-1 --name=shop-web --port=80 --selector=app=shop,tier=web,env=prod
+$ kubectl get endpointslices -l kubernetes.io/service-name=shop-web      # 2 addresses: web-1, web-2
+# 6
+$ kubectl annotate pods -l tier=db backup=nightly
+$ kubectl get pod db-1 -o jsonpath='{.metadata.annotations.backup}'
+# 7
+$ kubectl label pod web-2 canary-
+$ kubectl delete pods -l app=admin</pre>
+            <p>Two traps. In task 1, <code>tier!=web</code> also matches Pods with no <code>tier</code> label at all. In task 4, without <code>--overwrite</code> kubectl refuses: <code>'env' already has a value (dev), and --overwrite is false</code>. In task 5, <code>kubectl expose pod web-1</code> alone would copy all labels of web-1 into the selector, which happens to be right here. Passing <code>--selector</code> makes the intent explicit.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="des-rollout" data-refs="CKAD 6.4">
+          <h3>Rolling updates and rollbacks in Deployments</h3>
+          <p>You have version 1 running in ten Pods and version 2 ready. Stopping all ten and starting ten new ones means downtime. A Deployment avoids that: it replaces the Pods a few at a time and keeps the old version available until the new one has proved it can start. If the new version is bad, one command brings the old one back. This lesson is the developer's summary. The full mechanics, with a rollout simulator, are in <a href="#ch-lifecycle">Application lifecycle</a>.</p>
+
+          <figure class="dg" aria-label="A rolling update moves Pods from the old ReplicaSet to the new one step by step">
+            <figcaption>A rolling update: two ReplicaSets, one growing, one shrinking</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[auto_1fr]">
+              <div class="bx c-indigo">Deployment <span class="font-mono">web</span><small>replicas 4, maxSurge 1, maxUnavailable 0</small></div>
+              <div class="grid gap-2">
+                <div class="zone c-slate">
+                  <p class="lbl">ReplicaSet web-7d4b9c6f5 · revision 1 · nginx:1.28</p>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <span class="chip c-blue motion-safe:animate-build-6 [animation-direction:reverse]"><span class="pod run"></span> v1</span>
+                    <span class="chip c-blue motion-safe:animate-build-5 [animation-direction:reverse]"><span class="pod run"></span> v1</span>
+                    <span class="chip c-blue motion-safe:animate-build-4 [animation-direction:reverse]"><span class="pod run"></span> v1</span>
+                    <span class="chip c-blue motion-safe:animate-build-3 [animation-direction:reverse]"><span class="pod run"></span> v1</span>
+                  </div>
+                </div>
+                <div class="zone c-emerald">
+                  <p class="lbl">ReplicaSet web-5f8c7d9b44 · revision 2 · nginx:1.29</p>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <span class="chip c-emerald motion-safe:animate-build-1"><span class="pod run"></span> v2</span>
+                    <span class="chip c-emerald motion-safe:animate-build-2"><span class="pod run"></span> v2</span>
+                    <span class="chip c-emerald motion-safe:animate-build-3"><span class="pod run"></span> v2</span>
+                    <span class="chip c-emerald motion-safe:animate-build-4"><span class="pod run"></span> v2</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="dg-note">Each new Pod must become Ready before an old one is removed. During the rollout both versions answer requests at the same time. The old ReplicaSet stays at 0 replicas afterwards: it is the rollback target.</p>
+          </figure>
+
+          <h4>The strategy in the manifest</h4>
+          <pre class="code yaml" data-title="deployment.yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  annotations:
+    kubernetes.io/change-cause: "nginx 1.29"
+spec:
+  replicas: 4
+  revisionHistoryLimit: 10       # old ReplicaSets kept for rollback (default 10)
+  progressDeadlineSeconds: 600   # report a stuck rollout after 10 min (default)
+  minReadySeconds: 5             # a new Pod must stay Ready 5 s to count as available (default 0)
+  strategy:
+    type: RollingUpdate          # the default. The other type is Recreate
+    rollingUpdate:
+      maxSurge: 1                # extra Pods above replicas during the update (default 25%)
+      maxUnavailable: 0          # Pods that may be missing during the update (default 25%)
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29</pre>
+          <div class="cols">
+            <div class="card"><h5>RollingUpdate</h5><p>Old and new run side by side. No downtime if the Pods have readiness probes. Percentages are taken from <code>replicas</code>: <code>maxSurge</code> rounds up, <code>maxUnavailable</code> rounds down. Both cannot be 0.</p></div>
+            <div class="card"><h5>Recreate</h5><p>All old Pods are stopped first, then the new ones start. There is downtime, but never two versions at once. Use it when the versions cannot run together, for example with a volume only one Pod may mount.</p></div>
+          </div>
+
+          <h4>Watch, inspect, roll back</h4>
+          <pre class="code sh">$ kubectl rollout status deployment/web             # waits until the rollout is complete
+$ kubectl rollout history deployment/web            # the list of revisions
+$ kubectl rollout history deployment/web --revision=2   # the Pod template of one revision
+$ kubectl rollout undo deployment/web               # back to the previous revision
+$ kubectl rollout undo deployment/web --to-revision=1
+$ kubectl rollout pause deployment/web              # collect several changes ...
+$ kubectl rollout resume deployment/web             # ... and roll them out as one
+$ kubectl rollout restart deployment/web            # new Pods with the same template
+$ kubectl get rs -l app=web                         # one ReplicaSet per revision</pre>
+          <pre class="code out">deployment.apps/web
+REVISION  CHANGE-CAUSE
+1         nginx 1.28
+2         nginx 1.29
+
+NAME             DESIRED   CURRENT   READY   AGE
+web-5f8c7d9b44   4         4         4       2m
+web-7d4b9c6f5    0         0         0       9m</pre>
+          <ul class="facts">
+            <li><strong>A rollback is a rollout.</strong> <code>undo</code> copies the Pod template of the old ReplicaSet back into the Deployment. The old ReplicaSet scales up again, with the same rolling steps. The revision you return to gets a new, higher number: after undoing 2 you have revisions 2 and 3, and 1 is gone from the list.</li>
+            <li><strong><code>--record</code> is deprecated.</strong> Set the cause yourself: <code>kubectl annotate deployment web kubernetes.io/change-cause="nginx 1.29"</code> after the change.</li>
+            <li><strong>A bad image does not take the application down.</strong> The new Pods never become Ready, so the old ones stay. <code>rollout status</code> hangs with <code>Waiting for deployment "web" rollout to finish: 1 out of 4 new replicas have been updated...</code> until you undo.</li>
+          </ul>
+          <p class="tip"><strong>Exam tip.</strong> After every change to a Deployment run <code>kubectl rollout status deployment/NAME</code>. It returns when the rollout is done and shows at once when it is stuck. Do not leave a task with a rollout half finished.</p>
+        </article>
+
+        <article class="lesson" id="des-update" data-refs="CKAD 6.5">
+          <h3>Updating a Deployment</h3>
+          <p>There are four ways to change a Deployment. They all end in the same place, the object stored by the API server, and the Deployment controller reacts the same way to each. What differs is speed, and whether your YAML file still tells the truth afterwards.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Way</th><th>Command</th><th>Good for</th><th>Watch out</th></tr></thead>
+            <tbody>
+              <tr><th>set</th><td><code>kubectl set image deployment/web nginx=nginx:1.29</code></td><td>The fastest way to change an image. Also <code>set env</code>, <code>set resources</code>, <code>set serviceaccount</code>.</td><td><code>nginx=</code> is the <em>container name</em>, not the image name. Your file on disk is now out of date.</td></tr>
+              <tr><th>edit</th><td><code>kubectl edit deployment web</code></td><td>Any field, in an editor. Saves and applies when you quit.</td><td>A mistake is rejected on save and the editor opens again with the error at the top.</td></tr>
+              <tr><th>apply</th><td><code>kubectl apply -f web.yaml</code></td><td>The declarative way: change the file, apply the file. The file stays the source of truth.</td><td>Fields that someone changed with <code>set</code> or <code>scale</code> go back to what the file says.</td></tr>
+              <tr><th>patch</th><td><code>kubectl patch deployment web -p '{"spec":{"replicas":5}}'</code></td><td>A precise change from a script, without an editor.</td><td>Quoting. Lists of containers are merged by <code>name</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code sh"># the same image change, four ways
+$ kubectl set image deployment/web nginx=nginx:1.29
+$ kubectl edit deployment web                       # change image: in the editor
+$ sed -i 's/nginx:1.28/nginx:1.29/' web.yaml &amp;&amp; kubectl apply -f web.yaml
+$ kubectl patch deployment web -p '{"spec":{"template":{"spec":{"containers":[{"name":"nginx","image":"nginx:1.29"}]}}}}'
+# other everyday changes
+$ kubectl scale deployment web --replicas=6
+$ kubectl set env deployment/web LOG_LEVEL=debug
+$ kubectl set resources deployment web --requests=cpu=100m,memory=64Mi --limits=memory=128Mi</pre>
+
+          <h4>What starts a rollout, and what does not</h4>
+          <figure class="dg" aria-label="Only a change of the Pod template creates a new ReplicaSet">
+            <figcaption>Only a change inside <span class="font-mono">spec.template</span> creates a new revision</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
+              <div class="zone c-emerald">
+                <p class="lbl">New ReplicaSet, new revision, Pods replaced</p>
+                <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip motion-safe:animate-signal adur-8000">image</span><span class="chip motion-safe:animate-signal adur-8000 ad-1000">env</span><span class="chip motion-safe:animate-signal adur-8000 ad-2000">resources</span><span class="chip motion-safe:animate-signal adur-8000 ad-3000">probes</span><span class="chip motion-safe:animate-signal adur-8000 ad-4000">Pod labels</span><span class="chip motion-safe:animate-signal adur-8000 ad-5000">volumes</span><span class="chip motion-safe:animate-signal adur-8000 ad-6000">rollout restart</span></div>
+                <p class="dg-note">The controller hashes the Pod template. A new hash means a new ReplicaSet named <span class="font-mono">web-&lt;hash&gt;</span>.</p>
+              </div>
+              <div class="zone c-slate">
+                <p class="lbl">Same ReplicaSet, no new revision</p>
+                <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip">replicas</span><span class="chip">strategy</span><span class="chip">minReadySeconds</span><span class="chip">labels of the Deployment itself</span><span class="chip">annotations of the Deployment</span></div>
+                <p class="dg-note">Scaling only changes the size of the current ReplicaSet. It is not recorded in the history and cannot be undone with <span class="font-mono">rollout undo</span>.</p>
+              </div>
+            </div>
+          </figure>
+          <p>A changed ConfigMap or Secret does <strong>not</strong> start a rollout either: the template still has the same text. Pods that read the values as environment variables keep the old ones until they are replaced. <code>kubectl rollout restart deployment/web</code> is the clean way to replace them: it writes a timestamp annotation into the template, which is a template change.</p>
+
+          <h4>A complete update, with the output you should see</h4>
+          <pre class="code sh">$ kubectl create deployment web --image=nginx:1.28 --replicas=4
+$ kubectl annotate deployment web kubernetes.io/change-cause="nginx 1.28"
+$ kubectl set image deployment/web nginx=nginx:1.29
+$ kubectl annotate deployment web kubernetes.io/change-cause="nginx 1.29" --overwrite
+$ kubectl rollout status deployment/web
+$ kubectl describe deployment web | grep -A12 Events</pre>
+          <pre class="code out">Waiting for deployment "web" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+
+Events:
+  Normal  ScalingReplicaSet  3m   deployment-controller  Scaled up replica set web-7d4b9c6f5 from 0 to 4
+  Normal  ScalingReplicaSet  40s  deployment-controller  Scaled up replica set web-5f8c7d9b44 from 0 to 1
+  Normal  ScalingReplicaSet  40s  deployment-controller  Scaled down replica set web-7d4b9c6f5 from 4 to 3
+  Normal  ScalingReplicaSet  40s  deployment-controller  Scaled up replica set web-5f8c7d9b44 from 1 to 2
+  Normal  ScalingReplicaSet  36s  deployment-controller  Scaled down replica set web-7d4b9c6f5 from 3 to 2
+  ...</pre>
+          <p class="warn"><strong>The container name trap.</strong> <code>kubectl create deployment web --image=nginx:1.28</code> names the container <code>nginx</code> (after the image), not <code>web</code>. <code>kubectl set image deployment/web web=nginx:1.29</code> then fails with <code>error: unable to find container named "web"</code>. Look the name up with <code>kubectl get deploy web -o jsonpath='{.spec.template.spec.containers[*].name}'</code>, or use <code>*=nginx:1.29</code> to set every container.</p>
+        </article>
+
+        <article class="lesson" id="des-lab-rollout" data-kind="lab" data-refs="CKAD 6.6, CKAD 6.7">
+          <h3>Lab: rolling updates and rollbacks</h3>
+          <ol class="steps">
+            <li>Create a Deployment <span class="font-mono">frontend</span> with 4 replicas of <span class="font-mono">nginx:1.27</span>. Record the change cause "initial 1.27".</li>
+            <li>Which strategy does it use, and how many Pods may be missing or extra during an update?</li>
+            <li>Update the image to <span class="font-mono">nginx:1.28</span> with one command, record the cause, and wait for the rollout.</li>
+            <li>Now update to the image <span class="font-mono">nginx:1.28-doesnotexist</span>. What do <code>rollout status</code> and <code>get pods</code> show? How many Pods still serve?</li>
+            <li>Roll back. Which revision numbers exist afterwards?</li>
+            <li>Change the strategy so that the update never has fewer than 4 ready Pods and at most 2 extra. Update to <span class="font-mono">nginx:1.29</span> and watch the ReplicaSets.</li>
+            <li>Change the strategy to <span class="font-mono">Recreate</span>, update to <span class="font-mono">nginx:1.29-alpine</span> and watch the Pods. What is different?</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1
+$ kubectl create deployment frontend --image=nginx:1.27 --replicas=4
+$ kubectl annotate deployment frontend kubernetes.io/change-cause="initial 1.27"
+# 2
+$ kubectl describe deployment frontend | grep -E 'StrategyType|RollingUpdateStrategy'
+#   StrategyType:           RollingUpdate
+#   RollingUpdateStrategy:  25% max unavailable, 25% max surge     -> 1 missing, 1 extra with 4 replicas
+# 3
+$ kubectl set image deployment/frontend nginx=nginx:1.28
+$ kubectl annotate deployment frontend kubernetes.io/change-cause="update to 1.28" --overwrite
+$ kubectl rollout status deployment/frontend
+# 4
+$ kubectl set image deployment/frontend nginx=nginx:1.28-doesnotexist
+$ kubectl rollout status deployment/frontend --timeout=20s
+#   Waiting for deployment "frontend" rollout to finish: 2 out of 4 new replicas have been updated...
+$ kubectl get pods -l app=frontend        # 3 Running (old), 2 ImagePullBackOff (new)
+# 5
+$ kubectl rollout undo deployment/frontend
+$ kubectl rollout history deployment/frontend     # revisions 1, 3 and 4
+# 6
+$ kubectl patch deployment frontend -p '{"spec":{"strategy":{"rollingUpdate":{"maxSurge":2,"maxUnavailable":0}}}}'
+$ kubectl set image deployment/frontend nginx=nginx:1.29
+$ kubectl get rs -l app=frontend -w
+# 7
+$ kubectl patch deployment frontend -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+$ kubectl set image deployment/frontend nginx=nginx:1.29-alpine
+$ kubectl get pods -l app=frontend -w</pre>
+            <p><strong>Task 4.</strong> With 25% and 4 replicas the controller may remove 1 old Pod and add 1 extra. It creates 2 new Pods, they never become Ready, and the rollout stops there: 3 old Pods keep serving. <strong>Task 5.</strong> The bad image was revision 3. Undo returns to the template of revision 2, which now gets number 4, so the list shows 1, 3 and 4. <strong>Task 7.</strong> <code>rollingUpdate: null</code> removes the block, which is not allowed together with <code>Recreate</code>. All four Pods terminate first, the list is empty for a moment, then four new Pods start: downtime.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="des-bluegreen" data-refs="CKAD 6.8">
+          <h3>Deployment strategy: blue-green</h3>
+          <p>A rolling update has two weak points. For some minutes both versions answer users at the same time, and a rollback is another slow walk through all Pods. Some releases cannot live with that: a new version with a changed API, or a release that must switch at an exact moment. <strong>Blue-green</strong> removes both problems. You run the new version (green) completely, next to the old one (blue), test it, and then move <em>all</em> traffic in one step. If something is wrong you move it back just as fast.</p>
+          <p>Kubernetes has no <code>strategy: BlueGreen</code>. A Deployment knows only <code>RollingUpdate</code> and <code>Recreate</code>. You build blue-green from parts you already know: <strong>two Deployments and one Service</strong>. The switch is the Service's selector.</p>
+
+          <figure class="dg" data-stepper data-interval="3000" aria-label="Blue-green release step by step: deploy green, test it, switch the Service selector, remove blue">
+            <figcaption>Blue-green: the Service selector is the switch</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[auto_auto_1fr]">
+              <div class="bx c-dark">users</div>
+              <div class="grid gap-2">
+                <div class="bx c-teal" data-on="1,2,3">Service <span class="font-mono">shop</span><small>selector <span class="chip">app=shop</span> <span class="chip c-blue">version=v1</span></small></div>
+                <div class="bx c-teal" data-on="4,5">Service <span class="font-mono">shop</span><small>selector <span class="chip">app=shop</span> <span class="chip c-emerald">version=v2</span></small></div>
+                <div class="bx c-slate" data-on="3">Service <span class="font-mono">shop-green</span> (test)<small>selector <span class="chip c-emerald">version=v2</span></small></div>
+              </div>
+              <div class="grid gap-2">
+                <div class="zone c-blue" data-on="1,2,3,4">
+                  <p class="lbl">Deployment shop-blue · image shop:1.0</p>
+                  <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip"><span class="pod run"></span> app=shop, version=v1</span><span class="chip"><span class="pod run"></span> v1</span><span class="chip"><span class="pod run"></span> v1</span></div>
+                </div>
+                <div class="zone c-emerald" data-on="2,3,4,5">
+                  <p class="lbl">Deployment shop-green · image shop:2.0</p>
+                  <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip"><span class="pod run"></span> app=shop, version=v2</span><span class="chip"><span class="pod run"></span> v2</span><span class="chip"><span class="pod run"></span> v2</span></div>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Blue is live.</strong> The Service selects <code>version=v1</code>. All users reach the three blue Pods.</p>
+            <p data-cap="2"><strong>2. Deploy green.</strong> A second Deployment with the new image and the label <code>version=v2</code>, at full size. Its Pods run and become Ready, but the Service does not select them: users notice nothing. You now pay for double capacity.</p>
+            <p data-cap="3"><strong>3. Test green.</strong> Reach the green Pods directly, through a second Service or <code>kubectl port-forward</code>. This is the real new version on the real cluster, without one real user.</p>
+            <p data-cap="4"><strong>4. Switch.</strong> Change one word in the Service: <code>version: v2</code>. The endpoints are replaced at once and every new connection goes to green. Blue still runs, idle.</p>
+            <p data-cap="5"><strong>5. Clean up, or roll back.</strong> If green is good, delete or scale down blue after a while. If not, set the selector back to <code>v1</code>: the rollback is the same one-word change and needs no Pod to start.</p>
+          </figure>
+
+          <h4>Step by step with manifests</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="shop-blue.yaml (running)">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-blue
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: shop
+        version: v1          # the label the Service switches on
+    spec:
+      containers:
+      - name: shop
+        image: gcr.io/google-samples/hello-app:1.0
+        ports:
+        - containerPort: 8080</pre>
+            <pre class="code yaml" data-title="shop-green.yaml (new)">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-green
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: shop
+        version: v2
+    spec:
+      containers:
+      - name: shop
+        image: gcr.io/google-samples/hello-app:2.0
+        ports:
+        - containerPort: 8080</pre>
+          </div>
+          <pre class="code yaml" data-title="shop-svc.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:
+    app: shop
+    version: v1              # blue is live. Change to v2 to switch to green
+  ports:
+  - port: 80
+    targetPort: 8080</pre>
+          <pre class="code sh"># 2. deploy green next to blue and wait until it is fully ready
+$ kubectl apply -f shop-green.yaml
+$ kubectl rollout status deployment/shop-green
+# 3. test green without users
+$ kubectl port-forward deployment/shop-green 8080:8080 &amp;
+$ curl -s localhost:8080            # Hello, world!  Version: 2.0.0
+# 4. switch: edit the file and apply, or patch the selector
+$ kubectl patch service shop -p '{"spec":{"selector":{"version":"v2"}}}'
+$ kubectl get endpointslices -l kubernetes.io/service-name=shop     # now the green Pod IPs
+# 5a. roll back in a second if needed
+$ kubectl patch service shop -p '{"spec":{"selector":{"version":"v1"}}}'
+# 5b. or finish: remove blue
+$ kubectl delete deployment shop-blue</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th>Rolling update</th><th>Blue-green</th></tr></thead>
+            <tbody>
+              <tr><th>Versions serving at once</th><td>both, for the length of the rollout</td><td>one (apart from connections already open)</td></tr>
+              <tr><th>Rollback</th><td>another rollout: Pods must start</td><td>instant: the old Pods are still running</td></tr>
+              <tr><th>Capacity needed</th><td>replicas + maxSurge</td><td>twice the replicas while both exist</td></tr>
+              <tr><th>Test before users see it</th><td>no</td><td>yes, on the production cluster</td></tr>
+              <tr><th>Who does the work</th><td>the Deployment controller</td><td>you (or a tool such as Argo Rollouts or Flagger)</td></tr>
+            </tbody>
+          </table></div>
+          <div class="warn"><p><strong>What blue-green does not solve.</strong></p>
+          <ul class="facts"><li><strong>The database.</strong> Blue and green usually share one. A schema change must work with both versions, or the instant rollback is an illusion.</li>
+          <li><strong>Open connections.</strong> The selector change affects new connections. Long-lived connections to blue Pods stay until they close.</li>
+          <li><strong>Green must be Ready before the switch.</strong> If you switch while green Pods are still starting, the Service has no endpoints and users get <code>connection refused</code>. Always wait for <code>rollout status</code>.</li></ul></div>
+          <p class="tip"><strong>Exam tip.</strong> A blue-green task is three small actions: create the second Deployment with a different label value, wait for it, change the Service selector. Check with <code>kubectl describe svc NAME | grep -E 'Selector|Endpoints'</code>. The endpoint count must equal the green replica count.</p>
+        </article>
+
+        <article class="lesson" id="des-canary" data-refs="CKAD 6.9">
+          <h3>Deployment strategy: canary</h3>
+          <p>Blue-green moves everyone at once. If the new version has a fault that your tests missed, every user meets it. A <strong>canary</strong> release is more careful: send a <em>small share</em> of real traffic to the new version, watch its errors and response times, and grow the share only when it behaves. The name comes from the canary birds that miners carried to notice bad air early.</p>
+          <p>Again there is no built-in strategy for it. The basic Kubernetes recipe uses <strong>two Deployments behind one Service</strong>. The Service selects a label that both share, and the split follows from the number of Pods.</p>
+
+          <figure class="dg" aria-label="Canary release: a Service selects a common label, and the traffic share equals the Pod ratio">
+            <figcaption>Canary with plain Kubernetes: the share of traffic is the share of Pods</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[auto_auto_auto_1fr]">
+              <div class="bx c-dark">users<small>100 requests</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span><span class="wire-v @3xl:hidden"><i></i></span>
+              <div class="bx c-teal motion-safe:animate-signal adur-6000">Service <span class="font-mono">shop</span><small>selector <span class="chip">app=shop</span></small><small>no <span class="font-mono">version</span> in the selector</small></div>
+              <div class="grid gap-2">
+                <div class="zone c-blue">
+                  <p class="lbl">Deployment shop-stable · 4 replicas · about 80 requests</p>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    <span class="chip motion-safe:animate-signal adur-5000"><span class="pod run"></span> app=shop, version=v1</span><span class="chip motion-safe:animate-signal adur-5000 ad-1000"><span class="pod run"></span> v1</span><span class="chip motion-safe:animate-signal adur-5000 ad-2000"><span class="pod run"></span> v1</span><span class="chip motion-safe:animate-signal adur-5000 ad-3000"><span class="pod run"></span> v1</span>
+                  </div>
+                </div>
+                <div class="zone c-emerald">
+                  <p class="lbl">Deployment shop-canary · 1 replica · about 20 requests</p>
+                  <div class="mt-2 flex flex-wrap gap-1.5"><span class="chip motion-safe:animate-signal adur-5000 ad-4000"><span class="pod run"></span> app=shop, version=v2</span></div>
+                </div>
+              </div>
+            </div>
+            <p class="dg-note">kube-proxy spreads connections evenly over all ready endpoints. Five endpoints, one of them the canary: about 1 request in 5, that is 20%.</p>
+          </figure>
+
+          <h4>The recipe</h4>
+          <ol class="steps">
+            <li>Both Deployments put a <strong>common label</strong> on their Pods (<code>app: shop</code>) and a <strong>different</strong> one (<code>version: v1</code> / <code>version: v2</code>). Each Deployment's own selector includes the version, so the two never fight over each other's Pods.</li>
+            <li>The Service selects <strong>only the common label</strong>.</li>
+            <li>Start the canary with one replica. Watch its logs and metrics: <code>kubectl logs -l version=v2 -f</code>, <code>kubectl top pod -l version=v2</code>.</li>
+            <li>Grow it step by step by scaling the two Deployments: 4+1, 3+2, 0+5. Or stop at once: <code>kubectl scale deployment shop-canary --replicas=0</code>.</li>
+            <li>To finish, set the stable Deployment to the new image and remove the canary (or keep the canary Deployment as the new stable one).</li>
+          </ol>
+          <pre class="code yaml" data-title="shop-svc.yaml and the canary Deployment">apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:
+    app: shop                # the common label only: both versions match
+  ports:
+  - port: 80
+    targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-canary
+spec:
+  replicas: 1                # 1 of 5 Pods = about 20% of the traffic
+  selector:
+    matchLabels:
+      app: shop
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: shop            # common: the Service finds it
+        version: v2          # different: tells the versions apart
+    spec:
+      containers:
+      - name: shop
+        image: gcr.io/google-samples/hello-app:2.0</pre>
+          <pre class="code sh">$ kubectl apply -f shop-canary.yaml
+$ kubectl get pods -l app=shop -L version          # 4 x v1, 1 x v2
+# see the split: 20 requests, count the versions
+$ kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- \
+    sh -c 'for i in $(seq 20); do wget -qO- http://shop | grep Version; done' | sort | uniq -c
+$ kubectl scale deployment shop-stable --replicas=3 &amp;&amp; kubectl scale deployment shop-canary --replicas=2</pre>
+          <pre class="code out">     16 Version: 1.0.0
+      4 Version: 2.0.0</pre>
+
+          <h4>The limits of counting Pods</h4>
+          <ul class="facts">
+            <li><strong>The share is tied to the replica count.</strong> One canary Pod next to four stable ones is 20%. For 1% you need 99 stable Pods and 1 canary. You cannot say "5% of traffic" with five Pods.</li>
+            <li><strong>It is only an average.</strong> The Service balances connections, not requests, and picks endpoints at random. A client that keeps one connection open stays on one Pod.</li>
+            <li><strong>No choice of who.</strong> You cannot send only your testers, one region, or requests with a certain header to the canary.</li>
+            <li><strong>Autoscaling changes the ratio.</strong> If an HPA scales the stable Deployment up, the canary's share shrinks.</li>
+          </ul>
+          <h4>Weights that do not depend on Pods</h4>
+          <p>To control the share precisely, the split has to move from the Service to something that sees each HTTP request: a <strong>Gateway API</strong> implementation or a <strong>service mesh</strong> (Istio, Linkerd). There each version gets its own Service, and a route gives them weights. The replica counts are free again: one canary Pod can receive exactly 5%, or 50%.</p>
+          <pre class="code yaml" data-title="httproute-canary.yaml (Gateway API)">apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop
+spec:
+  parentRefs:
+  - name: main-gateway
+  rules:
+  - backendRefs:
+    - name: shop-stable        # a Service that selects version=v1
+      port: 80
+      weight: 95
+    - name: shop-canary        # a Service that selects version=v2
+      port: 80
+      weight: 5                # 5% of the requests, whatever the Pod counts are</pre>
+          <p>The same route can also match a header first (<code>matches: - headers: - name: x-canary, value: "true"</code>) to send only testers to the new version. Gateway API is covered in <a href="#ch-network">Services and networking</a>. A service mesh adds the same per-request control for traffic between services inside the cluster, plus automatic metrics per version. Tools such as Argo Rollouts and Flagger automate the steps and roll back by themselves when the error rate rises. For the CKAD exam the plain recipe with two Deployments and one Service is what you must be able to build.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Strategy</th><th>Traffic to the new version</th><th>Extra capacity</th><th>Rollback</th><th>Built from</th></tr></thead>
+            <tbody>
+              <tr><th>Recreate</th><td>0% then 100%, with a gap</td><td>none</td><td>new rollout, downtime again</td><td>Deployment strategy</td></tr>
+              <tr><th>Rolling update</th><td>grows Pod by Pod, automatically</td><td>maxSurge</td><td><code>rollout undo</code></td><td>Deployment strategy (default)</td></tr>
+              <tr><th>Blue-green</th><td>0% then 100%, in one step</td><td>100%</td><td>switch the selector back</td><td>2 Deployments + 1 Service selector</td></tr>
+              <tr><th>Canary</th><td>a small share you choose and grow</td><td>a few Pods</td><td>scale the canary to 0</td><td>2 Deployments + 1 Service with a common label</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> "Send 25% of the traffic to the new version, with 8 Pods in total" is arithmetic: 6 stable and 2 canary. Then check three things: the Service selector has only the common label, both Deployments carry it in their Pod template, and <code>kubectl get endpointslices</code> shows 8 addresses.</p>
+        </article>
+
+        <article class="lesson" id="des-sim-traffic" data-kind="sim">
+          <h3>Simulator: blue-green and canary traffic</h3>
+          <p>Two Deployments, one Service and a stream of requests. Change the selector and the replica counts and watch where the requests land. The second mode replaces the Pod ratio with weights on a route, so you can compare the two ways of splitting traffic.</p>
+          <div class="sim" id="des-sim-tr">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Where do the requests go?</h4></div>
+            <div class="sim-body">
+              <div id="des-tr-mode" class="flex flex-wrap gap-1.5"></div>
+              <div id="des-tr-ctl" class="mt-3 grid gap-3 @3xl:grid-cols-2"></div>
+              <div id="des-tr-actions" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div id="des-tr-stage" class="mt-4 grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[auto_minmax(0,1fr)]"></div>
+              <div class="mt-4 grid gap-3 @2xl:grid-cols-[minmax(0,1fr)_auto]">
+                <div class="min-w-0">
+                  <p class="lbl">Share of the requests so far</p>
+                  <div class="mt-1.5 flex h-5 overflow-hidden rounded-full bg-slate-200"><i id="des-tr-bar1" class="block h-full bg-blue-500 transition-all duration-300" style="width:0"></i><i id="des-tr-bar2" class="block h-full bg-emerald-500 transition-all duration-300" style="width:0"></i><i id="des-tr-bar0" class="block h-full bg-rose-500 transition-all duration-300" style="width:0"></i></div>
+                  <p id="des-tr-count" class="mt-1.5 font-mono text-xs font-semibold text-slate-700"></p>
+                  <p class="lbl mt-3">The last 60 requests</p>
+                  <div id="des-tr-strip" class="mt-1.5 flex min-h-4 flex-wrap gap-0.5"></div>
+                </div>
+                <div class="flex flex-wrap content-start gap-2"><button type="button" class="btn btn-sm btn-pri" id="des-tr-pause">❚❚ Pause</button><button type="button" class="btn btn-sm" id="des-tr-zero">Reset the counters</button></div>
+              </div>
+              <p id="des-tr-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+        </article>
+
+        <article class="lesson" id="des-lab-strategies" data-kind="lab" data-refs="CKAD 6.10, CKAD 6.11">
+          <h3>Lab: deployment strategies</h3>
+          <p>The model cluster runs two Deployments of Google's <span class="font-mono">hello-app</span>: version 1.0 (blue) and version 2.0 (green). The application answers with its version and the name of the Pod, so every request shows where it landed. The three manifests are in the Files panel under the terminal. Do the blue-green switch first, then turn the same objects into a canary release.</p>
+          <div class="sim" id="des-sim-lab">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Guided lab: blue-green, then canary</h4></div>
+            <div class="sim-body"><div id="des-lab-host"></div></div>
+          </div>
+          <h4>On a real cluster</h4>
+          <ol class="steps">
+            <li>Create the Deployment <span class="font-mono">hello-v1</span> (3 replicas, image <span class="font-mono">gcr.io/google-samples/hello-app:1.0</span>, Pod label <span class="font-mono">version=v1</span>) and a Service <span class="font-mono">hello</span> on port 80 to container port 8080 that selects <span class="font-mono">version=v1</span>.</li>
+            <li>Deploy <span class="font-mono">hello-v2</span> with image <span class="font-mono">:2.0</span> and label <span class="font-mono">version=v2</span> beside it. Prove that users still get version 1.</li>
+            <li>Switch the Service to green. Prove it. Switch back.</li>
+            <li>Turn it into a canary: both Pod templates get the label <span class="font-mono">app=hello</span>, the Service selects only that label, and version 2 gets 25% of the traffic with 4 Pods in total.</li>
+            <li>Send 40 requests and count the answers per version.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1
+$ kubectl create deployment hello-v1 --image=gcr.io/google-samples/hello-app:1.0 --replicas=3 --dry-run=client -o yaml &gt; hello-v1.yaml
+# in hello-v1.yaml replace the label app: hello-v1 by version: v1 in all three places, then:
+$ kubectl apply -f hello-v1.yaml
+$ kubectl expose deployment hello-v1 --name=hello --port=80 --target-port=8080
+# 2
+$ sed 's/hello-v1/hello-v2/; s/version: v1/version: v2/; s/hello-app:1.0/hello-app:2.0/' hello-v1.yaml &gt; hello-v2.yaml
+$ kubectl apply -f hello-v2.yaml &amp;&amp; kubectl rollout status deployment/hello-v2
+$ kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- wget -qO- http://hello
+# 3
+$ kubectl patch service hello -p '{"spec":{"selector":{"version":"v2"}}}'
+$ kubectl describe service hello | grep -E 'Selector|Endpoints'
+$ kubectl patch service hello -p '{"spec":{"selector":{"version":"v1"}}}'
+# 4
+#   add "app: hello" under spec.template.metadata.labels in both files (not under spec.selector), then:
+$ kubectl apply -f hello-v1.yaml -f hello-v2.yaml
+$ kubectl patch service hello -p '{"spec":{"selector":{"app":"hello","version":null}}}'
+$ kubectl scale deployment hello-v1 --replicas=3
+$ kubectl scale deployment hello-v2 --replicas=1
+$ kubectl get pods -l app=hello -L version
+# 5
+$ kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- \
+    sh -c 'for i in $(seq 40); do wget -qO- http://hello | grep Version; done' | sort | uniq -c</pre>
+            <pre class="code out">Hello, world!
+Version: 1.0.0
+Hostname: hello-v1-6b7d5c9f8d-4xkqz
+
+     31 Version: 1.0.0
+      9 Version: 2.0.0</pre>
+            <p><strong>Why the label goes into the template only.</strong> <code>spec.selector</code> of a Deployment is immutable, and it does not have to list every Pod label: it must only be a subset of them. Adding <code>app: hello</code> to the template changes the template, so each Deployment does a rolling update to Pods that carry both labels. <strong>Why <code>"version": null</code>.</strong> A merge patch only adds or replaces keys. To <em>remove</em> a key you set it to <code>null</code>. Forgetting this leaves <code>version: v1</code> in the selector, and the canary gets no traffic at all.</p>
+            <p>In the simulator: <code>kubectl run tmp --rm -it --image=busybox -- wget -qO- http://hello</code>; open <span class="font-mono">hello-svc.yaml</span> with <code>vi hello-svc.yaml</code>, change <code>version: v1</code> to <code>v2</code>, Save, <code>kubectl apply -f hello-svc.yaml</code>; add <code>app: hello</code> to the template labels in <span class="font-mono">hello-v1.yaml</span> and <span class="font-mono">hello-v2.yaml</span> and apply both; make the Service selector <code>app: hello</code> only and apply; then <code>kubectl scale deployment hello-v1 --replicas=4</code> and <code>kubectl scale deployment hello-v2 --replicas=1</code>. The simulator also accepts the <code>kubectl patch service …</code> commands shown above.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="des-jobs" data-refs="CKAD 6.12">
+          <h3>Jobs</h3>
+          <p>Deployments are for programs that should run for ever: when one stops, it is started again. Some work is the opposite: a database migration, a report, a batch of images to convert. It should run <em>until it is finished</em> and then stop. Put such a program in a Deployment and Kubernetes restarts it endlessly after every successful run. Run it as a bare Pod and nobody retries it when the node dies. A <strong>Job</strong> is the controller for this kind of work: it creates Pods, counts the ones that end successfully, retries the ones that fail, and is done when the count is reached.</p>
+
+          <figure class="dg" aria-label="A Job with completions 6 and parallelism 2 runs its Pods two at a time">
+            <figcaption>A Job with <span class="font-mono">completions: 6</span> and <span class="font-mono">parallelism: 2</span></figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[auto_auto_1fr]">
+              <div class="bx c-indigo motion-safe:animate-signal adur-9000">Job controller<small>in kube-controller-manager</small><small>wants 6 successes, 2 Pods at a time</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span><span class="wire-v @3xl:hidden"><i></i></span>
+              <div class="zone c-sky">
+                <p class="lbl">Pods of Job <span class="font-mono normal-case">convert</span>, in the order they are created</p>
+                <div class="mt-2 grid grid-cols-2 gap-2 @md:grid-cols-4">
+                  <div class="bx c-emerald motion-safe:animate-build-1">convert-x7k2p<small>Completed</small></div>
+                  <div class="bx c-emerald motion-safe:animate-build-1">convert-9bq4m<small>Completed</small></div>
+                  <div class="bx c-emerald motion-safe:animate-build-2">convert-t5wzc<small>Completed</small></div>
+                  <div class="bx c-rose motion-safe:animate-build-2">convert-h2n8d<small>Error: retried</small></div>
+                  <div class="bx c-emerald motion-safe:animate-build-3">convert-k4v6s<small>Completed</small></div>
+                  <div class="bx c-emerald motion-safe:animate-build-3">convert-m8r2x<small>Completed</small></div>
+                  <div class="bx c-emerald motion-safe:animate-build-4">convert-q6j5f<small>Completed</small></div>
+                  <div class="bx c-slate motion-safe:animate-build-5">COMPLETIONS 6/6<small>condition Complete</small></div>
+                </div>
+              </div>
+            </div>
+            <p class="dg-note">Never more than two Pods run at once. The failed Pod does not count. The controller starts a replacement, and the Job is complete when six Pods have ended with exit code 0. Finished Pods stay in the list so that you can read their logs.</p>
+          </figure>
+
+          <h4>The manifest</h4>
+          <pre class="code yaml" data-title="job.yaml">apiVersion: batch/v1
+kind: Job
+metadata:
+  name: convert
+spec:
+  completions: 6                 # successful Pods needed (default 1)
+  parallelism: 2                 # Pods running at the same time (default 1)
+  backoffLimit: 4                # retries before the Job is marked Failed (default 6)
+  activeDeadlineSeconds: 600     # hard time limit for the whole Job (default: none)
+  ttlSecondsAfterFinished: 300   # delete the Job and its Pods 5 min after it finished (default: keep)
+  template:                      # a Pod template, as in a Deployment, but:
+    spec:
+      restartPolicy: Never       # required: Never or OnFailure. Always is rejected
+      containers:
+      - name: convert
+        image: busybox:1.37
+        command: ["sh", "-c", "echo converting; sleep 5; echo done"]</pre>
+          <ul class="facts">
+            <li><strong>No selector, no labels to write.</strong> The API server generates a selector and gives the Pods the labels <code>batch.kubernetes.io/job-name=convert</code> and <code>batch.kubernetes.io/controller-uid=…</code>.</li>
+            <li><strong>The template cannot be changed</strong> after creation. To change a Job you delete it and create it again.</li>
+            <li><strong>A Job does not go away by itself.</strong> Without <code>ttlSecondsAfterFinished</code> the Job and its finished Pods stay until you delete them. Deleting the Job deletes its Pods.</li>
+          </ul>
+
+          <h4>The fields that control a run</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Field</th><th>Default</th><th>Effect</th></tr></thead>
+            <tbody>
+              <tr><th><code>completions</code></th><td>1</td><td>How many Pods must end successfully. The Job is <code>Complete</code> when the number is reached.</td></tr>
+              <tr><th><code>parallelism</code></th><td>1</td><td>The most Pods running at once. Never more than the completions still missing. <code>0</code> pauses the Job.</td></tr>
+              <tr><th><code>backoffLimit</code></th><td>6</td><td>How many failures are retried. One failure more and the Job is <code>Failed</code> with reason <code>BackoffLimitExceeded</code>. Between retries the controller waits 10 s, 20 s, 40 s and so on.</td></tr>
+              <tr><th><code>activeDeadlineSeconds</code></th><td>none</td><td>Clock for the whole Job, counted from its start. When it runs out all running Pods are stopped and the Job is <code>Failed</code> with reason <code>DeadlineExceeded</code>. It wins over <code>backoffLimit</code>.</td></tr>
+              <tr><th><code>ttlSecondsAfterFinished</code></th><td>none</td><td>Seconds after the end (Complete or Failed) until the Job and its Pods are deleted. <code>0</code> deletes at once.</td></tr>
+              <tr><th><code>completionMode</code></th><td><code>NonIndexed</code></td><td><code>Indexed</code> numbers the Pods 0 to completions − 1. See below.</td></tr>
+              <tr><th><code>suspend</code></th><td><code>false</code></td><td><code>true</code> stops the Job: running Pods are deleted, nothing new starts until you set it back.</td></tr>
+            </tbody>
+          </table></div>
+          <p>With <code>completions</code> unset and <code>parallelism</code> above 1 you get a <strong>work queue</strong> Job: the Pods take items from a queue of their own, and the Job is complete as soon as one Pod succeeds and all others have ended.</p>
+
+          <h4>restartPolicy: Never or OnFailure</h4>
+          <p>Both retry a failed run. They differ in <em>who</em> retries and in <em>what is left behind</em>. This matters when you have to find out why a Job failed.</p>
+          <div class="cols">
+            <div class="card"><h5><code>restartPolicy: Never</code></h5><p>A failed container ends its Pod: status <code>Error</code>. The <strong>Job controller</strong> creates a <strong>new Pod</strong> for the retry. Every failed attempt stays in the list as its own Pod, with its log. After a Job that failed with <code>backoffLimit: 4</code> you find five Pods in <code>Error</code>. Best for debugging.</p></div>
+            <div class="card"><h5><code>restartPolicy: OnFailure</code></h5><p>The <strong>kubelet</strong> restarts the container <strong>inside the same Pod</strong>: one Pod, a growing <code>RESTARTS</code> count. These restarts count against <code>backoffLimit</code> too. When the limit is reached the controller deletes the running Pod, and its log is gone with it. Tidy, but harder to debug.</p></div>
+          </div>
+
+          <h4>Indexed Jobs</h4>
+          <p>In the default mode all Pods of a Job are equal: any six successes count. With <code>completionMode: Indexed</code> each Pod gets a fixed number from 0 to <code>completions − 1</code>, and the Job is complete when every index has succeeded once. The Pod learns its number from the environment variable <code>JOB_COMPLETION_INDEX</code> and from its name (<code>convert-3-abcde</code>). Use it to give each Pod its own share of the work, for example "process part 3 of 10".</p>
+          <pre class="code yaml" data-title="indexed-job.yaml">apiVersion: batch/v1
+kind: Job
+metadata:
+  name: shards
+spec:
+  completions: 5
+  parallelism: 5
+  completionMode: Indexed
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: worker
+        image: busybox:1.37
+        command: ["sh", "-c", "echo I process shard $JOB_COMPLETION_INDEX of 5"]</pre>
+
+          <h4>Create, watch, read</h4>
+          <pre class="code sh">$ kubectl create job hello --image=busybox:1.37 -- sh -c "echo hello; sleep 3"
+$ kubectl create job convert --image=busybox:1.37 --dry-run=client -o yaml -- sh -c "sleep 5" &gt; job.yaml
+#   kubectl create job has no flags for completions or parallelism: add them in the file
+$ kubectl apply -f job.yaml
+$ kubectl get jobs -w
+$ kubectl get pods -l batch.kubernetes.io/job-name=convert
+$ kubectl logs job/convert                    # the log of one of its Pods
+$ kubectl describe job convert                # Pods Statuses, conditions, events
+$ kubectl wait --for=condition=complete job/convert --timeout=120s
+$ kubectl delete job convert                  # also deletes its Pods</pre>
+          <pre class="code out">NAME      STATUS     COMPLETIONS   DURATION   AGE
+convert   Running    2/6           9s         9s
+convert   Complete   6/6           21s        21s
+
+Pods Statuses:  0 Active (0 Ready) / 6 Succeeded / 1 Failed</pre>
+          <div class="cols">
+            <div class="card"><h5>Reading COMPLETIONS</h5><p><code>2/6</code>: two Pods have succeeded, six are needed. <code>DURATION</code> is the time from the start of the Job to its end (or to now). A work queue Job shows <code>1/1 of 3</code>: one success, parallelism 3.</p></div>
+            <div class="card"><h5>Reading the end state</h5><p><code>kubectl get job convert -o jsonpath='{.status.conditions[*].type}'</code> prints <code>Complete</code> or <code>Failed</code> (newer versions add a helper condition before it). The reason and message are in <code>describe</code>: <code>BackoffLimitExceeded: Job has reached the specified backoff limit</code>.</p></div>
+          </div>
+
+          <div class="sim" id="des-sim-job">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Run a Job</h4></div>
+            <div class="sim-body">
+              <div class="grid grid-cols-2 gap-3 @3xl:grid-cols-5">
+                <label class="field">completions<input id="des-job-comp" class="inp inp-mono" type="number" min="1" max="12" value="6"></label>
+                <label class="field">parallelism<input id="des-job-par" class="inp inp-mono" type="number" min="1" max="6" value="2"></label>
+                <label class="field">backoffLimit<input id="des-job-back" class="inp inp-mono" type="number" min="0" max="10" value="3"></label>
+                <label class="field">restartPolicy<select id="des-job-pol" class="inp inp-mono"><option>Never</option><option>OnFailure</option></select></label>
+                <label class="field">a run fails with probability <span id="des-job-failv" class="font-mono">30%</span><input id="des-job-fail" type="range" min="0" max="100" step="5" value="30" class="mt-2 w-full"></label>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-pri" id="des-job-play">▶ Run the Job</button>
+                <button type="button" class="btn" id="des-job-step">Step</button>
+                <button type="button" class="btn" id="des-job-reset">↺ Reset</button>
+              </div>
+              <pre id="des-job-table" class="mt-3 overflow-x-auto rounded-xl bg-slate-900 px-4 py-3 font-mono text-[12.5px] leading-6 text-slate-100"></pre>
+              <p class="lbl mt-3">Pods of the Job</p>
+              <div id="des-job-pods" class="mt-1.5 grid min-h-12 grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-4"></div>
+              <p id="des-job-verdict" class="verdict wait mt-3"></p>
+              <ol id="des-job-events" class="mt-3 max-h-48 space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs leading-5 text-slate-700"></ol>
+              <p class="dg-note">Each tick is one step of the Job controller. A run takes two ticks. The waiting time between retries (10 s, 20 s, 40 s …) is left out.</p>
+            </div>
+          </div>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>No <code>restartPolicy</code> in the template (it defaults to Always)</th><td><code>The Job "x" is invalid: spec.template.spec.restartPolicy: Required value: valid values: "OnFailure", "Never"</code></td><td>Set <code>Never</code> or <code>OnFailure</code>.</td></tr>
+              <tr><th>Changing the image of an existing Job</th><td><code>spec.template: Invalid value: … field is immutable</code></td><td><code>kubectl replace --force -f job.yaml</code>, or delete and create.</td></tr>
+              <tr><th>The command never ends (a server image)</th><td>The Job stays <code>Running</code>, <code>0/1</code> for ever.</td><td>A Job needs a process that exits. Add <code>activeDeadlineSeconds</code> as a safety net.</td></tr>
+              <tr><th>Creating the Job a second time</th><td><code>jobs.batch "x" already exists</code></td><td>Delete the finished Job first, or use <code>ttlSecondsAfterFinished</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Generate the skeleton with <code>kubectl create job NAME --image=… --dry-run=client -o yaml -- COMMAND</code>, then add <code>completions</code>, <code>parallelism</code>, <code>backoffLimit</code> and <code>activeDeadlineSeconds</code> under <code>spec</code>, at the same level as <code>template</code>. They belong to the Job, not to the Pod.</p>
+        </article>
+
+        <article class="lesson" id="des-cronjobs" data-refs="CKAD 6.13">
+          <h3>CronJobs</h3>
+          <p>A Job runs once, when you create it. A backup must run every night and a report every Monday, without anyone typing a command. A <strong>CronJob</strong> is a Job with a timetable: at each scheduled time its controller creates a new Job from a template, and that Job creates the Pods. The schedule uses the cron format known from Linux.</p>
+
+          <figure class="dg" aria-label="A CronJob creates a Job at each scheduled time, and each Job creates Pods">
+            <figcaption>Three levels: CronJob → Job → Pod</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr]">
+              <div class="bx c-indigo motion-safe:animate-signal adur-9000">CronJob <span class="font-mono">backup</span><small>schedule <span class="chip">0 2 * * *</span></small><small>keeps the last 3 successful Jobs and 1 failed</small></div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span><span class="wire-v @3xl:hidden"><i></i></span>
+              <div class="grid gap-2">
+                <div class="bx c-violet opacity-60">Job backup-29441400<small>two nights ago · Complete</small></div>
+                <div class="bx c-violet opacity-80">Job backup-29442840<small>last night · Complete</small></div>
+                <div class="bx c-violet motion-safe:animate-signal adur-9000 ad-3000">Job backup-29444280<small>tonight 02:00 · owned by the CronJob</small></div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span><span class="wire-v @3xl:hidden"><i></i></span>
+              <div class="bx c-sky motion-safe:animate-signal adur-9000 ad-6000"><span class="pod run"></span> Pod backup-29444280-x7k2p<small>owned by the Job</small><small>runs the container, exits 0</small></div>
+            </div>
+            <p class="dg-note">The number in a Job's name is its scheduled time in minutes since 1970. Deleting the CronJob deletes its Jobs, and those delete their Pods: ownership goes down the chain.</p>
+          </figure>
+
+          <h4>The manifest: three specs deep</h4>
+          <pre class="code yaml" data-title="cronjob.yaml">apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:                                  # 1. the CronJob: when
+  schedule: "0 2 * * *"                # every day at 02:00
+  timeZone: "Europe/Berlin"            # default: the time zone of kube-controller-manager (usually UTC)
+  concurrencyPolicy: Forbid            # Allow (default) | Forbid | Replace
+  startingDeadlineSeconds: 300         # a run that cannot start within 5 min of its time is skipped
+  successfulJobsHistoryLimit: 3        # finished Jobs kept (default 3)
+  failedJobsHistoryLimit: 1            # failed Jobs kept (default 1)
+  suspend: false                       # true = no new runs
+  jobTemplate:
+    spec:                              # 2. the Job: how often and how many retries
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:                          # 3. the Pod: what runs
+          restartPolicy: OnFailure
+          containers:
+          - name: backup
+            image: busybox:1.37
+            command: ["sh", "-c", "echo backing up; sleep 20; echo done"]</pre>
+          <p class="warn"><strong>Count the <code>spec</code> keys.</strong> <code>spec</code> (CronJob) → <code>jobTemplate.spec</code> (Job) → <code>template.spec</code> (Pod). <code>schedule</code> and <code>concurrencyPolicy</code> belong to the first, <code>completions</code>, <code>parallelism</code> and <code>backoffLimit</code> to the second, <code>restartPolicy</code> and <code>containers</code> to the third. A field on the wrong level gives <code>unknown field "spec.jobTemplate.spec.schedule"</code> or is silently missing from what you wanted.</p>
+
+          <h4>The schedule: five fields</h4>
+          <pre class="code text">┌───────────── minute        0 - 59
+│ ┌─────────── hour          0 - 23
+│ │ ┌───────── day of month  1 - 31
+│ │ │ ┌─────── month         1 - 12  or JAN - DEC
+│ │ │ │ ┌───── day of week   0 - 6   (0 = Sunday) or SUN - SAT
+│ │ │ │ │
+* * * * *</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Sign</th><th>Meaning</th><th>Example</th><th>Reads as</th></tr></thead>
+            <tbody>
+              <tr><th><code>*</code></th><td>every value</td><td><code>* * * * *</code></td><td>every minute</td></tr>
+              <tr><th><code>*/n</code></th><td>every n-th value</td><td><code>*/15 * * * *</code></td><td>at minutes 0, 15, 30 and 45 of every hour</td></tr>
+              <tr><th><code>a-b</code></th><td>a range</td><td><code>0 9-17 * * *</code></td><td>on the hour, from 09:00 to 17:00</td></tr>
+              <tr><th><code>a,b</code></th><td>a list</td><td><code>0 8,20 * * *</code></td><td>at 08:00 and 20:00</td></tr>
+              <tr><th>names</th><td>months and weekdays</td><td><code>30 6 * * MON-FRI</code></td><td>at 06:30 on working days</td></tr>
+              <tr><th>macros</th><td>shortcuts</td><td><code>@hourly</code> <code>@daily</code> <code>@weekly</code> <code>@monthly</code> <code>@yearly</code></td><td><code>@daily</code> is <code>0 0 * * *</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>Two rules catch people. If you restrict <em>both</em> day of month and day of week, the run happens when <em>either</em> matches: <code>0 0 13 * FRI</code> is "every 13th and every Friday". And the schedule is in the time zone of the controller manager, usually UTC, unless you set <code>timeZone</code> (stable since v1.27). Writing <code>TZ=…</code> or <code>CRON_TZ=…</code> inside the schedule is rejected.</p>
+
+          <div class="sim" id="des-sim-cron">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Cron expression explainer</h4></div>
+            <div class="sim-body">
+              <label class="field">schedule<input id="des-cron-inp" class="inp inp-mono" value="*/15 9-17 * * MON-FRI" spellcheck="false" autocomplete="off"></label>
+              <div id="des-cron-chips" class="cmd-chips"></div>
+              <div id="des-cron-fields" class="mt-3 grid grid-cols-1 gap-2 @2xl:grid-cols-5"></div>
+              <p id="des-cron-verdict" class="verdict wait mt-3"></p>
+              <p class="lbl mt-3">The next five runs (your local time)</p>
+              <ol id="des-cron-next" class="mt-1.5 grid gap-1 font-mono text-xs leading-5 text-slate-700 @2xl:grid-cols-2"></ol>
+              <h5 class="mt-5 text-sm font-bold text-slate-900">concurrencyPolicy: what if a run is still going at the next scheduled time?</h5>
+              <label class="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">one run takes <input id="des-cron-dur" type="range" min="5" max="30" step="1" value="17" class="min-w-32 flex-1" aria-label="Run time as a multiple of the interval"> <span id="des-cron-durv" class="w-40 font-mono text-slate-900"></span></label>
+              <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3"><div id="des-cron-conc" class="min-w-[560px] space-y-3"></div></div>
+              <p id="des-cron-conc-v" class="mt-2 text-sm leading-6 text-slate-700"></p>
+            </div>
+          </div>
+
+          <h4>The fields of the CronJob</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Field</th><th>Default</th><th>Effect</th></tr></thead>
+            <tbody>
+              <tr><th><code>concurrencyPolicy</code></th><td><code>Allow</code></td><td><code>Allow</code>: start the new Job even if the last one still runs. <code>Forbid</code>: skip the new run. <code>Replace</code>: stop the running Job and start the new one.</td></tr>
+              <tr><th><code>startingDeadlineSeconds</code></th><td>none</td><td>How late a run may start if its time was missed (controller down, cluster busy, <code>Forbid</code>). Later than that it is skipped and counted as missed. Without the field there is no limit.</td></tr>
+              <tr><th><code>successfulJobsHistoryLimit</code></th><td>3</td><td>Finished Jobs to keep. Older ones are deleted with their Pods and logs. <code>0</code> keeps none.</td></tr>
+              <tr><th><code>failedJobsHistoryLimit</code></th><td>1</td><td>The same for failed Jobs.</td></tr>
+              <tr><th><code>suspend</code></th><td><code>false</code></td><td><code>true</code> stops new runs. Jobs that already run continue.</td></tr>
+              <tr><th><code>timeZone</code></th><td>controller's zone</td><td>An IANA name such as <code>Europe/Berlin</code> or <code>Etc/UTC</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <ul class="facts">
+            <li><strong>Missed runs are not all caught up.</strong> After a pause the controller starts at most the most recent missed run, and only if it is within <code>startingDeadlineSeconds</code>. With more than 100 missed runs it writes a <code>TooManyMissedTimes</code> warning event.</li>
+            <li><strong>Write the job so that running it twice does no harm.</strong> In rare cases a schedule time produces two Jobs, or none.</li>
+            <li><strong>Name length.</strong> At most 52 characters: the controller appends 11 characters for the Job name and a Job name may have 63.</li>
+            <li><strong>Changing a CronJob</strong> affects only Jobs created afterwards. Running Jobs keep the old template.</li>
+          </ul>
+
+          <h4>Commands</h4>
+          <pre class="code sh">$ kubectl create cronjob backup --image=busybox:1.37 --schedule="0 2 * * *" -- sh -c "echo backing up"
+$ kubectl create cronjob backup --image=busybox:1.37 --schedule="*/5 * * * *" --dry-run=client -o yaml -- sh -c "date" &gt; cj.yaml
+$ kubectl get cronjobs                       # short name: cj
+$ kubectl get jobs --watch                   # a new Job appears at each scheduled time
+$ kubectl create job backup-now --from=cronjob/backup     # run it once, now, with the same template
+$ kubectl patch cronjob backup -p '{"spec":{"suspend":true}}'
+$ kubectl logs job/backup-now
+$ kubectl delete cronjob backup              # also deletes its Jobs and Pods</pre>
+          <pre class="code out">NAME     SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+backup   0 2 * * *   &lt;none&gt;     False     0        7h              3d</pre>
+          <p><code>ACTIVE</code> is the number of Jobs running now. <code>LAST SCHEDULE</code> is how long ago the last Job was created. <code>kubectl create job --from=cronjob/NAME</code> is the answer to "test the CronJob without waiting for its time".</p>
+          <p class="tip"><strong>Exam tip.</strong> <code>kubectl create cronjob … --dry-run=client -o yaml</code> writes all three levels for you. You only add fields at the right depth. For "the Job must be stopped if it runs longer than 30 seconds", add <code>activeDeadlineSeconds: 30</code> to <code>jobTemplate.spec</code>. For "do not start a run while one is active", add <code>concurrencyPolicy: Forbid</code> to the top <code>spec</code>.</p>
+        </article>
+
+        <article class="lesson" id="des-lab-jobs" data-kind="lab" data-refs="CKAD 6.14, CKAD 6.15">
+          <h3>Lab: Jobs and CronJobs</h3>
+          <p>These tasks need a real cluster. Replay tasks 2 and 3 in the Job simulator above with other numbers, and check your schedules in the cron explainer.</p>
+          <ol class="steps">
+            <li>Create a Job <span class="font-mono">hello</span> from <span class="font-mono">busybox:1.37</span> that prints <span class="font-mono">hello from a job</span> and exits. Show its log and the status of its Pod.</li>
+            <li>Create a Job <span class="font-mono">batch</span> that needs 6 successful Pods and runs 3 at a time. Each Pod sleeps 5 seconds. How long does the Job take? Check with the DURATION column.</li>
+            <li>Create a Job <span class="font-mono">flaky</span> with the command <code>sh -c "exit 1"</code>, <span class="font-mono">backoffLimit: 2</span> and <span class="font-mono">restartPolicy: Never</span>. How many Pods exist when it has failed, and what is the reason of its Failed condition?</li>
+            <li>Create a Job <span class="font-mono">endless</span> that runs <code>sleep 3600</code> but is stopped by Kubernetes after 20 seconds, and is deleted automatically 30 seconds after it finished.</li>
+            <li>Create a CronJob <span class="font-mono">ticker</span> that prints the date every minute, never runs two Jobs at once and keeps only the last 2 successful Jobs.</li>
+            <li>Start one run of <span class="font-mono">ticker</span> by hand, named <span class="font-mono">ticker-manual</span>. Then suspend the CronJob.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1
+$ kubectl create job hello --image=busybox:1.37 -- echo "hello from a job"
+$ kubectl logs job/hello
+$ kubectl get pods -l batch.kubernetes.io/job-name=hello       # STATUS Completed, READY 0/1
+# 2
+$ kubectl create job batch --image=busybox:1.37 --dry-run=client -o yaml -- sleep 5 &gt; batch.yaml</pre>
+            <pre class="code yaml" data-title="batch.yaml (the lines to add are marked)">apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch
+spec:
+  completions: 6        # added
+  parallelism: 3        # added
+  template:
+    spec:
+      containers:
+      - command: ["sleep", "5"]
+        image: busybox:1.37
+        name: batch
+      restartPolicy: Never</pre>
+            <pre class="code sh">$ kubectl apply -f batch.yaml &amp;&amp; kubectl get job batch -w        # two rounds of 3 Pods: about 15 s with start-up time
+# 3
+$ kubectl create job flaky --image=busybox:1.37 --dry-run=client -o yaml -- sh -c "exit 1" &gt; flaky.yaml
+#   add "backoffLimit: 2" under spec, then:
+$ kubectl apply -f flaky.yaml
+$ kubectl get pods -l batch.kubernetes.io/job-name=flaky      # 3 Pods in Error: the first try and 2 retries
+$ kubectl get job flaky -o jsonpath='{.status.conditions[?(@.type=="Failed")].reason}'     # BackoffLimitExceeded</pre>
+            <pre class="code yaml" data-title="endless.yaml">apiVersion: batch/v1
+kind: Job
+metadata:
+  name: endless
+spec:
+  activeDeadlineSeconds: 20
+  ttlSecondsAfterFinished: 30
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: endless
+        image: busybox:1.37
+        command: ["sleep", "3600"]</pre>
+            <pre class="code sh"># 4
+$ kubectl apply -f endless.yaml
+$ kubectl get job endless -w          # Running, then Failed after 20 s (reason DeadlineExceeded), gone 30 s later
+# 5
+$ kubectl create cronjob ticker --image=busybox:1.37 --schedule="* * * * *" --dry-run=client -o yaml -- date &gt; ticker.yaml
+#   add under the top-level spec:   concurrencyPolicy: Forbid   and   successfulJobsHistoryLimit: 2
+$ kubectl apply -f ticker.yaml
+$ kubectl get cronjob ticker
+$ kubectl get jobs -w                 # ticker-29444281, ticker-29444282 ... one per minute
+# 6
+$ kubectl create job ticker-manual --from=cronjob/ticker
+$ kubectl logs job/ticker-manual
+$ kubectl patch cronjob ticker -p '{"spec":{"suspend":true}}'
+$ kubectl get cronjob ticker          # SUSPEND True</pre>
+            <p><strong>Task 3.</strong> <code>backoffLimit: 2</code> allows two retries, so the third failure ends the Job: three Pods. With <code>restartPolicy: OnFailure</code> you would find no Pod at all afterwards, because the single restarting Pod is deleted when the limit is reached. <strong>Task 4.</strong> A Job that hits its deadline is <code>Failed</code>, not <code>Complete</code>, even though nothing crashed. The TTL controller removes it with its Pod once the TTL has passed.</p>
+          </div></details>
+        </article>
+      </section>
+<!--@JS-->
+/* ───────── chapter 8: pod design and deployment strategies ───────── */
+const desEl = id => document.getElementById(id);
+
+/* ── selector tester: equality and set-based terms ── */
+K.onShow('des-sim-sel', () => {
+  const h = K.h, inp = desEl('des-sel-inp');
+  const pods = [
+    ['web-1', { app: 'shop', tier: 'web', env: 'prod' }], ['web-2', { app: 'shop', tier: 'web', env: 'prod', canary: 'true' }], ['web-test', { app: 'shop', tier: 'web', env: 'dev' }],
+    ['db-1', { app: 'shop', tier: 'db', env: 'prod' }], ['api-1', { app: 'shop', tier: 'api', env: 'staging' }], ['tool', { app: 'admin', env: 'prod' }],
+  ];
+  const split = s => { const out = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()).filter(Boolean); };
+  const KEY = '[A-Za-z0-9][\\w./-]*';
+  const term = t => {
+    let m;
+    if ((m = t.match(new RegExp('^(' + KEY + ')\\s+(in|notin)\\s*\\(([^)]*)\\)$')))) { const vals = m[3].split(',').map(x => x.trim()).filter(Boolean); return m[2] === 'in' ? { f: l => vals.includes(l[m[1]]), w: `${m[1]} is one of: ${vals.join(', ')}` } : { f: l => !vals.includes(l[m[1]]), w: `${m[1]} is not one of: ${vals.join(', ')} (a missing label also passes)` }; }
+    if ((m = t.match(new RegExp('^(' + KEY + ')\\s*!=\\s*([\\w.-]*)$')))) return { f: l => l[m[1]] !== m[2], w: `${m[1]} is not ${m[2]} (a missing label also passes)` };
+    if ((m = t.match(new RegExp('^(' + KEY + ')\\s*==?\\s*([\\w.-]*)$')))) return { f: l => l[m[1]] === m[2], w: `${m[1]} equals ${m[2]}` };
+    if ((m = t.match(new RegExp('^!\\s*(' + KEY + ')$')))) return { f: l => !(m[1] in l), w: `the label ${m[1]} does not exist` };
+    if ((m = t.match(new RegExp('^(' + KEY + ')$')))) return { f: l => m[1] in l, w: `the label ${m[1]} exists, with any value` };
+    throw new Error(`cannot read the term "${t}"`);
+  };
+  const paint = () => {
+    const v = desEl('des-sel-verdict'), why = desEl('des-sel-why'); let terms = [], err = null;
+    try { terms = split(inp.value).map(term); } catch (e) { err = e.message; }
+    const hit = p => !err && terms.every(t => t.f(p[1]));
+    desEl('des-sel-pods').replaceChildren(...pods.map(p => h('div', { class: 'flex min-w-0 items-center gap-2 rounded-xl border-2 px-3 py-2 font-mono text-xs transition ' + (hit(p) ? 'border-emerald-400 bg-emerald-50 text-emerald-950 motion-safe:animate-pop' : 'border-slate-200 bg-white text-slate-500') }, h('span', { class: 'pod ' + (hit(p) ? 'run' : 'off') }), h('span', { class: 'min-w-0' }, p[0], h('small', { class: 'block text-[11px] leading-4 opacity-80' }, Object.entries(p[1]).map(([k, x]) => k + '=' + x).join(', '))))));
+    const n = pods.filter(hit).length;
+    v.className = 'verdict mt-3 ' + (err ? 'no' : n ? 'ok' : 'wait');
+    v.textContent = err ? `error: ${err}. Terms look like app=shop, tier!=db, env in (prod,dev), env notin (dev), canary, !canary.` : !terms.length ? 'An empty selector matches every Pod.' : n ? `${n} of ${pods.length} Pods match. Every term must be true for a Pod (a comma means AND).` : 'No Pod matches. A Service with this selector would have no endpoints.';
+    why.replaceChildren(...(err ? [] : terms.map(t => h('li', { class: 'flex gap-2' }, h('span', { class: 'chip shrink-0 self-start' }, pods.filter(p => t.f(p[1])).length + ' Pods'), t.w))));
+  };
+  desEl('des-sel-chips').replaceChildren(...['app=shop', 'tier!=web', 'env in (prod,staging)', 'env notin (prod)', 'canary', 'app=shop,!canary,tier=web', 'tier'].map(s => h('button', { type: 'button', class: 'cmd-chip', onclick: () => { inp.value = s; paint(); } }, s)));
+  inp.addEventListener('input', paint); paint();
+});
+
+/* ── (a) blue-green and canary traffic ── */
+K.onShow('des-sim-tr', () => {
+  const h = K.h, box = desEl('des-sim-tr'), MAX = 10;
+  const S = { mode: 'svc', sel: 'app=shop,version=v1', weight: 10, pods: [], n: { v1: 0, v2: 0, fail: 0 }, last: [], paused: false, seq: 0 };
+  const els = new Map();
+  const count = v => S.pods.filter(p => p.ver === v).length;
+  const setCount = (v, n) => { n = Math.max(0, Math.min(MAX, n)); while (count(v) > n) { const i = S.pods.map(p => p.ver).lastIndexOf(v); S.pods.splice(i, 1); } while (count(v) < n) S.pods.push({ id: ++S.seq, ver: v, name: (v === 'v1' ? 'shop-blue-' : 'shop-green-') + K8sSim.hashStr('p' + S.seq, 5), readyAt: Date.now() + (S.booted ? 1600 : 0), hits: 0 }); };
+  const ready = p => Date.now() >= p.readyAt;
+  const selTerms = () => S.sel.split(',').map(x => x.trim()).filter(Boolean).map(t => t.split('='));
+  const selOk = () => selTerms().every(t => t.length === 2 && t[0] && t[1] !== undefined);
+  const matches = p => selOk() && selTerms().length > 0 && selTerms().every(([k, v]) => ({ app: 'shop', version: p.ver })[k] === v);
+  const zero = () => { S.n = { v1: 0, v2: 0, fail: 0 }; S.last = []; S.pods.forEach(p => { p.hits = 0; }); };
+  const explain = () => {
+    const b = count('v1'), g = count('v2'), rb = S.pods.filter(p => p.ver === 'v1' && ready(p)).length, rg = S.pods.filter(p => p.ver === 'v2' && ready(p)).length;
+    if (S.mode === 'route') {
+      const w = S.weight;
+      if ((w > 0 && !rg) || (w < 100 && !rb)) return ['no', `The route sends ${100 - w}% to Service shop-stable and ${w}% to Service shop-canary, but ${!rg && w > 0 ? 'shop-canary' : 'shop-stable'} has no ready Pod. That share of the requests fails with 503. A weight does not create Pods.`];
+      return ['ok', `The HTTPRoute sends ${w}% of the requests to version 2, whatever the replica counts are: ${b} blue and ${g} green Pods here. Change the Pod counts and the share stays ${w}%. Only the load per Pod changes: each green Pod now takes about ${g ? (w / g).toFixed(1) : 0}% of all traffic, each blue Pod about ${b ? ((100 - w) / b).toFixed(1) : 0}%.`];
+    }
+    if (!selOk()) return ['no', 'The selector cannot be read. Write key=value pairs separated by commas, for example app=shop,version=v2.'];
+    const m = S.pods.filter(matches), mr = m.filter(ready), m1 = mr.filter(p => p.ver === 'v1').length, m2 = mr.filter(p => p.ver === 'v2').length;
+    if (!m.length) return ['no', `The selector ${S.sel} matches no Pod. The Service has no endpoints: every request fails with "connection refused". Compare the selector with the Pod labels.`];
+    if (!mr.length) return ['no', 'The selector matches Pods, but none is Ready yet. Until one is, the Service has no endpoints and requests fail. This is why you wait for the new Deployment before you switch.'];
+    if (m1 && m2) return ['wait', `The selector ${S.sel} matches both versions: ${m1} blue and ${m2} green ready Pods. Each Pod gets the same share, so version 2 gets about ${m2} of ${m1 + m2} requests = ${Math.round(m2 / (m1 + m2) * 100)}%. This is a canary by Pod ratio. To change the share you must change the replica counts.`];
+    const other = m1 ? g : b;
+    return ['ok', `The selector ${S.sel} matches only the ${m1 ? 'blue (v1)' : 'green (v2)'} Pods: ${m1 || m2} endpoints, 100% of the traffic. ` + (other ? `The ${other} ${m1 ? 'green' : 'blue'} Pod${other > 1 ? 's' : ''} run${other > 1 ? '' : 's'} but receive${other > 1 ? '' : 's'} nothing. That idle half is the price of blue-green, and it is what makes the switch and the rollback instant.` : 'The other Deployment has no Pods, so there is nothing to switch to.')];
+  };
+  const stepper = (label, v, tone) => h('div', { class: 'flex items-center gap-2 rounded-xl border-2 px-3 py-2 ' + tone }, h('span', { class: 'min-w-0 flex-1 text-xs font-bold' }, label), h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': 'fewer ' + label, onclick: () => { setCount(v, count(v) - 1); paint(); } }, '−'), h('span', { class: 'w-6 text-center font-mono text-sm font-bold', 'data-n': v }, String(count(v))), h('button', { type: 'button', class: 'btn btn-sm', 'aria-label': 'more ' + label, onclick: () => { setCount(v, count(v) + 1); paint(); } }, '+'));
+  const act = (label, fn) => h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { fn(); zero(); paint(); } }, label);
+  const tile = p => { const el = h('div', { class: 'relative min-w-0 rounded-lg border-2 px-2 py-1.5 text-center font-mono text-[11px] leading-4 transition ' + (p.ver === 'v1' ? 'border-blue-300 bg-white text-blue-950' : 'border-emerald-300 bg-white text-emerald-950') }, h('span', { class: 'block truncate' }, p.name), h('small', { class: 'block text-[10px] opacity-70' }, 'app=shop, version=' + p.ver), h('b', { class: 'block text-sm' }, '0')); els.set(p.id, el); return el; };
+  const tileState = p => { const el = els.get(p.id); if (!el) return; const r = ready(p), on = S.mode === 'route' ? true : matches(p); el.style.opacity = on ? '1' : '.4'; el.lastChild.textContent = r ? p.hits + ' req' : 'starting…'; el.classList.toggle('border-dashed', !r); };
+  const paint = () => {
+    desEl('des-tr-mode').replaceChildren(...[['svc', 'One Service: the selector decides'], ['route', 'Weighted route: Gateway API or a mesh']].map(([id, label]) => h('button', { type: 'button', class: 'btn btn-sm' + (S.mode === id ? ' is-on' : ''), 'aria-pressed': String(S.mode === id), onclick: () => { S.mode = id; zero(); paint(); } }, label)));
+    const selInp = h('input', { class: 'inp inp-mono', id: 'des-tr-sel', value: S.sel, spellcheck: 'false', oninput: e => { S.sel = e.target.value; refresh(); } });
+    const wInp = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(S.weight), id: 'des-tr-weight', class: 'mt-2 w-full', oninput: e => { S.weight = +e.target.value; zero(); refresh(); wInp.previousSibling.textContent = `weight of version 2: ${S.weight}% (version 1: ${100 - S.weight}%) `; } });
+    desEl('des-tr-ctl').replaceChildren(
+      S.mode === 'svc' ? h('label', { class: 'field' }, 'Service shop: spec.selector', selInp) : h('label', { class: 'field' }, `weight of version 2: ${S.weight}% (version 1: ${100 - S.weight}%) `, wInp),
+      h('div', { class: 'grid gap-2 @md:grid-cols-2' }, stepper('blue replicas (v1)', 'v1', 'border-blue-200 bg-blue-50 text-blue-950'), stepper('green replicas (v2)', 'v2', 'border-emerald-200 bg-emerald-50 text-emerald-950')));
+    desEl('des-tr-actions').replaceChildren(...(S.mode === 'svc' ? [
+      act('Blue-green start: all on blue', () => { S.sel = 'app=shop,version=v1'; setCount('v1', 3); setCount('v2', 3); }),
+      act('Switch selector to green', () => { S.sel = 'app=shop,version=v2'; }),
+      act('Roll back', () => { S.sel = 'app=shop,version=v1'; }),
+      act('Canary 10%', () => { S.sel = 'app=shop'; setCount('v1', 9); setCount('v2', 1); }),
+      act('Canary 50%', () => { S.sel = 'app=shop'; setCount('v1', 3); setCount('v2', 3); }),
+    ] : [act('95 / 5', () => { S.weight = 5; }), act('90 / 10', () => { S.weight = 10; }), act('50 / 50', () => { S.weight = 50; }), act('0 / 100', () => { S.weight = 100; })]));
+    els.clear();
+    const zone = (v, title, cls) => h('div', { class: 'zone ' + cls }, h('p', { class: 'lbl' }, title), h('div', { class: 'mt-2 grid min-h-14 grid-cols-2 gap-1.5 @2xl:grid-cols-3 @4xl:grid-cols-5' }, S.pods.filter(p => p.ver === v).map(tile), count(v) ? null : h('span', { class: 'col-span-full self-center text-xs text-slate-400' }, 'no Pods')));
+    const front = S.mode === 'svc'
+      ? h('div', { class: 'grid content-center gap-2' }, h('div', { class: 'bx c-dark' }, 'users', h('small', {}, 'about 5 requests per second')), h('span', { class: 'wire-v' }, h('i')), h('div', { class: 'bx c-teal', id: 'des-tr-svc' }, 'Service shop', h('small', {}, 'selector'), h('small', { class: 'font-mono break-all', id: 'des-tr-selshow' }, S.sel)))
+      : h('div', { class: 'grid content-center gap-2' }, h('div', { class: 'bx c-dark' }, 'users', h('small', {}, 'about 5 requests per second')), h('span', { class: 'wire-v' }, h('i')), h('div', { class: 'bx c-teal' }, 'Gateway + HTTPRoute', h('small', { id: 'des-tr-selshow' }, '')), h('div', { class: 'grid grid-cols-2 gap-2' }, h('div', { class: 'bx c-blue' }, 'Service', h('small', {}, 'shop-stable')), h('div', { class: 'bx c-emerald' }, 'Service', h('small', {}, 'shop-canary'))));
+    desEl('des-tr-stage').replaceChildren(front, h('div', { class: 'grid gap-2' }, zone('v1', 'Deployment shop-blue · version 1', 'c-blue'), zone('v2', 'Deployment shop-green · version 2', 'c-emerald')));
+    refresh();
+  };
+  const refresh = () => {
+    S.pods.forEach(tileState);
+    const show = desEl('des-tr-selshow'); if (show) show.textContent = S.mode === 'svc' ? S.sel || '(empty)' : `backendRefs: shop-stable weight ${100 - S.weight}, shop-canary weight ${S.weight}`;
+    const t = S.n.v1 + S.n.v2 + S.n.fail, pc = x => t ? Math.round(x / t * 100) : 0;
+    desEl('des-tr-bar1').style.width = pc(S.n.v1) + '%'; desEl('des-tr-bar2').style.width = pc(S.n.v2) + '%'; desEl('des-tr-bar0').style.width = pc(S.n.fail) + '%';
+    desEl('des-tr-count').textContent = `${t} requests   version 1: ${S.n.v1} (${pc(S.n.v1)}%)   version 2: ${S.n.v2} (${pc(S.n.v2)}%)` + (S.n.fail ? `   failed: ${S.n.fail} (${pc(S.n.fail)}%)` : '');
+    desEl('des-tr-strip').replaceChildren(...S.last.map(x => h('i', { class: 'size-3 rounded-sm ' + (x === 'v1' ? 'bg-blue-500' : x === 'v2' ? 'bg-emerald-500' : 'bg-rose-500'), title: x === 'fail' ? 'failed' : 'version ' + x.slice(1) })));
+    const [tone, text] = explain(), v = desEl('des-tr-verdict'); v.className = 'verdict mt-3 ' + tone; v.textContent = text;
+  };
+  const request = () => {
+    let pool;
+    if (S.mode === 'svc') pool = S.pods.filter(p => matches(p) && ready(p));
+    else { const ver = Math.random() * 100 < S.weight ? 'v2' : 'v1'; pool = S.pods.filter(p => p.ver === ver && ready(p)); }
+    const p = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    if (p) { p.hits++; S.n[p.ver]++; const el = els.get(p.id); if (el) { el.classList.remove('motion-safe:animate-pop'); void el.offsetWidth; el.classList.add('motion-safe:animate-pop'); } } else S.n.fail++;
+    S.last.push(p ? p.ver : 'fail'); if (S.last.length > 60) S.last.shift();
+  };
+  desEl('des-tr-pause').addEventListener('click', e => { S.paused = !S.paused; e.target.textContent = S.paused ? '▶ Resume' : '❚❚ Pause'; });
+  desEl('des-tr-zero').addEventListener('click', () => { zero(); refresh(); });
+  setCount('v1', 3); setCount('v2', 3); S.booted = true; paint();
+  setInterval(() => { if (box.offsetParent === null || S.paused) return; request(); refresh(); }, 200);
+  box.desState = S;
+});
+
+/* ── (b) blue-green and canary in the model cluster ── */
+const desDep = (name, ver, image) => ({ apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name }, spec: { replicas: 3, selector: { matchLabels: { version: ver } }, template: { metadata: { labels: { version: ver } }, spec: { containers: [{ name: 'hello-app', image, ports: [{ containerPort: 8080 }] }] } } } });
+const desSvc = { apiVersion: 'v1', kind: 'Service', metadata: { name: 'hello' }, spec: { selector: { version: 'v1' }, ports: [{ port: 80, targetPort: 8080 }] } };
+const desV1 = desDep('hello-v1', 'v1', 'gcr.io/google-samples/hello-app:1.0'), desV2 = desDep('hello-v2', 'v2', 'gcr.io/google-samples/hello-app:2.0');
+const desMerge = (a, b) => { Object.entries(b).forEach(([k, v]) => { if (v === null) delete a[k]; else if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) desMerge(a[k], v); else a[k] = v; }); return a; };
+const desPatch = ({ pos, flags, cluster: c, fail }) => {
+  const isJson = w => /^\s*[{[]/.test(w), words = pos.filter(w => !isJson(w));
+  const text = flags.patch && flags.patch !== true ? flags.patch : typeof flags.p === 'string' ? flags.p : pos.find(isJson);
+  if (flags.type && flags.type !== true && flags.type !== 'merge' && flags.type !== 'strategic') fail('error: only merge patches are simulated here: kubectl patch KIND NAME -p \'{"spec":{...}}\'');
+  const [k, name] = (words[0] || '').includes('/') ? words[0].split('/') : [words[0], words[1]];
+  if (!k || !name) fail('error: you must specify a resource and a name, for example: kubectl patch service hello -p \'{"spec":{"selector":{"version":"v2"}}}\'');
+  if (!text) fail('error: must specify -p to patch');
+  const kind = c.resolveKind(k) || fail(`error: the server doesn't have a resource type "${k}"`);
+  const ns = flags.n && flags.n !== true ? String(flags.n) : c.ctxNs, o = c.get(kind, name, ns) || fail(`Error from server (NotFound): ${c.kinds[kind].names[0]} "${name}" not found`);
+  let patch; try { patch = JSON.parse(text); } catch (e) { fail('error: unable to parse "' + text + '": ' + e.message + '\n(put the JSON in single quotes)'); }
+  if (kind === 'Deployment' && patch.spec && patch.spec.selector) fail(`The Deployment "${name}" is invalid: spec.selector: Invalid value: field is immutable`);
+  const m = desMerge(c.manifest(o), patch), msg = c.apply(m, { mode: 'apply' });
+  return `${c.kinds[kind].out}/${name} patched` + (msg.endsWith('unchanged') ? ' (no change)' : '');
+};
+const desEps = c => { const s = c.get('Service', 'hello', 'default'); if (!s) return null; const pods = [...new Set(c.endpoints(s).map(e => e.pod))]; return { s, v1: pods.filter(p => p.metadata.labels.version === 'v1').length, v2: pods.filter(p => p.metadata.labels.version === 'v2').length }; };
+const desSeen = ({ rest, cluster }) => { if ((rest || []).join(' ').match(/\b(wget|curl)\b/)) cluster.desFetch = (cluster.desFetch || 0) + 1; return undefined; };
+K.onShow('des-sim-lab', () => K8sSim.mount(desEl('des-lab-host'), {
+  objects: [desV1, desV2, desSvc],
+  files: { 'hello-v1.yaml': K.yaml(desV1), 'hello-v2.yaml': K.yaml(desV2), 'hello-svc.yaml': K.yaml(desSvc) },
+  kubectl: { patch: desPatch, run: desSeen, exec: desSeen },
+  intro: 'Blue = hello-v1 (hello-app:1.0), green = hello-v2 (hello-app:2.0). The Service "hello" selects version=v1.\nCall the Service from a throw-away Pod:  kubectl run tmp --rm -it --image=busybox -- wget -qO- http://hello\nEdit a manifest:  vi hello-svc.yaml  (Files panel below), Save, then kubectl apply -f hello-svc.yaml',
+  chips: ['kubectl get pods --show-labels', 'kubectl get svc hello -o wide', 'kubectl get endpoints hello', 'kubectl run tmp --rm -it --image=busybox -- wget -qO- http://hello', 'cat hello-svc.yaml', 'vi hello-svc.yaml', 'kubectl apply -f hello-svc.yaml'],
+  tasks: [
+    { text: 'Call the Service <code>hello</code> twice. Which version answers, and from which Pods?', hint: 'kubectl run tmp --rm -it --image=busybox -- wget -qO- http://hello', check: c => (c.desFetch || 0) >= 2 },
+    { text: '<strong>Blue-green switch.</strong> Change the selector in <code>hello-svc.yaml</code> to <code>version: v2</code> and apply the file. Call the Service again.', hint: 'vi hello-svc.yaml, change v1 to v2, Save, then: kubectl apply -f hello-svc.yaml', check: c => { const e = desEps(c); return !!e && e.s.spec.selector.version === 'v2' && e.v2 > 0 && e.v1 === 0; } },
+    { text: '<strong>Prepare a canary.</strong> Give the Pods of both Deployments the common label <code>app: hello</code>: add it under <code>spec.template.metadata.labels</code> in both files and apply them.', hint: 'vi hello-v1.yaml: under template: metadata: labels: add "app: hello" (keep version). Same in hello-v2.yaml. kubectl apply -f hello-v1.yaml; kubectl apply -f hello-v2.yaml', check: c => ['hello-v1', 'hello-v2'].every(n => { const d = c.get('Deployment', n, 'default'); return d && d.spec.template.metadata.labels.app === 'hello' && d.spec.template.metadata.labels.version && c.depStatus(d).ready >= 1 && c.depStatus(d).updated === c.depStatus(d).total; }) },
+    { text: 'Make the Service select <strong>only</strong> <code>app: hello</code>, so that both versions receive traffic.', hint: 'In hello-svc.yaml replace the selector line "version: v2" by "app: hello" and apply. Or: kubectl patch service hello -p \'{"spec":{"selector":{"app":"hello","version":null}}}\'', check: c => { const e = desEps(c); return !!e && e.s.spec.selector.app === 'hello' && !('version' in e.s.spec.selector) && e.v1 > 0 && e.v2 > 0; } },
+    { text: 'Set the canary share to <strong>20%</strong>: 4 Pods of version 1 and 1 Pod of version 2 behind the Service.', hint: 'kubectl scale deployment hello-v1 --replicas=4    and    kubectl scale deployment hello-v2 --replicas=1', check: c => { const e = desEps(c); return !!e && !('version' in e.s.spec.selector) && e.v1 === 4 && e.v2 === 1; } },
+  ],
+  doneText: 'All tasks done. Call the Service ten times: about two answers come from version 2.0.0. Scale hello-v2 to 0 and the canary is gone.',
+}));
+
+/* ── (c) Job simulator ── */
+K.onShow('des-sim-job', () => {
+  const h = K.h, box = desEl('des-sim-job');
+  let J, timer = null;
+  const val = (id, min, max) => Math.max(min, Math.min(max, parseInt(desEl(id).value, 10) || min));
+  const reset = () => { stop(); J = { comp: val('des-job-comp', 1, 12), par: val('des-job-par', 1, 6), back: val('des-job-back', 0, 10), prob: +desEl('des-job-fail').value / 100, never: desEl('des-job-pol').value === 'Never', pods: [], ok: 0, bad: 0, tick: 0, status: 'Running', reason: '', ev: [], seq: 0 }; desEl('des-job-failv').textContent = Math.round(J.prob * 100) + '%'; paint(); };
+  const say = (reason, msg, warn) => J.ev.push({ t: J.tick, reason, msg, warn });
+  const active = () => J.pods.filter(p => p.state === 'ContainerCreating' || p.state === 'Running');
+  const step = () => {
+    if (J.status !== 'Running') return;
+    J.tick++;
+    active().forEach(p => {
+      p.age++;
+      if (p.age === 1) { p.state = 'Running'; return; }
+      if (p.age < 3) return;
+      if (Math.random() < J.prob) { J.bad++; if (J.never) { p.state = 'Error'; say('PodFailed', `pod ${p.name} failed with exit code 1 (failure ${J.bad})`, true); } else { p.restarts++; p.age = 0; p.state = 'Running'; say('BackOff', `container in ${p.name} failed and was restarted in place (restart ${p.restarts}, failure ${J.bad})`, true); } }
+      else { p.state = 'Completed'; J.ok++; }
+    });
+    if (J.bad > J.back) {
+      J.status = 'Failed'; J.reason = 'BackoffLimitExceeded';
+      active().forEach(p => { p.state = 'Deleted'; say('SuccessfulDelete', 'Deleted pod: ' + p.name, true); });
+      say('BackoffLimitExceeded', 'Job has reached the specified backoff limit', true); return;
+    }
+    if (J.ok >= J.comp) { J.status = 'Complete'; say('Completed', 'Job completed'); return; }
+    for (let need = Math.min(J.par, J.comp - J.ok) - active().length; need > 0; need--) { const p = { name: 'report-' + K8sSim.hashStr('j' + Math.random(), 5), state: 'ContainerCreating', age: 0, restarts: 0 }; J.pods.push(p); say('SuccessfulCreate', 'Created pod: ' + p.name); }
+  };
+  const TONE = { ContainerCreating: 'border-amber-300 bg-amber-50 text-amber-950', Running: 'border-sky-300 bg-sky-50 text-sky-950', Completed: 'border-emerald-300 bg-emerald-50 text-emerald-950', Error: 'border-rose-300 bg-rose-50 text-rose-950', Deleted: 'border-dashed border-slate-300 bg-white text-slate-400' };
+  const paint = () => {
+    const a = active().length;
+    desEl('des-job-table').textContent = K.table([['NAME', 'STATUS', 'COMPLETIONS', 'DURATION', 'AGE'], ['report', J.status, J.ok + '/' + J.comp, J.tick * 3 + 's', J.tick * 3 + 's']]) + `\n\nParallelism:    ${J.par}\nCompletions:    ${J.comp}\nBackoff Limit:  ${J.back}\nPods Statuses:  ${a} Active / ${J.ok} Succeeded / ${J.bad} Failed`;
+    desEl('des-job-pods').replaceChildren(...(J.pods.length ? J.pods.map(p => h('div', { class: 'min-w-0 rounded-xl border-2 px-2.5 py-1.5 font-mono text-[11px] leading-4 motion-safe:animate-pop ' + TONE[p.state] }, h('span', { class: 'block truncate font-semibold' }, p.name), h('span', { class: 'block' }, p.state === 'Deleted' ? 'deleted by the Job' : p.state + (p.state === 'Running' ? '…' : '')), p.restarts ? h('span', { class: 'block opacity-80' }, 'RESTARTS ' + p.restarts) : null)) : [h('p', { class: 'col-span-full self-center text-sm text-slate-500' }, 'No Pods yet. Press Run the Job.')]));
+    const v = desEl('des-job-verdict'), errs = J.pods.filter(p => p.state === 'Error').length;
+    if (J.status === 'Complete') { v.className = 'verdict ok mt-3'; v.textContent = `Complete: ${J.ok} of ${J.comp} Pods succeeded` + (J.bad ? `, after ${J.bad} failure${J.bad > 1 ? 's' : ''} that stayed within backoffLimit ${J.back}. ` + (J.never ? `The ${errs} failed Pod${errs > 1 ? 's stay' : ' stays'} in the list with status Error: their logs can still be read.` : 'With OnFailure the failures were restarts inside the same Pods, so no Error Pods are left.') : ' without a single failure.') + ` At most ${J.par} ran at the same time.`; }
+    else if (J.status === 'Failed') { v.className = 'verdict no mt-3'; v.textContent = `Failed, reason BackoffLimitExceeded: failure number ${J.bad} is one more than backoffLimit ${J.back} allows. The controller stops the Job with ${J.ok} of ${J.comp} completions and deletes the Pods that were still running. ` + (J.never ? `The ${errs} failed Pods remain: read them with kubectl logs.` : 'With restartPolicy OnFailure the failing Pod is deleted too, and its log is gone. Use Never while you debug a Job.'); }
+    else { v.className = 'verdict wait mt-3'; v.textContent = J.tick ? `Running: ${J.ok} of ${J.comp} completions, ${a} Pod${a === 1 ? '' : 's'} active (parallelism ${J.par}), ${J.bad} failure${J.bad === 1 ? '' : 's'} of ${J.back} allowed.` : `The Job wants ${J.comp} successful Pod${J.comp > 1 ? 's' : ''}, runs at most ${J.par} at a time and gives up on failure number ${J.back + 1}.`; }
+    const ev = desEl('des-job-events'); ev.replaceChildren(...(J.ev.length ? J.ev.map(e => h('li', { class: e.warn ? 'text-rose-700' : '' }, `${String(e.t * 3).padStart(3)}s  ${e.warn ? 'Warning' : 'Normal '}  ${e.reason.padEnd(20)}  ${e.msg}`)) : [h('li', { class: 'text-slate-400' }, 'Events of the Job appear here.')])); ev.scrollTop = ev.scrollHeight;
+  };
+  const stop = () => { clearInterval(timer); timer = null; desEl('des-job-play').textContent = '▶ Run the Job'; };
+  desEl('des-job-play').addEventListener('click', () => { if (timer) return stop(); if (J.status !== 'Running') reset(); desEl('des-job-play').textContent = '❚❚ Pause'; timer = setInterval(() => { if (box.offsetParent === null) return stop(); step(); paint(); if (J.status !== 'Running') stop(); }, 650); });
+  desEl('des-job-step').addEventListener('click', () => { stop(); if (J.status !== 'Running') reset(); step(); paint(); });
+  desEl('des-job-reset').addEventListener('click', reset);
+  ['des-job-comp', 'des-job-par', 'des-job-back', 'des-job-fail', 'des-job-pol'].forEach(id => desEl(id).addEventListener('input', reset));
+  reset();
+  box.desRun = () => { reset(); for (let i = 0; i < 400 && J.status === 'Running'; i++) step(); paint(); return J.status + ' ' + J.ok + '/' + J.comp + ' bad ' + J.bad + ' pods ' + J.pods.length; };
+});
+
+/* ── (d) cron expression explainer ── */
+K.onShow('des-sim-cron', () => {
+  const h = K.h, inp = desEl('des-cron-inp');
+  const F = [['minute', 0, 59], ['hour', 0, 23], ['day of month', 1, 31], ['month', 1, 12], ['day of week', 0, 6]];
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'], DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MACRO = { '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *' };
+  const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const nm = (i, v) => i === 3 ? MONTH[v - 1] : i === 4 ? DAY[v] : i === 1 ? String(v).padStart(2, '0') + ':00' : String(v);
+  const field = (raw, i) => {
+    const [name, lo, hi] = F[i], set = new Set(); let txt = raw.toUpperCase();
+    if (i === 3) MON.forEach((m, k) => { txt = txt.split(m).join(String(k + 1)); });
+    if (i === 4) DOW.forEach((d, k) => { txt = txt.split(d).join(String(k)); });
+    const parts = txt.split(','), words = [];
+    parts.forEach(part => {
+      const m = part.match(/^(\*|\?|\d+(?:-\d+)?)(?:\/(\d+))?$/);
+      if (!m) throw new Error(`"${raw}" is not valid for ${name}`);
+      const step = m[2] ? +m[2] : 1; let a, b;
+      if (m[1] === '*' || m[1] === '?') { a = lo; b = hi; } else if (m[1].includes('-')) { [a, b] = m[1].split('-').map(Number); } else { a = +m[1]; b = m[2] ? hi : a; }
+      if (step < 1) throw new Error(`a step of 0 in "${raw}" is not valid`);
+      if (a < lo || b > hi || a > b) throw new Error(i === 4 && (a === 7 || b === 7) ? 'day of week goes from 0 (Sunday) to 6 (Saturday) in Kubernetes: write 0 or SUN, not 7' : `${name} must be between ${lo} and ${hi}: "${raw}" is out of range`);
+      for (let v = a; v <= b; v += step) set.add(v);
+      const star = m[1] === '*' || m[1] === '?';
+      words.push(star && step === 1 ? `every ${name}` : star ? `every ${step}${step === 2 ? 'nd' : step === 3 ? 'rd' : 'th'} ${name}, starting at ${nm(i, lo)}` : a === b ? nm(i, a) : `${nm(i, a)} to ${nm(i, b)}` + (step > 1 ? ` in steps of ${step}` : ''));
+    });
+    return { set, star: parts.length === 1 && /^[*?]$/.test(parts[0]), words: list(words), vals: [...set].sort((x, y) => x - y) };
+  };
+  const parse = text => {
+    let t = text.trim();
+    if (/^(CRON_)?TZ=/.test(t)) throw new Error('a time zone inside the schedule (TZ= or CRON_TZ=) is rejected by Kubernetes. Use the field spec.timeZone');
+    let macro = null; if (t.startsWith('@')) { if (!MACRO[t.toLowerCase()]) throw new Error(`unknown macro ${t}. Kubernetes knows @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually`); macro = t; t = MACRO[t.toLowerCase()]; }
+    const p = t.split(/\s+/);
+    if (p.length === 6) throw new Error('6 fields found. A Kubernetes schedule has 5 fields: there is no seconds field, one minute is the smallest step');
+    if (p.length !== 5) throw new Error(`${p.length} field${p.length === 1 ? '' : 's'} found, 5 are needed: minute hour day-of-month month day-of-week`);
+    return { f: p.map(field), raw: p, macro };
+  };
+  const sentence = c => {
+    const [mi, ho, dm, mo, dw] = c.f; let time;
+    if (mi.vals.length === 1 && !ho.star && ho.vals.length <= 6) time = 'at ' + list(ho.vals.map(x => String(x).padStart(2, '0') + ':' + String(mi.vals[0]).padStart(2, '0')));
+    else if (mi.vals.length === 1 && ho.star) time = mi.vals[0] === 0 ? 'every hour, on the hour' : `once an hour, at minute ${mi.vals[0]}`;
+    else { const step = c.raw[0].match(/^\*\/(\d+)$/); time = (mi.star ? 'every minute' : step ? `every ${step[1]} minutes` : `at minute${mi.vals.length > 1 ? 's' : ''} ${list(mi.vals.slice(0, 8).map(String))}${mi.vals.length > 8 ? ' …' : ''}`) + (ho.star ? '' : ho.vals.length === ho.vals[ho.vals.length - 1] - ho.vals[0] + 1 ? ` from ${String(ho.vals[0]).padStart(2, '0')}:00 to ${String(ho.vals[ho.vals.length - 1]).padStart(2, '0')}:59` : ` during the hours ${list(ho.vals.map(String))}`); }
+    const span = (v, names) => v.length > 2 && v.length === v[v.length - 1] - v[0] + 1 ? `${names(v[0])} to ${names(v[v.length - 1])}` : list(v.map(names));
+    const dmW = `on day ${span(dm.vals, String)} of the month`, dwW = `on ${span(dw.vals, x => DAY[x])}`;
+    const day = dm.star && dw.star ? 'every day' : dm.star ? dwW : dw.star ? dmW : `${dmW} or ${dwW} (both fields are restricted, so either one is enough)`;
+    return `Runs ${time}, ${day}` + (mo.star ? '' : `, in ${span(mo.vals, x => MONTH[x - 1])}`) + '.';
+  };
+  const nextRuns = c => {
+    const [mi, ho, dm, mo, dw] = c.f, out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() + 1);
+    for (let i = 0; i < 366 * 1440 * 4 && out.length < 5; i++) {
+      const dayOk = dm.star || dw.star ? dm.set.has(d.getDate()) && dw.set.has(d.getDay()) : dm.set.has(d.getDate()) || dw.set.has(d.getDay());
+      if (!mo.set.has(d.getMonth() + 1)) { d.setMonth(d.getMonth() + 1, 1); d.setHours(0, 0, 0, 0); continue; }
+      if (!dayOk) { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); continue; }
+      if (!ho.set.has(d.getHours())) { d.setHours(d.getHours() + 1, 0, 0, 0); continue; }
+      if (mi.set.has(d.getMinutes())) out.push(new Date(d));
+      d.setMinutes(d.getMinutes() + 1);
+    }
+    return out;
+  };
+  const fmt = d => `${DAY[d.getDay()].slice(0, 3)} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const paint = () => {
+    const v = desEl('des-cron-verdict'), fields = desEl('des-cron-fields'), next = desEl('des-cron-next'); let c;
+    try { c = parse(inp.value); } catch (e) { v.className = 'verdict no mt-3'; v.textContent = 'Not a valid schedule: ' + e.message + '.'; fields.replaceChildren(); next.replaceChildren(); return; }
+    fields.replaceChildren(...c.f.map((f, i) => h('div', { class: 'min-w-0 rounded-xl border-2 px-2.5 py-2 text-center motion-safe:animate-pop ' + (f.star ? 'border-slate-200 bg-white' : 'border-indigo-300 bg-indigo-50') }, h('p', { class: 'font-mono text-base font-bold break-all text-slate-950' }, c.raw[i]), h('p', { class: 'lbl' }, F[i][0]), h('p', { class: 'mt-1 text-xs leading-5 text-slate-700' }, f.words))));
+    v.className = 'verdict ok mt-3'; v.textContent = (c.macro ? `${c.macro} is short for "${c.raw.join(' ')}". ` : '') + sentence(c) + ' Times are in the time zone of kube-controller-manager (usually UTC) unless spec.timeZone is set.';
+    const runs = nextRuns(c);
+    next.replaceChildren(...(runs.length ? runs.map((d, i) => h('li', {}, `${i + 1}. ${fmt(d)}`)) : [h('li', { class: 'text-rose-700' }, 'No run in the next four years: this date does not exist (for example 31 February).')]));
+  };
+  desEl('des-cron-chips').replaceChildren(...['* * * * *', '*/15 * * * *', '0 2 * * *', '30 6 * * MON-FRI', '0 8,20 * * *', '0 0 1 * *', '0 0 13 * FRI', '@hourly', '0 9-17/2 * * 1-5', '0 0 31 2 *'].map(s => h('button', { type: 'button', class: 'cmd-chip', onclick: () => { inp.value = s; paint(); } }, s)));
+  inp.addEventListener('input', paint); paint();
+
+  /* concurrencyPolicy when a run is longer than the interval */
+  const dur = desEl('des-cron-dur');
+  const conc = () => {
+    const d = +dur.value, I = 10, N = 6, W = I * N + 10, pct = x => (x / W * 100).toFixed(2) + '%';
+    desEl('des-cron-durv').textContent = (d / 10).toFixed(1) + ' × the interval';
+    const bar = (from, len, lane, lanes, cls, label) => h('div', { class: 'absolute overflow-hidden rounded px-1 text-[10px] leading-4 font-bold whitespace-nowrap text-white ' + cls, style: `left:${pct(from)};width:${pct(Math.min(len, W - from))};top:${lane * 20 + 2}px;height:16px` }, label);
+    const row = (name, note, kids, lanes) => h('div', {}, h('p', { class: 'text-xs font-bold text-slate-800' }, name, h('span', { class: 'ml-2 font-normal text-slate-500' }, note)), h('div', { class: 'relative mt-1 rounded bg-slate-100', style: `height:${lanes * 20 + 4}px` }, Array.from({ length: N }, (_, i) => h('i', { class: 'absolute inset-y-0 w-px bg-slate-400', style: 'left:' + pct(i * I) })), kids));
+    const lanes = Math.max(1, Math.ceil(d / I)), allow = [], forbid = [], replace = [];
+    let busyUntil = -1, skipped = 0, killed = 0;
+    for (let i = 0; i < N; i++) {
+      const t = i * I;
+      allow.push(bar(t, d, i % lanes, lanes, 'bg-emerald-500', 'run ' + (i + 1)));
+      if (t >= busyUntil) { forbid.push(bar(t, d, 0, 1, 'bg-emerald-500', 'run ' + (i + 1))); busyUntil = t + d; } else { skipped++; forbid.push(h('span', { class: 'absolute top-0.5 z-10 -translate-x-1/2 rounded bg-white px-1 text-[10px] leading-4 font-bold text-rose-700 ring-1 ring-rose-300', style: 'left:' + pct(t) }, 'skipped')); }
+      const cut = d > I && i < N - 1; if (cut) killed++;
+      replace.push(bar(t, cut ? I : d, 0, 1, cut ? 'bg-rose-500' : 'bg-emerald-500', cut ? 'run ' + (i + 1) + ' killed' : 'run ' + (i + 1)));
+    }
+    desEl('des-cron-conc').replaceChildren(
+      row('Allow (default)', 'every scheduled time starts a Job', allow, lanes), row('Forbid', 'a new run is skipped while one is active', forbid, 1), row('Replace', 'the active Job is stopped, the new one starts', replace, 1),
+      h('div', { class: 'relative h-4' }, Array.from({ length: N }, (_, i) => h('span', { class: 'absolute top-0 font-mono text-[10px] text-slate-500 ' + (i ? '-translate-x-1/2' : ''), style: 'left:' + pct(i * I) }, 'time ' + (i + 1)))));
+    desEl('des-cron-conc-v').textContent = d <= I ? 'Each run ends before the next scheduled time, so the three policies behave the same. The policy only matters when runs overlap.' : `A run takes longer than the interval. Allow: up to ${lanes} Jobs run at the same time and pile up if they share a resource. Forbid: ${skipped} of ${N} scheduled times are skipped, so runs never overlap but happen less often. Replace: ${killed} runs are killed before they finish. If the job needs its full time, Replace never lets it complete.`;
+  };
+  dur.addEventListener('input', conc); conc();
+});

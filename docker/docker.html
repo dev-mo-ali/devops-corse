@@ -100,7 +100,7 @@
     <div class="sb-mark">D</div>
     <div style="min-width:0">
       <p class="sb-title">Docker Course</p>
-      <p class="sb-sub">23 topics · 184 slides</p>
+      <p class="sb-sub">23 topics · 188 slides</p>
     </div>
     <button type="button" class="sb-close" data-sidebar-close aria-label="Close navigation">✕</button>
   </div>
@@ -3266,12 +3266,131 @@ curl http://127.0.0.1:8081                # &lt;h1&gt;Hello from my own image&lt
     </div>
     <figcaption class="dg-cap">A smaller context means a faster build and no secrets in the image by accident.</figcaption>
   </figure>
-  <div class="codebox"><div class="code-label">.dockerignore · SAME FOLDER AS THE DOCKERFILE</div><pre><code>node_modules
+  <div class="codebox"><div class="code-label">.dockerignore · IN THE ROOT OF THE BUILD CONTEXT</div><pre><code>node_modules
 .git
 .env
 *.log</code></pre></div>
-  <p>A <code>.dockerignore</code> file works like <code>.gitignore</code>. Everything listed stays out of the build context.</p>
+  <p>A <code>.dockerignore</code> file works like <code>.gitignore</code>. Everything listed stays out of the build context. Docker reads it from the <strong>root of the build context</strong>.</p>
   <p>If you do not know how to start, run <code>docker init</code> in your project folder. Docker Desktop asks a few questions and writes a Dockerfile, a <code>.dockerignore</code>, and a Compose file for you.</p>
+</section>
+
+<section class="slide topic" id="dockerfile-build-file-flag" style="--accent-l:#4655a7" data-title="-f, -t and the context">
+  <p class="kicker">Topic 13 · How a build works</p>
+  <h2>Three parts of <code>docker build</code></h2>
+  <p>The Dockerfile does not have to be inside the build context, and it does not have to be named <code>Dockerfile</code>. The <code>-f</code> flag says where it is. The last argument is still the context.</p>
+  <div class="codebox"><div class="code-label">THE GENERAL FORM</div><pre><code>docker build -f path/to/Dockerfile -t my-app ./context</code></pre></div>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <div class="nd sig"><span class="nd-t font-mono">-f path/to/Dockerfile</span><span class="nd-s">the <b>recipe</b>: which Dockerfile to read</span></div>
+        <div class="nd sig [animation-delay:1s]"><span class="nd-t font-mono">./context</span><span class="nd-s">the <b>files</b>: what <span class="font-mono">COPY</span> can use</span></div>
+        <div class="nd nd-dash sig [animation-delay:2s]"><span class="nd-t font-mono">-t my-app</span><span class="nd-s">the <b>name</b> of the result</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:2.8s]">→</span>
+      <div class="nd nd-accent sig [animation-delay:3.4s]"><span class="nd-t">Builder</span><span class="nd-s">runs the instructions of the recipe on the files of the context</span></div>
+      <span class="ar sig-ar-x [animation-delay:4.2s]">→</span>
+      <div class="nd nd-solid sig [animation-delay:4.8s]"><span class="nd-t">Image</span><span class="nd-s font-mono">my-app:latest</span></div>
+    </div>
+    <figcaption class="dg-cap">Recipe, files, and name are three separate inputs. Moving the Dockerfile does not move the context.</figcaption>
+  </figure>
+  <div class="table-scroll"><table><thead><tr><th>Part</th><th>Meaning</th><th>If you leave it out</th></tr></thead><tbody>
+    <tr><td><span class="whitespace-nowrap"><code>-f path/to/Dockerfile</code></span></td><td>The Dockerfile to use. The path is relative to the folder you run the command in.</td><td>Docker reads the file named <code>Dockerfile</code> in the root of the context.</td></tr>
+    <tr><td><code>-t my-app</code></td><td>The name of the image, with an optional tag such as <span class="whitespace-nowrap"><code>my-app:1.0</code></span>.</td><td>The image has no name, only an ID.</td></tr>
+    <tr><td><code>./context</code></td><td>The build context. Every source path in <code>COPY</code> and <code>ADD</code> starts here.</td><td>The build fails. This part is required.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">EXAMPLE · DOCKERFILE IN ITS OWN FOLDER</div><pre><code>project/
+├── docker/
+│   └── Dockerfile
+├── src/
+│   └── app.js
+└── package.json
+
+# run inside project/
+docker build -f docker/Dockerfile -t my-app .</code></pre></div>
+  <div class="codebox"><div class="code-label">docker/Dockerfile</div><pre><code>FROM node:22-alpine
+WORKDIR /usr/src/app
+# paths start at the context (project/), not at docker/
+COPY package.json ./
+COPY src/ ./src/
+CMD ["node", "src/app.js"]</code></pre></div>
+  <div class="callout"><p><strong><code>COPY</code> paths follow the context, not the Dockerfile.</strong> In the example the Dockerfile is in <code>docker/</code>, but <code>COPY package.json ./</code> reads <code>project/package.json</code>, because the context is the <code>project/</code> folder.</p></div>
+  <h3>The context does not have to be <code>.</code></h3>
+  <p>The dot only means “the current folder”. The last argument can point to other places.</p>
+  <div class="table-scroll"><table><thead><tr><th>Context</th><th>Example</th></tr></thead><tbody>
+    <tr><td>Another folder</td><td><code>docker build -f docker/Dockerfile -t my-app ./src</code></td></tr>
+    <tr><td>A parent folder</td><td><code>docker build -f Dockerfile -t my-app ..</code></td></tr>
+    <tr><td>An absolute path</td><td><code>docker build -t my-app /home/me/project</code></td></tr>
+    <tr><td>A Git repository</td><td><code>docker build -t my-app https://github.com/user/repo.git</code></td></tr>
+    <tr><td>A branch and subfolder of a repository</td><td><code>docker build -t my-app https://github.com/user/repo.git#main:app</code></td></tr>
+    <tr><td>A tar archive from a URL</td><td><code>docker build -t my-app https://example.com/context.tar.gz</code></td></tr>
+    <tr><td>A tar archive on standard input</td><td><code>docker build -t my-app - &lt; context.tar.gz</code></td></tr>
+    <tr><td>No context, Dockerfile on standard input</td><td><code>docker build -t my-app - &lt; Dockerfile</code></td></tr>
+  </tbody></table></div>
+  <p>When the context changes, <code>COPY</code> paths start at the new context, and without <code>-f</code> Docker looks for <code>Dockerfile</code> in the root of that context. In the last form there is no context, so a <code>COPY</code> of local files fails.</p>
+  <h3><code>.dockerignore</code> when you use <code>-f</code></h3>
+  <p>Moving the Dockerfile does not move the ignore file. Docker still reads <code>.dockerignore</code> from the root of the context. A Dockerfile can also have its own ignore file, with the same name plus <code>.dockerignore</code>, in the same folder. If it exists, Docker uses it and skips the one in the context root.</p>
+  <div class="codebox"><div class="code-label">TWO PLACES FOR AN IGNORE FILE</div><pre><code>project/
+├── .dockerignore                  # used by default
+├── docker/
+│   ├── Dockerfile
+│   └── Dockerfile.dockerignore    # used with -f docker/Dockerfile
+├── src/
+└── package.json</code></pre></div>
+</section>
+
+<section class="slide topic" id="dockerfile-context-nginx" style="--accent-l:#4655a7" data-title="Example · Nginx and one page">
+  <p class="kicker">Topic 13 · How a build works</p>
+  <h2>Example: Nginx and one HTML page</h2>
+  <p>A tiny website makes the difference between the <strong>Dockerfile</strong> and the <strong>context</strong> easy to see. The Dockerfile is in one folder and the page is in another.</p>
+  <div class="codebox"><div class="code-label">PROJECT LAYOUT</div><pre><code>site/
+├── docker/
+│   └── Dockerfile
+└── html/
+    └── index.html</code></pre></div>
+  <div class="codebox"><div class="code-label">html/index.html</div><pre><code>&lt;!doctype html&gt;
+&lt;html&gt;
+  &lt;body&gt;
+    &lt;h1&gt;Hello from Nginx in Docker&lt;/h1&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+  <div class="codebox"><div class="code-label">docker/Dockerfile</div><pre><code>FROM nginx:alpine
+COPY html/index.html /usr/share/nginx/html/index.html</code></pre></div>
+  <p>The source path <code>html/index.html</code> is searched <strong>inside the context</strong>. So the build works only when the context is a folder that contains <code>html/index.html</code>.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <div class="nd sig"><span class="nd-t">Recipe</span><span class="nd-s font-mono">-f docker/Dockerfile</span></div>
+        <div class="nd sig [animation-delay:1s]"><span class="nd-t">Context <span class="font-mono">.</span> = <span class="font-mono">site/</span></span><span class="nd-s font-mono">html/index.html</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:1.8s]">→</span>
+      <div class="nd nd-accent sig [animation-delay:2.4s]"><span class="nd-t font-mono">COPY html/index.html …</span><span class="nd-s">the builder finds <span class="font-mono">site/html/index.html</span></span></div>
+      <span class="ar sig-ar-x [animation-delay:3.2s]">→</span>
+      <div class="nd nd-solid sig [animation-delay:3.8s]"><span class="nd-t">Image <span class="font-mono">my-site</span></span><span class="nd-s font-mono">/usr/share/nginx/html/</span><span class="nd-s font-mono">index.html</span></div>
+    </div>
+    <figcaption class="dg-cap">The Dockerfile says <em>what</em> to copy. The context decides <em>where</em> that path is searched.</figcaption>
+  </figure>
+  <h3>Same Dockerfile, three commands</h3>
+  <p>Run each command inside the <code>site/</code> folder.</p>
+  <div class="table-scroll"><table><thead><tr><th>Command</th><th>Context</th><th>Result</th></tr></thead><tbody>
+    <tr><td><code>docker build -f docker/Dockerfile -t my-site .</code></td><td><code>site/</code></td><td><strong>Works.</strong> <code>site/html/index.html</code> exists.</td></tr>
+    <tr><td><code>docker build -t my-site .</code></td><td><code>site/</code></td><td><strong>Fails.</strong> Without <code>-f</code>, Docker looks for <code>site/Dockerfile</code>, and there is none.</td></tr>
+    <tr><td><code>docker build -f docker/Dockerfile -t my-site ./docker</code></td><td><span class="whitespace-nowrap"><code>site/docker/</code></span></td><td><strong>Fails.</strong> The Dockerfile is found, but <code>site/docker/html/index.html</code> does not exist.</td></tr>
+  </tbody></table></div>
+  <div class="codebox"><div class="code-label">THE TWO ERROR MESSAGES</div><pre><code># no -f, and no Dockerfile in the root of the context
+ERROR: failed to read dockerfile: open Dockerfile: no such file or directory
+
+# the context is ./docker, so the page is outside it
+ERROR: "/html/index.html": not found</code></pre></div>
+  <h3>Change the context, change the path</h3>
+  <p>You can also use <code>html/</code> as the context. Then the page is in the <strong>root</strong> of the context, so the source path in <code>COPY</code> must become <code>index.html</code>.</p>
+  <div class="codebox"><div class="code-label">docker/Dockerfile · FOR THE CONTEXT ./html</div><pre><code>FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html</code></pre></div>
+  <div class="codebox"><div class="code-label">BUILD, RUN, AND TEST</div><pre><code>docker build -f docker/Dockerfile -t my-site ./html
+docker run -d --name site -p 127.0.0.1:8080:80 my-site
+curl http://localhost:8080</code></pre></div>
+  <div class="codebox"><div class="code-label">CLEAN UP</div><pre><code>docker rm -f site
+docker rmi my-site</code></pre></div>
+  <div class="callout"><p><strong>Read a build command in two steps.</strong> First: which Dockerfile? That is <code>-f</code>, or <code>Dockerfile</code> in the context. Second: which files? That is the last argument, and every <code>COPY</code> source path starts there.</p></div>
 </section>
 
 <section class="slide topic" id="dockerfile-instructions" style="--accent-l:#4655a7" data-title="Instructions">
@@ -3290,9 +3409,104 @@ curl http://127.0.0.1:8081                # &lt;h1&gt;Hello from my own image&lt
     <tr><td><code>CMD</code></td><td>The default command when a container starts. Easy to override.</td><td><code>CMD ["node", "app.js"]</code></td></tr>
     <tr><td><code>ENTRYPOINT</code></td><td>The fixed program of the container.</td><td><code>ENTRYPOINT ["/bin/server"]</code></td></tr>
     <tr><td><code>HEALTHCHECK</code></td><td>A command Docker runs regularly to test whether the app is healthy.</td><td><code>HEALTHCHECK CMD wget -qO- http://localhost:8080/ || exit 1</code></td></tr>
-    <tr><td><code>LABEL</code>, <code>VOLUME</code>, <code>ADD</code></td><td>Metadata, a declared mount point, and a <code>COPY</code> that can also download and unpack. Prefer <code>COPY</code>.</td><td><code>LABEL version="1.0"</code></td></tr>
+    <tr><td><code>LABEL</code></td><td>Adds metadata to the image as key–value pairs, such as a version or a maintainer.</td><td><code>LABEL version="1.0"</code></td></tr>
+    <tr><td><code>VOLUME</code></td><td>Declares a mount point. Docker creates an anonymous volume there if you do not mount one.</td><td><code>VOLUME /data</code></td></tr>
+    <tr><td><code>ADD</code></td><td>A <code>COPY</code> that can also download a URL and unpack a local tar archive. Prefer <code>COPY</code>.</td><td><code>ADD app.tar.gz /app/</code></td></tr>
   </tbody></table></div>
   <div class="callout"><p><strong><code>RUN</code> is not <code>CMD</code>.</strong> <code>RUN</code> executes while the image is being <em>built</em>, and its result is saved in the image. <code>CMD</code> executes each time a <em>container starts</em>.</p></div>
+</section>
+
+<section class="slide topic" id="dockerfile-copy-vs-add" style="--accent-l:#4655a7" data-title="COPY vs ADD">
+  <p class="kicker">Topic 13 · Reference</p>
+  <h2><code>COPY</code> vs <code>ADD</code></h2>
+  <p>Both put files into the image. <code>COPY</code> does only that. <code>ADD</code> does the same and adds two extra behaviours, which can surprise you.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="zone">
+        <span class="zone-t">COPY · copies as it is</span>
+        <div class="nd sig"><span class="nd-t">Local archive</span><span class="nd-s font-mono">app.tar.gz</span></div>
+        <span class="arv sig-ar [animation-delay:.6s]">↓</span>
+        <div class="nd nd-solid sig [animation-delay:1.2s]"><span class="nd-t">Still an archive</span><span class="nd-s font-mono">/app/app.tar.gz</span></div>
+      </div>
+      <div class="zone sm:flex-[2]">
+        <span class="zone-t">ADD · copies, and can unpack or download</span>
+        <div class="row">
+          <div class="col">
+            <div class="nd sig [animation-delay:2.2s]"><span class="nd-t">Local archive</span><span class="nd-s font-mono">app.tar.gz</span></div>
+            <span class="arv sig-ar [animation-delay:2.8s]">↓</span>
+            <div class="nd nd-accent sig [animation-delay:3.4s]"><span class="nd-t">Unpacked files</span><span class="nd-s font-mono">/app/app.js, /app/…</span></div>
+          </div>
+          <div class="col">
+            <div class="nd nd-dash sig [animation-delay:4s]"><span class="nd-t">URL</span><span class="nd-s font-mono">https://…/tool.tar.gz</span></div>
+            <span class="arv sig-ar [animation-delay:4.6s]">↓</span>
+            <div class="nd nd-accent sig [animation-delay:5.2s]"><span class="nd-t">Downloaded, not unpacked</span><span class="nd-s font-mono">/tmp/tool.tar.gz</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="dg-cap">The same local archive gives two different results. Only <span class="font-mono">ADD</span> can fetch a URL, and it leaves a downloaded archive packed.</figcaption>
+  </figure>
+  <div class="table-scroll"><table><thead><tr><th>Feature</th><th><code>COPY</code></th><th><code>ADD</code></th></tr></thead><tbody>
+    <tr><td>Copy files from the build context</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Unpack a local tar archive automatically</td><td>No. The archive is copied as one file.</td><td>Yes. <code>.tar</code>, <code>.tar.gz</code>, <code>.tar.bz2</code> and <code>.tar.xz</code> are unpacked into the destination.</td></tr>
+    <tr><td>Download from a URL or a Git repository</td><td>No</td><td>Yes. A downloaded archive is <strong>not</strong> unpacked.</td></tr>
+    <tr><td>Copy from another build stage</td><td>Yes, with <code>--from</code></td><td>No</td></tr>
+    <tr><td>Set owner and permissions</td><td><code>--chown</code>, <code>--chmod</code></td><td><code>--chown</code>, <code>--chmod</code></td></tr>
+    <tr><td>Read host files outside the build context</td><td>No</td><td>No</td></tr>
+  </tbody></table></div>
+  <p><strong>Outside the build context.</strong> The builder receives only the context directory, so <code>COPY ../file.txt .</code> fails. To use a second host directory, see <a href="#dockerfile-build-context-flag"><code>--build-context</code></a>.</p>
+  <div class="codebox"><div class="code-label">SAME ARCHIVE, DIFFERENT RESULT</div><pre><code># result: /app/app.tar.gz (still an archive)
+COPY app.tar.gz /app/
+
+# result: the unpacked files inside /app/
+ADD app.tar.gz /app/
+
+# result: /tmp/tool.tar.gz (downloaded, not unpacked)
+ADD https://example.com/tool.tar.gz /tmp/</code></pre></div>
+  <div class="callout"><p><strong>Use <code>COPY</code> by default.</strong> It does one thing, so the Dockerfile is easy to read. Use <code>ADD</code> only when you need it to unpack a local archive or to download a file.</p></div>
+</section>
+
+<section class="slide topic" id="dockerfile-build-context-flag" style="--accent-l:#4655a7" data-title="--build-context">
+  <p class="kicker">Topic 13 · Reference</p>
+  <h2>Extra contexts with <code>--build-context</code></h2>
+  <p>A build has one main context: the path at the end of <code>docker build</code>. The <code>--build-context name=source</code> flag adds <strong>another</strong> source and gives it a name. The Dockerfile reads from it with <code>--from=name</code>.</p>
+  <figure class="dg">
+    <div class="row">
+      <div class="col">
+        <div class="nd sig"><span class="nd-t">Main context</span><span class="nd-s font-mono">app/ · the final “.”</span><span class="nd-s">Dockerfile, app.js</span></div>
+        <div class="nd nd-dash sig [animation-delay:1.2s]"><span class="nd-t">Extra context <span class="font-mono">shared</span></span><span class="nd-s font-mono">--build-context shared=../shared</span><span class="nd-s">config.json</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:2s]">→</span>
+      <div class="zone sm:flex-[2]">
+        <span class="zone-t">Builder · reads the Dockerfile</span>
+        <div class="nd nd-accent sig [animation-delay:2.6s]"><span class="nd-t font-mono">COPY . .</span><span class="nd-s">takes files from the <b>main</b> context</span></div>
+        <div class="nd nd-accent sig [animation-delay:3.4s]"><span class="nd-t font-mono">COPY --from=shared config.json ./</span><span class="nd-s">takes files from the <b>extra</b> context</span></div>
+      </div>
+      <span class="ar sig-ar-x [animation-delay:4.2s]">→</span>
+      <div class="nd nd-solid sig [animation-delay:4.8s]"><span class="nd-t">Image</span><span class="nd-s font-mono">myapp:1.0</span><span class="nd-s">app.js + config.json</span></div>
+    </div>
+    <figcaption class="dg-cap">Two sources on the host, one image. The name after <span class="font-mono">--from=</span> must match the name given to <span class="font-mono">--build-context</span>.</figcaption>
+  </figure>
+  <div class="codebox"><div class="code-label">PROJECT LAYOUT</div><pre><code>project/
+├── app/
+│   ├── Dockerfile
+│   └── app.js
+└── shared/
+    └── config.json      # outside the context of app/</code></pre></div>
+  <div class="codebox"><div class="code-label">Dockerfile</div><pre><code>FROM node:22-alpine
+WORKDIR /usr/src/app
+# from the main context (app/)
+COPY . .
+# from the extra context (shared/)
+COPY --from=shared config.json ./
+CMD ["node", "app.js"]</code></pre></div>
+  <div class="codebox"><div class="code-label">BUILD FROM THE app/ FOLDER</div><pre><code>docker build --build-context shared=../shared -t myapp:1.0 .</code></pre></div>
+  <div class="table-scroll"><table><thead><tr><th>Source type</th><th>Example</th></tr></thead><tbody>
+    <tr><td>Local directory</td><td><code>--build-context shared=../shared</code></td></tr>
+    <tr><td>Git repository</td><td><code>--build-context src=https://github.com/user/repo.git</code></td></tr>
+    <tr><td>Image</td><td><code>--build-context base=docker-image://alpine:3.20</code></td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>You can repeat the flag.</strong> Each <code>--build-context</code> adds one more named source. The flag needs BuildKit, which is the default builder in current Docker.</p></div>
 </section>
 
 <section class="slide topic" id="dockerfile-node" style="--accent-l:#4655a7" data-title="A real application">
@@ -3618,6 +3832,7 @@ docker buildx build \
   <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
     <tr><td><code>docker build -t name:tag .</code></td><td>Build an image from the Dockerfile in the current folder.</td></tr>
     <tr><td><code>docker build -f path/Dockerfile -t name:tag .</code></td><td>Use a Dockerfile with another name or location.</td></tr>
+    <tr><td><code>docker build --build-context name=path -t name:tag .</code></td><td>Add a second, named source. Read it with <code>COPY --from=name</code>.</td></tr>
     <tr><td><code>docker build --no-cache …</code> / <code>--target stage</code></td><td>Ignore the cache / stop at a named stage.</td></tr>
     <tr><td><code>docker history name:tag</code></td><td>Show the steps and the size each one added.</td></tr>
     <tr><td><code>docker init</code></td><td>Generate a starter Dockerfile for your project.</td></tr>

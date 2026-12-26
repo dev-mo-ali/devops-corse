@@ -1,0 +1,1066 @@
+<!--@CSS-->
+      .ins-m { @apply min-w-0 cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-2.5 text-left transition; }
+      .ins-m.is-down { @apply border-rose-300 bg-rose-50 opacity-70; }
+      .ins-m.is-lead { @apply border-emerald-400 bg-emerald-50; }
+      .ins-tag { @apply inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-slate-700; }
+      .ins-tag.is-ok { @apply bg-emerald-100 text-emerald-900; }
+      .ins-tag.is-off { @apply bg-slate-100 text-slate-400 line-through; }
+      .ins-tag.is-warn { @apply bg-amber-100 text-amber-900; }
+<!--@HTML-->
+      <section class="ch" id="ch-install" data-num="15" data-title="Cluster design, high availability and installation" data-src="CKA §10 Design and Install a Kubernetes Cluster | CKA §11 Install Kubernetes the kubeadm way" data-blurb="Size a cluster, make the control plane and etcd highly available, and build a cluster from empty machines with kubeadm.">
+        <p class="ch-lead">Until now somebody else built your cluster. In this chapter you decide what a cluster should look like, why three control plane nodes survive what one does not, and how etcd agrees on the truth. Then you build a cluster yourself from three empty Ubuntu machines with <span class="font-mono">kubeadm</span>, step by step, including every error you will meet on the way.</p>
+
+        <article class="lesson" id="ins-design" data-refs="CKA 10.1">
+          <h3>Design a Kubernetes cluster</h3>
+          <p>"Install Kubernetes" is not one task. A cluster for learning on a laptop and a cluster that carries a bank are both Kubernetes, and they share almost nothing in how they are built. Before any command, answer four questions: <strong>what is it for, how big will it get, where will it run, and what will run on it?</strong></p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Purpose</th><th>Typical shape</th><th>Tools</th><th>What matters</th></tr></thead>
+            <tbody>
+              <tr><th>Learning</th><td>One node, or one control plane and one or two workers, on your own machine.</td><td>minikube, kind, k3d, or kubeadm on local VMs</td><td>Cheap, fast to destroy and rebuild. No availability needed.</td></tr>
+              <tr><th>Development and testing</th><td>One control plane node, several workers.</td><td>kubeadm, or a small managed cluster (GKE, EKS, AKS)</td><td>Same version and add-ons as production, so that tests mean something.</td></tr>
+              <tr><th>Production</th><td>Three or five control plane nodes, etcd with quorum, workers in several zones.</td><td>kubeadm, Cluster API, kOps, Kubespray, or a managed service</td><td>No single point of failure, upgrades without downtime, backups, monitoring.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>How big can one cluster get?</h4>
+          <p>Kubernetes v1.38 is designed and tested for clusters up to these limits. All four must hold at the same time.</p>
+          <figure class="dg" aria-label="Upper limits of one Kubernetes cluster: 5,000 nodes, 110 Pods per node, 150,000 Pods in total, 300,000 containers in total">
+            <figcaption>The tested limits of one cluster</figcaption>
+            <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+              <div class="bx c-sky motion-safe:animate-build-1"><span class="font-mono text-xl">5,000</span><small>nodes at most</small></div>
+              <div class="bx c-sky motion-safe:animate-build-2"><span class="font-mono text-xl">110</span><small>Pods per node at most (kubelet default <span class="font-mono">maxPods</span>)</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-3"><span class="font-mono text-xl">150,000</span><small>Pods in total at most</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-4"><span class="font-mono text-xl">300,000</span><small>containers in total at most</small></div>
+            </div>
+            <p class="dg-note">5,000 nodes × 110 Pods would be 550,000 Pods: far over the limit of 150,000. A full-size cluster therefore averages 30 Pods per node. Past these numbers you run several clusters, not a bigger one.</p>
+          </figure>
+
+          <h4>Sizing the nodes</h4>
+          <ul class="facts">
+            <li><strong>Control plane nodes grow with the cluster.</strong> More nodes and Pods mean more objects in etcd and more watches on the API server. The table that the Kubernetes documentation used for its own cloud scripts is still a good first guess: up to 5 nodes 1 vCPU and 4 GB, up to 10 nodes 2 vCPU and 8 GB, up to 100 nodes 4 vCPU and 15 GB, up to 250 nodes 8 vCPU and 30 GB, up to 500 nodes 16 vCPU and 60 GB, more than 500 nodes 32 vCPU and 120 GB. kubeadm itself refuses a control plane node with fewer than 2 CPUs or less than 1700 MB of RAM.</li>
+            <li><strong>Few large workers or many small ones?</strong> Large nodes waste less on per-node overhead (kubelet, kube-proxy, CNI, logging agents) but one failure takes more Pods with it, and you hit 110 Pods per node before the CPU is used. Many small nodes fail more gently but cost more overhead. A common middle: nodes of 4 to 16 vCPU, enough of them that losing one or two does not matter.</li>
+            <li><strong>Not all of a node is yours.</strong> The kubelet reserves CPU and memory for the system and for itself. <code>kubectl describe node</code> shows <span class="font-mono">Capacity</span> and the smaller <span class="font-mono">Allocatable</span>: the scheduler only hands out the second.</li>
+            <li><strong>64-bit Linux</strong> on x86_64 or ARM64 for the control plane. Windows machines can join as worker nodes only.</li>
+          </ul>
+
+          <div class="sim" id="ins-sim-size">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Cluster sizing helper</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Enter what you plan to run. The helper works out which resource decides the number of worker nodes, and flags the hard limits.</p>
+              <div class="mt-3 grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
+                <label class="field">Pods<input id="ins-sz-pods" class="inp inp-mono" type="number" min="1" max="400000" value="600"></label>
+                <label class="field">Average CPU request (millicores)<input id="ins-sz-cpu" class="inp inp-mono" type="number" min="10" max="64000" step="10" value="250"></label>
+                <label class="field">Average memory request (Mi)<input id="ins-sz-mem" class="inp inp-mono" type="number" min="16" max="512000" step="16" value="512"></label>
+                <label class="field">Worker node size<select id="ins-sz-node" class="inp inp-mono"><option value="2,8">2 vCPU · 8 Gi</option><option value="4,16" selected>4 vCPU · 16 Gi</option><option value="8,32">8 vCPU · 32 Gi</option><option value="16,64">16 vCPU · 64 Gi</option><option value="32,128">32 vCPU · 128 Gi</option><option value="64,256">64 vCPU · 256 Gi</option></select></label>
+              </div>
+              <div id="ins-sz-bars" class="mt-4 space-y-2"></div>
+              <div id="ins-sz-out" class="mt-3 grid grid-cols-1 gap-2 @2xl:grid-cols-3"></div>
+              <p id="ins-sz-verdict" class="verdict wait mt-3"></p>
+              <p class="mt-2 text-xs leading-5 text-slate-500">The model keeps 10% of each node for the system and the kubelet and adds one spare node so that a drain or a failure still fits. Real reservations depend on the provider and the node size.</p>
+            </div>
+          </div>
+
+          <h4>Where each kind of workload goes</h4>
+          <div class="cols">
+            <div class="card"><h5>Control plane nodes run no applications</h5><p>kubeadm taints them with <code>node-role.kubernetes.io/control-plane:NoSchedule</code>. Only Pods that tolerate the taint land there: the static control plane Pods, kube-proxy, the CNI agent, CoreDNS. An application that eats all memory must never be able to starve the API server or etcd.</p></div>
+            <div class="card"><h5>Workers can be specialised</h5><p>Use labels with node affinity, and taints with tolerations, to keep GPU jobs on GPU nodes or databases on nodes with fast local disks. See <a href="#ch-sched">the scheduling chapter</a>.</p></div>
+          </div>
+          <h4>Storage and network considerations</h4>
+          <ul class="facts">
+            <li><strong>etcd wants a fast disk.</strong> Every write waits for an <span class="font-mono">fsync</span>. Put etcd on SSD, never on network storage with variable latency. Slow disks show up as leader elections and API timeouts.</li>
+            <li><strong>Applications:</strong> SSD-backed volumes for databases, shared network storage (NFS, CephFS) when many Pods must write the same files (<span class="font-mono">ReadWriteMany</span>), node-local disks for caches. Decide which StorageClasses the cluster offers before the first application arrives. See <a href="#ch-storage">the storage chapter</a>.</li>
+            <li><strong>Three address ranges that must not overlap:</strong> the node network (for example 192.168.56.0/24), the Pod network (<code>--pod-network-cidr</code>, for example 10.244.0.0/16) and the Service network (<code>--service-cidr</code>, default 10.96.0.0/12). Pick them so that they also do not collide with the company network. They are hard to change later.</li>
+            <li><strong>Full connectivity</strong> between all nodes, and the ports open: 6443 (API server), 2379 to 2380 (etcd), 10250 (kubelet), 10257 and 10259 (controller manager and scheduler), 10256 (kube-proxy health), 30000 to 32767 (NodePorts). More in <a href="#ch-netbase">the networking chapter</a>.</li>
+          </ul>
+          <p class="tip"><strong>Exam tip.</strong> Design questions are not tasks you type. But the numbers and the control plane taint explain many troubleshooting tasks: a Pod that stays Pending on a one-node cluster is very often just the taint.</p>
+        </article>
+
+        <article class="lesson" id="ins-infra" data-refs="CKA 10.2">
+          <h3>Choosing Kubernetes infrastructure</h3>
+          <p>Where the machines come from decides how much of the work is yours. There are three families, and the right one depends on who should carry the pager for the control plane.</p>
+          <figure class="dg" aria-label="Three families of Kubernetes infrastructure: local on a laptop, turnkey self-managed, and hosted managed, with who operates the control plane in each">
+            <figcaption>Who runs what?</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="zone c-slate">
+                <p class="lbl">On your laptop</p>
+                <div class="mt-2 grid gap-1.5"><div class="bx motion-safe:animate-signal adur-9000">minikube<small>one VM or container, many add-ons</small></div><div class="bx motion-safe:animate-signal adur-9000 ad-1000">kind<small>nodes are Docker containers, multi-node in seconds</small></div><div class="bx motion-safe:animate-signal adur-9000 ad-2000">k3d<small>k3s (a light distribution) in Docker</small></div></div>
+                <p class="dg-note">You run everything. Nothing is highly available. Perfect for learning.</p>
+              </div>
+              <div class="zone c-indigo">
+                <p class="lbl">Turnkey, self-managed</p>
+                <div class="mt-2 grid gap-1.5"><div class="bx motion-safe:animate-signal adur-9000 ad-3000">kubeadm<small>the official installer: one node at a time</small></div><div class="bx motion-safe:animate-signal adur-9000 ad-4000">Kubespray · kOps · Cluster API<small>automation that provisions machines and runs the install</small></div><div class="bx motion-safe:animate-signal adur-9000 ad-5000">OpenShift · Rancher (RKE2) · Talos<small>full distributions</small></div></div>
+                <p class="dg-note">Your machines, in your data centre or cloud account. You patch, upgrade and back up the control plane.</p>
+              </div>
+              <div class="zone c-emerald">
+                <p class="lbl">Hosted, managed</p>
+                <div class="mt-2 grid gap-1.5"><div class="bx motion-safe:animate-signal adur-9000 ad-6000">GKE (Google)</div><div class="bx motion-safe:animate-signal adur-9000 ad-7000">EKS (AWS)</div><div class="bx motion-safe:animate-signal adur-9000 ad-8000">AKS (Azure)</div></div>
+                <p class="dg-note">The provider runs the control plane and etcd. You get an API endpoint and node pools. You cannot log in to a control plane node.</p>
+              </div>
+            </div>
+          </figure>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th>Laptop tools</th><th>Self-managed (kubeadm and friends)</th><th>Managed service</th></tr></thead>
+            <tbody>
+              <tr><th>Control plane operated by</th><td>you, but it is disposable</td><td>you</td><td>the provider</td></tr>
+              <tr><th>Access to etcd and static Pod manifests</th><td>yes</td><td>yes</td><td>no</td></tr>
+              <tr><th>Upgrade</th><td>delete and recreate</td><td><code>kubeadm upgrade</code>, node by node</td><td>a button or one command, node pools separately</td></tr>
+              <tr><th>Good for</th><td>learning, CI, trying a manifest</td><td>on-premises, full control, the CKA exam</td><td>production with a small team</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>The full comparison lives on its own page.</strong> Every way to install Kubernetes, with commands, requirements and trade-offs side by side, is on <a href="k8s-setup.html">the Kubernetes setup page</a>. This lesson only gives you the map. The rest of this chapter uses <span class="font-mono">kubeadm</span>, because that is what the CKA exam uses and because it hides the least.</p>
+          <pre class="code sh"># a three-node practice cluster in about a minute (needs Docker)
+$ cat &gt; kind.yaml &lt;&lt;EOF
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+- role: worker
+- role: worker
+EOF
+$ kind create cluster --config kind.yaml
+$ kubectl get nodes</pre>
+        </article>
+
+        <article class="lesson" id="ins-ha" data-refs="CKA 10.3">
+          <h3>Configure high availability</h3>
+          <p>What happens when the only control plane node of a cluster dies? Less than you fear, and more than you can live with.</p>
+          <div class="cols">
+            <div class="card"><h5>What keeps working</h5><p>Every Pod that already runs keeps running. The kubelets and container runtimes on the workers need no control plane to keep containers alive, and a crashed container is still restarted locally. kube-proxy rules stay in place, so existing Services keep routing.</p></div>
+            <div class="card"><h5>What stops</h5><p>Everything that is a <em>change</em>. <code>kubectl</code> gets no answer. A Pod that dies with its node is not replaced. Nothing is scheduled, scaled or rolled out. New Pods do not appear in Service endpoints. The cluster is frozen in its last state.</p></div>
+          </div>
+          <p>High availability (HA) means: several copies of every control plane component, so that one machine can fail, or be upgraded, without the freeze. The components are made redundant in two different ways.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Component</th><th>Mode</th><th>How the copies cooperate</th></tr></thead>
+            <tbody>
+              <tr><th>kube-apiserver</th><td><strong>Active-active</strong></td><td>It is stateless: all state is in etcd. Every copy serves requests at the same time. A <strong>load balancer</strong> (TCP, port 6443) in front spreads the clients over them and drops a dead one after a failed health check on <code>/livez</code>.</td></tr>
+              <tr><th>kube-controller-manager, kube-scheduler</th><td><strong>Active-standby</strong></td><td>Two schedulers binding the same Pod, or two controllers each creating a replacement, would be chaos. So only one copy works: the <strong>leader</strong>. The others watch and wait. They decide who leads through a <code>Lease</code> object.</td></tr>
+              <tr><th>etcd</th><td><strong>Quorum</strong></td><td>A cluster of 3 or 5 members with one Raft leader. Writes need a majority. The next lesson explains it.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Leader election with Leases</h4>
+          <figure class="dg" data-stepper data-interval="3200" aria-label="Leader election of kube-controller-manager through a Lease object: one holder renews every 2 seconds, after the holder dies the lease expires after 15 seconds and a standby takes over">
+            <figcaption>Three controller managers, one Lease, one leader</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @2xl:grid-cols-[1fr_1.3fr_1fr_1fr]">
+              <div class="bx c-emerald" data-on="1,2">cp1 · controller-manager<small data-on="1,2">LEADER: renews every 2 s</small></div>
+              <div class="bx c-indigo" data-on="1,2,3,4">Lease <span class="font-mono">kube-system/kube-controller-manager</span><small data-on="1,2"><span class="font-mono">holderIdentity: cp1_…</span><br><span class="font-mono">leaseDurationSeconds: 15</span></small><small data-on="4"><span class="font-mono">holderIdentity: cp2_…</span><br><span class="font-mono">leaseTransitions: +1</span></small></div>
+              <div class="bx c-slate" data-on="2,3,4">cp2 · controller-manager<small data-on="2,3">standby: retries every 2 s</small><small data-on="4">LEADER now</small></div>
+              <div class="bx c-slate" data-on="2,3">cp3 · controller-manager<small>standby: retries every 2 s</small></div>
+            </div>
+            <p data-cap="1"><strong>1. One holder.</strong> The first instance to write its name into the Lease is the leader. It runs all the controllers and updates <code>renewTime</code> every 2 seconds (<code>--leader-elect-retry-period</code>).</p>
+            <p data-cap="2"><strong>2. Standbys watch.</strong> cp2 and cp3 read the Lease every 2 seconds. As long as <code>renewTime</code> is fresh they do nothing at all. If the leader itself cannot renew for 10 seconds (<code>--leader-elect-renew-deadline</code>) it stops working on its own, so two leaders never overlap.</p>
+            <p data-cap="3"><strong>3. The leader dies.</strong> cp1 loses power. <code>renewTime</code> stops moving. The standbys wait until the lease is older than 15 seconds (<code>--leader-elect-lease-duration</code>).</p>
+            <p data-cap="4"><strong>4. Takeover.</strong> The first standby whose update succeeds becomes the holder. The API server's optimistic locking (<code>resourceVersion</code>) guarantees that only one write wins. cp2 starts its controllers. Total gap: about 15 seconds.</p>
+          </figure>
+          <pre class="code sh"># who leads right now?
+$ kubectl -n kube-system get leases
+$ kubectl -n kube-system get lease kube-scheduler -o jsonpath='{.spec.holderIdentity}{"\n"}'</pre>
+          <pre class="code out">NAME                      HOLDER                                      AGE
+kube-controller-manager   cp1_2f7b6c1e-6f0a-4c59-9d3c-1b1b3a1f8a11   93d
+kube-scheduler            cp2_9a1d4e77-0c2b-4f43-8a53-7e2f6d0c5b20   93d</pre>
+          <pre class="code yaml" data-title="in kube-controller-manager.yaml and kube-scheduler.yaml (kubeadm sets the first, the rest are defaults)">- --leader-elect=true                    # default true: take part in the election
+- --leader-elect-lease-duration=15s      # a standby may take over after this silence
+- --leader-elect-renew-deadline=10s      # the leader gives up if it cannot renew for this long
+- --leader-elect-retry-period=2s         # how often everybody tries</pre>
+
+          <h4>Where does etcd live? Two topologies</h4>
+          <figure class="dg" aria-label="Stacked etcd topology with three control plane nodes each running etcd, compared with external etcd topology with three control plane nodes and three separate etcd nodes">
+            <figcaption>Stacked etcd and external etcd</figcaption>
+            <div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+              <div class="zone c-indigo">
+                <p class="lbl">Stacked: etcd on the control plane nodes (kubeadm default)</p>
+                <div class="bx c-teal mt-2 motion-safe:animate-signal adur-8000">load balancer :6443</div>
+                <span class="wire-v"><i></i></span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="bx">cp1<small>apiserver · c-m · sched</small><small class="chip c-violet mt-1">etcd</small></div>
+                  <div class="bx">cp2<small>apiserver · c-m · sched</small><small class="chip c-violet mt-1">etcd</small></div>
+                  <div class="bx">cp3<small>apiserver · c-m · sched</small><small class="chip c-violet mt-1">etcd</small></div>
+                </div>
+                <p class="dg-note"><strong>3 machines.</strong> Each API server talks to the etcd member on its own node. Simple to set up and to manage. But one lost node costs an API server <em>and</em> an etcd member at once.</p>
+              </div>
+              <div class="zone c-violet">
+                <p class="lbl">External: etcd on its own machines</p>
+                <div class="bx c-teal mt-2 motion-safe:animate-signal adur-8000 ad-4000">load balancer :6443</div>
+                <span class="wire-v"><i></i></span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="bx">cp1<small>apiserver · c-m · sched</small></div><div class="bx">cp2<small>apiserver · c-m · sched</small></div><div class="bx">cp3<small>apiserver · c-m · sched</small></div>
+                </div>
+                <span class="wire-v"><i></i></span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="bx c-violet">etcd1</div><div class="bx c-violet">etcd2</div><div class="bx c-violet">etcd3</div>
+                </div>
+                <p class="dg-note"><strong>6 machines.</strong> Every API server talks to all etcd members (<span class="font-mono">--etcd-servers</span> lists three URLs). Losing a control plane node does not touch etcd. Costs twice the hosts and more setup work.</p>
+              </div>
+            </div>
+          </figure>
+
+          <div class="sim" id="ins-sim-ha">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Kill control plane nodes and see what survives</h4></div>
+            <div class="sim-body">
+              <div class="flex flex-wrap items-center gap-1.5"><span class="lbl mr-1">Topology</span><button type="button" class="btn btn-sm" data-ins-topo="single">Single control plane</button><button type="button" class="btn btn-sm" data-ins-topo="stacked">HA, stacked etcd</button><button type="button" class="btn btn-sm" data-ins-topo="external">HA, external etcd</button><button type="button" class="btn btn-sm ml-auto" id="ins-ha-heal">Repair all</button></div>
+              <p class="sim-help mt-2">Click a machine to switch it off or on again.</p>
+              <div id="ins-ha-view" class="mt-3"></div>
+              <div id="ins-ha-out" class="mt-3 grid grid-cols-1 gap-2 @2xl:grid-cols-2 @4xl:grid-cols-4"></div>
+              <p id="ins-ha-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+
+          <h4>Building it with kubeadm</h4>
+          <p>The one thing you must decide <em>before</em> the first <code>kubeadm init</code> is the address of the load balancer. It is written into every certificate and kubeconfig. A cluster initialised without <code>--control-plane-endpoint</code> cannot be turned into an HA cluster later without re-creating them.</p>
+          <pre class="code sh" data-title="first control plane node"># lb.example.internal:6443 forwards TCP to the API servers
+$ sudo kubeadm init \
+    --control-plane-endpoint "lb.example.internal:6443" \
+    --upload-certs \
+    --pod-network-cidr=10.244.0.0/16</pre>
+          <pre class="code out">You can now join any number of control-plane nodes running the following command on each as root:
+
+  kubeadm join lb.example.internal:6443 --token 9vr73a.a8uxyaju799qwdjv \
+	--discovery-token-ca-cert-hash sha256:7c2e69131a36ae2a042a339b33381c6d0d43887e2de83720eff5359e26aec866 \
+	--control-plane --certificate-key f8902e114ef118304e561c3ecd4d0b543adc226b7a07f675f56564185ffe0c07
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+  kubeadm join lb.example.internal:6443 --token 9vr73a.a8uxyaju799qwdjv \
+	--discovery-token-ca-cert-hash sha256:7c2e69131a36ae2a042a339b33381c6d0d43887e2de83720eff5359e26aec866</pre>
+          <ul class="facts">
+            <li><code>--control-plane-endpoint</code>: the shared address (DNS name preferred) that kubelets, kubectl and the other control plane nodes use instead of one node's IP.</li>
+            <li><code>--upload-certs</code>: stores the cluster's CA and other shared keys, encrypted, in the Secret <code>kubeadm-certs</code> for <strong>two hours</strong>, so that joining control plane nodes can fetch them. Without it you copy the files in <code>/etc/kubernetes/pki</code> by hand. After two hours: <code>kubeadm init phase upload-certs --upload-certs</code> prints a new key.</li>
+            <li><code>kubeadm join … --control-plane --certificate-key …</code>: joins a machine as another control plane node. It downloads the certificates, starts its own API server, controller manager and scheduler as static Pods and, in the stacked topology, adds a new etcd member to the existing etcd cluster.</li>
+            <li>Join control plane nodes <strong>one at a time</strong>: each join changes the etcd membership, and etcd must have quorum to accept that change.</li>
+          </ul>
+          <p class="tip"><strong>Exam tip.</strong> When the controller manager or scheduler "does nothing" in an HA cluster, look at the Leases first: the instance you are reading logs from may simply be a standby. Its log says <span class="font-mono">attempting to acquire leader lease kube-system/kube-scheduler...</span></p>
+        </article>
+
+        <article class="lesson" id="ins-etcd-ha" data-refs="CKA 10.4">
+          <h3>etcd in HA: consensus, Raft and quorum</h3>
+          <p>Three API servers are easy: they hold no data. etcd is the hard part, because it <em>is</em> the data. If three etcd members each accepted writes on their own, two clients could store two different "truths" about the same Pod. etcd solves this with <strong>distributed consensus</strong>: the members agree on every single write before it counts. The algorithm is called <strong>Raft</strong>.</p>
+          <h4>One leader, and a majority for every write</h4>
+          <figure class="dg" data-stepper data-interval="3000" aria-label="Raft log replication in a three-member etcd cluster: the client write goes to the leader, the leader appends it to its log and sends it to the followers, a majority acknowledges, the leader commits and answers the client">
+            <figcaption>One write through a three-member etcd cluster</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @2xl:grid-cols-[1fr_auto_1.2fr_auto_1.2fr]">
+              <div class="bx c-indigo" data-on="1,5">kube-apiserver<small data-on="1">put /registry/pods/default/web</small><small data-on="5">gets "OK, revision 1042"</small></div>
+              <span class="wire-h max-@2xl:hidden" data-on="1"><i></i></span>
+              <div class="bx c-emerald" data-on="1,2,3,4,5">etcd-1 · LEADER<small>log: … 1041 <span class="chip c-amber" data-on="2,3">1042 ?</span><span class="chip c-emerald" data-on="4,5">1042 ✓</span></small></div>
+              <span class="wire-h max-@2xl:hidden" data-on="2,3"><i></i></span>
+              <div class="grid gap-2">
+                <div class="bx c-violet" data-on="2,3,4,5">etcd-2 · follower<small>log: … 1041 <span class="chip c-amber" data-on="3">1042 ?</span><span class="chip c-emerald" data-on="4,5">1042 ✓</span></small></div>
+                <div class="bx c-violet" data-on="2,5">etcd-3 · follower (slow)<small>log: … 1041 <span class="chip c-emerald" data-on="5">1042 ✓</span></small></div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. The write reaches the leader.</strong> A client may talk to any member. A follower forwards writes to the leader. Only the leader decides the order of writes.</p>
+            <p data-cap="2"><strong>2. Append and replicate.</strong> The leader adds entry 1042 to its own log, not yet committed, and sends it to both followers (<span class="font-mono">AppendEntries</span>, port 2380).</p>
+            <p data-cap="3"><strong>3. A majority answers.</strong> etcd-2 writes the entry to its disk and acknowledges. Leader plus one follower is 2 of 3: a majority. etcd-3 is slow or unreachable. Nobody waits for it.</p>
+            <p data-cap="4"><strong>4. Commit.</strong> The leader marks 1042 committed and applies it to its key-value store. It tells the followers in the next message.</p>
+            <p data-cap="5"><strong>5. Answer, and catch-up.</strong> The API server gets its answer. etcd-3 receives the missing entry as soon as it is reachable again. A committed entry is on a majority of disks, so it survives the loss of any minority.</p>
+          </figure>
+
+          <h4>How a leader is elected</h4>
+          <ul class="facts">
+            <li>The leader sends a <strong>heartbeat</strong> to every follower every 100 ms (<code>--heartbeat-interval</code>).</li>
+            <li>Each follower runs a timer, the <strong>election timeout</strong>: 1000 ms by default (<code>--election-timeout</code>), randomised a little on each member so that they do not all fire together.</li>
+            <li>A follower that hears nothing until its timer ends becomes a <strong>candidate</strong>: it raises the <strong>term</strong> number by one, votes for itself and asks the others for their vote.</li>
+            <li>Each member gives one vote per term, and only to a candidate whose log is at least as complete as its own. A candidate with votes from a <strong>majority</strong> is the new leader. It starts sending heartbeats, and the others fall back to followers.</li>
+            <li>No majority, no leader. A cluster without a leader accepts <strong>no writes</strong>: the API server answers with errors such as <span class="font-mono">etcdserver: request timed out</span> or <span class="font-mono">etcdserver: no leader</span>.</li>
+          </ul>
+
+          <h4>Quorum: the arithmetic you must know</h4>
+          <p><strong>Quorum</strong> is the smallest number of members that is a majority: <code>floor(N / 2) + 1</code>. The cluster works while at least a quorum of members can talk to each other. <strong>Fault tolerance</strong> is how many members you can lose: <code>N − quorum</code>.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Members (N)</th><th>Quorum</th><th>Fault tolerance</th><th>Comment</th></tr></thead>
+            <tbody>
+              <tr><th>1</th><td>1</td><td>0</td><td>No HA. Fine for learning.</td></tr>
+              <tr><th>2</th><td>2</td><td>0</td><td>Worse than 1: either failure stops the cluster, and there are two machines that can fail.</td></tr>
+              <tr><th>3</th><td>2</td><td>1</td><td><strong>The usual choice.</strong></td></tr>
+              <tr><th>4</th><td>3</td><td>1</td><td>No gain over 3.</td></tr>
+              <tr><th>5</th><td>3</td><td>2</td><td><strong>Recommended for production</strong>: survives a failure during maintenance of another member.</td></tr>
+              <tr><th>6</th><td>4</td><td>2</td><td>No gain over 5.</td></tr>
+              <tr><th>7</th><td>4</td><td>3</td><td>Rarely worth it: every write must reach more disks.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="cols">
+            <div class="card"><h5>Why even numbers add nothing</h5><p>Going from 3 to 4 raises the quorum from 2 to 3, so you may still lose only one member. You pay for another machine and get more ways to fail. And an even cluster can split exactly in half: 2 and 2 of 4. Neither half has 3, so <em>both</em> halves stop.</p></div>
+            <div class="card"><h5>Why odd numbers</h5><p>An odd cluster cannot split into equal halves. In any network partition one side has the majority and keeps working, the other side knows it is the minority and refuses writes. That refusal is the whole point: it is what prevents two different truths (split brain).</p></div>
+          </div>
+
+          <div class="sim" id="ins-sim-quorum">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>etcd quorum: fail members, split the network, write</h4></div>
+            <div class="sim-body">
+              <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+                <label class="field">Members: <span id="ins-q-nv" class="font-mono text-slate-900"></span><input id="ins-q-n" type="range" min="1" max="7" value="3" class="mt-1 w-full accent-violet-600"></label>
+                <label class="field">Network partition: <span id="ins-q-sv" class="font-mono text-slate-900"></span><input id="ins-q-split" type="range" min="0" max="6" value="0" class="mt-1 w-full accent-rose-600"></label>
+                <div class="flex flex-wrap items-end gap-2"><button type="button" class="btn btn-pri btn-sm" id="ins-q-write">Write a key</button><button type="button" class="btn btn-sm" id="ins-q-heal">Heal everything</button></div>
+              </div>
+              <p class="sim-help mt-2">Click a member to stop or start it. The partition slider cuts the network between the first members (side A) and the rest (side B).</p>
+              <div id="ins-q-view" class="mt-3 grid grid-cols-1 gap-3 @2xl:grid-cols-2"></div>
+              <div id="ins-q-stat" class="mt-3 grid grid-cols-2 gap-2 @2xl:grid-cols-4"></div>
+              <p id="ins-q-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+
+          <h4>Looking at a real etcd cluster</h4>
+          <pre class="code sh">$ export ETCDCTL_CACERT=/etc/kubernetes/pki/etcd/ca.crt ETCDCTL_CERT=/etc/kubernetes/pki/etcd/server.crt ETCDCTL_KEY=/etc/kubernetes/pki/etcd/server.key
+$ etcdctl --endpoints=https://127.0.0.1:2379 member list -w table
+# ask every member of the cluster, not only the local one
+$ etcdctl --endpoints=https://127.0.0.1:2379 endpoint status --cluster -w table
+$ etcdctl --endpoints=https://127.0.0.1:2379 endpoint health --cluster</pre>
+          <pre class="code out">+------------------+---------+------+----------------------------+----------------------------+------------+
+|        ID        | STATUS  | NAME |         PEER ADDRS         |        CLIENT ADDRS        | IS LEARNER |
++------------------+---------+------+----------------------------+----------------------------+------------+
+| 29e5f1d0b3c2a9e1 | started | cp2  | https://192.168.56.12:2380 | https://192.168.56.12:2379 |      false |
+| 8e9e05c52164694d | started | cp1  | https://192.168.56.11:2380 | https://192.168.56.11:2379 |      false |
+| c3b7a55f0e6d4412 | started | cp3  | https://192.168.56.13:2380 | https://192.168.56.13:2379 |      false |
++------------------+---------+------+----------------------------+----------------------------+------------+
++----------------------------+------------------+---------+---------+-----------+------------+-----------+
+|          ENDPOINT          |        ID        | VERSION | DB SIZE | IS LEADER | IS LEARNER | RAFT TERM |
++----------------------------+------------------+---------+---------+-----------+------------+-----------+
+| https://192.168.56.11:2379 | 8e9e05c52164694d |   3.6.5 |  6.2 MB |     false |      false |         7 |
+| https://192.168.56.12:2379 | 29e5f1d0b3c2a9e1 |   3.6.5 |  6.2 MB |      true |      false |         7 |
+| https://192.168.56.13:2379 | c3b7a55f0e6d4412 |   3.6.5 |  6.1 MB |     false |      false |         7 |
++----------------------------+------------------+---------+---------+-----------+------------+-----------+</pre>
+          <p>Exactly one line says <span class="font-mono">IS LEADER true</span>, and all members show the same <span class="font-mono">RAFT TERM</span>. Port <strong>2379</strong> is for clients (the API server, etcdctl), port <strong>2380</strong> is for the members talking to each other. The etcd leader has nothing to do with the leader Leases of the scheduler: those are two separate elections.</p>
+          <p class="warn"><strong>Losing quorum is a disaster, not an outage.</strong> If 2 of 3 members are gone for good, the last one will never accept a write again by itself. The way out is the restore from the previous chapter (<a href="#ch-maint">etcd snapshot restore</a>) or starting the survivor with <span class="font-mono">--force-new-cluster</span>. Replace a broken member while you still have quorum: remove it with <code>etcdctl member remove</code>, then add the new one.</p>
+          <p class="tip"><strong>Exam tip.</strong> Learn the table for 1, 3 and 5 by heart, and the formula for the rest. "How many members can fail in a 5-member cluster?" is 5 − (5/2 rounded down + 1) = 2.</p>
+        </article>
+
+        <article class="lesson" id="ins-hardway" data-refs="CKA 10.5">
+          <h3>Important update: Kubernetes the Hard Way</h3>
+          <p><strong>Kubernetes the Hard Way</strong> is a free tutorial by Kelsey Hightower. It builds a cluster with no installer at all: you create every certificate with <span class="font-mono">openssl</span>, write every kubeconfig, download each binary, write each systemd unit file and start etcd, the API server, the controller manager, the scheduler, the kubelets and kube-proxy by hand. kubeadm does all of that in two minutes. Doing it once yourself is how you find out what "all of that" is.</p>
+          <div class="new"><strong>What changed.</strong> The tutorial used to need a Google Cloud account, and many courses (and video series built on it) still describe that version. The current edition targets <strong>Kubernetes v1.32</strong> and runs on <strong>four ARM64 or AMD64 machines without any cloud provider</strong>: a jumpbox, one server (control plane) and two worker nodes, for example virtual machines on your own computer with Debian. It is a learning lab, not an HA or production setup.</div>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Step of the tutorial</th><th>What you learn that kubeadm hides</th><th>Where it helps in this course</th></tr></thead>
+            <tbody>
+              <tr><th>Certificate authority and TLS certificates</th><td>Which component needs which certificate, with which names and groups inside (<span class="font-mono">system:kube-scheduler</span>, <span class="font-mono">system:node:node01</span>).</td><td><a href="#ch-security">Security</a>: TLS in Kubernetes, kubeconfig</td></tr>
+              <tr><th>kubeconfig files for every component</th><td>That the kubelet, the scheduler and kubectl are all just API clients with a kubeconfig.</td><td><a href="#ch-security">Security</a></td></tr>
+              <tr><th>Encryption config and etcd bootstrap</th><td>etcd as a plain systemd service and how the API server finds it.</td><td><a href="#ch-maint">Backup and restore</a>, external etcd</td></tr>
+              <tr><th>Control plane and worker bootstrap</th><td>Every flag of every binary, containerd and CNI configuration by hand.</td><td><a href="#ch-trouble">Troubleshooting</a>: reading <span class="font-mono">journalctl</span> and unit files</td></tr>
+              <tr><th>Pod network routes and smoke test</th><td>How a Pod on one node reaches a Pod on another without any overlay magic.</td><td><a href="#ch-network">Networking</a></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>Do you need it for the CKA?</strong> No. The exam clusters are built with kubeadm, and no task asks you to bootstrap a cluster from binaries. It is still the best single exercise for the troubleshooting domain (30% of the exam): after it, a broken kubelet or a wrong certificate path is something you have already seen from the inside. Find it at <a href="https://github.com/kelseyhightower/kubernetes-the-hard-way" target="_blank" rel="noopener">github.com/kelseyhightower/kubernetes-the-hard-way</a>. Plan an afternoon.</p>
+        </article>
+
+        <article class="lesson" id="ins-kubeadm-intro" data-refs="CKA 11.1">
+          <h3>Deployment with kubeadm: introduction</h3>
+          <p>A cluster is many parts that must trust each other: certificates, kubeconfig files, etcd, three control plane components, a kubelet on every node, DNS, kube-proxy. <strong>kubeadm</strong> is the official tool that sets all of this up in the right order, following the project's best practices. It does two things: <code>kubeadm init</code> turns one machine into a control plane, and <code>kubeadm join</code> adds further machines. It does <strong>not</strong> create machines, install a container runtime, or install the Pod network: those are your steps.</p>
+          <figure class="dg" aria-label="The steps to build a cluster with kubeadm: machines, container runtime on all, kubeadm kubelet kubectl on all, init on the control plane, pod network, join the workers">
+            <figcaption>The whole job on one line</figcaption>
+            <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-6">
+              <div class="bx c-slate motion-safe:animate-build-1"><span class="num">1</span>Machines<small>3 Linux hosts that reach each other</small></div>
+              <div class="bx c-slate motion-safe:animate-build-2"><span class="num">2</span>Prepare all<small>swap off, kernel modules, sysctl</small></div>
+              <div class="bx c-sky motion-safe:animate-build-3"><span class="num">3</span>Runtime on all<small>containerd, systemd cgroup driver</small></div>
+              <div class="bx c-sky motion-safe:animate-build-4"><span class="num">4</span>Packages on all<small>kubelet, kubeadm, kubectl</small></div>
+              <div class="bx c-indigo motion-safe:animate-build-5"><span class="num">5</span>kubeadm init<small>control plane node only, then the Pod network</small></div>
+              <div class="bx c-emerald motion-safe:animate-build-6"><span class="num">6</span>kubeadm join<small>on each worker</small></div>
+            </div>
+            <p class="dg-note">Steps 2 to 4 are identical on every machine. Only steps 5 and 6 differ between the control plane and the workers.</p>
+          </figure>
+          <h4>What <span class="font-mono">kubeadm init</span> does, phase by phase</h4>
+          <p>The output of <code>kubeadm init</code> is long, and every line starts with the name of a phase in brackets. Read it once slowly here and the real output will never look like noise again.</p>
+          <figure class="dg" data-stepper data-interval="3400" aria-label="The phases of kubeadm init in order: preflight, certs, kubeconfig, etcd and control-plane manifests, kubelet-start and wait-control-plane, upload-config and mark-control-plane, bootstrap-token, addons">
+            <figcaption><span class="font-mono">kubeadm init</span>: the phases in order</figcaption>
+            <div class="grid grid-cols-1 gap-2 @md:grid-cols-2 @2xl:grid-cols-4">
+              <div class="bx c-amber" data-on="1"><span class="num">1</span>preflight<small>checks the machine, pulls images</small></div>
+              <div class="bx c-rose" data-on="2"><span class="num">2</span>certs<small><span class="font-mono">/etc/kubernetes/pki</span></small></div>
+              <div class="bx c-slate" data-on="3"><span class="num">3</span>kubeconfig<small><span class="font-mono">/etc/kubernetes/*.conf</span></small></div>
+              <div class="bx c-violet" data-on="4"><span class="num">4</span>etcd · control-plane<small>4 static Pod manifests</small></div>
+              <div class="bx c-sky" data-on="5"><span class="num">5</span>kubelet-start · wait-control-plane<small>the kubelet starts the static Pods</small></div>
+              <div class="bx c-indigo" data-on="6"><span class="num">6</span>upload-config · mark-control-plane<small>ConfigMaps, label, taint</small></div>
+              <div class="bx c-teal" data-on="7"><span class="num">7</span>bootstrap-token<small>the token for <span class="font-mono">kubeadm join</span></small></div>
+              <div class="bx c-emerald" data-on="8"><span class="num">8</span>addon<small>CoreDNS and kube-proxy</small></div>
+            </div>
+            <p data-cap="1"><strong>[preflight]</strong> Is this machine fit to be a node? Root user, 2 CPUs, 1700 MB RAM, a container runtime that answers on its socket, <span class="font-mono">net.ipv4.ip_forward = 1</span>, ports 6443 and 10250 free, no leftovers in <span class="font-mono">/etc/kubernetes/manifests</span>, swap. Errors stop here. Then it pulls the control plane images.</p>
+            <p data-cap="2"><strong>[certs]</strong> Creates the cluster CA (<span class="font-mono">ca.crt</span>, <span class="font-mono">ca.key</span>, valid 10 years), a separate etcd CA and a front-proxy CA, and signs the certificates of the API server, its etcd and kubelet clients and the etcd members (valid 1 year). Also the key pair that signs ServiceAccount tokens (<span class="font-mono">sa.key</span>, <span class="font-mono">sa.pub</span>).</p>
+            <p data-cap="3"><strong>[kubeconfig]</strong> Writes <span class="font-mono">admin.conf</span> (for you), <span class="font-mono">super-admin.conf</span>, <span class="font-mono">kubelet.conf</span>, <span class="font-mono">controller-manager.conf</span> and <span class="font-mono">scheduler.conf</span>: each one is a client certificate plus the address of the API server.</p>
+            <p data-cap="4"><strong>[etcd] and [control-plane]</strong> Writes four files into <span class="font-mono">/etc/kubernetes/manifests</span>: <span class="font-mono">etcd.yaml</span>, <span class="font-mono">kube-apiserver.yaml</span>, <span class="font-mono">kube-controller-manager.yaml</span>, <span class="font-mono">kube-scheduler.yaml</span>. Nothing runs yet. Your flags end up here: <span class="font-mono">--pod-network-cidr</span> becomes <span class="font-mono">--cluster-cidr</span> of the controller manager.</p>
+            <p data-cap="5"><strong>[kubelet-start] and [wait-control-plane]</strong> Writes <span class="font-mono">/var/lib/kubelet/config.yaml</span> and starts the kubelet. The kubelet finds the four manifests and starts them as static Pods. kubeadm waits up to 4 minutes for a healthy kubelet (port 10248) and a healthy API server. A wrong cgroup driver or swap shows up <em>here</em>, as a timeout.</p>
+            <p data-cap="6"><strong>[upload-config] and [mark-control-plane]</strong> The API answers now, so kubeadm stores its own configuration in the ConfigMaps <span class="font-mono">kubeadm-config</span> and <span class="font-mono">kubelet-config</span> (later joins and upgrades read them), labels the node <span class="font-mono">node-role.kubernetes.io/control-plane</span> and adds the <span class="font-mono">NoSchedule</span> taint. With <span class="font-mono">--upload-certs</span> the certificates go into a Secret as well.</p>
+            <p data-cap="7"><strong>[bootstrap-token]</strong> Creates a token (valid 24 hours), the public ConfigMap <span class="font-mono">cluster-info</span> in <span class="font-mono">kube-public</span>, and the RBAC rules that let a new node use the token to ask for its own certificate.</p>
+            <p data-cap="8"><strong>[addons]</strong> Installs the CoreDNS Deployment and the kube-proxy DaemonSet, then prints the <span class="font-mono">kubeadm join</span> command. CoreDNS stays <span class="font-mono">Pending</span> and the node <span class="font-mono">NotReady</span> until you install a Pod network.</p>
+          </figure>
+          <p>Each phase can also be run alone, which is how you repair one piece of a cluster: <code>kubeadm init phase certs apiserver</code>, <code>kubeadm init phase kubeconfig admin</code>, <code>kubeadm init phase upload-certs --upload-certs</code>.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Command</th><th>Where</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><th><code>kubeadm init</code></th><td>first control plane node</td><td>Creates the cluster.</td></tr>
+              <tr><th><code>kubeadm join</code></th><td>every other node</td><td>Adds a worker, or with <code>--control-plane</code> another control plane node.</td></tr>
+              <tr><th><code>kubeadm token create --print-join-command</code></th><td>control plane node</td><td>Prints a fresh join command with a new 24-hour token.</td></tr>
+              <tr><th><code>kubeadm reset</code></th><td>any node</td><td>Undoes what init or join did on this machine, so you can start again.</td></tr>
+              <tr><th><code>kubeadm upgrade</code></th><td>all nodes</td><td>Moves the cluster to a newer version: <a href="#ch-maint">the maintenance chapter</a>.</td></tr>
+              <tr><th><code>kubeadm certs check-expiration</code> · <code>renew all</code></th><td>control plane node</td><td>Shows and renews the certificates.</td></tr>
+              <tr><th><code>kubeadm config images pull</code></th><td>control plane node</td><td>Downloads the control plane images before init, useful on slow links.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+
+        <article class="lesson" id="ins-resources" data-kind="note">
+          <h3>Resources for the kubeadm installation</h3>
+          <p>The outline entry "Resources" is a list of links for the installation section, not a topic. Nothing in it is examined by itself. These are the documentation pages the lessons of this chapter follow. Have the first two open while you build your cluster: every command you need is on them, and both are allowed in the exam.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>The pages to use</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 11.2"><th>Resources</th><td>Links for installing a cluster with kubeadm.</td><td><a href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/" target="_blank" rel="noopener">Installing kubeadm</a> · <a href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/" target="_blank" rel="noopener">Creating a cluster with kubeadm</a> · <a href="https://kubernetes.io/docs/setup/production-environment/container-runtimes/" target="_blank" rel="noopener">Container Runtimes</a> · <a href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/" target="_blank" rel="noopener">Creating Highly Available Clusters with kubeadm</a> · <a href="https://kubernetes.io/docs/reference/networking/ports-and-protocols/" target="_blank" rel="noopener">Ports and Protocols</a> · <a href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/" target="_blank" rel="noopener">Troubleshooting kubeadm</a></td></tr>
+            </tbody>
+          </table></div>
+        </article>
+
+        <article class="lesson" id="ins-vagrant" data-refs="CKA 11.3">
+          <h3>Provision the VMs with Vagrant</h3>
+          <p>kubeadm needs machines. Clicking three virtual machines together in VirtualBox works once. <strong>Vagrant</strong> makes it repeatable: one text file, the <span class="font-mono">Vagrantfile</span>, describes the machines, and <code>vagrant up</code> creates them the same way every time. When you have broken the cluster beyond repair, <code>vagrant destroy -f &amp;&amp; vagrant up</code> gives you clean machines in minutes. That is exactly what you want while you practise installing.</p>
+          <pre class="code text" data-title="Vagrantfile: one control plane node and two workers (a sketch to adapt)">Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"          # the same OS image for all three
+  config.vm.box_check_update = false
+
+  nodes = {
+    "controlplane" =&gt; { ip: "192.168.56.11", cpus: 2, memory: 2048 },   # kubeadm wants 2 CPUs here
+    "node01"       =&gt; { ip: "192.168.56.21", cpus: 1, memory: 2048 },
+    "node02"       =&gt; { ip: "192.168.56.22", cpus: 1, memory: 2048 },
+  }
+
+  nodes.each do |name, opt|
+    config.vm.define name do |node|
+      node.vm.hostname = name                                  # unique hostname
+      node.vm.network "private_network", ip: opt[:ip]          # second NIC: the cluster network
+      node.vm.provider "virtualbox" do |vb|
+        vb.name   = name
+        vb.cpus   = opt[:cpus]
+        vb.memory = opt[:memory]
+      end
+      # the same preparation on every machine: names, swap
+      node.vm.provision "shell", inline: &lt;&lt;-SHELL
+        echo "192.168.56.11 controlplane" &gt;&gt; /etc/hosts
+        echo "192.168.56.21 node01"       &gt;&gt; /etc/hosts
+        echo "192.168.56.22 node02"       &gt;&gt; /etc/hosts
+        swapoff -a
+        sed -i '/ swap / s/^/#/' /etc/fstab
+      SHELL
+    end
+  end
+end</pre>
+          <pre class="code sh">$ vagrant up                 # create and boot all three (first run downloads the box)
+$ vagrant status
+$ vagrant ssh controlplane   # a shell inside one machine, user "vagrant" with sudo
+$ vagrant halt               # shut down, keep the disks
+$ vagrant destroy -f         # delete everything</pre>
+          <pre class="code out">Current machine states:
+
+controlplane              running (virtualbox)
+node01                    running (virtualbox)
+node02                    running (virtualbox)</pre>
+          <div class="warn"><strong>Two network cards: the trap of every Vagrant cluster.</strong> VirtualBox gives each VM a first interface on a NAT network, and it has the <em>same</em> address on every machine: <span class="font-mono">10.0.2.15</span>. That interface holds the default route, so kubeadm and the kubelet pick it by default. A control plane that advertises 10.0.2.15 cannot be reached by the workers. The <span class="font-mono">private_network</span> line adds the second interface with the 192.168.56.x address. You must tell kubeadm to use it: <code>kubeadm init --apiserver-advertise-address=192.168.56.11</code>. Check with <code>ip -4 addr</code> before you start.</div>
+          <ul class="facts">
+            <li><strong>What Vagrant gives you for the kubeadm requirements:</strong> unique hostnames, unique MAC addresses and <span class="font-mono">product_uuid</span> (check with <code>sudo cat /sys/class/dmi/id/product_uuid</code>), full connectivity on the private network.</li>
+            <li><strong>No VirtualBox?</strong> On Apple Silicon use the VMware or QEMU provider with an ARM64 box, or skip Vagrant: three small cloud VMs, or Multipass (<code>multipass launch --name node01 --cpus 2 --memory 2G</code>), work the same from here on.</li>
+          </ul>
+        </article>
+
+        <article class="lesson" id="ins-demo" data-refs="CKA 11.4">
+          <h3>Demo: deploy a cluster with kubeadm</h3>
+          <p>Three fresh Ubuntu 24.04 machines: <span class="font-mono">controlplane</span> (192.168.56.11), <span class="font-mono">node01</span> (.21) and <span class="font-mono">node02</span> (.22). At the end <code>kubectl get nodes</code> shows three <span class="font-mono">Ready</span> nodes at v1.38.0. Steps 1 to 4 run on <strong>all three</strong> machines, as root or with <span class="font-mono">sudo</span>.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Requirement (from the kubeadm documentation)</th><th>How to check</th></tr></thead>
+            <tbody>
+              <tr><th>2 GB RAM or more per machine, 2 CPUs or more on the control plane</th><td><code>free -h</code> · <code>nproc</code></td></tr>
+              <tr><th>Full network connectivity between all machines</th><td><code>ping node01</code></td></tr>
+              <tr><th>Unique hostname, MAC address and product_uuid on every node</th><td><code>hostname</code> · <code>ip link</code> · <code>sudo cat /sys/class/dmi/id/product_uuid</code></td></tr>
+              <tr><th>The required ports are open</th><td><code>nc 127.0.0.1 6443 -zv -w 2</code> (after init)</td></tr>
+              <tr><th>Swap off, or the kubelet configured to tolerate it</th><td><code>swapon --show</code> prints nothing</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Step 1: swap, kernel modules, sysctl (all nodes)</h4>
+          <pre class="code sh"># 1a. swap off now, and after the next reboot
+$ sudo swapoff -a
+$ sudo sed -i '/ swap / s/^/#/' /etc/fstab
+
+# 1b. kernel modules that container networking needs, now and at boot
+$ printf 'overlay\nbr_netfilter\n' | sudo tee /etc/modules-load.d/k8s.conf
+$ sudo modprobe overlay
+$ sudo modprobe br_netfilter
+
+# 1c. let the kernel route packets between interfaces, and let iptables see bridged traffic
+$ printf 'net.ipv4.ip_forward = 1\nnet.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\n' | sudo tee /etc/sysctl.d/k8s.conf
+$ sudo sysctl --system
+$ sysctl net.ipv4.ip_forward</pre>
+          <pre class="code out">net.ipv4.ip_forward = 1</pre>
+          <ul class="facts">
+            <li><strong>Swap.</strong> By default the kubelet refuses to start when swap is on (<span class="font-mono">failSwapOn: true</span>), because memory limits and the scheduler's accounting assume real memory. You can run with swap on purpose (<span class="font-mono">failSwapOn: false</span> plus a <span class="font-mono">swapBehavior</span>), but for the exam and for a first cluster: off.</li>
+            <li><strong><span class="font-mono">overlay</span></strong> is the file system containerd uses to stack image layers. <strong><span class="font-mono">br_netfilter</span></strong> makes traffic that crosses a Linux bridge visible to iptables, which most CNI plugins and kube-proxy rely on.</li>
+            <li><strong><span class="font-mono">net.ipv4.ip_forward = 1</span></strong> is the only one of these that kubeadm itself checks: a node is a router for its Pods. Without it, packets from a Pod never leave the node.</li>
+          </ul>
+
+          <h4>Step 2: the container runtime (all nodes)</h4>
+          <pre class="code sh">$ sudo apt-get update
+$ sudo apt-get install -y containerd
+# write the full default configuration, then switch runc to the systemd cgroup driver
+$ sudo mkdir -p /etc/containerd
+$ containerd config default | sudo tee /etc/containerd/config.toml &gt; /dev/null
+$ sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+$ sudo systemctl restart containerd
+$ sudo systemctl enable containerd
+$ grep SystemdCgroup /etc/containerd/config.toml</pre>
+          <pre class="code toml" data-title="/etc/containerd/config.toml, containerd 2.x (in 1.x the section is plugins.&quot;io.containerd.grpc.v1.cri&quot;...)">[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+  SystemdCgroup = true</pre>
+          <p><strong>Why this one line matters.</strong> Two programs put processes into cgroups on a node: the kubelet and the container runtime. Both must use the same <em>cgroup driver</em>. On a systemd Linux the right one is <span class="font-mono">systemd</span>, and kubeadm configures the kubelet that way by default (<span class="font-mono">cgroupDriver: systemd</span>). containerd's runc defaults to <span class="font-mono">cgroupfs</span> unless you set <span class="font-mono">SystemdCgroup = true</span>. With a mismatch the control plane Pods start, get killed and restart for ever. The socket kubeadm will find is <span class="font-mono">/run/containerd/containerd.sock</span>. (Docker Engine is not a runtime for Kubernetes any more: dockershim was removed in v1.24. If the package from Docker's repository is used, it is called <span class="font-mono">containerd.io</span> and ships a config with the CRI plugin disabled: generate the default config as above.)</p>
+
+          <h4>Step 3: kubeadm, kubelet and kubectl (all nodes)</h4>
+          <pre class="code sh">$ sudo apt-get install -y apt-transport-https ca-certificates curl gpg
+# the signing key and the repository of ONE minor version: v1.38
+$ curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+$ echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.38/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-get update
+$ sudo apt-get install -y kubelet kubeadm kubectl
+$ sudo apt-mark hold kubelet kubeadm kubectl
+$ kubeadm version -o short</pre>
+          <ul class="facts">
+            <li><strong>kubelet</strong>: the node agent, needed on every machine. <strong>kubeadm</strong>: the installer, needed on every machine (for init or for join). <strong>kubectl</strong>: the client, strictly needed only where you administer from.</li>
+            <li>The repository URL contains the minor version. To install v1.37 for upgrade practice, write <span class="font-mono">v1.37</span> in both lines.</li>
+            <li><code>apt-mark hold</code> keeps a routine <code>apt-get upgrade</code> from changing the cluster version behind your back.</li>
+            <li>From now on <code>systemctl status kubelet</code> shows the kubelet restarting every few seconds. That is normal: it waits in a crash loop for kubeadm to give it a configuration.</li>
+          </ul>
+
+          <h4>Step 4: kubeadm init (control plane node only)</h4>
+          <pre class="code sh" data-title="controlplane">$ sudo kubeadm init \
+    --pod-network-cidr=10.244.0.0/16 \
+    --apiserver-advertise-address=192.168.56.11</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Flag</th><th>Meaning</th><th>If you leave it out</th></tr></thead>
+            <tbody>
+              <tr><th><code>--pod-network-cidr</code></th><td>The address range for Pods. Must match what the Pod network add-on expects: Flannel's manifest uses 10.244.0.0/16, Calico's default is 192.168.0.0/16 (which collides with this lab's node network, so use 10.244.0.0/16 for Calico here too).</td><td>Nodes get no <span class="font-mono">podCIDR</span>. Flannel crash-loops with <span class="font-mono">pod cidr not assigned</span>.</td></tr>
+              <tr><th><code>--apiserver-advertise-address</code></th><td>The IP on which this API server tells the cluster it can be reached.</td><td>The address of the interface with the default route. Right on a one-NIC machine, wrong in VirtualBox (10.0.2.15).</td></tr>
+              <tr><th><code>--control-plane-endpoint</code></th><td>A shared name or load balancer address for an HA control plane.</td><td>Single control plane only.</td></tr>
+              <tr><th><code>--cri-socket</code></th><td>Which runtime socket to use.</td><td>Auto-detected. Needed only when two runtimes are installed.</td></tr>
+              <tr><th><code>--kubernetes-version</code></th><td>The exact version to install, for example <span class="font-mono">v1.38.0</span>.</td><td>The newest patch of kubeadm's own minor version.</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code out" data-title="kubeadm init (shortened)">[init] Using Kubernetes version: v1.38.0
+[preflight] Running pre-flight checks
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "ca" certificate and key
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [controlplane kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 192.168.56.11]
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "kubelet.conf" kubeconfig file
+[etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Starting the kubelet
+[wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods from directory "/etc/kubernetes/manifests"
+[kubelet-check] The kubelet is healthy after 501.5ms
+[api-check] The API server is healthy after 4.5s
+[upload-config] Storing the configuration used in ConfigMap "kubeadm-config" in the "kube-system" Namespace
+[mark-control-plane] Marking the node controlplane as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[bootstrap-token] Using token: 9vr73a.a8uxyaju799qwdjv
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+
+To start using your cluster, you need to run the following as a regular user:
+
+  mkdir -p $HOME/.kube
+  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+  sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+You should now deploy a pod network to the cluster.
+Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+  https://kubernetes.io/docs/concepts/cluster-administration/addons/
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join 192.168.56.11:6443 --token 9vr73a.a8uxyaju799qwdjv \
+	--discovery-token-ca-cert-hash sha256:7c2e69131a36ae2a042a339b33381c6d0d43887e2de83720eff5359e26aec866</pre>
+          <p><strong>Read the last twenty lines. They are your to-do list</strong>, and the join command is printed only here. Copy it somewhere.</p>
+
+          <h4>Step 5: kubectl access (control plane node)</h4>
+          <pre class="code sh" data-title="controlplane, as your normal user">$ mkdir -p $HOME/.kube
+$ sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+$ sudo chown $(id -u):$(id -g) $HOME/.kube/config
+$ kubectl get nodes</pre>
+          <pre class="code out">NAME           STATUS     ROLES           AGE   VERSION
+controlplane   NotReady   control-plane   48s   v1.38.0</pre>
+          <p><span class="font-mono">admin.conf</span> is the cluster-admin credential: its certificate is in the group <span class="font-mono">kubeadm:cluster-admins</span>. kubectl reads <span class="font-mono">~/.kube/config</span> by default. Without the copy you get <span class="font-mono">The connection to the server localhost:8080 was refused</span>, because kubectl has no idea where the cluster is. As root, <code>export KUBECONFIG=/etc/kubernetes/admin.conf</code> does the same for one shell.</p>
+
+          <h4>Step 6: the Pod network add-on (control plane node)</h4>
+          <p>The node is <span class="font-mono">NotReady</span> and CoreDNS is <span class="font-mono">Pending</span>, and both for the same reason: there is no CNI plugin yet, so the runtime cannot give a Pod a network. <code>kubectl describe node controlplane</code> says so: <span class="font-mono">container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized</span>. Kubernetes ships no Pod network. You choose one.</p>
+          <div data-tabs>
+            <div class="flex flex-wrap gap-1.5"><button data-tab="flannel">Flannel (simplest)</button><button data-tab="calico">Calico (NetworkPolicy)</button><button data-tab="weave">Weave Net (history)</button></div>
+            <div data-pane="flannel">
+              <pre class="code sh">$ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+$ kubectl -n kube-flannel get pods -o wide</pre>
+              <p>A VXLAN overlay, one DaemonSet in the namespace <span class="font-mono">kube-flannel</span>. Expects the Pod CIDR 10.244.0.0/16. In VirtualBox, Flannel also picks the first interface: add <span class="font-mono">--iface=enp0s8</span> (your private interface) to the container args in the manifest. Flannel does <strong>not</strong> enforce NetworkPolicies.</p>
+            </div>
+            <div data-pane="calico">
+              <pre class="code sh"># take the current manifest URL from the Calico documentation (docs.tigera.io), then:
+$ curl -LO https://raw.githubusercontent.com/projectcalico/calico/&lt;version&gt;/manifests/calico.yaml
+# if your Pod CIDR is not 192.168.0.0/16: uncomment CALICO_IPV4POOL_CIDR and set it to 10.244.0.0/16
+$ kubectl apply -f calico.yaml
+$ kubectl -n kube-system get pods -l k8s-app=calico-node</pre>
+              <p>Routes Pod traffic (BGP or VXLAN/IPIP encapsulation) and <strong>enforces NetworkPolicies</strong>. Choose it, or Cilium, when you want to practise the network policy lessons.</p>
+            </div>
+            <div data-pane="weave">
+              <p>Older versions of this course install <strong>Weave Net</strong> here with one <span class="font-mono">kubectl apply</span> from <span class="font-mono">cloud.weave.works</span>. Do not follow that step. Weaveworks closed in early 2024, the Weave Net repository was archived in June 2024, and the download address no longer works. The concept is the same as for Flannel: a DaemonSet that puts a CNI configuration into <span class="font-mono">/etc/cni/net.d</span> on each node. Use Flannel, Calico or Cilium.</p>
+            </div>
+          </div>
+          <pre class="code out" data-title="a minute later">NAME           STATUS   ROLES           AGE     VERSION
+controlplane   Ready    control-plane   3m10s   v1.38.0</pre>
+
+          <h4>Step 7: join the workers</h4>
+          <pre class="code sh" data-title="node01 and node02, as root">$ sudo kubeadm join 192.168.56.11:6443 --token 9vr73a.a8uxyaju799qwdjv \
+    --discovery-token-ca-cert-hash sha256:7c2e69131a36ae2a042a339b33381c6d0d43887e2de83720eff5359e26aec866</pre>
+          <pre class="code out">[preflight] Running pre-flight checks
+[preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Starting the kubelet
+[kubelet-check] The kubelet is healthy after 1.002s
+[kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+
+This node has joined the cluster:
+* Certificate signing request was sent to apiserver and a response was received.
+* The Kubelet was informed of the new secure connection details.
+
+Run 'kubectl get nodes' on the control-plane to see this node join the cluster.</pre>
+          <figure class="dg" data-stepper data-interval="3000" aria-label="What kubeadm join does: discovery with the token and CA hash, TLS bootstrap with a certificate signing request, the kubelet registers the node, the CNI DaemonSet makes it Ready">
+            <figcaption>What happens inside <span class="font-mono">kubeadm join</span></figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @2xl:grid-cols-[1fr_auto_1fr]">
+              <div class="zone c-sky"><p class="lbl">node01</p>
+                <div class="mt-2 grid gap-1.5"><div class="bx" data-on="1">kubeadm join<small>token <span class="font-mono">9vr73a.…</span> + CA hash <span class="font-mono">sha256:7c2e…</span></small></div><div class="bx" data-on="2,3">kubelet<small data-on="2">asks for a client certificate</small><small data-on="3">registers the Node object</small></div><div class="bx c-teal" data-on="4">CNI Pod + kube-proxy<small>DaemonSets reach the new node: Ready</small></div></div></div>
+              <span class="wire-h max-@2xl:hidden" data-on="1,2,3"><i></i></span>
+              <div class="zone c-indigo"><p class="lbl">controlplane :6443</p>
+                <div class="mt-2 grid gap-1.5"><div class="bx c-indigo" data-on="1">ConfigMap <span class="font-mono">kube-public/cluster-info</span><small>the CA certificate, readable without login</small></div><div class="bx c-indigo" data-on="2">CertificateSigningRequest<small>auto-approved for bootstrap tokens</small></div><div class="bx c-indigo" data-on="3,4">Node <span class="font-mono">node01</span><small data-on="3">NotReady</small></div></div></div>
+            </div>
+            <p data-cap="1"><strong>1. Discovery.</strong> The worker knows nothing but an address. It downloads the cluster's CA certificate from the public <span class="font-mono">cluster-info</span> ConfigMap and checks its SHA-256 hash against <span class="font-mono">--discovery-token-ca-cert-hash</span>. That proves it is talking to the right cluster and not to an impostor. The token proves the reverse: that this machine is allowed to join.</p>
+            <p data-cap="2"><strong>2. TLS bootstrap.</strong> With the token as a temporary login, the kubelet creates a key and sends a CertificateSigningRequest. The controller manager signs it automatically. The kubelet now owns a real client certificate (<span class="font-mono">/var/lib/kubelet/pki</span>) and the token is not needed again.</p>
+            <p data-cap="3"><strong>3. Registration.</strong> The kubelet creates its Node object. <code>kubectl get nodes</code> shows node01 as <span class="font-mono">NotReady</span>.</p>
+            <p data-cap="4"><strong>4. Ready.</strong> The DaemonSets of kube-proxy and the Pod network start their Pods on the new node. When the CNI configuration is written, the kubelet reports <span class="font-mono">Ready</span>.</p>
+          </figure>
+          <pre class="code sh" data-title="controlplane"># the token is gone or older than 24 hours? print a new join command
+$ kubeadm token create --print-join-command
+$ kubeadm token list
+# only the hash is missing? compute it from the CA certificate
+$ openssl x509 -pubkey -in /etc/kubernetes/pki/ca.crt | openssl pkey -pubin -outform der | openssl dgst -sha256 -hex</pre>
+
+          <h4>Step 8: verify</h4>
+          <pre class="code sh" data-title="controlplane">$ kubectl get nodes -o wide
+$ kubectl get pods -A
+$ kubectl create deployment hello --image=nginx --replicas=2
+$ kubectl get pods -o wide            # the Pods run on node01 and node02 and have 10.244.x.y addresses
+# optional: a name for the ROLES column
+$ kubectl label node node01 node-role.kubernetes.io/worker=</pre>
+          <pre class="code out">NAME           STATUS   ROLES           AGE     VERSION   INTERNAL-IP     OS-IMAGE             CONTAINER-RUNTIME
+controlplane   Ready    control-plane   9m12s   v1.38.0   192.168.56.11   Ubuntu 24.04.3 LTS   containerd://2.1.4
+node01         Ready    &lt;none&gt;          2m40s   v1.38.0   192.168.56.21   Ubuntu 24.04.3 LTS   containerd://2.1.4
+node02         Ready    &lt;none&gt;          2m05s   v1.38.0   192.168.56.22   Ubuntu 24.04.3 LTS   containerd://2.1.4</pre>
+          <p class="warn"><strong>Check INTERNAL-IP.</strong> In VirtualBox the kubelets may register with 10.0.2.15 on every node. Then <code>kubectl logs</code> and <code>kubectl exec</code> fail for Pods on the workers. Fix on each node: put <span class="font-mono">KUBELET_EXTRA_ARGS=--node-ip=192.168.56.21</span> (its own address) into <span class="font-mono">/etc/default/kubelet</span> and run <code>sudo systemctl restart kubelet</code>.</p>
+
+          <h4>Starting again: kubeadm reset</h4>
+          <pre class="code sh">$ sudo kubeadm reset -f
+$ sudo rm -rf /etc/cni/net.d $HOME/.kube/config
+$ sudo iptables -F &amp;&amp; sudo iptables -t nat -F &amp;&amp; sudo iptables -t mangle -F &amp;&amp; sudo iptables -X</pre>
+          <p><code>kubeadm reset</code> stops the kubelet's Pods and deletes <span class="font-mono">/etc/kubernetes</span>, the etcd data and the kubelet state on <em>this</em> machine. It tells you itself what it does not clean: the CNI configuration, iptables rules and your kubeconfig. To remove a worker from a living cluster, first <code>kubectl drain node01 --ignore-daemonsets</code> and <code>kubectl delete node node01</code> on the control plane, then reset the machine.</p>
+        </article>
+
+        <article class="lesson" id="ins-lab" data-kind="lab" data-refs="CKA 11.5, CKA 11.6">
+          <h3>Lab: deploy a Kubernetes cluster with kubeadm</h3>
+          <p>First build the cluster in the simulator, where a mistake costs nothing and every skipped prerequisite produces the error you would really get. Then do the same on three real machines. Each machine has its own terminal: switch with the buttons. You are root, and <span class="font-mono">sudo</span> is accepted and ignored. Long commands are on the chips, or ask for the next step.</p>
+          <div class="sim" id="ins-sim-kubeadm">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Install a three-node cluster with kubeadm</h4></div>
+            <div class="sim-body">
+              <div class="flex flex-wrap items-center gap-1.5"><span class="lbl mr-1">Terminal on</span><button type="button" class="btn btn-sm" data-ins-host="0">controlplane</button><button type="button" class="btn btn-sm" data-ins-host="1">node01</button><button type="button" class="btn btn-sm" data-ins-host="2">node02</button>
+                <span class="ml-auto flex flex-wrap gap-1.5"><button type="button" class="btn btn-sm" id="ins-ka-reset">↺ Reset</button><button type="button" class="btn btn-sm" id="ins-ka-day">+24 hours</button><button type="button" class="btn btn-sm" id="ins-ka-hint">Show the next step</button><button type="button" class="btn btn-sm btn-pri" id="ins-ka-next">Run the next step</button></span></div>
+              <div id="ins-ka-nodes" class="mt-3 grid grid-cols-1 gap-2 @3xl:grid-cols-3"></div>
+              <div class="mt-3 min-w-0"><div id="ins-ka-term0"></div><div id="ins-ka-term1" class="hidden"></div><div id="ins-ka-term2" class="hidden"></div><div id="ins-ka-chips"></div></div>
+              <p id="ins-ka-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+
+          <h4>Typical failures, and how to read them</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Cause</th><th>What you see</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th>No Pod network installed</th><td>Nodes <span class="font-mono">NotReady</span>, CoreDNS <span class="font-mono">Pending</span>. Node condition: <span class="font-mono">cni plugin not initialized</span>.</td><td>Apply a CNI manifest. Wait a minute.</td></tr>
+              <tr><th>IP forwarding off</th><td><code>[ERROR FileContent--proc-sys-net-ipv4-ip_forward]: /proc/sys/net/ipv4/ip_forward contents are not set to 1</code></td><td><code>sysctl -w net.ipv4.ip_forward=1</code> and the file in <span class="font-mono">/etc/sysctl.d</span>.</td></tr>
+              <tr><th>containerd not installed or not running</th><td><code>[ERROR CRI]: could not connect to the container runtime: … dial unix /var/run/containerd/containerd.sock: connect: no such file or directory</code> (older releases: <span class="font-mono">container runtime is not running</span>)</td><td>Install and start containerd. With Docker's <span class="font-mono">containerd.io</span> package: regenerate <span class="font-mono">config.toml</span>, the CRI plugin is disabled in it.</td></tr>
+              <tr><th>Swap on</th><td>Current kubeadm: <code>[WARNING Swap]: swap is supported for cgroup v2 only. The kubelet must be properly configured to use swap…</code>, then init stops at <span class="font-mono">[kubelet-check] The kubelet is not healthy after 4m0s</span>. <code>journalctl -u kubelet</code>: <span class="font-mono">running with swap on is not supported, please disable swap</span>. Old kubeadm stopped at once with <code>[ERROR Swap]: running with swap on is not supported. Please disable swap</code>.</td><td><code>swapoff -a</code> and comment the swap line in <span class="font-mono">/etc/fstab</span>.</td></tr>
+              <tr><th>cgroup driver mismatch (<span class="font-mono">SystemdCgroup = false</span>)</th><td>No preflight error. Init hangs in <span class="font-mono">[wait-control-plane]</span> or the control plane Pods keep restarting: <code>crictl ps -a</code> shows them <span class="font-mono">Exited</span> again and again.</td><td>Set <span class="font-mono">SystemdCgroup = true</span>, restart containerd, <code>kubeadm reset -f</code>, init again.</td></tr>
+              <tr><th>Wrong advertise address (two NICs in VirtualBox)</th><td>Init works. Join on the workers: <code>couldn't validate the identity of the API Server: Get "https://10.0.2.15:6443/…": dial tcp 10.0.2.15:6443: connect: connection refused</code></td><td><code>kubeadm reset -f</code>, init again with <code>--apiserver-advertise-address</code>.</td></tr>
+              <tr><th>Token older than 24 hours, or mistyped</th><td><code>could not find a JWS signature in the cluster-info ConfigMap for token ID "9vr73a"</code></td><td><code>kubeadm token create --print-join-command</code> on the control plane.</td></tr>
+              <tr><th>Init or join run a second time</th><td><code>[ERROR FileAvailable--etc-kubernetes-kubelet.conf]: /etc/kubernetes/kubelet.conf already exists</code> · <code>[ERROR Port-10250]: Port 10250 is in use</code></td><td><code>kubeadm reset -f</code> first.</td></tr>
+              <tr><th>No <span class="font-mono">--pod-network-cidr</span>, then Flannel</th><td>Flannel Pods <span class="font-mono">CrashLoopBackOff</span>: <code>Error registering network: failed to acquire lease: node "controlplane" pod cidr not assigned</code></td><td>Reset and init again with the flag.</td></tr>
+              <tr><th>kubectl without kubeconfig</th><td><code>The connection to the server localhost:8080 was refused - did you specify the right host or port?</code></td><td>Copy <span class="font-mono">admin.conf</span> to <span class="font-mono">~/.kube/config</span>.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note"><strong>Where to look when init hangs.</strong> kubeadm only waits. The reason is always in one of three places: <code>systemctl status kubelet</code> (is it running at all?), <code>journalctl -u kubelet -e</code> (why not?), and <code>crictl ps -a</code> with <code>crictl logs CONTAINER</code> (did etcd or the API server start and die?).</p>
+
+          <h4>Tasks for real machines</h4>
+          <p>Use the three Vagrant machines of the earlier lesson, or any three Ubuntu hosts. These tasks are written for this page.</p>
+          <ol class="steps">
+            <li>Prepare all three nodes: swap, kernel modules, sysctl, containerd with the systemd cgroup driver, and the packages <span class="font-mono">kubelet</span>, <span class="font-mono">kubeadm</span>, <span class="font-mono">kubectl</span> on hold.</li>
+            <li>Initialise the control plane with the Pod network 10.244.0.0/16 and the API server advertised on the node's private address. Set up kubectl for your user.</li>
+            <li>Why is the node <span class="font-mono">NotReady</span>? Show the evidence, then fix it.</li>
+            <li>Join node01 with the command that init printed. For node02, pretend you lost it: generate a new one.</li>
+            <li>Prove that the cluster works: all nodes Ready, system Pods running, a Deployment with Pods on both workers that answer over the Pod network.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh" data-title="1. on all three nodes">$ sudo swapoff -a &amp;&amp; sudo sed -i '/ swap / s/^/#/' /etc/fstab
+$ printf 'overlay\nbr_netfilter\n' | sudo tee /etc/modules-load.d/k8s.conf
+$ sudo modprobe overlay &amp;&amp; sudo modprobe br_netfilter
+$ printf 'net.ipv4.ip_forward = 1\nnet.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\n' | sudo tee /etc/sysctl.d/k8s.conf
+$ sudo sysctl --system
+$ sudo apt-get update &amp;&amp; sudo apt-get install -y containerd apt-transport-https ca-certificates curl gpg
+$ sudo mkdir -p /etc/containerd &amp;&amp; containerd config default | sudo tee /etc/containerd/config.toml &gt; /dev/null
+$ sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+$ sudo systemctl restart containerd
+$ curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+$ echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.38/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
+$ sudo apt-get update &amp;&amp; sudo apt-get install -y kubelet kubeadm kubectl
+$ sudo apt-mark hold kubelet kubeadm kubectl</pre>
+            <pre class="code sh" data-title="2 to 5. control plane, then the workers"># 2. on controlplane
+$ sudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=192.168.56.11
+$ mkdir -p $HOME/.kube &amp;&amp; sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config &amp;&amp; sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+# 3. the evidence, then the Pod network
+$ kubectl get nodes
+$ kubectl describe node controlplane | grep -i -A1 'ready '
+$ kubectl -n kube-system get pods                    # coredns Pending
+$ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+$ kubectl get nodes -w
+
+# 4. on node01: paste the join command from the init output
+$ sudo kubeadm join 192.168.56.11:6443 --token ... --discovery-token-ca-cert-hash sha256:...
+#    on controlplane: a new one for node02
+$ kubeadm token create --print-join-command
+#    on node02: paste it with sudo
+
+# 5. proof, on controlplane
+$ kubectl get nodes -o wide
+$ kubectl get pods -A -o wide
+$ kubectl create deployment hello --image=nginx --replicas=4
+$ kubectl get pods -o wide
+$ kubectl run probe --rm -it --restart=Never --image=busybox:1.36 -- wget -qO- -T 3 http://&lt;IP of a hello Pod on the other node&gt;</pre>
+            <p>The <span class="font-mono">wget</span> from a Pod on one worker to a Pod on the other is the real test of the Pod network: it only works when the CNI plugin routes between nodes. If it hangs in VirtualBox, check the two-NIC notes of the demo (<span class="font-mono">--iface</span> for Flannel, <span class="font-mono">--node-ip</span> for the kubelet).</p>
+          </div></details>
+        </article>
+      </section>
+<!--@JS-->
+/* ───── ch15: cluster sizing helper ───── */
+K.onShow('ins-sim-size', () => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const inp = ['ins-sz-pods', 'ins-sz-cpu', 'ins-sz-mem', 'ins-sz-node'].map($);
+  const cpFor = n => n <= 5 ? '1 vCPU · 4 GB' : n <= 10 ? '2 vCPU · 8 GB' : n <= 100 ? '4 vCPU · 15 GB' : n <= 250 ? '8 vCPU · 30 GB' : n <= 500 ? '16 vCPU · 60 GB' : '32 vCPU · 120 GB';
+  const paint = () => {
+    const pods = Math.max(1, +inp[0].value || 1), cpu = Math.max(1, +inp[1].value || 1), mem = Math.max(1, +inp[2].value || 1), [vc, gi] = inp[3].value.split(',').map(Number);
+    const aCpu = vc * 1000 * 0.9, aMem = gi * 1024 * 0.9;
+    const by = [['CPU requests', Math.ceil(pods * cpu / aCpu), `${pods} × ${cpu}m = ${(pods * cpu / 1000).toFixed(1)} cores, ${(aCpu / 1000).toFixed(1)} allocatable per node`], ['Memory requests', Math.ceil(pods * mem / aMem), `${pods} × ${mem}Mi = ${(pods * mem / 1024).toFixed(1)} Gi, ${(aMem / 1024).toFixed(1)} Gi allocatable per node`], ['110 Pods per node', Math.ceil(pods / 110), `${pods} Pods ÷ 110`]];
+    const need = Math.max(...by.map(b => b[1])), top = by.find(b => b[1] === need), nodes = need + 1;
+    $('ins-sz-bars').replaceChildren(...by.map(b => h('div', { class: 'grid grid-cols-1 items-center gap-x-3 gap-y-1 @2xl:grid-cols-[11rem_1fr_auto]' }, h('span', { class: 'text-xs font-bold ' + (b === top ? 'text-blue-800' : 'text-slate-600') }, b[0] + (b === top ? ' (decides)' : '')), h('span', { class: 'meter' }, h('i', { style: `width:${Math.max(3, b[1] / need * 100)}%`, class: b === top ? '' : 'opacity-40' })), h('span', { class: 'font-mono text-xs text-slate-700' }, `${b[1]} nodes · ${b[2]}`))));
+    const card = (label, val, sub) => h('div', { class: 'rounded-xl border border-slate-200 bg-white p-3' }, h('p', { class: 'lbl' }, label), h('p', { class: 'mt-1 font-mono text-xl font-bold text-slate-900' }, val), h('p', { class: 'text-xs leading-5 text-slate-500' }, sub));
+    $('ins-sz-out').replaceChildren(card('Worker nodes', String(nodes), `${need} needed + 1 spare for a drain or a failure`), card('Pods per node', (pods / need).toFixed(0), 'average when one node is drained'), card('Each control plane node', cpFor(nodes), 'first guess. Use 3 of them for HA.'));
+    const flags = [];
+    if (cpu > aCpu || mem > aMem) flags.push('One Pod asks for more than a whole node can give: it would stay Pending for ever. Choose a bigger node.');
+    if (nodes > 5000) flags.push(`${nodes} nodes is over the limit of 5,000 nodes per cluster.`);
+    if (pods > 150000) flags.push(`${pods} Pods is over the limit of 150,000 Pods per cluster.`);
+    if (top === by[2] && need > 1) flags.push('The Pod count limit decides, not CPU or memory: these nodes are larger than your Pods need. Smaller nodes would waste less.');
+    const v = $('ins-sz-verdict'), hard = flags.some(f => /limit of|Pending/.test(f));
+    v.className = 'verdict mt-3 ' + (hard ? 'no' : flags.length ? 'wait' : 'ok');
+    v.textContent = flags.length ? flags.join(' ') + (hard && (nodes > 5000 || pods > 150000) ? ' Split the workload over several clusters.' : '') : `${top[0]} decide the size: ${top[2]}. Plan ${nodes} worker nodes of ${vc} vCPU and ${gi} Gi. All limits are respected.`;
+  };
+  inp.forEach(i => i.addEventListener('input', paint)); paint();
+});
+
+/* ───── ch15: control plane HA visual ───── */
+K.onShow('ins-sim-ha', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  let topo = 'stacked', down = new Set(), lead = { cm: 'cp1', sched: 'cp2' }, moved = '';
+  const cps = () => topo === 'single' ? ['cp1'] : ['cp1', 'cp2', 'cp3'];
+  const etcds = () => topo === 'external' ? ['etcd1', 'etcd2', 'etcd3'] : cps();
+  const paint = () => {
+    const C = cps(), E = etcds(), upC = C.filter(x => !down.has(x)), upE = E.filter(x => !down.has(x)), quorum = Math.floor(E.length / 2) + 1, hasQ = upE.length >= quorum;
+    moved = '';
+    ['cm', 'sched'].forEach(k => { if (!upC.includes(lead[k])) { const old = lead[k]; lead[k] = upC[0] || null; if (lead[k] && C.includes(old)) moved += `The ${k === 'cm' ? 'kube-controller-manager' : 'kube-scheduler'} Lease moved from ${old} to ${lead[k]} (after about 15 s). `; } });
+    const api = upC.length > 0 && hasQ;
+    const box = (name, kind) => { const off = down.has(name); return h('button', { type: 'button', class: 'ins-m' + (off ? ' is-down' : ''), 'aria-pressed': String(off), onclick: () => { off ? down.delete(name) : down.add(name); paint(); } },
+      h('span', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-xs font-bold text-slate-900' }, name), h('span', { class: 'rounded px-1.5 text-[10px] font-bold ' + (off ? 'bg-rose-200 text-rose-900' : 'bg-emerald-100 text-emerald-800') }, off ? 'DOWN' : 'up')),
+      h('span', { class: 'mt-1.5 flex flex-wrap gap-1' }, kind === 'cp' ? [h('span', { class: 'ins-tag' + (off ? ' is-off' : hasQ ? ' is-ok' : ' is-warn') }, 'kube-apiserver'), h('span', { class: 'ins-tag' + (off ? ' is-off' : lead.cm === name ? ' is-ok' : '') }, 'c-m' + (lead.cm === name && !off ? ' · leader' : ' · standby')), h('span', { class: 'ins-tag' + (off ? ' is-off' : lead.sched === name ? ' is-ok' : '') }, 'sched' + (lead.sched === name && !off ? ' · leader' : ' · standby'))] : null,
+        kind === 'etcd' || topo !== 'external' ? h('span', { class: 'ins-tag' + (off ? ' is-off' : hasQ ? ' is-ok' : ' is-warn') }, 'etcd member') : null)); };
+    $('ins-ha-view').replaceChildren(
+      topo === 'single' ? null : h('div', { class: 'bx c-teal mx-auto max-w-xs' + (api ? ' motion-safe:animate-signal adur-6000' : '') }, 'load balancer :6443', h('small', {}, upC.length ? `sends traffic to ${upC.join(', ')}` : 'no healthy backend')),
+      topo === 'single' ? null : h('span', { class: 'wire-v' }, h('i')),
+      h('div', { class: 'grid grid-cols-1 gap-2 ' + (topo === 'single' ? 'mx-auto max-w-xs' : '@2xl:grid-cols-3') }, C.map(n => box(n, 'cp'))),
+      topo === 'external' ? h('div', { class: 'mt-2 grid grid-cols-1 gap-2 @2xl:grid-cols-3' }, E.map(n => box(n, 'etcd'))) : null,
+      h('div', { class: 'mt-3 grid grid-cols-2 gap-2' }, ['node01', 'node02'].map(n => h('div', { class: 'bx c-sky' }, n, h('small', {}, h('span', { class: 'pod run' }), ' ', h('span', { class: 'pod run' }), ' ', h('span', { class: 'pod run' }), ' Pods keep running')))));
+    const out = (label, ok, text) => h('div', { class: 'rounded-xl border p-3 ' + (ok ? 'border-emerald-200 bg-white' : 'border-rose-300 bg-rose-50 motion-safe:animate-shake') }, h('p', { class: 'text-xs font-bold ' + (ok ? 'text-emerald-800' : 'text-rose-800') }, (ok ? '✓ ' : '✗ ') + label), h('p', { class: 'mt-1 text-xs leading-5 text-slate-600' }, text));
+    $('ins-ha-out').replaceChildren(
+      out('Existing Pods and Services', true, 'kubelets and kube-proxy on the workers need no control plane to keep what already runs.'),
+      out('etcd accepts writes', hasQ, `${upE.length} of ${E.length} members up, quorum is ${quorum}.`),
+      out('kubectl and the API', api, api ? `${upC.length} API server${upC.length > 1 ? 's answer' : ' answers'}.` : upC.length ? 'API servers run but cannot read or write etcd.' : 'No API server is running.'),
+      out('Scheduling and self-healing', api, api ? `Leaders: controller-manager on ${lead.cm}, scheduler on ${lead.sched}.` : 'Nothing is scheduled, replaced or scaled.'));
+    const v = $('ins-ha-verdict'), lostC = C.length - upC.length, lostE = E.length - upE.length;
+    v.className = 'verdict mt-3 ' + (api ? (lostC + lostE ? 'wait' : 'ok') : 'no');
+    v.textContent = !lostC && !lostE ? (topo === 'single' ? 'One control plane node: everything works, and everything depends on this one machine.' : topo === 'stacked' ? 'Stacked etcd: 3 machines. It survives the loss of any one of them.' : 'External etcd: 6 machines. It survives one etcd node and up to two control plane nodes at the same time.')
+      : api ? moved + (hasQ && upE.length === quorum ? 'Still working, but etcd is at its quorum: one more etcd member down and the cluster freezes.' : 'The cluster still works.')
+      : !hasQ && upC.length ? `etcd lost its quorum (${upE.length} of ${E.length}, needs ${quorum}). The API servers that are still up cannot store anything: the cluster is frozen. Running Pods continue.` + (topo === 'stacked' ? ' In the stacked topology each lost control plane node also costs an etcd member.' : '')
+      : 'No control plane left. Running Pods keep running, but a Pod that dies with its node is not replaced, and kubectl gets no answer.';
+    host.querySelectorAll('[data-ins-topo]').forEach(b => b.classList.toggle('is-on', b.dataset.insTopo === topo));
+  };
+  host.querySelectorAll('[data-ins-topo]').forEach(b => b.addEventListener('click', () => { topo = b.dataset.insTopo; down = new Set(); lead = { cm: 'cp1', sched: topo === 'single' ? 'cp1' : 'cp2' }; paint(); }));
+  $('ins-ha-heal').addEventListener('click', () => { down = new Set(); paint(); });
+  paint();
+});
+
+/* ───── ch15: etcd quorum, election and replication ───── */
+K.onShow('ins-sim-quorum', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const N = $('ins-q-n'), SP = $('ins-q-split');
+  let n = 3, up = [], log = [], leader = 0, term = 1, cand = null, busy = new Set(), token = 0, msg = null;
+  const side = i => +SP.value > 0 && i >= +SP.value ? 'B' : 'A';
+  const quorum = () => Math.floor(n / 2) + 1;
+  const alive = s => up.map((u, i) => u && side(i) === s ? i : -1).filter(i => i >= 0);
+  const majority = () => ['A', 'B'].find(s => alive(s).length >= quorum()) || null;
+  const reset = () => { token++; n = +N.value; up = Array(n).fill(true); log = Array(n).fill(12); leader = 0; term = 1; cand = null; busy = new Set(); msg = null; SP.max = Math.max(0, n - 1); SP.value = 0; };
+  const reconcile = () => {
+    const m = majority();
+    if (leader !== null && (!up[leader] || side(leader) !== m)) { msg = { k: 'wait', t: `etcd-${leader + 1} was the leader. ` + (up[leader] ? 'It is on the minority side of the partition, cannot reach a majority and steps down.' : 'It is gone, so the followers stop receiving heartbeats.') }; leader = null; }
+    if (leader === null && m && cand === null) {
+      const me = ++token, c = alive(m).sort((a, b) => log[b] - log[a] || a - b)[0];
+      cand = c; paint();
+      setTimeout(() => { if (me !== token) return; cand = null; if (!up[c] || majority() !== side(c)) { reconcile(); paint(); return; } leader = c; term++; alive(side(c)).forEach(i => { log[i] = log[c]; }); msg = { k: 'ok', t: `etcd-${c + 1} waited out its election timeout first, asked for votes in term ${term} and got ${alive(side(c)).length} of ${n}: a majority (quorum ${quorum()}). It is the new leader.` }; paint(); }, 1500);
+    }
+    if (leader !== null) alive(side(leader)).forEach(i => { if (!busy.has(i)) log[i] = Math.max(log[i], log[leader] - (busy.size ? 1 : 0)); });
+  };
+  const paint = () => {
+    $('ins-q-nv').textContent = n; const k = +SP.value;
+    $('ins-q-sv').textContent = k ? `${k} | ${n - k}` : 'none';
+    const m = majority(), q = quorum();
+    const card = i => { const role = !up[i] ? 'stopped' : leader === i ? 'LEADER' : cand === i ? 'candidate' : side(i) === m && leader !== null ? 'follower' : 'no leader'; return h('button', { type: 'button', class: 'ins-m' + (!up[i] ? ' is-down' : leader === i ? ' is-lead' : '') + (cand === i ? ' motion-safe:animate-blink' : ''), onclick: () => { up[i] = !up[i]; token++; cand = null; reconcile(); paint(); } },
+      h('span', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-xs font-bold text-slate-900' }, 'etcd-' + (i + 1)), h('span', { class: 'rounded px-1.5 text-[10px] font-bold ' + (!up[i] ? 'bg-rose-200 text-rose-900' : leader === i ? 'bg-emerald-600 text-white' : cand === i ? 'bg-amber-200 text-amber-900' : role === 'follower' ? 'bg-violet-100 text-violet-800' : 'bg-slate-200 text-slate-700') }, role)),
+      h('span', { class: 'mt-1.5 flex flex-wrap gap-1' }, h('span', { class: 'ins-tag' + (busy.has(i) ? ' is-warn motion-safe:animate-pop' : leader !== null && log[i] === log[leader] ? ' is-ok' : '') }, 'log index ' + log[i] + (busy.has(i) ? ' (not committed)' : '')), leader !== null && up[i] && log[i] < log[leader] && !busy.size ? h('span', { class: 'ins-tag is-warn' }, 'behind') : null)); };
+    const zone = s => { const ids = Array.from({ length: n }, (_, i) => i).filter(i => side(i) === s); if (!ids.length) return null; const a = alive(s).length; return h('div', { class: 'zone ' + (k ? (s === m ? 'c-emerald' : 'c-rose') : 'c-violet') + (k ? '' : ' @2xl:col-span-2') }, h('p', { class: 'lbl' }, k ? `Side ${s}: ${a} reachable member${a === 1 ? '' : 's'}, ` + (a >= q ? `has the majority (${q} needed)` : `no majority (${q} needed): read-only`) : 'One network, all members reach each other'), h('div', { class: 'mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2 ' + (k ? '' : '@3xl:grid-cols-4') }, ids.map(card))); };
+    $('ins-q-view').replaceChildren(...[zone('A'), k ? zone('B') : null].filter(Boolean));
+    const upN = up.filter(Boolean).length, st = (l, v, good) => h('div', { class: 'rounded-xl border bg-white p-2.5 ' + (good === false ? 'border-rose-300' : 'border-slate-200') }, h('p', { class: 'lbl' }, l), h('p', { class: 'font-mono text-base font-bold ' + (good === false ? 'text-rose-700' : 'text-slate-900') }, v));
+    $('ins-q-stat').replaceChildren(st('Quorum', `${q} of ${n}`), st('Members up', String(upN), upN >= q), st('More failures tolerated', m ? String(alive(m).length - q) : '0', !!m), st('Writes', leader !== null ? 'accepted' : cand !== null ? 'electing…' : 'refused', leader !== null || cand !== null));
+    const v = $('ins-q-verdict');
+    const text = cand !== null ? { k: 'wait', t: `No heartbeat for one election timeout (about 1 s). etcd-${cand + 1} becomes a candidate, raises the term to ${term + 1} and asks the members it can reach for their votes.` }
+      : !m ? { k: 'no', t: k && upN >= q ? `${upN} members are up, but the partition leaves ${alive('A').length} on one side and ${alive('B').length} on the other. Neither side reaches ${q}, so neither can elect a leader. ` + (n % 2 === 0 ? 'This is the even-number trap: an even cluster can split exactly in half.' : '') : `Only ${upN} of ${n} members are up and the quorum is ${q}. No leader can be elected and every write is refused (etcdserver: request timed out). The API server cannot change anything.` }
+      : msg || { k: 'ok', t: `${n} member${n > 1 ? 's' : ''}, quorum ${q}: the cluster tolerates ${n - q} failure${n - q === 1 ? '' : 's'}.` + (n % 2 === 0 ? ` An even number: ${n} members tolerate no more failures than ${n - 1} would.` : '') + ' Stop members, split the network, or write a key.' };
+    v.className = 'verdict mt-3 ' + text.k; v.textContent = text.t;
+  };
+  N.addEventListener('input', () => { reset(); paint(); });
+  SP.addEventListener('input', () => { token++; cand = null; busy = new Set(); msg = null; reconcile(); paint(); });
+  $('ins-q-heal').addEventListener('click', () => { token++; cand = null; busy = new Set(); up = up.map(() => true); SP.value = 0; msg = null; reconcile(); if (leader !== null) { msg = { k: 'ok', t: 'Healed. Members that were away received the entries they missed from the leader and are up to date again.' }; } paint(); });
+  $('ins-q-write').addEventListener('click', async () => {
+    if (cand !== null || busy.size) return;
+    if (leader === null) { msg = null; const v = $('ins-q-verdict'); v.className = 'verdict mt-3 no motion-safe:animate-shake'; v.textContent = 'Write refused: there is no leader, because no group of members reaches the quorum. The client gets "etcdserver: request timed out".'; return; }
+    const me = ++token, L = leader, peers = alive(side(L)).filter(i => i !== L), q = quorum();
+    log[L]++; busy = new Set([L]); msg = { k: 'wait', t: `The leader etcd-${L + 1} appended entry ${log[L]} to its own log and sends it to ${peers.length} follower${peers.length === 1 ? '' : 's'}. Not committed yet.` }; paint();
+    let acks = 1;
+    for (const p of peers) { await K.sleep(480); if (me !== token) return; log[p] = log[L]; acks++; if (acks < q) busy.add(p); else busy = new Set(); msg = acks >= q ? { k: 'ok', t: `Entry ${log[L]} is on ${acks} of ${n} disks: that is a majority (quorum ${q}), so the leader commits it and answers the client.` + (n - up.filter((u, i) => u && side(i) === side(L)).length ? ' Members that are down or cut off do not have it yet. They catch up when they return.' : '') } : { k: 'wait', t: `${acks} of ${n} have entry ${log[L]}. The quorum is ${q}: still waiting.` }; paint(); }
+    if (!peers.length) { busy = new Set(); msg = { k: 'ok', t: `A single member is its own majority: entry ${log[L]} is committed at once. There is also nobody to take over if it fails.` }; paint(); }
+  });
+  host.insQ = { state: () => ({ n, up, log, leader, term, cand }) };
+  reset(); paint();
+});
+
+/* ───── ch15: kubeadm installation simulator ───── */
+K.onShow('ins-sim-kubeadm', host => {
+  const $ = id => document.getElementById(id), h = K.h;
+  const CP_IP = '192.168.56.11', KEYCMD = 'curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg';
+  const REPOCMD = "echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.38/deb/ /' | tee /etc/apt/sources.list.d/kubernetes.list";
+  const CGCMD = "containerd config default | tee /etc/containerd/config.toml && sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml && systemctl restart containerd";
+  const FLANNEL = 'kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml';
+  const rnd = (n, abc) => Array.from({ length: n }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  let M, C, clock, cur = 0, terms = [], why = '';
+  const init = () => {
+    M = [['controlplane', CP_IP, 2], ['node01', '192.168.56.21', 1], ['node02', '192.168.56.22', 1]].map(([name, ip, cpus]) => ({ name, ip, cpus, swap: true, mods: false, fwd: false, fwdFile: false, ctd: false, cg: false, cgFile: false, key: false, repo: false, index: false, pkgs: false, hold: false, role: null, dirty: false, kubeconfig: false, joinedAt: 0 }));
+    C = null; clock = 0; why = '';
+  };
+  const now = () => Date.now();
+  const cniOk = () => C && C.cni && !(C.cni === 'flannel' && !C.podCidr);
+  const ready = n => !!(n.role && cniOk() && n.cg && now() - Math.max(C.cniAt, n.joinedAt) > 2500);
+  const validTok = () => C && C.tokens.find(t => t.exp > clock);
+  const joinCmd = t => `kubeadm join ${C.adv}:6443 --token ${t} --discovery-token-ca-cert-hash sha256:${C.hash}`;
+  const fatal = errs => { throw new Error('[preflight] Running pre-flight checks\nerror execution phase preflight: [preflight] Some fatal errors occurred:\n' + errs.map(e => '\t' + e).join('\n') + '\n[preflight] If you know what you are doing, you can make a check non-fatal with `--ignore-preflight-errors=...`\nTo see the stack trace of this error execute with --v=5 or higher'); };
+  const preflight = (n, api, isInit) => {
+    const errs = [];
+    if (isInit && n.cpus < 2) errs.push('[ERROR NumCPU]: the number of available CPUs 1 is less than the required 2');
+    if (!n.ctd) errs.push('[ERROR CRI]: could not connect to the container runtime: failed to create new CRI runtime service: validate service connection: validate CRI v1 runtime API for endpoint "unix:///var/run/containerd/containerd.sock": rpc error: code = Unavailable desc = connection error: desc = "transport: Error while dialing: dial unix /var/run/containerd/containerd.sock: connect: no such file or directory"');
+    if (!n.fwd) errs.push('[ERROR FileContent--proc-sys-net-ipv4-ip_forward]: /proc/sys/net/ipv4/ip_forward contents are not set to 1');
+    if (n.role || n.dirty) errs.push(isInit ? '[ERROR FileAvailable--etc-kubernetes-manifests-kube-apiserver.yaml]: /etc/kubernetes/manifests/kube-apiserver.yaml already exists' : '[ERROR FileAvailable--etc-kubernetes-kubelet.conf]: /etc/kubernetes/kubelet.conf already exists', '[ERROR Port-10250]: Port 10250 is in use');
+    if (errs.length) { why = `Preflight stopped on ${n.name}: ` + errs.map(e => e.match(/\[ERROR ([^\]]+)\]/)[1]).join(', ') + '. Fix the cause, then run the command again' + (n.role || n.dirty ? ' (kubeadm reset -f cleans a half-configured node).' : '.'); fatal(errs); }
+    api.print('[preflight] Running pre-flight checks' + (n.swap ? '\n\t[WARNING Swap]: swap is supported for cgroup v2 only. The kubelet must be properly configured to use swap. Please refer to https://kubernetes.io/docs/concepts/architecture/nodes/#swap-memory, or disable swap on the node' : ''));
+  };
+  const kubeletDead = async (n, api, phase) => {
+    api.print('[kubelet-start] Starting the kubelet\n[kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s');
+    await K.sleep(1200); n.dirty = true;
+    why = n.swap ? `The kubelet on ${n.name} refuses to start while swap is on. Look at journalctl -u kubelet, then: swapoff -a, kubeadm reset -f, and try again.` : `containerd on ${n.name} uses the cgroupfs driver, the kubelet uses systemd. The control plane containers keep dying. Set SystemdCgroup = true, restart containerd, kubeadm reset -f, and try again.`;
+    throw new Error((n.swap ? '[kubelet-check] The kubelet is not healthy after 4m0s\n\nUnfortunately, an error has occurred, likely caused by:\n\t- The kubelet is not running\n\t- The kubelet is unhealthy due to a misconfiguration of the node in some way (required cgroups disabled)\n\nIf you are on a systemd-powered system, you can try to troubleshoot the error with the following commands:\n\t- \'systemctl status kubelet\'\n\t- \'journalctl -xeu kubelet\'\n' : '[kubelet-check] The kubelet is healthy after 1.002s\n[api-check] Waiting for a healthy API server. This can take up to 4m0s\n[api-check] The API server is not healthy after 4m0.000s\n\nUnfortunately, an error has occurred:\n\tcontext deadline exceeded\n\nThis error is likely caused by:\n\t- The kubelet is not running\n\t- The kubelet is unhealthy due to a misconfiguration of the node in some way (required cgroups disabled)\n\nAdditionally, a control plane component may have crashed or exited when started by the container runtime.\nTo troubleshoot, list all containers using your preferred container runtimes CLI: crictl ps -a\n') + `error execution phase ${phase}: ` + (n.swap ? 'failed while waiting for the kubelet to start: context deadline exceeded' : 'failed while waiting for the control plane to start: context deadline exceeded') + '\n(simulator: the four minutes were shortened)');
+  };
+  const flagsOf = a => { const f = {}; for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const [k, v] = a[i].slice(2).split(/=(.*)/); f[k] = v !== undefined ? v : (a[i + 1] && !a[i + 1].startsWith('-') ? a[++i] : true); } return f; };
+  const kubeadm = async (n, a, api) => {
+    if (!n.pkgs) throw new Error('kubeadm: command not found');
+    const f = flagsOf(a);
+    if (a[0] === 'version') return 'v1.38.0';
+    if (a[0] === 'reset') { const was = n.role; if (was === 'cp') { C = null; M.forEach(x => { if (x.role === 'worker') { x.role = null; x.dirty = true; } }); } n.role = null; n.dirty = false; n.kubeconfig = false; why = ''; return '[reset] Stopping the kubelet service\n[reset] Unmounting mounted directories in "/var/lib/kubelet"\n[reset] Deleting contents of directories: [/etc/kubernetes/manifests /var/lib/kubelet /etc/kubernetes/pki]\n[reset] Deleting files: [/etc/kubernetes/admin.conf /etc/kubernetes/kubelet.conf]\n\nThe reset process does not clean CNI configuration. To do so, you must remove /etc/cni/net.d\nThe reset process does not reset or clean up iptables rules or IPVS tables.' + (was === 'cp' ? '\n(simulator: the cluster is gone. The workers that had joined must be reset as well.)' : ''); }
+    if (a[0] === 'token') {
+      if (n.role !== 'cp') throw new Error('failed to load admin kubeconfig: open /etc/kubernetes/admin.conf: no such file or directory\n(tokens are created on the control plane node)');
+      if (a[1] === 'list') return K.table([['TOKEN', 'TTL', 'EXPIRES', 'USAGES'], ...C.tokens.map(t => [t.t, t.exp > clock ? (t.exp - clock) + 'h' : '<invalid>', t.exp > clock ? 'in ' + (t.exp - clock) + ' hours' : 'expired', 'authentication,signing'])]);
+      if (a[1] === 'create') { const t = rnd(6, 'abcdefghijklmnopqrstuvwxyz0123456789') + '.' + rnd(16, 'abcdefghijklmnopqrstuvwxyz0123456789'); C.tokens.push({ t, exp: clock + 24 }); return f['print-join-command'] ? joinCmd(t) : t; }
+      throw new Error('simulator: kubeadm token list | kubeadm token create --print-join-command');
+    }
+    if (a[0] === 'init') {
+      if (C && n.role !== 'cp') throw new Error('simulator: this lab has one control plane. Run kubeadm join here instead.');
+      preflight(n, api, true);
+      api.print('[init] Using Kubernetes version: v1.38.0\n[preflight] Pulling images required for setting up a Kubernetes cluster');
+      const adv = typeof f['apiserver-advertise-address'] === 'string' ? f['apiserver-advertise-address'] : '10.0.2.15';
+      if (!['10.0.2.15', n.ip].includes(adv)) throw new Error(`couldn't use "${adv}" as "apiserver-advertise-address", must be ipv4 or ipv6 address of an interface on this host\n(this machine has 10.0.2.15 on the NAT interface and ${n.ip} on the private network)`);
+      await K.sleep(500);
+      api.print(`[certs] Using certificateDir folder "/etc/kubernetes/pki"\n[certs] Generating "ca" certificate and key\n[certs] apiserver serving cert is signed for DNS names [${n.name} kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 ${adv}]\n[kubeconfig] Writing "admin.conf" kubeconfig file\n[kubeconfig] Writing "kubelet.conf" kubeconfig file\n[etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"\n[control-plane] Creating static Pod manifest for "kube-apiserver"\n[control-plane] Creating static Pod manifest for "kube-controller-manager"\n[control-plane] Creating static Pod manifest for "kube-scheduler"`);
+      await K.sleep(500);
+      if (n.swap || !n.cg) await kubeletDead(n, api, 'wait-control-plane');
+      const t = rnd(6, 'abcdefghijklmnopqrstuvwxyz0123456789') + '.' + rnd(16, 'abcdefghijklmnopqrstuvwxyz0123456789');
+      C = { adv, podCidr: typeof f['pod-network-cidr'] === 'string' ? f['pod-network-cidr'] : null, tokens: [{ t, exp: clock + 24 }], hash: rnd(64, '0123456789abcdef'), cni: null, cniAt: 0 };
+      n.role = 'cp'; n.joinedAt = now(); why = adv === n.ip ? '' : 'The API server advertises 10.0.2.15, the VirtualBox NAT address that every VM has. The workers will not be able to reach it. kubeadm reset -f, then init again with --apiserver-advertise-address=' + n.ip + '.';
+      api.print('[kubelet-start] Starting the kubelet\n[wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods from directory "/etc/kubernetes/manifests"\n[kubelet-check] The kubelet is healthy after 501.5ms\n[api-check] The API server is healthy after 4.5s\n[upload-config] Storing the configuration used in ConfigMap "kubeadm-config" in the "kube-system" Namespace\n[mark-control-plane] Marking the node ' + n.name + ' as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]\n[bootstrap-token] Using token: ' + t + '\n[addons] Applied essential addon: CoreDNS\n[addons] Applied essential addon: kube-proxy');
+      return { text: '\nYour Kubernetes control-plane has initialized successfully!\n\nTo start using your cluster, you need to run the following as a regular user:\n\n  mkdir -p $HOME/.kube\n  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\n  sudo chown $(id -u):$(id -g) $HOME/.kube/config\n\nYou should now deploy a pod network to the cluster.\n\nThen you can join any number of worker nodes by running the following on each as root:\n\n' + joinCmd(t), cls: 't-ok' };
+    }
+    if (a[0] === 'join') {
+      if (n.role === 'cp') throw new Error('simulator: this machine is the control plane already.');
+      preflight(n, api, false);
+      const addr = a[1] || '', tok = String(f.token || ''), hash = String(f['discovery-token-ca-cert-hash'] || '');
+      if (!tok || !addr) throw new Error('discovery.bootstrapToken: Invalid value: "": using token-based discovery without caCertHashes can be unsafe. Set unsafeSkipCAVerification as true in your kubeadm config file or pass --discovery-token-unsafe-skip-ca-verification flag to continue');
+      const refuse = `error execution phase preflight: couldn't validate the identity of the API Server: Get "https://${addr}/api/v1/namespaces/kube-public/configmaps/cluster-info?timeout=10s": dial tcp ${addr}: connect: connection refused`;
+      if (!C || addr !== C.adv + ':6443' || C.adv !== CP_IP) { await K.sleep(700); why = !C ? 'There is no cluster yet: run kubeadm init on controlplane first.' : C.adv !== CP_IP ? 'The join command points at 10.0.2.15. On this worker that address is its own NAT interface, not the control plane. Reset the control plane and init again with --apiserver-advertise-address=' + CP_IP + '.' : `Nothing listens on ${addr}. The API server is at ${CP_IP}:6443.`; throw new Error(refuse); }
+      const T = C.tokens.find(x => x.t === tok);
+      if (!T || T.exp <= clock) { why = T ? 'That token is older than 24 hours. On controlplane: kubeadm token create --print-join-command' : 'That token does not exist in this cluster. Copy the join command exactly, or create a new one on controlplane.'; throw new Error(`error execution phase preflight: couldn't validate the identity of the API Server: could not find a JWS signature in the cluster-info ConfigMap for token ID "${tok.split('.')[0]}", will try again`); }
+      if (!hash) throw new Error('discovery.bootstrapToken: Invalid value: "": using token-based discovery without caCertHashes can be unsafe. Set unsafeSkipCAVerification as true in your kubeadm config file or pass --discovery-token-unsafe-skip-ca-verification flag to continue');
+      if (hash !== 'sha256:' + C.hash) { why = 'The CA hash does not match this cluster. The worker refuses to trust the API server: that is the check doing its job.'; throw new Error(`error execution phase preflight: couldn't validate the identity of the API Server: cluster CA found in cluster-info ConfigMap is invalid: none of the public keys "sha256:${C.hash}" are pinned`); }
+      api.print('[preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...\n[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"');
+      if (n.swap) await kubeletDead(n, api, 'kubelet-start');
+      await K.sleep(500); n.role = 'worker'; n.joinedAt = now(); why = n.cg ? '' : `${n.name} joined, but its containerd still uses the cgroupfs driver: Pods on it will not start and it stays NotReady.`;
+      return { text: '[kubelet-start] Starting the kubelet\n[kubelet-check] The kubelet is healthy after 1.002s\n[kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap\n\nThis node has joined the cluster:\n* Certificate signing request was sent to apiserver and a response was received.\n* The Kubelet was informed of the new secure connection details.\n\nRun \'kubectl get nodes\' on the control-plane to see this node join the cluster.', cls: 't-ok' };
+    }
+    throw new Error('simulator: kubeadm init | join | token create --print-join-command | token list | reset -f | version');
+  };
+  const kubectl = (n, a) => {
+    if (!n.pkgs) throw new Error('kubectl: command not found');
+    if (!n.kubeconfig || !C) throw new Error('The connection to the server localhost:8080 was refused - did you specify the right host or port?' + (n.role === 'cp' ? '\n(kubectl has no kubeconfig yet: copy /etc/kubernetes/admin.conf to $HOME/.kube/config)' : '\n(only the control plane node has an admin kubeconfig)'));
+    const line = a.join(' '), nodes = M.filter(x => x.role), age = x => Math.max(1, Math.round((now() - x.joinedAt) / 1000)) + 's';
+    if (/^get (no|node|nodes)\b/.test(line)) return K.table([['NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION', ...(line.includes('wide') ? ['INTERNAL-IP'] : [])], ...nodes.map(x => [x.name, ready(x) ? 'Ready' : 'NotReady', x.role === 'cp' ? 'control-plane' : '<none>', age(x), 'v1.38.0', ...(line.includes('wide') ? [x.ip] : [])])]);
+    if (/^get (po|pod|pods)\b/.test(line)) {
+      const net = cniOk() && now() - C.cniAt > 2500, rows = [['NAMESPACE', 'NAME', 'READY', 'STATUS', 'RESTARTS', 'NODE']];
+      if (C.cni) nodes.forEach(x => rows.push([C.cni === 'flannel' ? 'kube-flannel' : 'kube-system', (C.cni === 'flannel' ? 'kube-flannel-ds-' : 'calico-node-') + x.name.slice(-2) + 'x7k', cniOk() && x.cg ? '1/1' : '0/1', cniOk() ? (x.cg ? 'Running' : 'ContainerCreating') : 'CrashLoopBackOff', cniOk() ? '0' : '4', x.name]));
+      ['coredns-7d764666f9-4xk2p', 'coredns-7d764666f9-m8v5c'].forEach(p => rows.push(['kube-system', p, net ? '1/1' : '0/1', net ? 'Running' : 'Pending', '0', net ? 'controlplane' : '<none>']));
+      ['etcd', 'kube-apiserver', 'kube-controller-manager', 'kube-scheduler'].forEach(p => rows.push(['kube-system', p + '-controlplane', '1/1', 'Running', '0', 'controlplane']));
+      nodes.forEach(x => rows.push(['kube-system', 'kube-proxy-' + x.name.slice(-2) + 'q4z', x.cg ? '1/1' : '0/1', x.cg ? 'Running' : 'ContainerCreating', '0', x.name]));
+      return K.table(rows);
+    }
+    if (/^describe (no|node|nodes)\b/.test(line)) { const x = M.find(y => y.name === a[2] && y.role) || nodes[0]; return `Name:               ${x.name}\nRoles:              ${x.role === 'cp' ? 'control-plane' : '<none>'}\nTaints:             ${x.role === 'cp' ? 'node-role.kubernetes.io/control-plane:NoSchedule' : '<none>'}${ready(x) ? '' : '\n                    node.kubernetes.io/not-ready:NoSchedule'}\nConditions:\n  Type    Status  Reason                 Message\n  Ready   ${ready(x) ? 'True    KubeletReady           kubelet is posting ready status' : 'False   KubeletNotReady        container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized'}\nAddresses:\n  InternalIP:  ${x.ip}\nPodCIDR:      ${C.podCidr ? '10.244.' + M.indexOf(x) + '.0/24' : '<none>'}`; }
+    if (/^apply -f /.test(line)) {
+      const url = a[2] || '';
+      if (/weave/i.test(url)) throw new Error(`error: unable to read URL "${url}", server reported 404 Not Found\n(Weave Net was archived in June 2024. Use Flannel or Calico.)`);
+      if (!/flannel|calico/i.test(url)) throw new Error('simulator: apply a Pod network manifest. The chip has the Flannel URL.');
+      C.cni = /flannel/i.test(url) ? 'flannel' : 'calico'; C.cniAt = now();
+      why = cniOk() ? '' : 'Flannel was applied, but kubeadm init ran without --pod-network-cidr: the nodes have no podCIDR. The Flannel Pods crash with "pod cidr not assigned" and the nodes stay NotReady. kubeadm reset -f and init again with --pod-network-cidr=10.244.0.0/16.';
+      setTimeout(paint, 2700);
+      return C.cni === 'flannel' ? 'namespace/kube-flannel created\nserviceaccount/flannel created\nclusterrole.rbac.authorization.k8s.io/flannel created\nclusterrolebinding.rbac.authorization.k8s.io/flannel created\nconfigmap/kube-flannel-cfg created\ndaemonset.apps/kube-flannel-ds created' : 'poddisruptionbudget.policy/calico-kube-controllers created\nserviceaccount/calico-node created\nconfigmap/calico-config created\ncustomresourcedefinition.apiextensions.k8s.io/ippools.crd.projectcalico.org created\ndaemonset.apps/calico-node created\ndeployment.apps/calico-kube-controllers created';
+    }
+    throw new Error('simulator: kubectl get nodes [-o wide] | get pods -A | describe node NAME | apply -f URL');
+  };
+  const one = async (cmd, n, api) => {
+    cmd = cmd.trim().replace(/^sudo\s+/, '');
+    const a = cmd.split(/\s+/).map(x => x.replace(/^sudo$/, '')).filter(Boolean);
+    if (/kubernetes-apt-keyring\.gpg/.test(cmd) && /^curl/.test(cmd)) { n.key = true; return ''; }
+    if (/sources\.list\.d\/kubernetes\.list/.test(cmd) && /^(echo|printf)/.test(cmd)) { if (!/pkgs\.k8s\.io\/core:\/stable:\/v1\.\d+\/deb/.test(cmd)) throw new Error('simulator: the line must name https://pkgs.k8s.io/core:/stable:/v1.38/deb/'); n.repo = true; n.index = false; return "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.38/deb/ /"; }
+    if (/modules-load\.d/.test(cmd)) return 'overlay\nbr_netfilter';
+    if (/sysctl\.d\//.test(cmd) && /^(echo|printf|cat)/.test(cmd)) { if (/ip_forward\s*=\s*1/.test(cmd)) n.fwdFile = true; return 'net.ipv4.ip_forward = 1'; }
+    if (/^containerd config default/.test(cmd)) { if (!n.ctd) throw new Error('containerd: command not found'); n.cgFile = false; return ''; }
+    if (a[0] === 'sed' && /SystemdCgroup/.test(cmd)) { if (!n.ctd) throw new Error("sed: can't read /etc/containerd/config.toml: No such file or directory"); if (/=\s*true/.test(cmd.split(/[\/#|]/)[2] || '')) n.cgFile = true; return ''; }
+    if (a[0] === 'sed' && /fstab/.test(cmd)) return '';
+    if (a[0] === 'grep' && /SystemdCgroup/.test(cmd)) { if (!n.ctd) throw new Error('grep: /etc/containerd/config.toml: No such file or directory'); return `            SystemdCgroup = ${n.cgFile}` + (n.cgFile !== n.cg ? '\n(the file changed, but containerd still runs with the old value: systemctl restart containerd)' : ''); }
+    switch (a[0]) {
+      case 'swapoff': n.swap = false; return '';
+      case 'swapon': return n.swap ? 'NAME      TYPE SIZE USED PRIO\n/swap.img file   2G   0B   -2' : '';
+      case 'modprobe': n.mods = true; return '';
+      case 'lsmod': return n.mods ? 'br_netfilter           32768  0\noverlay               212992  0' : '';
+      case 'sysctl': if (a[1] === '--system') { if (n.fwdFile) n.fwd = true; return '* Applying /etc/sysctl.d/k8s.conf ...' + (n.fwdFile ? '\nnet.ipv4.ip_forward = 1' : ''); } if (/ip_forward=1/.test(cmd)) { n.fwd = true; return 'net.ipv4.ip_forward = 1'; } return `net.ipv4.ip_forward = ${n.fwd ? 1 : 0}`;
+      case 'cat': if (/ip_forward/.test(cmd)) return n.fwd ? '1' : '0'; throw new Error(`cat: ${a[1] || ''}: No such file or directory`);
+      case 'apt': case 'apt-get': {
+        if (a[1] === 'update') { if (n.repo && !n.key) throw new Error("W: GPG error: https://pkgs.k8s.io/core:/stable:/v1.38/deb  InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY 234654DA9A296436\nE: The repository 'https://pkgs.k8s.io/core:/stable:/v1.38/deb  InRelease' is not signed."); n.index = n.repo; return 'Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease' + (n.repo ? '\nGet:2 https://pkgs.k8s.io/core:/stable:/v1.38/deb  InRelease [1,227 B]' : '') + '\nReading package lists... Done'; }
+        if (a[1] === 'install') { const pk = a.slice(2).filter(x => !x.startsWith('-')), k8s = pk.filter(p => /^(kubelet|kubeadm|kubectl)$/.test(p)); if (k8s.length && !n.index) throw new Error(k8s.map(p => `E: Unable to locate package ${p}`).join('\n') + '\n(this machine does not know the Kubernetes repository yet: add the key and the repository line, then apt-get update)'); const out = []; if (pk.some(p => /^containerd(\.io)?$/.test(p))) { n.ctd = true; out.push('Setting up containerd (2.1.4-0ubuntu1) ...\nCreated symlink /etc/systemd/system/multi-user.target.wants/containerd.service'); } if (k8s.length) { if (k8s.length < 3 && !n.pkgs) throw new Error('simulator: install all three together: apt-get install -y kubelet kubeadm kubectl'); n.pkgs = true; out.push('Setting up kubelet (1.38.0-1.1) ...\nSetting up kubectl (1.38.0-1.1) ...\nSetting up kubeadm (1.38.0-1.1) ...'); } return out.join('\n') || 'Reading package lists... Done'; }
+        throw new Error('E: Invalid operation ' + (a[1] || ''));
+      }
+      case 'apt-mark': if (!n.pkgs) throw new Error('E: Unable to locate package kubelet'); n.hold = a[1] === 'hold'; return a.slice(2).map(p => `${p} set on hold.`).join('\n');
+      case 'systemctl': {
+        if (a[1] === 'restart' && a[2] === 'containerd') { if (!n.ctd) throw new Error('Failed to restart containerd.service: Unit containerd.service not found.'); n.cg = n.cgFile; return ''; }
+        if (a[1] === 'status' && a[2] === 'kubelet') return !n.pkgs ? 'Unit kubelet.service could not be found.' : n.role ? '● kubelet.service - kubelet: The Kubernetes Node Agent\n     Active: active (running)' : '● kubelet.service - kubelet: The Kubernetes Node Agent\n     Active: activating (auto-restart) (Result: exit-code)\n(normal before kubeadm init or join: the kubelet has no configuration yet)';
+        if (a[1] === 'status' && a[2] === 'containerd') return n.ctd ? '● containerd.service - containerd container runtime\n     Active: active (running)' : 'Unit containerd.service could not be found.';
+        return '';
+      }
+      case 'journalctl': return !n.pkgs ? '-- No entries --' : n.swap && n.dirty ? 'kubelet[2211]: E1226 10:12:41.118302 run.go:72] "command failed" err="failed to run Kubelet: running with swap on is not supported, please disable swap or set --fail-swap-on flag to false"' : n.role ? 'kubelet[2211]: I1226 10:12:41.118302 kubelet.go:2443] "Starting kubelet main sync loop"' : 'kubelet[2211]: E1226 10:12:41.118302 run.go:72] "command failed" err="failed to load kubelet config file, path: /var/lib/kubelet/config.yaml: no such file or directory"';
+      case 'crictl': return !n.ctd ? 'crictl: command not found' : n.role === 'cp' ? K.table([['CONTAINER', 'STATE', 'NAME', 'POD'], ...['kube-apiserver', 'etcd', 'kube-controller-manager', 'kube-scheduler'].map((c, i) => ['a' + i + 'f39c1d7e2b', 'Running', c, c + '-controlplane'])]) : 'CONTAINER   STATE   NAME   POD';
+      case 'mkdir': case 'chown': return '';
+      case 'cp': if (!/admin\.conf/.test(cmd)) return ''; if (n.role !== 'cp') throw new Error("cp: cannot stat '/etc/kubernetes/admin.conf': No such file or directory"); n.kubeconfig = true; return '';
+      case 'export': if (/KUBECONFIG=\/etc\/kubernetes\/admin\.conf/.test(cmd) && n.role === 'cp') n.kubeconfig = true; return '';
+      case 'kubeadm': return kubeadm(n, a.slice(1), api);
+      case 'kubectl': case 'k': return kubectl(n, a.slice(1));
+      case 'hostname': return n.name;
+      case 'ip': return `2: enp0s3    inet 10.0.2.15/24    (VirtualBox NAT, default route)\n3: enp0s8    inet ${n.ip}/24    (private network)`;
+      case 'nproc': return String(n.cpus);
+      case 'help': return 'Preparation: swapoff -a, modprobe overlay, modprobe br_netfilter, sysctl -w net.ipv4.ip_forward=1, apt-get update, apt-get install -y containerd, the chips for the long commands.\nCluster: kubeadm init --pod-network-cidr=... --apiserver-advertise-address=..., mkdir/cp/chown for the kubeconfig, kubectl apply -f URL, kubeadm join ..., kubeadm token create --print-join-command, kubeadm reset -f.\nLook: kubectl get nodes, kubectl get pods -A, kubectl describe node NAME, systemctl status kubelet, journalctl -u kubelet, crictl ps, ip addr, swapon --show.\nJoin commands with &&.';
+      default: throw new Error(`${a[0]}: command not found (type help)`);
+    }
+  };
+  const runOn = i => async (line, api) => {
+    const n = M[i];
+    for (const part of line.replace(/\\\s+/g, ' ').split('&&')) {
+      if (!part.trim()) continue;
+      try { const r = await one(part, n, api); if (r && typeof r === 'object') api.print(r.text, r.cls); else if (r) api.print(r); }
+      catch (e) { api.print(e.message, 't-err'); paint(); return; }
+      paint();
+    }
+  };
+  /* the next sensible step: [host index, command] */
+  const next = () => {
+    const prep = (n, i) => n.swap ? [i, 'swapoff -a'] : !n.mods ? [i, 'modprobe overlay && modprobe br_netfilter'] : !n.fwd ? [i, 'sysctl -w net.ipv4.ip_forward=1'] : !n.ctd ? [i, 'apt-get update && apt-get install -y containerd'] : !n.cg ? [i, CGCMD] : !n.key ? [i, KEYCMD] : !n.repo ? [i, REPOCMD] : !n.pkgs ? [i, 'apt-get update && apt-get install -y kubelet kubeadm kubectl && apt-mark hold kubelet kubeadm kubectl'] : n.dirty ? [i, 'kubeadm reset -f'] : null;
+    const cp = M[0];
+    if (prep(cp, 0)) return prep(cp, 0);
+    if (C && (C.adv !== CP_IP || (C.cni === 'flannel' && !C.podCidr))) return [0, 'kubeadm reset -f'];
+    if (!C) return [0, `kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=${CP_IP}`];
+    if (!cp.kubeconfig) return [0, 'mkdir -p $HOME/.kube && cp -i /etc/kubernetes/admin.conf $HOME/.kube/config && chown $(id -u):$(id -g) $HOME/.kube/config'];
+    if (!C.cni) return [0, FLANNEL];
+    for (const i of [1, 2]) { const n = M[i]; if (n.role) continue; if (prep(n, i)) return prep(n, i); const t = validTok(); return t ? [i, joinCmd(t.t)] : [0, 'kubeadm token create --print-join-command']; }
+    return [0, 'kubectl get nodes'];
+  };
+  const pick = i => { cur = i; terms.forEach((t, j) => t.el.classList.toggle('hidden', j !== i)); host.querySelectorAll('[data-ins-host]').forEach(b => b.classList.toggle('is-on', +b.dataset.insHost === i)); paint(); terms[i].input.focus({ preventScroll: true }); };
+  let chipSig = '';
+  function paint() {
+    const tag = (ok, text, warn) => h('span', { class: 'ins-tag' + (ok ? ' is-ok' : warn ? ' is-warn' : '') }, (ok ? '✓ ' : warn ? '! ' : '○ ') + text);
+    $('ins-ka-nodes').replaceChildren(...M.map((n, i) => { const r = ready(n); return h('button', { type: 'button', class: 'ins-m' + (cur === i ? ' border-blue-500 shadow-md' : ''), onclick: () => pick(i) },
+      h('span', { class: 'flex flex-wrap items-center gap-1.5' }, h('span', { class: 'font-mono text-xs font-bold text-slate-900' }, n.name), h('span', { class: 'font-mono text-[10px] text-slate-500' }, n.ip), n.role ? h('span', { class: 'rounded px-1.5 text-[10px] font-bold ' + (r ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800 motion-safe:animate-blink') }, r ? 'Ready' : 'NotReady') : h('span', { class: 'rounded bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600' }, n.dirty ? 'half-configured' : 'not in a cluster'), n.role === 'cp' ? h('span', { class: 'rounded bg-indigo-100 px-1.5 text-[10px] font-bold text-indigo-800' }, 'control-plane') : null),
+      h('span', { class: 'mt-2 flex flex-wrap gap-1' }, tag(!n.swap, 'swap off'), tag(n.mods, 'modules'), tag(n.fwd, 'ip_forward'), tag(n.ctd && n.cg, n.ctd ? (n.cg ? 'containerd · systemd cgroups' : 'containerd · cgroupfs') : 'containerd', n.ctd && !n.cg), tag(n.pkgs, 'kubelet kubeadm kubectl' + (n.hold ? ' · hold' : ''))),
+      n.role ? h('span', { class: 'mt-2 flex flex-wrap gap-1 border-t border-slate-200 pt-2' }, n.role === 'cp' ? ['etcd', 'kube-apiserver', 'controller-manager', 'scheduler'].map(c => h('span', { class: 'ins-tag is-ok motion-safe:animate-pop' }, c)) : h('span', { class: 'ins-tag is-ok motion-safe:animate-pop' }, 'kubelet joined'), h('span', { class: 'ins-tag motion-safe:animate-pop' + (n.cg ? ' is-ok' : ' is-warn') }, 'kube-proxy'),
+        n.role === 'cp' ? h('span', { class: 'ins-tag' + (r ? ' is-ok' : ' is-warn') }, r ? 'CoreDNS Running' : 'CoreDNS Pending') : null, C && C.cni ? h('span', { class: 'ins-tag motion-safe:animate-pop' + (cniOk() && n.cg ? ' is-ok' : ' is-warn') }, C.cni + (cniOk() ? '' : ' CrashLoopBackOff')) : h('span', { class: 'ins-tag is-warn' }, 'no Pod network'),
+        n.role === 'cp' && n.kubeconfig ? h('span', { class: 'ins-tag is-ok' }, '~/.kube/config') : null) : null); }));
+    const all = M.every(ready), v = $('ins-ka-verdict'), nx = next();
+    v.className = 'verdict mt-3 ' + (all ? 'ok' : why ? 'no' : 'wait');
+    v.textContent = all ? 'The cluster is complete: three nodes, all Ready. Check it with kubectl get nodes on controlplane, then reset and build it again without the hint button.' : why || (C ? (!C.cni ? 'The control plane runs. Nodes stay NotReady until a Pod network add-on is installed.' : M.filter(n => n.role).every(ready) ? `${M.filter(n => n.role).length} of 3 machines are in the cluster. Prepare and join the rest.` : 'The Pod network is starting. Nodes turn Ready in a moment.') : `No cluster yet. Every machine needs the same preparation. Next on ${M[nx[0]].name}.`) + (clock ? ` Clock: +${clock} h.` : '');
+    const n = M[cur], chips = ['swapoff -a', 'modprobe overlay && modprobe br_netfilter', 'sysctl -w net.ipv4.ip_forward=1', 'apt-get update && apt-get install -y containerd', CGCMD, KEYCMD, REPOCMD, 'apt-get update && apt-get install -y kubelet kubeadm kubectl && apt-mark hold kubelet kubeadm kubectl',
+      ...(cur === 0 ? [`kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=${CP_IP}`, 'kubeadm init', 'mkdir -p $HOME/.kube && cp -i /etc/kubernetes/admin.conf $HOME/.kube/config && chown $(id -u):$(id -g) $HOME/.kube/config', 'kubectl get nodes', 'kubectl get pods -A', 'kubectl describe node controlplane', FLANNEL, 'kubeadm token create --print-join-command', 'kubeadm token list'] : [C && C.tokens.length ? joinCmd(C.tokens[C.tokens.length - 1].t) : 'kubeadm join 192.168.56.11:6443 --token abcdef.0123456789abcdef --discovery-token-ca-cert-hash sha256:0000']),
+      'journalctl -u kubelet', 'kubeadm reset -f'];
+    const sig = cur + '|' + chips.join('|');
+    if (sig !== chipSig) { chipSig = sig; $('ins-ka-chips').textContent = ''; K.chips($('ins-ka-chips'), { exec: c => terms[cur].exec(c) }, chips); }
+    void n;
+  }
+  init();
+  terms = [0, 1, 2].map(i => K.term($('ins-ka-term' + i), { prompt: `root@${M[i].name}:~#`, height: '17rem', label: 'Terminal on ' + M[i].name, intro: `A fresh Ubuntu 24.04 machine: ${M[i].name}, ${M[i].ip}. Type help for the commands.`, run: runOn(i) }));
+  host.querySelectorAll('[data-ins-host]').forEach(b => b.addEventListener('click', () => pick(+b.dataset.insHost)));
+  $('ins-ka-reset').addEventListener('click', () => { init(); terms.forEach((t, i) => { t.clear(); t.print(`A fresh Ubuntu 24.04 machine: ${M[i].name}, ${M[i].ip}.`, 't-dim'); }); chipSig = ''; pick(0); });
+  $('ins-ka-day').addEventListener('click', () => { clock += 24; terms[cur].print('(24 hours pass. Bootstrap tokens created before now have expired.)', 't-dim'); paint(); });
+  $('ins-ka-hint').addEventListener('click', () => { const [i, c] = next(); terms[cur].print(`Next step, on ${M[i].name}: ${c}`, 't-dim'); });
+  $('ins-ka-next').addEventListener('click', () => { const [i, c] = next(); if (i !== cur) pick(i); terms[i].exec(c); });
+  setInterval(() => { if (host.offsetParent === null) return; if (C && C.cni && M.some(n => n.role && !ready(n))) paint(); }, 1500);
+  host.insKa = { done: () => M.every(ready), next };
+  pick(0);
+});

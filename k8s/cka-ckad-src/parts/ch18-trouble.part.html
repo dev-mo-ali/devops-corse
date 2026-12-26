@@ -1,0 +1,1131 @@
+<!--@CSS-->
+      .tr-pre { @apply m-0 overflow-x-auto rounded-xl bg-slate-900 px-4 py-3 font-mono text-[12px] leading-6 whitespace-pre text-slate-100; }
+<!--@HTML-->
+      <section class="ch" id="ch-trouble" data-num="18" data-title="Troubleshooting" data-src="CKA §14 Troubleshooting"
+               data-blurb="A method for finding faults, and 17 broken clusters to repair: applications, control plane, worker nodes and the network.">
+        <p class="ch-lead">Troubleshooting is 30% of the CKA exam, the largest domain. It is also the part of Kubernetes you cannot learn by reading: you learn it by repairing things. This chapter gives you a method, the commands for each layer, and a simulator with 17 broken clusters to fix.</p>
+
+        <article class="lesson" id="tr-intro" data-refs="CKA 14.1">
+          <h3>Troubleshooting: section introduction and method</h3>
+          <p>A broken cluster gives you a <strong>symptom</strong>: a page does not load, a Pod is <code>Pending</code>, a node is <code>NotReady</code>. The symptom is rarely where the fault is. People lose time in the exam because they start changing things before they know what is wrong. The cure is a fixed routine that you follow every time, even when you think you already know the answer.</p>
+
+          <figure class="dg" aria-label="The troubleshooting loop: symptom, hypothesis, cheapest evidence, fix one thing, test again">
+            <figcaption>The loop you repeat until the symptom is gone</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @2xl:grid-cols-5">
+              <div class="bx c-rose motion-safe:animate-signal adur-10000"><span class="num">1</span>Read the symptom<small>the exact words: refused, timeout, NotReady, Pending</small></div>
+              <div class="bx c-amber motion-safe:animate-signal adur-10000 ad-2000"><span class="num">2</span>Form one hypothesis<small>"the Service selects no Pods"</small></div>
+              <div class="bx c-blue motion-safe:animate-signal adur-10000 ad-4000"><span class="num">3</span>Check the cheapest evidence<small>one read-only command that proves or kills it</small></div>
+              <div class="bx c-indigo motion-safe:animate-signal adur-10000 ad-6000"><span class="num">4</span>Change one thing<small>the smallest fix that follows from the evidence</small></div>
+              <div class="bx c-emerald motion-safe:animate-signal adur-10000 ad-8000"><span class="num">5</span>Test as the user<small>same test as in step 1. Still broken? Next fault.</small></div>
+            </div>
+            <p class="dg-note">Exam tasks often hide two faults in one chain. After every fix, run the first test again instead of assuming you are done.</p>
+          </figure>
+
+          <h4>The universal order: get, describe, events, logs, exec</h4>
+          <p>Each command answers a different question and costs more time than the one before. Use them in this order and stop as soon as one gives the answer.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Step</th><th>Command</th><th>Question it answers</th><th>Who wrote the information</th></tr></thead>
+            <tbody>
+              <tr><th>1. get</th><td><code>kubectl get pods -o wide</code><br><code>kubectl get all -A</code></td><td>What is not as expected? Status, READY, RESTARTS, NODE, AGE.</td><td>The API server (the object's status)</td></tr>
+              <tr><th>2. describe</th><td><code>kubectl describe pod NAME</code></td><td>Why? State and Last State with exit code, the image, the command, probes, mounts, and the events at the bottom.</td><td>kubelet, scheduler, controllers</td></tr>
+              <tr><th>3. events</th><td><code>kubectl get events --sort-by=.lastTimestamp</code><br><code>kubectl get events -A --field-selector type=Warning</code></td><td>What happened around that time, also to objects that no longer exist? Events are kept for one hour.</td><td>Every component</td></tr>
+              <tr><th>4. logs</th><td><code>kubectl logs NAME [-c CONTAINER]</code><br><code>kubectl logs NAME --previous</code></td><td>What does the application itself say? <code>--previous</code> shows the run that crashed.</td><td>The process in the container (stdout, stderr)</td></tr>
+              <tr><th>5. exec</th><td><code>kubectl exec NAME -- env</code><br><code>kubectl exec -it NAME -- sh</code></td><td>What does the world look like from inside: environment, files, DNS, reachability?</td><td>You, inside the container</td></tr>
+            </tbody>
+          </table></div>
+          <p>When <code>kubectl</code> itself does not work, the same idea continues one level down, on the node: <code>systemctl status kubelet</code>, <code>journalctl -u kubelet</code>, <code>crictl ps -a</code>, <code>crictl logs ID</code>, and the files under <code>/etc/kubernetes</code>.</p>
+
+          <h4>Where is the fault? Four areas, four sets of tools</h4>
+          <div class="cols">
+            <div class="card"><h5>Application</h5><p>Pods, Services, ConfigMaps, Secrets. Tools: <code>kubectl get / describe / logs / exec</code>, <code>kubectl get endpoints</code>.</p></div>
+            <div class="card"><h5>Control plane</h5><p>API server, etcd, scheduler, controller manager. Tools: <code>kubectl -n kube-system get pods</code>, <code>crictl</code>, the static Pod manifests.</p></div>
+            <div class="card"><h5>Worker node</h5><p>kubelet, container runtime, disk, memory. Tools: <code>kubectl describe node</code>, <code>ssh</code>, <code>systemctl</code>, <code>journalctl</code>.</p></div>
+            <div class="card"><h5>Network</h5><p>CNI plugin, kube-proxy, CoreDNS, NetworkPolicy. Tools: a test Pod with <code>nslookup</code>, <code>wget</code>, <code>nc</code>.</p></div>
+          </div>
+
+          <h4>Every Pod status, and the first command for it</h4>
+          <p>The <code>STATUS</code> column of <code>kubectl get pods</code> is not the Pod phase. kubectl builds it from the phase, the container states and their reasons, so that one word tells you which component is unhappy.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Status</th><th>Meaning</th><th>First command</th></tr></thead>
+            <tbody>
+              <tr><th><code>Pending</code></th><td>Not placed on a node yet (or waiting for a volume).</td><td><code>kubectl describe pod P</code>: look for <code>FailedScheduling</code></td></tr>
+              <tr><th><code>ContainerCreating</code></th><td>On a node; the kubelet prepares network, volumes and image.</td><td><code>kubectl describe pod P</code>: <code>FailedMount</code>, <code>FailedCreatePodSandBox</code></td></tr>
+              <tr><th><code>ErrImagePull</code> / <code>ImagePullBackOff</code></th><td>The image cannot be downloaded; waiting before the next try.</td><td><code>kubectl describe pod P</code>: the pull error message</td></tr>
+              <tr><th><code>CrashLoopBackOff</code></th><td>The container starts, exits, and is restarted with a growing delay.</td><td><code>kubectl logs P --previous</code></td></tr>
+              <tr><th><code>Error</code></th><td>A container ended with a non-zero exit code.</td><td><code>kubectl logs P</code></td></tr>
+              <tr><th><code>Completed</code></th><td>All containers ended with exit code 0.</td><td><code>kubectl logs P</code> (fine for a Job)</td></tr>
+              <tr><th><code>OOMKilled</code></th><td>Killed by the kernel for exceeding the memory limit (exit code 137).</td><td><code>kubectl describe pod P</code>: Last State</td></tr>
+              <tr><th><code>CreateContainerConfigError</code></th><td>A ConfigMap or Secret (or a key in it) that the container needs is missing.</td><td><code>kubectl describe pod P</code>, then <code>kubectl get cm,secret</code></td></tr>
+              <tr><th><code>RunContainerError</code></th><td>The runtime could not start the process: command not found, bad mount.</td><td><code>kubectl describe pod P</code>: the <code>exec:</code> message</td></tr>
+              <tr><th><code>Init:N/M</code></th><td>N of M init containers have finished; the app containers wait.</td><td><code>kubectl logs P -c INIT-NAME</code></td></tr>
+              <tr><th><code>Terminating</code> (stuck)</th><td>Deleted, but the kubelet has not confirmed, or a finalizer blocks it.</td><td><code>kubectl get pod P -o wide</code>: is the node Ready?</td></tr>
+              <tr><th><code>Evicted</code></th><td>Stopped by the kubelet because the node ran short of memory or disk.</td><td><code>kubectl describe pod P</code>, then <code>kubectl describe node N</code></td></tr>
+              <tr><th><code>Running</code>, READY <code>0/1</code></th><td>The process runs; the readiness probe fails; no Service sends traffic.</td><td><code>kubectl describe pod P</code>: <code>Readiness probe failed</code></td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="sim" id="tr-sim-status">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Pod status decoder</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Click the status you see in <span class="font-mono">kubectl get pods</span>. You get what it means, who reports it, the likely causes and the commands in the order to run them.</p>
+              <div id="tr-st-grid" class="mt-3 flex flex-wrap gap-1.5"></div>
+              <div id="tr-st-out" class="mt-4"></div>
+            </div>
+          </div>
+
+          <div class="sim" id="tr-sim-tree">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>What do I check next? A decision tree</h4></div>
+            <div class="sim-body">
+              <p class="sim-help">Answer with what you see on the screen. Each answer narrows the search until one component is left, with the commands to confirm it. Click an earlier answer to go back to that question.</p>
+              <div id="tr-tree-box" class="mt-3"></div>
+            </div>
+          </div>
+
+          <p class="tip"><strong>Exam tip.</strong> Before you touch a task, run the <code>ssh</code> command it names and check <code>kubectl config current-context</code> or the namespace. A correct fix in the wrong cluster or namespace scores zero. Save a copy before you edit a system file: <code>cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/</code> (never inside the manifests directory: the kubelet would start it as a second static Pod).</p>
+        </article>
+
+        <article class="lesson" id="tr-app" data-refs="CKA 14.2">
+          <h3>Application failure</h3>
+          <p>An application in Kubernetes is a chain: a user, a Service, Pods, their configuration, and often a second tier behind them with its own Service and Pods. When "the application is down", exactly one link of that chain is broken (sometimes two). You find it by walking the chain from the user inwards and testing each link with one command.</p>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="The chain of a two-tier application and the check for each link">
+            <figcaption>Walk the chain from the user inwards</figcaption>
+            <div class="grid grid-cols-1 items-center gap-2 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr_auto_1fr]">
+              <div class="bx c-dark" data-on="1">User<small>http://NODE-IP:30080</small></div>
+              <span class="wire-h max-@3xl:hidden"><i></i></span>
+              <div class="bx c-teal" data-on="1,2,3">Service <span class="font-mono">web</span><small>NodePort 30080<br>port 8080 → targetPort 8080<br>selector app=web</small></div>
+              <span class="wire-h max-@3xl:hidden"><i></i></span>
+              <div class="bx c-sky" data-on="3,4,5"><span class="pod run"></span> Pod <span class="font-mono">web-…</span><small>label app=web<br>listens on 8080<br>env DB_HOST=mysql</small></div>
+              <span class="wire-h max-@3xl:hidden"><i></i></span>
+              <div class="bx c-teal" data-on="5,6">Service <span class="font-mono">mysql</span><small>ClusterIP<br>port 3306 → targetPort 3306<br>selector app=mysql</small></div>
+              <span class="wire-h max-@3xl:hidden"><i></i></span>
+              <div class="bx c-violet" data-on="6,7"><span class="pod run"></span> Pod <span class="font-mono">mysql-…</span><small>label app=mysql<br>listens on 3306<br>env: the root password</small></div>
+            </div>
+            <p data-cap="1"><strong>1. The way in.</strong> <code>curl -m 3 http://NODE-IP:30080</code>. Is the Service of type NodePort and is 30080 its <code>nodePort</code>? <code>kubectl get svc web</code> shows <code>8080:30080/TCP</code>.</p>
+            <p data-cap="2"><strong>2. The Service finds its Pods.</strong> <code>kubectl get endpoints web</code>. <code>&lt;none&gt;</code> means the selector matches no ready Pod: compare <code>kubectl describe svc web | grep Selector</code> with <code>kubectl get pods --show-labels</code>.</p>
+            <p data-cap="3"><strong>3. The ports line up.</strong> The endpoints show <code>PodIP:targetPort</code>. That port must be the one the container listens on. <code>port</code> is only for clients of the Service.</p>
+            <p data-cap="4"><strong>4. The web Pod is healthy.</strong> <code>kubectl get pods</code>: Running, READY 1/1, RESTARTS not growing. Otherwise <code>kubectl describe pod</code> and <code>kubectl logs --previous</code>.</p>
+            <p data-cap="5"><strong>5. The web Pod is configured for the next tier.</strong> <code>kubectl exec web-… -- env | grep DB_</code>. The host must be the name of a Service that exists, the user and password must be what the database expects.</p>
+            <p data-cap="6"><strong>6. The database Service finds its Pod.</strong> <code>kubectl get endpoints mysql</code>, <code>kubectl describe svc mysql</code>: the same checks as in steps 2 and 3, one tier further in.</p>
+            <p data-cap="7"><strong>7. The database Pod is healthy.</strong> <code>kubectl logs mysql-…</code>. A database that restarts usually complains about its own environment variables (a missing root password) or its volume.</p>
+          </figure>
+
+          <h4>Three ports with three meanings</h4>
+          <div class="cols">
+            <pre class="code yaml" data-title="service.yaml">apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: NodePort
+  selector:
+    app: web          # must equal the Pod labels
+  ports:
+  - port: 8080        # clients inside the cluster use web:8080
+    targetPort: 8080  # where traffic goes IN THE POD
+    nodePort: 30080   # clients outside use NODE-IP:30080</pre>
+            <pre class="code yaml" data-title="deployment.yaml (the Pod template)">  template:
+    metadata:
+      labels:
+        app: web          # what the selector looks for
+    spec:
+      containers:
+      - name: web
+        image: kodekloud/webapp-color
+        ports:
+        - containerPort: 8080   # documentation only
+        env:
+        - name: DB_HOST
+          value: mysql          # a Service name</pre>
+          </div>
+          <ul class="facts">
+            <li><strong>targetPort</strong> is the one that breaks things. If no process in the Pod listens on it, clients get <code>Connection refused</code> although the endpoints look healthy.</li>
+            <li><strong>containerPort</strong> does not open or close anything. The process decides where it listens. A wrong <code>containerPort</code> breaks nothing, unless the Service uses a <em>named</em> targetPort that refers to it.</li>
+            <li><strong>nodePort</strong> must be in 30000-32767 and is opened on every node by kube-proxy.</li>
+          </ul>
+
+          <h4>Read the error, it names the link</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>What the client sees</th><th>What it means</th><th>Look at</th></tr></thead>
+            <tbody>
+              <tr><th><code>bad address 'web'</code> / <code>Could not resolve host</code></th><td>DNS gave no answer: the Service does not exist under that name in that namespace, or cluster DNS is down.</td><td><code>kubectl get svc -A | grep web</code>; from another namespace use <code>web.NAMESPACE</code></td></tr>
+              <tr><th><code>Connection refused</code></th><td>The address is reachable and rejects the connection: a Service with no endpoints, or a wrong <code>targetPort</code>.</td><td><code>kubectl get endpoints</code>, <code>kubectl describe svc</code></td></tr>
+              <tr><th>Timeout</th><td>Packets disappear: a NetworkPolicy, a firewall, a wrong node IP, kube-proxy down.</td><td><code>kubectl get netpol</code>, the Network lesson below</td></tr>
+              <tr><th>HTTP 502 / 503, or an error page of the app</th><td>You reached the application; it cannot reach what it needs.</td><td><code>kubectl logs</code> of the Pod that answered, then the next tier</td></tr>
+              <tr><th><code>Access denied for user</code></th><td>The whole network path works. The credentials are wrong.</td><td><code>kubectl exec … -- env</code> on both tiers, the Secret</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Logs of a container that keeps crashing</h4>
+          <pre class="code sh"># the container that runs now (often empty: it has just started)
+$ kubectl logs web-7d4b9c-x2k8p
+# the run before, the one that crashed
+$ kubectl logs web-7d4b9c-x2k8p --previous
+# a Pod with several containers, or an init container
+$ kubectl logs web-7d4b9c-x2k8p -c log-agent
+# any Pod of a Deployment; follow; only the last lines
+$ kubectl logs deploy/web -f --tail=20
+# exit code and reason of the last crash
+$ kubectl describe pod web-7d4b9c-x2k8p | grep -A6 "Last State"</pre>
+          <pre class="code out">    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Sat, 26 Dec 2026 10:02:11 +0000
+      Finished:     Sat, 26 Dec 2026 10:02:12 +0000
+    Ready:          False
+    Restart Count:  6</pre>
+
+          <h4>Changing what is wrong</h4>
+          <pre class="code sh"># a Service: selector, ports, type
+$ kubectl edit svc web
+# a Deployment: image, env, command (a new rollout starts)
+$ kubectl set image deployment/web web=nginx:1.29
+$ kubectl set env deployment/web DB_HOST=mysql
+$ kubectl edit deployment web
+# a bare Pod: most fields cannot be changed in place
+$ kubectl get pod web -o yaml > web.yaml      # edit the file
+$ kubectl replace --force -f web.yaml         # delete and create again</pre>
+          <p class="warn"><strong>Do not edit the Pods of a Deployment.</strong> The ReplicaSet will create the next Pod from the old template and your fix is gone. Change the Deployment. And if <code>kubectl edit pod</code> says <code>Forbidden: pod updates may not change fields other than …</code>, kubectl has saved your version in <code>/tmp/kubectl-edit-XXXX.yaml</code>: run <code>kubectl replace --force -f</code> on that file.</p>
+          <p class="tip"><strong>Exam tip.</strong> Create the test client once and keep it: <code>kubectl run tester --image=busybox:1.36 -- sleep 3600</code>, then <code>kubectl exec tester -- wget -qO- -T 3 web:8080</code> and <code>kubectl exec tester -- nslookup web</code>. Add <code>-n NAMESPACE</code> so that the test starts where the real client lives: a short Service name only resolves inside its own namespace.</p>
+        </article>
+
+        <article class="lesson" id="tr-lab-app" data-kind="lab" data-refs="CKA 14.3, CKA 14.4">
+          <h3>Lab and solution: application failure</h3>
+          <p>These are original practice tasks for this lesson. First repair the seven application clusters in the simulator; then build the same faults on a real cluster with the manifest below, which is the best way to remember what each one looks like.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-pri" data-tr-open="svc-selector">Open the simulator: Service without endpoints</button>
+            <button type="button" class="btn btn-sm" data-tr-open="svc-port">Wrong targetPort</button>
+            <button type="button" class="btn btn-sm" data-tr-open="image">ImagePullBackOff</button>
+            <button type="button" class="btn btn-sm" data-tr-open="crash">CrashLoopBackOff</button>
+            <button type="button" class="btn btn-sm" data-tr-open="config">Config error</button>
+            <button type="button" class="btn btn-sm" data-tr-open="two-tier">Two faults</button>
+            <button type="button" class="btn btn-sm" data-tr-open="pending">Pending</button>
+          </div>
+          <h4>On a real cluster</h4>
+          <p>Create a namespace <code>shop</code> and apply this two-tier application. It contains <strong>four faults</strong>. The goal: <code>curl http://NODE-IP:30081</code> returns the page of the web application.</p>
+          <pre class="code yaml" data-title="broken-app.yaml">apiVersion: v1
+kind: Service
+metadata: {name: db, namespace: shop}
+spec:
+  selector: {name: mysql}
+  ports:
+  - port: 3306
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: db, namespace: shop, labels: {name: mysql}}
+spec:
+  containers:
+  - name: mysql
+    image: mysql:8.4
+    env:
+    - {name: MYSQL_ROOT_PASSWORD, value: paswrd}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: front, namespace: shop}
+spec:
+  type: NodePort
+  selector: {name: frontend}
+  ports:
+  - {port: 8080, targetPort: 8080, nodePort: 30081}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: front, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {name: front}}
+  template:
+    metadata: {labels: {name: front}}
+    spec:
+      containers:
+      - name: front
+        image: mmumshad/simple-front
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: DB_Host, value: db-svc}
+        - {name: DB_User, value: root}
+        - {name: DB_Password, value: password}</pre>
+          <ol class="steps">
+            <li>Find out why the NodePort does not answer at all.</li>
+            <li>Find out why the web application cannot find its database host.</li>
+            <li>Find out why it cannot connect once the name is right.</li>
+            <li>Find out why the database rejects the login.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ kubectl config set-context --current --namespace=shop
+# 1. the way in: the web Service selects nothing
+$ kubectl get endpoints front                 # <none>
+$ kubectl get pods --show-labels                    # name=front
+$ kubectl edit svc front                      # selector: name: front
+# 2. the page now loads and reports an unknown database host
+$ kubectl get svc                                   # the Service is called db
+$ kubectl set env deployment/front DB_Host=db
+# 3. the name resolves, the connection is refused
+$ kubectl describe svc db                           # TargetPort 8080, MySQL listens on 3306
+$ kubectl edit svc db                               # targetPort: 3306
+# 4. Access denied for user 'root'
+$ kubectl exec db -- env | grep MYSQL            # MYSQL_ROOT_PASSWORD=paswrd
+$ kubectl set env deployment/front DB_Password=paswrd
+$ curl http://NODE-IP:30081</pre>
+            <p>Each fault produced a different message: no answer (empty endpoints), a name error (wrong host), <code>connection refused</code> (wrong <code>targetPort</code>), <code>access denied</code> (wrong password). In step 4 you may also change the password on the database side, but then the bare Pod must be deleted and created again; changing the Deployment is one command and a clean rollout.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="tr-cp" data-refs="CKA 14.5">
+          <h3>Control plane failure</h3>
+          <p>The control plane is four programs: <strong>etcd</strong> stores the state, the <strong>kube-apiserver</strong> is the only door to it, the <strong>kube-scheduler</strong> gives new Pods a node, and the <strong>kube-controller-manager</strong> runs the loops that create and replace things. When one of them stops, running workloads keep running, because the kubelet and the containers do not need the control plane from second to second. What stops is <em>change</em>. Which kind of change stops tells you which component is down.</p>
+
+          <figure class="dg" data-stepper data-interval="3400" aria-label="What breaks when each control plane component is down">
+            <figcaption>Which component is down? Read it from the symptom</figcaption>
+            <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-4">
+              <div class="bx c-indigo" data-on="1">kube-scheduler<small>port 10259<br>gives Pods a node</small></div>
+              <div class="bx c-indigo" data-on="2">kube-controller-manager<small>port 10257<br>Deployment, ReplicaSet, node, endpoint loops</small></div>
+              <div class="bx c-indigo" data-on="3,4">kube-apiserver<small>port 6443<br>the only client of etcd</small></div>
+              <div class="bx c-violet" data-on="4">etcd<small>ports 2379 (clients), 2380 (peers)<br>the cluster state</small></div>
+            </div>
+            <div class="mt-3 grid grid-cols-1 gap-3 @2xl:grid-cols-4">
+              <div class="bx c-rose" data-on="1"><span class="pod pend"></span> new Pods stay Pending<small>NODE &lt;none&gt;, Events &lt;none&gt;</small></div>
+              <div class="bx c-rose" data-on="2">scale, rollout, delete: no reaction<small>READY 1/3 for ever; dead nodes not noticed</small></div>
+              <div class="bx c-rose" data-on="3">kubectl: connection refused<small>use crictl and the manifest</small></div>
+              <div class="bx c-rose" data-on="4">API server crash-loops too<small>its log: dial tcp 127.0.0.1:2379 refused</small></div>
+            </div>
+            <p data-cap="1"><strong>Scheduler down.</strong> Existing Pods are fine. New Pods are stored by the API server and wait: <code>Pending</code>, no node, and no <code>FailedScheduling</code> event, because nobody tried.</p>
+            <p data-cap="2"><strong>Controller manager down.</strong> <code>kubectl scale</code> is accepted (the API server stores the number), but no ReplicaSet controller creates Pods. Deleted Pods are not replaced. Service endpoints are not updated.</p>
+            <p data-cap="3"><strong>API server down.</strong> <code>The connection to the server HOST:6443 was refused</code>. kubectl is useless, the kubelets cannot report. Containers that run keep running.</p>
+            <p data-cap="4"><strong>etcd down.</strong> The API server has nowhere to read or write, fails its health check and is restarted in a loop. The first visible symptom is the same as in step 3: look at both containers.</p>
+          </figure>
+
+          <h4>kubeadm clusters: the components are static Pods</h4>
+          <p>kubeadm does not install the control plane as services. It writes four Pod manifests to <code>/etc/kubernetes/manifests</code> on the control plane node, and the kubelet of that node starts them (the directory is <code>staticPodPath</code> in <code>/var/lib/kubelet/config.yaml</code>). The kubelet watches the directory: save a changed file and the Pod is created again within seconds. Nothing to apply, nothing to restart.</p>
+          <pre class="code sh"># when the API server answers
+$ kubectl -n kube-system get pods
+$ kubectl -n kube-system describe pod kube-scheduler-controlplane
+$ kubectl -n kube-system logs kube-scheduler-controlplane
+# always possible, on the control plane node
+$ ls /etc/kubernetes/manifests
+$ crictl ps -a | grep -E "kube-|etcd"       # -a also shows containers that exited
+$ crictl logs CONTAINER-ID
+$ journalctl -u kubelet | tail -30          # why the kubelet could not start a static Pod
+$ ls /var/log/pods/ /var/log/containers/    # the log files themselves</pre>
+          <pre class="code out">NAME                                   READY   STATUS             RESTARTS      AGE
+coredns-7c65d6cfc9-4m2qh               1/1     Running            0             12d
+etcd-controlplane                      1/1     Running            0             12d
+kube-apiserver-controlplane            1/1     Running            0             12d
+kube-controller-manager-controlplane   1/1     Running            0             12d
+kube-proxy-x8b6k                       1/1     Running            0             12d
+kube-scheduler-controlplane            0/1     CrashLoopBackOff   7 (2m ago)    14m</pre>
+
+          <h4>What breaks in a manifest, and what it looks like</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Breakage in the manifest</th><th>What you see</th><th>Where the proof is</th></tr></thead>
+            <tbody>
+              <tr><th>Wrong image tag</th><td><code>ImagePullBackOff</code> on the static Pod</td><td><code>kubectl describe pod</code>, or <code>crictl images</code> and the kubelet journal</td></tr>
+              <tr><th>Mistyped command (<code>kube-schedulerrrr</code>)</th><td><code>CrashLoopBackOff</code>, Last State <code>StartError</code>, no logs</td><td>describe: <code>exec: "…": executable file not found in $PATH</code></td></tr>
+              <tr><th>Mistyped or unknown flag</th><td><code>CrashLoopBackOff</code></td><td>logs: <code>Error: unknown flag: --xyz</code></td></tr>
+              <tr><th>Wrong path to a certificate, key or kubeconfig in a flag</th><td><code>CrashLoopBackOff</code></td><td>logs: <code>open /etc/kubernetes/pki/x.crt: no such file or directory</code></td></tr>
+              <tr><th>Wrong <code>hostPath</code> of a volume (the flag is right, the directory mounted into the container is not)</th><td>The same "no such file" error, although the file exists on the node</td><td>Compare <code>volumes[].hostPath.path</code> with <code>volumeMounts[].mountPath</code> and the flag</td></tr>
+              <tr><th>Wrong <code>--etcd-servers</code> in the API server</th><td>API server restarts about every 20 s; kubectl refused</td><td><code>crictl logs</code>: <code>dial tcp 127.0.0.1:2389: connect: connection refused</code></td></tr>
+              <tr><th>Wrong port or scheme in a liveness or startup probe</th><td>The component starts fine and is killed again and again: <code>Running</code>, RESTARTS grows</td><td>describe: <code>Liveness probe failed</code>, <code>Killing</code></td></tr>
+              <tr><th>Expired certificate</th><td><code>x509: certificate has expired or is not yet valid</code> in kubectl or in component logs</td><td><code>kubeadm certs check-expiration</code>, then <code>kubeadm certs renew all</code></td></tr>
+              <tr><th>YAML syntax error in the manifest</th><td>The Pod disappears completely: not in kubectl, not in <code>crictl ps</code></td><td><code>journalctl -u kubelet | grep -i manifest</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>A healthy scheduler manifest, shortened, with the places that are broken most often:</p>
+          <pre class="code yaml" data-title="/etc/kubernetes/manifests/kube-scheduler.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-scheduler
+  namespace: kube-system
+spec:
+  containers:
+  - name: kube-scheduler
+    image: registry.k8s.io/kube-scheduler:v1.38.0      # the tag
+    command:
+    - kube-scheduler                                    # the binary name
+    - --kubeconfig=/etc/kubernetes/scheduler.conf       # a path INSIDE the container
+    - --leader-elect=true
+    livenessProbe:
+      httpGet: {host: 127.0.0.1, path: /livez, port: 10259, scheme: HTTPS}   # the port
+    volumeMounts:
+    - {name: kubeconfig, mountPath: /etc/kubernetes/scheduler.conf, readOnly: true}
+  hostNetwork: true
+  volumes:
+  - name: kubeconfig
+    hostPath: {path: /etc/kubernetes/scheduler.conf, type: FileOrCreate}   # a path ON THE NODE</pre>
+
+          <h4>Clusters where the components are systemd services</h4>
+          <p>A cluster built by hand ("the hard way") runs the same binaries as services on the control plane machines. There are no Pods to look at; use the service tools. The flags are in the unit files under <code>/etc/systemd/system/</code>.</p>
+          <pre class="code sh">$ systemctl status kube-apiserver kube-controller-manager kube-scheduler etcd
+$ journalctl -u kube-apiserver --no-pager | tail -30
+$ cat /etc/systemd/system/kube-apiserver.service
+# after changing a unit file
+$ systemctl daemon-reload && systemctl restart kube-apiserver</pre>
+          <p class="note"><strong>How to tell which kind of cluster you have.</strong> <code>kubectl -n kube-system get pods</code> lists <code>kube-apiserver-HOST</code>: static Pods (kubeadm). It lists only CoreDNS, kube-proxy and the CNI Pods: services.</p>
+          <p class="warn"><strong>After you save a manifest, wait.</strong> The kubelet needs up to about 20 seconds to notice the file and start the container, and the API server needs some seconds more to answer. <code>kubectl get pods</code> may still be refused for half a minute. Watch <code>crictl ps</code> instead of changing the file again.</p>
+          <p class="tip"><strong>Exam tip.</strong> For a "new Pods are Pending" task, check the scheduler before you study the Pod. For "the Deployment does not scale", check the controller manager. Both take one command: <code>kubectl -n kube-system get pods</code>.</p>
+        </article>
+
+        <article class="lesson" id="tr-lab-cp" data-kind="lab" data-refs="CKA 14.6, CKA 14.7">
+          <h3>Lab and solution: control plane failure</h3>
+          <p>Original practice tasks. Three broken control planes wait in the simulator: its Files panel holds the real manifest files, and the simulated kubelet reads them again when you save.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-pri" data-tr-open="scheduler">Open the simulator: Pending, and no events</button>
+            <button type="button" class="btn btn-sm" data-tr-open="controller">Scaling does nothing</button>
+            <button type="button" class="btn btn-sm" data-tr-open="apiserver">kubectl: connection refused</button>
+          </div>
+          <h4>On a real kubeadm cluster (a practice cluster, never one that matters)</h4>
+          <p>Break it yourself, one fault at a time, then repair it using only the commands of the lesson. Keep a copy of each manifest in <code>/root</code> first.</p>
+          <ol class="steps">
+            <li>In <code>kube-scheduler.yaml</code> change the image tag to <code>v1.38.0-wrong</code>. Create a Pod. Note the status of the new Pod and of the scheduler Pod. Repair it.</li>
+            <li>In <code>kube-controller-manager.yaml</code> change <code>--kubeconfig=/etc/kubernetes/controller-manager.conf</code> to a file that does not exist. Scale a Deployment from 1 to 3. Find the error text in the logs. Repair it.</li>
+            <li>In <code>kube-controller-manager.yaml</code> leave the flags alone and change the <code>hostPath</code> of the volume <code>k8s-certs</code> from <code>/etc/kubernetes/pki</code> to <code>/etc/kubernetes/WRONG-PKI-DIRECTORY</code>. Explain why the log complains about a file that exists on the node. Repair it.</li>
+            <li>In <code>kube-apiserver.yaml</code> change <code>--etcd-servers</code> to port 2389. Diagnose it without kubectl. Repair it.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh">$ cp /etc/kubernetes/manifests/*.yaml /root/
+# 1. wrong image tag
+$ kubectl run t1 --image=nginx; kubectl get pod t1             # Pending, no events
+$ kubectl -n kube-system get pods | grep scheduler             # ImagePullBackOff
+$ kubectl -n kube-system describe pod kube-scheduler-controlplane | tail -5
+$ vi /etc/kubernetes/manifests/kube-scheduler.yaml             # restore the tag
+# 2. wrong kubeconfig path
+$ kubectl scale deployment web --replicas=3; kubectl get deploy web     # 1/3
+$ kubectl -n kube-system logs kube-controller-manager-controlplane
+#   "command failed" err="stat /etc/kubernetes/controller-manager-XXXX.conf: no such file or directory"
+$ vi /etc/kubernetes/manifests/kube-controller-manager.yaml
+# 3. wrong hostPath
+$ kubectl -n kube-system logs kube-controller-manager-controlplane
+#   unable to load client CA provider: open /etc/kubernetes/pki/ca.crt: no such file or directory
+$ ls /etc/kubernetes/pki/ca.crt                                # it exists on the node
+$ grep -A3 "name: k8s-certs" /etc/kubernetes/manifests/kube-controller-manager.yaml
+# 4. API server cannot reach etcd
+$ kubectl get nodes                                            # connection refused
+$ crictl ps -a | grep kube-apiserver
+$ crictl logs CONTAINER-ID 2>&1 | tail -5                      # dial tcp 127.0.0.1:2389: connect: connection refused
+$ grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml
+$ vi /etc/kubernetes/manifests/kube-apiserver.yaml             # 2379
+$ watch crictl ps                                              # wait for kube-apiserver to stay Running</pre>
+            <p>Task 3 is the instructive one. The flag names a path <em>inside the container</em>. The container only sees what the volumes mount into it. With the wrong <code>hostPath</code>, the kubelet mounts an empty directory at <code>/etc/kubernetes/pki</code>, so the process cannot find a file that is plainly there on the node. Whenever a log says "no such file" for a file you can see, compare the three places: the flag, <code>volumeMounts[].mountPath</code> and <code>volumes[].hostPath.path</code>.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="tr-node" data-refs="CKA 14.8">
+          <h3>Worker node failure</h3>
+          <p>A node is "the kubelet plus what it needs": a container runtime, a network plugin, disk, memory, and a working connection to the API server. The control plane cannot look into a node. It only knows what the kubelet reports. So when a node is <code>NotReady</code> the question is always the same: is the kubelet not running, not able to report, or reporting that something it depends on is broken?</p>
+
+          <figure class="dg" data-stepper data-interval="3200" aria-label="How a node becomes NotReady and what happens to its Pods">
+            <figcaption>From a silent kubelet to rescheduled Pods</figcaption>
+            <div class="grid grid-cols-1 items-center gap-3 @2xl:grid-cols-[1fr_auto_1fr_auto_1fr]">
+              <div class="zone c-sky" data-on="1,2"><p class="lbl">node01</p><div class="bx mt-2">kubelet<small>renews its Lease every 10 s<br>posts node status</small></div></div>
+              <span class="wire-h max-@2xl:hidden"><i></i></span>
+              <div class="bx c-indigo" data-on="1,2,3">kube-apiserver<small>Lease in namespace<br>kube-node-lease</small></div>
+              <span class="wire-h max-@2xl:hidden"><i></i></span>
+              <div class="bx c-indigo" data-on="3,4,5">node controller<small>in kube-controller-manager<br>checks every 5 s</small></div>
+            </div>
+            <div class="mt-3 grid grid-cols-1 gap-3 @2xl:grid-cols-3">
+              <div class="bx c-emerald" data-on="1">Ready = True<small>heartbeat arrives</small></div>
+              <div class="bx c-amber" data-on="3,4">Ready = Unknown → NotReady<small>after 50 s without a heartbeat<br>taint node.kubernetes.io/unreachable</small></div>
+              <div class="bx c-rose" data-on="5">Pods evicted<small>after 300 s more (the default toleration)<br>replacements start on other nodes</small></div>
+            </div>
+            <p data-cap="1"><strong>1. Healthy.</strong> The kubelet renews a Lease object every 10 seconds and posts its conditions. <code>kubectl get nodes</code> shows <code>Ready</code>.</p>
+            <p data-cap="2"><strong>2. The kubelet falls silent.</strong> It stopped, crashed, lost the network, or its certificate expired. Nothing changes in the API yet.</p>
+            <p data-cap="3"><strong>3. After 50 seconds</strong> (the node monitor grace period) the node controller sets every condition to <code>Unknown</code>: "Kubelet stopped posting node status".</p>
+            <p data-cap="4"><strong>4. NotReady.</strong> <code>kubectl get nodes</code> shows <code>NotReady</code> and the node gets the taints <code>node.kubernetes.io/unreachable:NoSchedule</code> and <code>:NoExecute</code>. No new Pods go there.</p>
+            <p data-cap="5"><strong>5. After 5 more minutes</strong> the Pods are evicted: every Pod tolerates the NoExecute taint for 300 seconds by default. They show <code>Terminating</code> until the kubelet returns, and their controllers start replacements elsewhere.</p>
+          </figure>
+
+          <h4>Step 1, from the control plane: the conditions</h4>
+          <pre class="code sh">$ kubectl get nodes
+$ kubectl describe node node01</pre>
+          <pre class="code out">Conditions:
+  Type                 Status    Reason                       Message
+  ----                 ------    ------                       -------
+  NetworkUnavailable   False     FlannelIsUp                  Flannel is running on this node
+  MemoryPressure       Unknown   NodeStatusUnknown            Kubelet stopped posting node status.
+  DiskPressure         Unknown   NodeStatusUnknown            Kubelet stopped posting node status.
+  PIDPressure          Unknown   NodeStatusUnknown            Kubelet stopped posting node status.
+  Ready                Unknown   NodeStatusUnknown            Kubelet stopped posting node status.</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Condition</th><th>Healthy value</th><th>When it is not</th></tr></thead>
+            <tbody>
+              <tr><th>Ready</th><td>True</td><td><strong>False</strong>: the kubelet reports a problem itself (runtime down, CNI not ready). <strong>Unknown</strong>: the kubelet reports nothing at all.</td></tr>
+              <tr><th>MemoryPressure</th><td>False</td><td>True: available memory is below the eviction threshold (100Mi by default). Pods are evicted, BestEffort first.</td></tr>
+              <tr><th>DiskPressure</th><td>False</td><td>True: the node or image file system is nearly full (less than 10% free on nodefs, 15% on imagefs by default). Images are removed, then Pods are evicted.</td></tr>
+              <tr><th>PIDPressure</th><td>False</td><td>True: too many processes on the node.</td></tr>
+              <tr><th>NetworkUnavailable</th><td>False</td><td>True: the network of the node is not configured. Set by some CNI plugins and cloud providers.</td></tr>
+            </tbody>
+          </table></div>
+          <p><strong>Unknown is the important word.</strong> Four times <code>Unknown</code> with <code>NodeStatusUnknown</code> means the fault is between the kubelet and the API server, or the kubelet is dead. <code>Ready False</code> with a message means the kubelet is alive and tells you what it misses. Read the message.</p>
+
+          <h4>Step 2, on the node: the kubelet</h4>
+          <pre class="code sh">$ ssh node01
+$ systemctl status kubelet
+$ journalctl -u kubelet --no-pager | tail -30
+$ journalctl -u kubelet --since "10 minutes ago" | grep -E "E[0-9]{4}|failed"   # error lines start with E + date
+$ systemctl status containerd
+$ crictl ps; crictl info | head -20
+# the machine itself
+$ top;  free -m;  df -h;  df -i;  swapon --show</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th><code>systemctl status kubelet</code></th><th>Meaning</th><th>Next</th></tr></thead>
+            <tbody>
+              <tr><th><code>inactive (dead)</code></th><td>Stopped, or never started after a reboot (<code>disabled</code> in the Loaded line).</td><td><code>systemctl enable --now kubelet</code></td></tr>
+              <tr><th><code>activating (auto-restart)</code>, <code>code=exited, status=1/FAILURE</code></th><td>It starts and dies; systemd tries again every 10 s.</td><td><code>journalctl -u kubelet</code>: find the line with <code>"command failed"</code></td></tr>
+              <tr><th><code>active (running)</code></th><td>The process is fine. It cannot register, or a dependency is broken.</td><td><code>journalctl -u kubelet</code>: connection or x509 errors, runtime, CNI</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>The files the kubelet reads (kubeadm)</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>File</th><th>Holds</th><th>Typical fault and journal message</th></tr></thead>
+            <tbody>
+              <tr><th><code>/var/lib/kubelet/config.yaml</code></th><td>The KubeletConfiguration: <code>clientCAFile</code>, <code>cgroupDriver</code>, <code>clusterDNS</code>, <code>staticPodPath</code>, eviction thresholds.</td><td>Wrong CA path: <code>unable to load client CA file /etc/kubernetes/pki/WRONG-CA-FILE.crt: open …: no such file or directory</code></td></tr>
+              <tr><th><code>/etc/kubernetes/kubelet.conf</code></th><td>The kubeconfig of the kubelet: API server address and its client certificate.</td><td>Wrong address or port: <code>dial tcp 192.168.56.10:6553: connect: connection refused</code>, with the kubelet <code>active (running)</code></td></tr>
+              <tr><th><code>/var/lib/kubelet/pki/kubelet-client-current.pem</code></th><td>The client certificate, rotated automatically while the kubelet runs.</td><td>Expired after a long shutdown: <code>x509: certificate has expired or is not yet valid</code></td></tr>
+              <tr><th><code>/var/lib/kubelet/kubeadm-flags.env</code></th><td>Extra flags from kubeadm: the runtime socket, the pause image.</td><td>Wrong socket: <code>failed to connect to … containerd.sock</code></td></tr>
+              <tr><th><code>/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf</code></th><td>The systemd drop-in that puts the files above on the kubelet command line.</td><td>After a change: <code>systemctl daemon-reload</code></td></tr>
+            </tbody>
+          </table></div>
+          <pre class="code yaml" data-title="/var/lib/kubelet/config.yaml (shortened)">apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+authentication:
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt   # must exist on THIS node
+cgroupDriver: systemd                          # must equal the runtime's driver
+clusterDNS:
+- 10.96.0.10
+clusterDomain: cluster.local
+staticPodPath: /etc/kubernetes/manifests</pre>
+
+          <h4>Other faults that give NotReady</h4>
+          <ul class="facts">
+            <li><strong>containerd stopped.</strong> Journal: <code>failed to connect to unix:///run/containerd/containerd.sock</code>; the node reports <code>Ready False</code> with "container runtime is down". Fix: <code>systemctl enable --now containerd</code>.</li>
+            <li><strong>No CNI plugin.</strong> <code>Ready False</code>, message <code>container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized</code>. Normal right after <code>kubeadm init</code>; install the plugin, or repair its Pod on that node.</li>
+            <li><strong>Swap is on.</strong> By default the kubelet refuses to start: <code>running with swap on is not supported</code>. Fix: <code>swapoff -a</code> and remove the swap line from <code>/etc/fstab</code>.</li>
+            <li><strong>Full disk.</strong> <code>DiskPressure True</code>, Pods <code>Evicted</code>. <code>df -h</code>, clean <code>/var/log</code>, <code>crictl rmi --prune</code>.</li>
+            <li><strong>Clock far off or certificate expired.</strong> <code>x509</code> errors in the journal. Check <code>date</code> and <code>openssl x509 -in /var/lib/kubelet/pki/kubelet-client-current.pem -noout -dates</code>.</li>
+          </ul>
+          <p class="warn"><strong>The kubelet reads its files only at start.</strong> After every change: <code>systemctl restart kubelet</code> (after a unit or drop-in change, <code>systemctl daemon-reload</code> first). Then check with <code>systemctl status kubelet</code> on the node <em>and</em> <code>kubectl get nodes</code> on the control plane; the node needs some seconds to turn Ready.</p>
+          <p class="tip"><strong>Exam tip.</strong> <code>kubectl</code> has no kubeconfig on a worker node: it answers <code>localhost:8080 was refused</code>. That is not part of the fault. Do the node work, type <code>exit</code>, and run kubectl where the task started.</p>
+        </article>
+
+        <article class="lesson" id="tr-lab-node" data-kind="lab" data-refs="CKA 14.9, CKA 14.10">
+          <h3>Lab and solution: worker node failure</h3>
+          <p>Original practice tasks. The simulator has three clusters with a NotReady node. In each, <code>ssh node01</code> takes you to the node, where <code>systemctl</code>, <code>journalctl</code>, <code>cat</code>, <code>vi</code> and <code>sed -i</code> work on that node's files.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-pri" data-tr-open="kubelet-stopped">Open the simulator: node01 is NotReady</button>
+            <button type="button" class="btn btn-sm" data-tr-open="kubelet-config">The kubelet will not start</button>
+            <button type="button" class="btn btn-sm" data-tr-open="kubelet-conf">The kubelet runs, the node is NotReady</button>
+          </div>
+          <h4>On a real practice cluster</h4>
+          <ol class="steps">
+            <li>On a worker: <code>systemctl stop kubelet</code>. On the control plane, time how long the node stays <code>Ready</code>, and read the conditions afterwards. Start the kubelet again.</li>
+            <li>On a worker: copy <code>/var/lib/kubelet/config.yaml</code> to <code>/root</code>, then change <code>clientCAFile</code> to <code>/etc/kubernetes/pki/WRONG-CA-FILE.crt</code> and restart the kubelet. Find the one journal line that names the cause. Repair it.</li>
+            <li>On a worker: in <code>/etc/kubernetes/kubelet.conf</code> change the port of <code>server:</code> to 6553 and restart the kubelet. Note what <code>systemctl status</code> says and what the journal says. Repair it.</li>
+            <li>On a worker: <code>systemctl stop containerd</code>. Read <code>kubectl describe node</code>: is Ready <code>False</code> or <code>Unknown</code>, and what is the message? Repair it.</li>
+          </ol>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. about 50 s after the stop: NotReady, four conditions Unknown, "Kubelet stopped posting node status."
+$ ssh node01; systemctl status kubelet; systemctl start kubelet; exit
+# 2. status: activating (auto-restart)
+$ journalctl -u kubelet --no-pager | grep "command failed" | tail -1
+#   err="failed to construct kubelet dependencies: unable to load client CA file /etc/kubernetes/pki/WRONG-CA-FILE.crt: ..."
+$ ls /etc/kubernetes/pki                       # ca.crt
+$ vi /var/lib/kubelet/config.yaml              # clientCAFile: /etc/kubernetes/pki/ca.crt
+$ systemctl restart kubelet
+# 3. status: active (running)
+$ journalctl -u kubelet --no-pager | tail -5
+#   "Unable to register node with API server" err="Post \"https://controlplane:6553/api/v1/nodes\": dial tcp ...:6553: connect: connection refused"
+$ grep server /etc/kubernetes/kubelet.conf
+$ vi /etc/kubernetes/kubelet.conf              # https://controlplane:6443
+$ systemctl restart kubelet
+# 4. the kubelet still reports, so Ready is False (not Unknown): "container runtime is down"
+$ systemctl start containerd</pre>
+            <p>The four tasks show the three states of the service: dead (task 1), restarting (task 2), running but cut off (task 3), and running and reporting a broken dependency (task 4). <code>systemctl status</code> separates the first two from the rest; only the journal separates the last two.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="tr-net" data-refs="CKA 14.11">
+          <h3>Network troubleshooting</h3>
+          <p>"The network is broken" is four different problems, because cluster networking is four layers built by four components. Each layer needs the one below. So you test from the bottom up, and the <strong>first test that fails</strong> names the component.</p>
+
+          <figure class="dg" data-stepper data-interval="3400" aria-label="The four layers of cluster networking and the test for each">
+            <figcaption>Four layers, four owners, four tests</figcaption>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="grid grid-cols-1 items-center gap-2 @2xl:grid-cols-[1.1fr_1fr_1.5fr]" data-on="4"><div class="bx c-teal">4. Names<small>web.default.svc.cluster.local → ClusterIP</small></div><div class="bx c-indigo">CoreDNS<small>Deployment coredns, Service kube-dns 10.96.0.10</small></div><div class="bx c-dark font-mono">nslookup web</div></div>
+              <div class="grid grid-cols-1 items-center gap-2 @2xl:grid-cols-[1.1fr_1fr_1.5fr]" data-on="3"><div class="bx c-teal">3. Services<small>ClusterIP:port → one of the Pod IPs</small></div><div class="bx c-indigo">kube-proxy<small>DaemonSet, iptables or nftables rules on every node</small></div><div class="bx c-dark font-mono">wget -qO- -T 3 CLUSTER-IP:PORT</div></div>
+              <div class="grid grid-cols-1 items-center gap-2 @2xl:grid-cols-[1.1fr_1fr_1.5fr]" data-on="2"><div class="bx c-teal">2. Pod to Pod, across nodes<small>every Pod reaches every Pod IP, no NAT</small></div><div class="bx c-indigo">CNI plugin + node network<small>overlay or routes; firewall between nodes</small></div><div class="bx c-dark font-mono">wget -qO- -T 3 POD-IP:PORT</div></div>
+              <div class="grid grid-cols-1 items-center gap-2 @2xl:grid-cols-[1.1fr_1fr_1.5fr]" data-on="1"><div class="bx c-teal">1. The Pod has an IP<small>sandbox, veth pair, address from the node's Pod CIDR</small></div><div class="bx c-indigo">CNI plugin<small>called by the container runtime</small></div><div class="bx c-dark font-mono">kubectl get pod -o wide</div></div>
+            </div>
+            <p data-cap="1"><strong>Layer 1.</strong> A Pod stuck in <code>ContainerCreating</code> with <code>FailedCreatePodSandBox</code>, or a node <code>NotReady</code> with <code>cni plugin not initialized</code>: no CNI plugin, or a broken one. Look in <code>/etc/cni/net.d</code> and at the plugin's Pods.</p>
+            <p data-cap="2"><strong>Layer 2.</strong> Pods on the same node talk, Pods on different nodes do not: the plugin's Pod on one node is down, the Pod CIDR is wrong, or a firewall blocks the overlay port between the nodes.</p>
+            <p data-cap="3"><strong>Layer 3.</strong> The Pod IP answers, the ClusterIP does not. First the object: selector, endpoints, <code>targetPort</code>. If those are right, the node does not implement the Service: kube-proxy.</p>
+            <p data-cap="4"><strong>Layer 4.</strong> The ClusterIP answers, the name does not: CoreDNS or the <code>kube-dns</code> Service. Because DNS is itself a Service, a kube-proxy fault breaks names as well: always test layer 3 before you blame DNS.</p>
+          </figure>
+
+          <h4>The test Pod</h4>
+          <pre class="code sh">$ kubectl run tester --image=busybox:1.36 -- sleep 3600
+$ kubectl get pods -o wide; kubectl get svc
+# layer 2, 3, 4: the same request, three targets
+$ kubectl exec tester -- wget -qO- -T 3 10.244.1.7:80        # a Pod IP
+$ kubectl exec tester -- wget -qO- -T 3 10.96.119.48:80      # the ClusterIP
+$ kubectl exec tester -- wget -qO- -T 3 web                  # the name
+# DNS on its own, and a bare TCP test
+$ kubectl exec tester -- nslookup web
+$ kubectl exec tester -- nslookup kubernetes.default
+$ kubectl exec tester -- cat /etc/resolv.conf
+$ kubectl exec tester -- nc -zv -w 3 db 6379
+# one-shot variant that cleans up after itself
+$ kubectl run tmp --rm -it --restart=Never --image=busybox:1.36 -- nslookup web</pre>
+          <pre class="code out">search default.svc.cluster.local svc.cluster.local cluster.local
+nameserver 10.96.0.10
+options ndots:5</pre>
+          <p>For more tools (<code>dig</code>, <code>curl</code>, <code>tcpdump</code>, <code>ss</code>) use the image <code>nicolaka/netshoot</code>. To test from a node's own network: <code>kubectl debug node/node01 -it --image=busybox:1.36</code>.</p>
+
+          <h4>Layer 1 and 2: the CNI plugin</h4>
+          <pre class="code sh"># on the node
+$ ls /etc/cni/net.d/          # the configuration: 10-flannel.conflist, 10-calico.conflist, 05-cilium.conflist ...
+$ ls /opt/cni/bin/            # the plugin binaries
+$ journalctl -u kubelet | grep -i cni | tail
+# from the control plane
+$ kubectl get pods -A -o wide | grep -Ei "flannel|calico|cilium"
+$ kubectl -n kube-flannel logs ds/kube-flannel-ds
+$ kubectl get nodes -o custom-columns=NAME:.metadata.name,PODCIDR:.spec.podCIDR</pre>
+          <ul class="facts">
+            <li>The container runtime, not the kubelet, calls the plugin (the kubelet's CNI flags were removed in v1.24). It uses the first file in <code>/etc/cni/net.d</code> in shopbetical order: two plugins installed by mistake means the wrong one may win.</li>
+            <li>The plugin runs as a DaemonSet. One Pod of it in <code>CrashLoopBackOff</code> breaks the Pod network of exactly that node.</li>
+            <li>The Pod CIDR of the plugin must match <code>--pod-network-cidr</code> given to <code>kubeadm init</code> (Flannel expects 10.244.0.0/16 unless you change its ConfigMap).</li>
+            <li>Between the nodes these must be open: 8472/UDP (VXLAN: Flannel, Calico in VXLAN mode, Cilium), 179/TCP (Calico BGP), and 10250/TCP for the kubelet.</li>
+            <li>Weave Net appears in older material. Its repository was archived in June 2024: do not install it on a new cluster.</li>
+          </ul>
+
+          <h4>Layer 3: kube-proxy</h4>
+          <p>kube-proxy runs on every node as a Pod of the DaemonSet <code>kube-proxy</code>. It watches Services and EndpointSlices and writes packet rules (mode <code>iptables</code> by default, <code>nftables</code> on newer kernels; <code>ipvs</code> is deprecated since v1.35). Its configuration is the ConfigMap <code>kube-proxy</code>, mounted as the file <code>/var/lib/kube-proxy/config.conf</code>.</p>
+          <pre class="code sh">$ kubectl -n kube-system get ds kube-proxy
+$ kubectl -n kube-system get pods -l k8s-app=kube-proxy -o wide     # one per node, all Running?
+$ kubectl -n kube-system logs kube-proxy-x8b6k
+$ kubectl -n kube-system describe cm kube-proxy                      # config.conf: mode, clusterCIDR
+$ kubectl -n kube-system get ds kube-proxy -o yaml | grep -A4 command
+# on a node: do rules exist for the Service?
+$ iptables-save | grep web          # or: nft list ruleset | grep web</pre>
+          <pre class="code out">    - command:
+        - /usr/local/bin/kube-proxy
+        - --config=/var/lib/kube-proxy/config.conf
+        - --hostname-override=$(NODE_NAME)</pre>
+          <p>Typical faults: a wrong <code>--config</code> path or a wrong ConfigMap name in the DaemonSet (the log says <code>open /var/lib/kube-proxy/…: no such file or directory</code>), a broken <code>kubeconfig.conf</code> in the ConfigMap (kube-proxy cannot reach the API server), a wrong <code>clusterCIDR</code>. After changing the ConfigMap, restart the Pods: <code>kubectl -n kube-system rollout restart ds kube-proxy</code>.</p>
+          <p class="note">Some CNI plugins (Cilium, for example) can replace kube-proxy. On such a cluster there is no kube-proxy DaemonSet and Service problems are CNI problems. The exam clusters built with kubeadm have kube-proxy.</p>
+
+          <h4>Layer 4: CoreDNS</h4>
+          <pre class="code sh">$ kubectl -n kube-system get deploy coredns                 # 2/2?
+$ kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
+$ kubectl -n kube-system get svc kube-dns                   # ClusterIP 10.96.0.10, ports 53/UDP,53/TCP
+$ kubectl -n kube-system get endpoints kube-dns             # the CoreDNS Pod IPs on :53
+$ kubectl -n kube-system logs -l k8s-app=kube-dns
+$ kubectl -n kube-system describe cm coredns                # the Corefile</pre>
+          <pre class="code text" data-title="ConfigMap coredns, key Corefile">.:53 {
+    errors
+    health
+    ready
+    kubernetes cluster.local in-addr.arpa ip6.arpa {     # answers for Services and Pods
+       pods insecure
+       fallthrough in-addr.arpa ip6.arpa
+    }
+    prometheus :9153
+    forward . /etc/resolv.conf                           # everything else goes to the node's DNS
+    cache 30
+    loop                                                 # stops when it detects a forwarding loop
+    reload
+    loadbalance
+}</pre>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>What you find</th><th>Cause</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><th><code>coredns</code> 0/0, or Pods Pending</th><td>Scaled to zero; or no CNI plugin yet (CoreDNS waits for the Pod network).</td><td><code>kubectl -n kube-system scale deploy coredns --replicas=2</code>; install the CNI plugin.</td></tr>
+              <tr><th>CoreDNS in <code>CrashLoopBackOff</code>, log: <code>Loop (127.0.0.1:…) detected for zone "."</code></th><td>The node's <code>/etc/resolv.conf</code> points to a local stub (127.0.0.53 of systemd-resolved), so CoreDNS forwards to itself.</td><td>Point the kubelet to the real file: <code>resolvConf: /run/systemd/resolve/resolv.conf</code> in the kubelet configuration, or put real upstream servers in <code>forward</code>.</td></tr>
+              <tr><th>Cluster names resolve, external names do not</th><td>The <code>forward</code> target is wrong or unreachable.</td><td>Correct <code>forward . …</code> in the Corefile (<code>reload</code> applies it after a short while).</td></tr>
+              <tr><th>CoreDNS Pods Running, <code>kube-dns</code> endpoints <code>&lt;none&gt;</code></th><td>The selector of the Service does not match the label <code>k8s-app=kube-dns</code>, or its <code>targetPort</code> is not 53.</td><td><code>kubectl -n kube-system edit svc kube-dns</code></td></tr>
+              <tr><th>The Pod's <code>/etc/resolv.conf</code> has another nameserver</th><td><code>dnsPolicy: Default</code> or <code>None</code> in the Pod, or a wrong <code>clusterDNS</code> in the kubelet configuration of that node.</td><td>Use <code>dnsPolicy: ClusterFirst</code> (the default); correct <code>clusterDNS</code> and restart the kubelet.</td></tr>
+              <tr><th>A short name fails, the full name works</th><td>The Service is in another namespace: <code>web</code> only resolves in its own.</td><td>Use <code>web.shop</code> or <code>web.shop.svc.cluster.local</code>.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>NetworkPolicy as the cause</h4>
+          <p>Every layer can be healthy and a connection still fails, because a NetworkPolicy drops it on purpose. The mark is a <strong>timeout</strong> between two healthy Pods where the endpoints are correct. As soon as one policy selects a Pod for a direction, everything in that direction that no rule allows is dropped.</p>
+          <pre class="code sh">$ kubectl get netpol -A
+$ kubectl describe netpol db-allow-api
+$ kubectl get pods --show-labels          # do the client's labels match the "from" selector?</pre>
+          <ul class="facts">
+            <li>A policy with <code>policyTypes: [Egress]</code> on the client and no rule for port 53 blocks DNS: every name fails for that Pod only. Allow UDP and TCP 53 to <code>kube-system</code>.</li>
+            <li>In <code>from</code>, a <code>namespaceSelector</code> and a <code>podSelector</code> in <em>one</em> list item must both match; as <em>two</em> items either is enough. One dash too many changes the meaning.</li>
+            <li>Policies only act if the CNI plugin enforces them. More on writing them is in <a href="#ch-network">the networking chapter</a>.</li>
+          </ul>
+          <p class="tip"><strong>Exam tip.</strong> "Refused" and "timeout" are different faults. Refused: something answered "no" (no endpoints, wrong port). Timeout: nothing answered (NetworkPolicy, kube-proxy, firewall, wrong IP). Always give <code>wget</code>, <code>curl</code> and <code>nc</code> a short timeout (<code>-T 3</code>, <code>-m 3</code>, <code>-w 3</code>) or you wait a minute for each test.</p>
+        </article>
+
+        <article class="lesson" id="tr-lab-net" data-kind="lab" data-refs="CKA 14.12, CKA 14.13">
+          <h3>Lab and solution: troubleshoot the network</h3>
+          <p>Original practice tasks. Four clusters in the simulator have a network fault: two in DNS, one in kube-proxy, one NetworkPolicy. In each, start with the three requests from the lesson (Pod IP, ClusterIP, name) and let the first failure point the way.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-pri" data-tr-open="dns-zero">Open the simulator: names fail, IPs work</button>
+            <button type="button" class="btn btn-sm" data-tr-open="dns-svc">CoreDNS runs, names still fail</button>
+            <button type="button" class="btn btn-sm" data-tr-open="kube-proxy">Pod IPs answer, Services do not</button>
+            <button type="button" class="btn btn-sm" data-tr-open="netpol">A timeout between two Pods</button>
+          </div>
+          <h4>On a real practice cluster</h4>
+          <p>Create <code>kubectl create deployment web --image=nginx --replicas=2</code>, <code>kubectl expose deployment web --port=80</code> and the <code>tester</code> Pod. Then:</p>
+          <ol class="steps">
+            <li>Run <code>kubectl -n kube-system scale deployment coredns --replicas=0</code>. Show with three commands that the Pod IP and the ClusterIP work and the name does not. Repair it.</li>
+            <li>Run <code>kubectl -n kube-system edit ds kube-proxy</code> and change the path after <code>--config=</code> to <code>/var/lib/kube-proxy/configuration.conf</code>. Wait until the Pods are replaced. Which of the three requests fail now, and why does the name fail although CoreDNS is healthy? Repair it.</li>
+            <li>Apply the policy below. From <code>tester</code>, both <code>wget -T 3 web</code> and <code>nslookup web</code> behave differently than before. Explain each, then change the policy so that <code>tester</code> can resolve names and reach <code>web</code> on port 80, and nothing else.</li>
+          </ol>
+          <pre class="code yaml" data-title="tester-egress.yaml">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tester-egress
+spec:
+  podSelector:
+    matchLabels:
+      run: tester
+  policyTypes: [Egress]
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: web
+    ports:
+    - {protocol: TCP, port: 8080}</pre>
+          <details class="sol"><summary>Solution</summary><div class="sol-body">
+            <pre class="code sh"># 1. DNS only
+$ kubectl get pods -o wide; kubectl get svc web
+$ kubectl exec tester -- wget -qO- -T 3 POD-IP          # works
+$ kubectl exec tester -- wget -qO- -T 3 CLUSTER-IP      # works
+$ kubectl exec tester -- wget -qO- -T 3 web             # bad address
+$ kubectl -n kube-system get endpoints kube-dns         # <none>
+$ kubectl -n kube-system scale deployment coredns --replicas=2
+# 2. kube-proxy: ClusterIP and name fail, Pod IP works
+$ kubectl -n kube-system get pods -l k8s-app=kube-proxy                 # CrashLoopBackOff
+$ kubectl -n kube-system logs -l k8s-app=kube-proxy --tail=3
+$ kubectl -n kube-system describe cm kube-proxy | grep -B1 -A1 "^config.conf"
+$ kubectl -n kube-system edit ds kube-proxy             # --config=/var/lib/kube-proxy/config.conf
+# 3. the policy
+$ kubectl exec tester -- nslookup web                   # times out: egress to port 53 is not allowed
+$ kubectl exec tester -- wget -qO- -T 3 CLUSTER-IP      # times out: nginx listens on 80, the rule allows 8080
+$ kubectl edit netpol tester-egress</pre>
+            <pre class="code yaml" data-title="the corrected egress rules">  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: web
+    ports:
+    - {protocol: TCP, port: 80}
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - {protocol: UDP, port: 53}
+    - {protocol: TCP, port: 53}</pre>
+            <p>In task 2 the name fails because the resolver in the Pod asks 10.96.0.10, which is a ClusterIP: without kube-proxy on the node, no ClusterIP is translated, so the DNS question never reaches a CoreDNS Pod. Already running connections may survive for a while on a real cluster, because old rules stay in the kernel until the node reboots or the rules are flushed; new Services and changed endpoints are the first to break. In task 3 the policy has two mistakes: the port (a policy port is the port on the Pod, 80 here, not a Service port) and the missing DNS rule.</p>
+          </div></details>
+        </article>
+
+        <article class="lesson" id="tr-fix" data-kind="sim">
+          <h3>Fix the cluster: 17 broken clusters</h3>
+          <p>Each button starts a small cluster with one fault (in one case two). The task is written the way an exam task is written: it states the symptom and the goal, never the cause. Work in the terminal as you would on a real cluster. The checks under "Checked against the cluster" turn green when the cluster is really repaired, however you did it.</p>
+          <ul class="facts">
+            <li><code>kubectl edit KIND NAME</code> and <code>vi FILE</code> open the YAML in the <strong>Files</strong> panel under the terminal: change it and press <strong>Save</strong>. <code>sed -i 's/old/new/' FILE</code> works too.</li>
+            <li><code>ssh node01</code> moves you to a node (then <code>systemctl</code>, <code>journalctl -u kubelet</code>, <code>crictl</code>, <code>cat</code>, <code>ls</code>); <code>exit</code> brings you back. The Files panel always shows the files of the machine you are on.</li>
+            <li>Tick <em>show kube-system</em> in the cluster picture to see the control plane Pods.</li>
+            <li>Take a hint only after you have run at least <code>get</code> and <code>describe</code>. The simulator is a teaching model: timings are shortened and only the commands a CKA candidate types most are available.</li>
+          </ul>
+          <div class="sim" id="tr-sim-fix">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Fix the cluster</h4></div>
+            <div class="sim-body">
+              <div id="tr-fix-pick" class="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-4"></div>
+              <div id="tr-fix-brief" class="mt-4 scroll-mt-24"></div>
+              <div id="tr-fix-host" class="mt-4"></div>
+            </div>
+          </div>
+        </article>
+      </section>
+<!--@JS-->
+/* ───────── "fix the cluster": broken clusters built on the kubectl cluster simulator ───────── */
+const trQ = s => /^[\w@%+=:,.\/-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'";
+/* run the simulator's own version of a command from inside a scenario's version of it */
+const trBuiltin = (name, { argv, cluster: c, sim, fail }) => {
+  const saved = c.cfg.commands; c.cfg.commands = { ...saved }; delete c.cfg.commands[name];
+  let outs;
+  try { outs = c.exec([name, ...argv].map(trQ).join(' '), sim); } catch (e) { c.cfg.commands = saved; fail(e.message); }
+  c.cfg.commands = saved;
+  if (outs.some(o => o.err)) fail(outs.map(o => o.text).join('\n'));
+  return outs.map(o => o.text).join('\n');
+};
+/* kubectl edit: the object opens in the Files panel; Save applies it, as :wq does */
+const trEdit = ({ pos, flags, cluster: c, sim, fail }) => {
+  let [kw, name] = pos; if (kw && kw.includes('/')) [kw, name] = kw.split('/');
+  const kind = kw && c.resolveKind(kw);
+  if (!kind || !name) fail('error: you must specify the type and the name of the resource to edit, for example: kubectl edit svc web');
+  if (kind === 'Node') fail('error: editing a Node is not simulated: use kubectl label, kubectl taint or kubectl uncordon');
+  const ns = flags.n && flags.n !== true ? String(flags.n) : c.ctxNs, o = c.get(kind, name, ns);
+  if (!o) fail(`Error from server (NotFound): ${c.kinds[kind].names[0]} "${name}" not found`);
+  if ((o.metadata.ownerReferences || []).some(r => r.kind === 'Node')) fail(`error: ${name} is the mirror of a static Pod. The API server cannot change it: edit the manifest in /etc/kubernetes/manifests on the node (vi FILE).`);
+  const key = c.cp + ':/tmp/kubectl-edit-' + c.kinds[kind].names[1] + '-' + name + '.yaml';
+  c.files.set(key, '# kubectl edit: change the object below, then press Save. Saving applies it, like :wq in the real editor.\n' + K.yaml(c.manifest(o)));
+  if (sim && sim.openFile) sim.openFile(key);
+  return `(${c.kinds[kind].out}/${name} is open in the Files panel under the terminal: change it there and press Save)`;
+};
+const trSave = (key, text, c, sim) => {
+  if (!/:\/tmp\/kubectl-edit-/.test(key)) return null;
+  const say = (t, cls) => { if (sim && sim.term) sim.term.print(t, cls); return t; };
+  let doc = null;
+  try { doc = K.parseYaml(text)[0]; } catch (e) { return say('error: yaml: ' + e.message + '\nerror: Edit cancelled, no valid changes were saved.', 't-err'); }
+  if (!doc) return say('error: the file is empty\nerror: Edit cancelled, no valid changes were saved.', 't-err');
+  try { const r = c.apply(doc, { mode: 'apply', file: key.split(':')[1] }); return say(/unchanged$/.test(r) ? 'Edit cancelled, no changes made.' : r.replace(/ (configured|created)$/, ' edited'), 't-ok'); }
+  catch (e) { return say(`${e.message}\nA copy of your changes has been stored to "${key.split(':')[1]}"\nerror: Edit cancelled, no valid changes were saved.`, 't-err'); }
+};
+/* sed -i 's/old/new/' FILE : enough to repair a manifest from the command line */
+const trSed = ({ argv, cluster: c, fail, input }) => {
+  const inplace = argv.includes('-i'), rest = argv.filter(a => a !== '-i' && a !== '-e'), ex = rest[0] || '', file = rest[1];
+  const m = ex[0] === 's' && ex.length > 3 ? ex.slice(2).split(ex[1]) : null;
+  if (!m || m.length < 2) fail("sed: only the form  sed -i 's/old/new/' FILE  is simulated");
+  let text = input;
+  if (file) { text = c.files.get(c.fkey(file)); if (text == null) fail(`sed: can't read ${file}: No such file or directory`); }
+  const flags = (m[2] || '').includes('g') ? 'g' : '';
+  let re; try { re = new RegExp(m[0], flags); } catch { re = new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags); }
+  const out = String(text || '').split('\n').map(l => l.replace(re, () => m[1])).join('\n');
+  if (inplace && file) { c.files.set(c.fkey(file), out); return ''; }
+  return out.replace(/\n$/, '');
+};
+const trDep = (name, image, replicas, o = {}) => ({ apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name, labels: { app: name } }, spec: { replicas, selector: { matchLabels: { app: name } }, template: { metadata: { labels: { app: name } }, spec: { containers: [{ name, image, ...(o.c || {}) }], ...(o.pod || {}) } } } });
+const trSvc = (name, selector, port, targetPort, o = {}) => ({ apiVersion: 'v1', kind: 'Service', metadata: { name }, spec: { ...(o.type ? { type: o.type } : {}), selector, ports: [{ port, targetPort, ...(o.nodePort ? { nodePort: o.nodePort } : {}) }] } });
+const trPod = (name, image, labels, c = {}) => ({ apiVersion: 'v1', kind: 'Pod', metadata: { name, labels }, spec: { containers: [{ name, image, ...c }] } });
+const trTester = () => trPod('tester', 'busybox:1.36', { run: 'tester' }, { command: ['sleep', '3600'] });
+const trReady = (c, name, ns = 'default') => { const d = c.get('Deployment', name, ns); if (!d) return false; const s = c.depStatus(d); return d.spec.replicas > 0 && s.ready === d.spec.replicas && s.updated === d.spec.replicas; };
+const trPodOk = (c, name, ns = 'default') => { const p = c.get('Pod', name, ns); return !!p && c.podReady(p); };
+const trManifest = (c, file, from, to) => { const k = c.cp + ':/etc/kubernetes/manifests/' + file; c.files.set(k, c.files.get(k).replace(from, to)); };
+const trArg = (q, flag) => { const a = (q.command || []).find(x => String(x).startsWith(flag + '=')); return a ? String(a).slice(flag.length + 1) : null; };
+const trMatch = (sel, labels) => Object.entries(sel || {}).every(([k, v]) => (labels || {})[k] === String(v));
+const trOnce = (c, p, type, reason, msg) => { if (!c.events.some(e => e.uid === p.metadata.uid && e.message === msg)) c.event(p, type, reason, msg); };
+/* DNS answers only when the kube-dns Service really has endpoints on port 53 (the engine only looks for a CoreDNS Pod) */
+const trDns = (c, extra) => { c.dnsUp = function () { const s = this.get('Service', 'kube-dns', 'kube-system'); return !!s && this.endpoints(s).some(e => e.svcPort === 53 && e.port === 53) && (!extra || extra(this)); }; };
+const trWget = (c, target) => c.run('kubectl exec tester -- wget -qO- ' + target);
+const TR_KUBELET_CONF = port => `apiVersion: v1\nkind: Config\nclusters:\n- cluster:\n    certificate-authority-data: DATA+OMITTED\n    server: https://controlplane:${port}\n  name: default-cluster\ncontexts:\n- context:\n    cluster: default-cluster\n    namespace: default\n    user: default-auth\n  name: default-context\ncurrent-context: default-context\nusers:\n- name: default-auth\n  user:\n    client-certificate: /var/lib/kubelet/pki/kubelet-client-current.pem\n    client-key: /var/lib/kubelet/pki/kubelet-client-current.pem\n`;
+const TR_KUBELET_CFG = ca => `apiVersion: kubelet.config.k8s.io/v1beta1\nkind: KubeletConfiguration\nauthentication:\n  anonymous:\n    enabled: false\n  webhook:\n    enabled: true\n  x509:\n    clientCAFile: ${ca}\ncgroupDriver: systemd\nclusterDNS:\n- 10.96.0.10\nclusterDomain: cluster.local\nstaticPodPath: /etc/kubernetes/manifests\n`;
+
+const TR_AREAS = { app: 'Application', cp: 'Control plane', node: 'Worker node', net: 'Network' };
+const TR_SCEN = [
+  { id: 'svc-selector', area: 'app', title: 'Service without endpoints',
+    task: 'The Deployment <code>web</code> sits behind the Service <code>web-svc</code>. From the Pod <code>tester</code>, <code>wget -qO- web-svc</code> fails. Find the fault and repair it. Do not delete or recreate the Deployment.',
+    make: () => ({ objects: [trDep('web', 'nginx:1.29', 2), trSvc('web-svc', { app: 'wed' }, 80, 80), trTester()], chips: ['kubectl exec tester -- wget -qO- web-svc', 'kubectl get endpoints', 'kubectl get pods --show-labels'],
+      tasks: [{ text: 'Service <code>web-svc</code> has two endpoints.', check: c => { const s = c.get('Service', 'web-svc', 'default'); return !!s && new Set(c.endpoints(s).map(e => e.ip)).size === 2; } }, { text: '<code>kubectl exec tester -- wget -qO- web-svc</code> returns the nginx page.', check: c => /Welcome to nginx/.test(trWget(c, 'web-svc')) }] }),
+    hints: ['Start where the user is: `kubectl exec tester -- wget -qO- web-svc`. "Connection refused" means the name resolved, but nothing answers behind the Service.', '`kubectl get endpoints web-svc` prints `<none>`: the Service selects no Pod.', 'Compare `kubectl describe svc web-svc | grep -i selector` with `kubectl get pods --show-labels`.', '`kubectl edit svc web-svc`, change the selector to `app: web`, press Save.'],
+    cause: 'The selector of the Service is <code>app=wed</code>; the Pods carry <code>app=web</code>. A selector that matches nothing is valid, so nothing warned anybody. The EndpointSlice stays empty and connections to the ClusterIP are refused.',
+    sol: '$ kubectl exec tester -- wget -qO- web-svc          # connection refused\n$ kubectl get endpoints web-svc                     # <none>\n$ kubectl describe svc web-svc | grep -i selector   # app=wed\n$ kubectl get pods --show-labels                    # app=web\n$ kubectl edit svc web-svc                          # selector: app: web, then Save',
+    fix: ['kubectl edit svc web-svc', "sed -i 's/app: wed/app: web/' /tmp/kubectl-edit-service-web-svc.yaml", { save: '/tmp/kubectl-edit-service-web-svc.yaml' }] },
+  { id: 'svc-port', area: 'app', title: 'Endpoints exist, connection refused',
+    task: 'Service <code>shop</code> has endpoints, and still <code>kubectl exec tester -- wget -qO- shop</code> is refused. Repair the Service. The Pods are healthy: leave them alone.',
+    make: () => ({ objects: [trDep('shop', 'nginx:1.29', 2), trSvc('shop', { app: 'shop' }, 80, 8080), trTester()], chips: ['kubectl exec tester -- wget -qO- shop', 'kubectl describe svc shop', 'kubectl get pods -o wide'],
+      tasks: [{ text: 'The endpoints of <code>shop</code> use the port nginx listens on.', check: c => { const e = c.endpoints(c.get('Service', 'shop', 'default')); return e.length === 2 && e.every(x => x.port === 80); } }, { text: '<code>wget -qO- shop</code> from <code>tester</code> returns the nginx page.', check: c => /Welcome to nginx/.test(trWget(c, 'shop')) }] }),
+    hints: ['`kubectl get endpoints shop` lists two addresses, so the selector is right. Look at the port after the colon.', 'The endpoints say `:8080`. Test a Pod directly: `kubectl get pods -o wide`, then `kubectl exec tester -- wget -qO- POD-IP` works on port 80.', '`port` is what clients of the Service use. `targetPort` must be the port the container listens on.', '`kubectl edit svc shop` and set `targetPort: 80`.'],
+    cause: '<code>targetPort</code> is 8080, but nginx listens on 80. kube-proxy forwards to PodIP:8080, where no process listens, so the kernel of the Pod answers with a reset: connection refused.',
+    sol: '$ kubectl get endpoints shop        # 10.244.x.y:8080,10.244.x.z:8080\n$ kubectl get pods -o wide\n$ kubectl exec tester -- wget -qO- 10.244.1.3      # the Pod answers on 80\n$ kubectl edit svc shop             # targetPort: 80, then Save',
+    fix: ['kubectl edit svc shop', "sed -i 's/targetPort: 8080/targetPort: 80/' /tmp/kubectl-edit-service-shop.yaml", { save: '/tmp/kubectl-edit-service-shop.yaml' }] },
+  { id: 'image', area: 'app', title: 'A rollout that never gets ready',
+    task: 'Deployment <code>api</code> was created an hour ago and still has 0 of 3 Pods ready. Make it 3/3.',
+    make: () => ({ objects: [trDep('api', 'ngnix:1.29', 3)], chips: ['kubectl get pods', 'kubectl describe pod -l app=api', 'kubectl get events'],
+      tasks: [{ text: 'Deployment <code>api</code> is 3/3 ready.', check: c => trReady(c, 'api') }] }),
+    hints: ['`kubectl get pods`: the STATUS column says `ImagePullBackOff` or `ErrImagePull`. The container never started, so there are no logs.', '`kubectl describe pod -l app=api` and read Events: `Failed to pull image "ngnix:1.29"`.', 'Read the image name letter by letter.', '`kubectl set image deployment/api api=nginx:1.29`'],
+    cause: 'The image name is <code>ngnix</code>, not <code>nginx</code>. The kubelet asks the registry, gets "not found", reports <code>ErrImagePull</code> and retries with a growing delay (<code>ImagePullBackOff</code>, up to 5 minutes).',
+    sol: '$ kubectl get pods                       # ImagePullBackOff\n$ kubectl describe pod -l app=api        # Failed to pull image "ngnix:1.29"\n$ kubectl set image deployment/api api=nginx:1.29\n$ kubectl rollout status deployment/api',
+    fix: ['kubectl set image deployment/api api=nginx:1.29'] },
+  { id: 'crash', area: 'app', title: 'CrashLoopBackOff',
+    task: 'The Pod <code>batch-worker</code> restarts again and again. Find the reason and get it to stay <code>Running</code>. It is a bare Pod: there is no Deployment behind it.',
+    make: () => ({ objects: [trPod('batch-worker', 'busybox:1.36', { app: 'batch-worker' }, { command: ['sh', '-c', 'sleeep 3600'] })], chips: ['kubectl get pods', 'kubectl logs batch-worker', 'kubectl describe pod batch-worker'],
+      behaviour: (p, q) => /sleeep/.test([...(q.command || []), ...(q.args || [])].join(' ')) ? { exitAfter: 400, exitCode: 127, log: ['sh: sleeep: not found'] } : undefined,
+      tasks: [{ text: 'Pod <code>batch-worker</code> is Running and Ready.', check: c => trPodOk(c, 'batch-worker') }] }),
+    hints: ['`CrashLoopBackOff` means: the container starts, exits, and the kubelet waits longer each time before the next start. The process itself tells you why: `kubectl logs batch-worker` (add `--previous` for the run before).', 'The log says `sh: sleeep: not found`. `kubectl describe pod batch-worker` shows the Command and Exit Code 127 (command not found).', 'The command of a running Pod cannot be changed. `kubectl edit pod batch-worker` will refuse and keep your copy in /tmp.', '`kubectl replace --force -f /tmp/kubectl-edit-pod-batch-worker.yaml` deletes the Pod and creates it again from the corrected file.'],
+    cause: 'A typing mistake in the container command: <code>sleeep</code>. The shell exits with code 127, the kubelet restarts the container (restartPolicy Always) and backs off: 10 s, 20 s, 40 s, up to 5 minutes.',
+    sol: '$ kubectl logs batch-worker              # sh: sleeep: not found\n$ kubectl get pod batch-worker -o yaml > bw.yaml\n$ sed -i \'s/sleeep/sleep/\' bw.yaml       # or change it in the Files panel\n$ kubectl replace --force -f bw.yaml',
+    fix: ['kubectl get pod batch-worker -o yaml > bw.yaml', "sed -i 's/sleeep/sleep/' bw.yaml", 'kubectl replace --force -f bw.yaml'] },
+  { id: 'config', area: 'app', title: 'CreateContainerConfigError',
+    task: 'The Pods of Deployment <code>orders</code> never start. The Secret <code>orders-db</code> is correct and must not be changed. Repair the Deployment.',
+    make: () => ({ objects: [{ apiVersion: 'v1', kind: 'Secret', metadata: { name: 'orders-db' }, stringData: { password: 's3cr3t-pw' } }, trDep('orders', 'kodekloud/webapp-color', 2, { c: { env: [{ name: 'DB_PASSWORD', valueFrom: { secretKeyRef: { name: 'orders-db', key: 'db-password' } } }] } })], chips: ['kubectl get pods', 'kubectl describe pod -l app=orders', 'kubectl describe secret orders-db'],
+      tasks: [{ text: 'Deployment <code>orders</code> is 2/2 ready.', check: c => trReady(c, 'orders') }, { text: 'The Secret <code>orders-db</code> still has exactly one key, <code>password</code>.', check: c => { const s = c.get('Secret', 'orders-db', 'default'); return trReady(c, 'orders') && !!s && Object.keys(s.data).join() === 'password'; } }] }),
+    hints: ['`CreateContainerConfigError`: the image is there, but the kubelet cannot build the container configuration. That is nearly always a ConfigMap or Secret reference.', '`kubectl describe pod -l app=orders`, Events: `couldn\'t find key db-password in Secret default/orders-db`.', '`kubectl describe secret orders-db` lists the keys that exist.', '`kubectl edit deployment orders` and change `key: db-password` to `key: password`.'],
+    cause: 'The environment variable <code>DB_PASSWORD</code> asks for the key <code>db-password</code>, but the Secret holds the key <code>password</code>. The kubelet refuses to start a container with a missing required key.',
+    sol: '$ kubectl describe pod -l app=orders     # couldn\'t find key db-password in Secret default/orders-db\n$ kubectl describe secret orders-db      # password: 9 bytes\n$ kubectl edit deployment orders         # key: password, then Save',
+    fix: ['kubectl edit deployment orders', "sed -i 's/key: db-password/key: password/' /tmp/kubectl-edit-deployment-orders.yaml", { save: '/tmp/kubectl-edit-deployment-orders.yaml' }] },
+  { id: 'two-tier', area: 'app', title: 'Two tiers, two faults',
+    task: 'The shop front end is the Deployment <code>web</code> (NodePort 30080, try <code>kubectl exec tester -- wget -qO- 192.168.56.11:30080</code>). Since last night it is 0/2 ready. It needs the API, the Deployment <code>api</code>. Make <code>web</code> 2/2 ready. There may be more than one fault.',
+    make: () => ({ objects: [trDep('web', 'kodekloud/webapp-color', 2, { c: { env: [{ name: 'API_HOST', value: 'api-svc' }] } }), trDep('api', 'nginx:1.29', 0), trSvc('api-service', { app: 'api' }, 80, 80), trSvc('web', { app: 'web' }, 8080, 8080, { type: 'NodePort', nodePort: 30080 }), trTester()], chips: ['kubectl get all', 'kubectl logs deploy/web', 'kubectl get svc'],
+      behaviour: (p, q, c) => { if (p.metadata.labels.app !== 'web') return undefined; const host = ((q.env || []).find(e => e.name === 'API_HOST') || {}).value, svc = host && c.get('Service', host, 'default'), up = !!svc && c.endpoints(svc).length > 0; return { ready: up, log: [' * Serving on 0.0.0.0:8080', up ? `INFO  API reachable at http://${host}` : !svc ? `ERROR health check: dial tcp: lookup ${host} on 10.96.0.10:53: no such host` : `ERROR health check: dial tcp ${svc.spec.clusterIP}:80: connect: connection refused`] }; },
+      onTick: c => c.list('Pod', 'default').forEach(p => { if (p.metadata.labels.app === 'web' && p.status.phase === 'Running' && !c.podReady(p) && !p.metadata.deletionTimestamp) c.event(p, 'Warning', 'Unhealthy', 'Readiness probe failed: HTTP probe failed with statuscode: 503'); }),
+      tasks: [{ text: '<code>API_HOST</code> of <code>web</code> names a Service that exists.', check: c => { const d = c.get('Deployment', 'web', 'default'), e = d && (d.spec.template.spec.containers[0].env || []).find(x => x.name === 'API_HOST'); return !!e && !!c.get('Service', e.value, 'default'); } }, { text: 'Deployment <code>api</code> has at least one ready Pod.', check: c => { const d = c.get('Deployment', 'api', 'default'); return !!d && c.depStatus(d).ready > 0; } }, { text: 'Deployment <code>web</code> is 2/2 ready.', check: c => trReady(c, 'web') }] }),
+    hints: ['`Running` with READY 0/1: the process runs, the readiness probe fails (`kubectl describe pod` shows it). Ask the application why: `kubectl logs deploy/web`.', 'The log says `lookup api-svc ... no such host`. `kubectl get svc`: the Service is called `api-service`. `kubectl set env deployment/web API_HOST=api-service`', 'Read the log again: now it is `connection refused`. The name resolves, nothing is behind it: `kubectl get endpoints api-service`, `kubectl get deploy api`.', '`kubectl scale deployment api --replicas=2`'],
+    cause: 'Two independent faults in one chain. The front end looks for a Service name that does not exist (<code>api-svc</code> instead of <code>api-service</code>), and the API Deployment was scaled to 0, so even the right name has no endpoints. Fix one link, test again, and expect the next one.',
+    sol: '$ kubectl logs deploy/web                # lookup api-svc ... no such host\n$ kubectl get svc                        # api-service\n$ kubectl set env deployment/web API_HOST=api-service\n$ kubectl logs deploy/web                # connection refused\n$ kubectl get deploy api                 # 0/0\n$ kubectl scale deployment api --replicas=2',
+    fix: ['kubectl set env deployment/web API_HOST=api-service', 'kubectl scale deployment api --replicas=2'] },
+  { id: 'pending', area: 'app', title: 'Pods that stay Pending',
+    task: 'Both Pods of Deployment <code>report</code> have been <code>Pending</code> for ten minutes. Get them running <strong>without changing the Deployment</strong>.',
+    make: () => ({ objects: [trDep('report', 'nginx:1.29', 2, { pod: { nodeSelector: { disktype: 'ssd' } } })], chips: ['kubectl get pods -o wide', 'kubectl describe pod -l app=report', 'kubectl get nodes --show-labels'],
+      tasks: [{ text: 'Deployment <code>report</code> is 2/2 ready.', check: c => trReady(c, 'report') }, { text: 'Its Pod template still has <code>nodeSelector: disktype=ssd</code>.', check: c => { const d = c.get('Deployment', 'report', 'default'); return trReady(c, 'report') && (d.spec.template.spec.nodeSelector || {}).disktype === 'ssd'; } }] }),
+    hints: ['`Pending` with NODE `<none>` means the scheduler found no node. It writes the reason as an event: `kubectl describe pod -l app=report`.', 'The event says: `0/3 nodes are available: 1 node(s) had untolerated taint ..., 2 node(s) didn\'t match Pod\'s node affinity/selector`.', 'The Pod asks for `disktype=ssd`. `kubectl get nodes --show-labels | grep disktype` finds nothing.', '`kubectl label node node01 disktype=ssd`'],
+    cause: 'The Pod template has <code>nodeSelector: disktype: ssd</code>, and no node carries that label. The scheduler filters out every node and retries. Nothing is wrong with the scheduler: the request cannot be met.',
+    sol: '$ kubectl describe pod -l app=report     # didn\'t match Pod\'s node affinity/selector\n$ kubectl get nodes --show-labels | grep disktype\n$ kubectl label node node01 disktype=ssd',
+    fix: ['kubectl label node node01 disktype=ssd'] },
+
+  { id: 'scheduler', area: 'cp', title: 'Pending, and no events',
+    task: 'Deployment <code>checkout</code> was created five minutes ago. Its Pods are <code>Pending</code>, and <code>kubectl describe pod</code> shows no events at all. Repair the cluster so that <code>checkout</code> becomes 2/2.',
+    make: () => ({ showSystem: true, objects: [trDep('checkout', 'nginx:1.29', 2)], chips: ['kubectl get pods -o wide', 'kubectl -n kube-system get pods', 'ls /etc/kubernetes/manifests'],
+      setup: c => trManifest(c, 'kube-scheduler.yaml', '    - kube-scheduler\n', '    - kube-schedulerrrr\n'),
+      behaviour: (p, q) => q.name === 'kube-scheduler' && (q.command || [])[0] !== 'kube-scheduler' ? { exitAfter: 200, exitCode: 128, reason: 'StartError', log: [] } : undefined,
+      onTick: c => { const p = c.get('Pod', 'kube-scheduler-controlplane', 'kube-system'), cmd = p && (p.spec.containers[0].command || [])[0]; if (p && cmd !== 'kube-scheduler') trOnce(c, p, 'Warning', 'Failed', `Error: failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: exec: "${cmd}": executable file not found in $PATH: unknown`); },
+      tasks: [{ text: '<code>kube-scheduler-controlplane</code> is Running and Ready.', check: c => c.compUp('kube-scheduler') }, { text: 'Deployment <code>checkout</code> is 2/2 ready.', check: c => trReady(c, 'checkout') }] }),
+    hints: ['A `FailedScheduling` event would mean the scheduler tried and failed. No event at all means nobody tried. Look at the scheduler: `kubectl -n kube-system get pods`.', '`kube-scheduler-controlplane` is in `CrashLoopBackOff`. `kubectl -n kube-system describe pod kube-scheduler-controlplane`: `exec: "kube-schedulerrrr": executable file not found in $PATH`.', 'It is a static Pod: the kubelet builds it from a file on the node. `vi /etc/kubernetes/manifests/kube-scheduler.yaml`', 'Correct the first line under `command:` to `kube-scheduler` and press Save (or use `sed -i`). The kubelet replaces the Pod within seconds.'],
+    cause: 'The static Pod manifest of the scheduler starts a binary that does not exist. With no scheduler, new Pods keep an empty <code>spec.nodeName</code> for ever. Running Pods are not affected, which is why this can go unnoticed for hours.',
+    sol: '$ kubectl -n kube-system get pods                          # kube-scheduler-controlplane CrashLoopBackOff\n$ kubectl -n kube-system describe pod kube-scheduler-controlplane\n$ sed -i \'s/kube-schedulerrrr/kube-scheduler/\' /etc/kubernetes/manifests/kube-scheduler.yaml\n$ kubectl -n kube-system get pods                          # Running after a few seconds\n$ kubectl get pods',
+    fix: ["sed -i 's/kube-schedulerrrr/kube-scheduler/' /etc/kubernetes/manifests/kube-scheduler.yaml"] },
+  { id: 'controller', area: 'cp', title: 'Scaling does nothing',
+    task: 'Deployment <code>inventory</code> was scaled to 3 replicas ten minutes ago. There is still one Pod and no new event. Repair the cluster so that <code>inventory</code> reaches 3/3.',
+    make: () => ({ showSystem: true, objects: [trDep('inventory', 'nginx:1.29', 1)], chips: ['kubectl get deploy', 'kubectl -n kube-system get pods', 'kubectl -n kube-system logs kube-controller-manager-controlplane'],
+      setup: c => { for (let i = 0; i < 8; i++) { c.skew += 1500; c.tick(); } trManifest(c, 'kube-controller-manager.yaml', 'controller-manager.conf', 'controller-manager-XXXX.conf'); c.drop(c.get('Pod', 'kube-controller-manager-controlplane', 'kube-system')); c.get('Deployment', 'inventory', 'default').spec.replicas = 3; },
+      behaviour: (p, q) => { if (q.name !== 'kube-controller-manager') return undefined; const f = trArg(q, '--kubeconfig'); return f === '/etc/kubernetes/controller-manager.conf' ? undefined : { exitAfter: 500, exitCode: 1, log: ['I1226 10:02:11.482913       1 serving.go:386] Generated self-signed cert in-memory', `E1226 10:02:11.911724       1 run.go:72] "command failed" err="stat ${f}: no such file or directory"`] }; },
+      tasks: [{ text: '<code>kube-controller-manager-controlplane</code> is Running and Ready.', check: c => c.compUp('kube-controller-manager') }, { text: 'Deployment <code>inventory</code> is 3/3 ready.', check: c => trReady(c, 'inventory') }] }),
+    hints: ['`kubectl get deploy inventory` shows 1/3, and `kubectl get rs` shows DESIRED 1: the Deployment controller did not react. Controllers live in the kube-controller-manager: `kubectl -n kube-system get pods`.', 'It crash-loops. The process started, so it has logs: `kubectl -n kube-system logs kube-controller-manager-controlplane`.', '`stat /etc/kubernetes/controller-manager-XXXX.conf: no such file or directory`. Compare with `ls /etc/kubernetes` on a real node: the file is `controller-manager.conf`.', 'Correct `--kubeconfig` in `/etc/kubernetes/manifests/kube-controller-manager.yaml`.'],
+    cause: 'The flag <code>--kubeconfig</code> of the controller manager points to a file that does not exist, so the process exits at start. Without it no controller runs: Deployments do not create ReplicaSets, ReplicaSets do not create Pods, and dead nodes are not noticed.',
+    sol: '$ kubectl get deploy,rs\n$ kubectl -n kube-system get pods\n$ kubectl -n kube-system logs kube-controller-manager-controlplane\n$ grep kubeconfig /etc/kubernetes/manifests/kube-controller-manager.yaml\n$ sed -i \'s/controller-manager-XXXX.conf/controller-manager.conf/\' /etc/kubernetes/manifests/kube-controller-manager.yaml',
+    fix: ["sed -i 's/controller-manager-XXXX.conf/controller-manager.conf/' /etc/kubernetes/manifests/kube-controller-manager.yaml"] },
+  { id: 'apiserver', area: 'cp', title: 'kubectl: connection refused',
+    task: 'Every kubectl command on <code>controlplane</code> answers <code>The connection to the server controlplane:6443 was refused</code>. Bring the API server back.',
+    make: () => ({ showSystem: true, objects: [trDep('web', 'nginx:1.29', 2)], chips: ['kubectl get nodes', 'crictl ps -a', 'journalctl -u kubelet', 'ls /etc/kubernetes/manifests'],
+      nodes: [{ name: 'controlplane', role: 'control-plane', kubeletLog: ['Dec 26 10:31:52 controlplane kubelet[1893]: E1226 10:31:52.204418    1893 pod_workers.go:1301] "Error syncing pod, skipping" err="failed to \\"StartContainer\\" for \\"kube-apiserver\\" with CrashLoopBackOff: \\"back-off 40s restarting failed container=kube-apiserver pod=kube-apiserver-controlplane_kube-system\\"" pod="kube-system/kube-apiserver-controlplane"'] }, { name: 'node01' }, { name: 'node02' }],
+      setup: c => trManifest(c, 'kube-apiserver.yaml', '--etcd-servers=https://127.0.0.1:2379', '--etcd-servers=https://127.0.0.1:2389'),
+      behaviour: (p, q) => { if (q.name !== 'kube-apiserver') return undefined; const e = trArg(q, '--etcd-servers'); if (e === 'https://127.0.0.1:2379') return undefined; const addr = String(e).replace(/^https?:\/\//, ''); return { exitAfter: 900, exitCode: 1, ready: false, log: [`W1226 10:31:30.118402       1 logging.go:55] [core] [Channel #1 SubChannel #2]grpc: addrConn.createTransport failed to connect to {Addr: "${addr}", ServerName: "127.0.0.1"}. Err: connection error: desc = "transport: Error while dialing: dial tcp ${addr}: connect: connection refused"`, 'F1226 10:31:50.120077       1 instance.go:232] Error creating leases: error creating storage factory: context deadline exceeded'] }; },
+      tasks: [{ text: '<code>kubectl get nodes</code> answers again.', check: c => c.compUp('kube-apiserver') }] }),
+    hints: ['kubectl only talks to the API server, so it cannot help now. Go one level down, to the container runtime: `crictl ps -a | grep kube-apiserver`.', 'The container is `Exited` (or just restarted) and the ATTEMPT column keeps growing. `crictl logs CONTAINER-ID` (the first column): `dial tcp 127.0.0.1:2389: connect: connection refused`.', 'That is the etcd address. `crictl ps | grep etcd` shows etcd Running, and etcd listens on 2379.', '`grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml`, then correct the port to 2379. Wait a few seconds and run `kubectl get nodes`.'],
+    cause: '<code>--etcd-servers</code> names port 2389. etcd listens for clients on 2379, so the API server cannot open its storage and exits after about 20 seconds; the kubelet restarts it in a loop. Because kubectl is useless here, the tools are <code>crictl</code>, <code>journalctl -u kubelet</code> and the manifest file.',
+    sol: '$ kubectl get nodes                      # connection refused\n$ crictl ps -a | grep kube-apiserver     # Exited\n$ crictl logs CONTAINER-ID               # dial tcp 127.0.0.1:2389: connection refused\n$ grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml\n$ sed -i \'s/2389/2379/\' /etc/kubernetes/manifests/kube-apiserver.yaml\n$ kubectl get nodes',
+    fix: ['crictl ps -a', "sed -i 's/2389/2379/' /etc/kubernetes/manifests/kube-apiserver.yaml"] },
+
+  { id: 'kubelet-stopped', area: 'node', title: 'node01 is NotReady',
+    task: '<code>kubectl get nodes</code> shows <code>node01</code> as <code>NotReady</code>. Find out why, bring the node back, and return to <code>controlplane</code>.',
+    make: () => ({ nodes: [{ name: 'controlplane', role: 'control-plane' }, { name: 'node01', kubelet: 'inactive', ready: false }, { name: 'node02' }], objects: [trDep('web', 'nginx:1.29', 3)], chips: ['kubectl get nodes', 'kubectl describe node node01', 'ssh node01', 'systemctl status kubelet', 'journalctl -u kubelet'],
+      tasks: [{ text: '<code>node01</code> is Ready.', check: c => c.nodeReady('node01') }, { text: 'You are back on <code>controlplane</code>.', check: c => c.nodeReady('node01') && c.host === c.cp }] }),
+    hints: ['`kubectl describe node node01`: all conditions are `Unknown` with "Kubelet stopped posting node status". The control plane has not heard from the kubelet.', 'Go to the machine: `ssh node01`, then `systemctl status kubelet`.', '`inactive (dead)`. `journalctl -u kubelet` tells whether it crashed or was stopped: "Stopped kubelet.service".', '`systemctl start kubelet` (on a real node `systemctl enable --now kubelet`, so that it survives a reboot), then `exit` and `kubectl get nodes`.'],
+    cause: 'The kubelet service on node01 was stopped. The node itself is healthy, but nobody renews its Lease, so after 50 seconds (the default grace period) the node controller sets the conditions to Unknown and the node shows NotReady.',
+    sol: '$ kubectl describe node node01           # Kubelet stopped posting node status\n$ ssh node01\n$ systemctl status kubelet               # inactive (dead)\n$ journalctl -u kubelet | tail\n$ systemctl start kubelet\n$ exit\n$ kubectl get nodes',
+    fix: ['ssh node01', 'systemctl status kubelet', 'systemctl start kubelet', 'exit'] },
+  { id: 'kubelet-config', area: 'node', title: 'The kubelet will not start',
+    task: '<code>node01</code> is <code>NotReady</code>. Somebody "tidied up" the kubelet configuration yesterday. Repair the node.',
+    make: () => ({ nodes: [{ name: 'controlplane', role: 'control-plane' }, { name: 'node01', ready: false }, { name: 'node02' }], objects: [trDep('web', 'nginx:1.29', 3)], chips: ['kubectl get nodes', 'ssh node01', 'systemctl status kubelet', 'journalctl -u kubelet', 'cat /var/lib/kubelet/config.yaml', 'ls /etc/kubernetes/pki'],
+      files: { 'node01:/var/lib/kubelet/config.yaml': TR_KUBELET_CFG('/etc/kubernetes/pki/WRONG-CA-FILE.crt'), 'node01:/etc/kubernetes/pki/ca.crt': '-----BEGIN CERTIFICATE-----\n(simulated certificate)\n-----END CERTIFICATE-----\n', 'node01:/etc/kubernetes/kubelet.conf': TR_KUBELET_CONF(6443) },
+      kubeletCheck: (n, c) => { if (n.metadata.name !== 'node01') return null; let ca; try { ca = K.parseYaml(c.files.get('node01:/var/lib/kubelet/config.yaml') || '')[0].authentication.x509.clientCAFile; } catch (e) { return 'failed to load kubelet config file, path: /var/lib/kubelet/config.yaml, error: failed to decode: yaml: ' + e.message; } return ca === '/etc/kubernetes/pki/ca.crt' ? null : `failed to construct kubelet dependencies: unable to load client CA file ${ca}: open ${ca}: no such file or directory`; },
+      tasks: [{ text: '<code>clientCAFile</code> in <code>/var/lib/kubelet/config.yaml</code> on node01 names the file that exists.', check: c => /clientCAFile: \/etc\/kubernetes\/pki\/ca\.crt\s/.test(c.files.get('node01:/var/lib/kubelet/config.yaml') || '') }, { text: '<code>node01</code> is Ready.', check: c => c.nodeReady('node01') }] }),
+    hints: ['`ssh node01`, `systemctl status kubelet`: `activating (auto-restart)` with an exit code. The service is enabled and tries to start, then dies.', 'The reason is in the journal: `journalctl -u kubelet`. Read the last line that says `"command failed"`.', '`unable to load client CA file /etc/kubernetes/pki/WRONG-CA-FILE.crt`. `ls /etc/kubernetes/pki` shows the real name: `ca.crt`.', 'Correct `clientCAFile` in `/var/lib/kubelet/config.yaml` (`vi` opens it in the Files panel), then `systemctl restart kubelet`.'],
+    cause: 'The kubelet configuration names a client CA file that does not exist. The kubelet needs it to verify client certificates on port 10250, cannot build its dependencies and exits; systemd restarts it every 10 seconds. The fix is in the file, and the kubelet reads the file only when it starts.',
+    sol: '$ ssh node01\n$ systemctl status kubelet               # activating (auto-restart)\n$ journalctl -u kubelet | tail           # unable to load client CA file ...\n$ ls /etc/kubernetes/pki                 # ca.crt\n$ sed -i \'s#WRONG-CA-FILE.crt#ca.crt#\' /var/lib/kubelet/config.yaml\n$ systemctl restart kubelet\n$ exit',
+    fix: ['ssh node01', 'journalctl -u kubelet', "sed -i 's#WRONG-CA-FILE.crt#ca.crt#' /var/lib/kubelet/config.yaml", 'systemctl restart kubelet', 'exit'] },
+  { id: 'kubelet-conf', area: 'node', title: 'The kubelet runs, the node is NotReady',
+    task: '<code>node01</code> is <code>NotReady</code>, although <code>systemctl status kubelet</code> on the node says <code>active (running)</code>. Repair the node.',
+    make: () => {
+      const failing = c => c.host === 'node01' && c.get('Node', 'node01').sim.kubelet === 'failed';
+      const url = c => c.get('Node', 'node01').sim.kubeletErr || 'https://controlplane:6553', port = c => (url(c).match(/:(\d+)$/) || [0, '6553'])[1];
+      return { nodes: [{ name: 'controlplane', role: 'control-plane' }, { name: 'node01', ready: false }, { name: 'node02' }], objects: [trDep('web', 'nginx:1.29', 3)], chips: ['kubectl get nodes', 'ssh node01', 'systemctl status kubelet', 'journalctl -u kubelet', 'cat /etc/kubernetes/kubelet.conf'],
+        files: { 'node01:/etc/kubernetes/kubelet.conf': TR_KUBELET_CONF(6553) },
+        kubeletCheck: (n, c) => { if (n.metadata.name !== 'node01') return null; let s; try { s = K.parseYaml(c.files.get('node01:/etc/kubernetes/kubelet.conf') || '')[0].clusters[0].cluster.server; } catch (e) { return 'https://unreadable:0'; } return s === 'https://controlplane:6443' ? null : String(s); },
+        commands: {
+          systemctl: ctx => failing(ctx.cluster) && ctx.argv[0] === 'status' && /^kubelet/.test(ctx.argv[1] || '') ? `● kubelet.service - kubelet: The Kubernetes Node Agent\n     Loaded: loaded (/usr/lib/systemd/system/kubelet.service; enabled)\n    Drop-In: /usr/lib/systemd/system/kubelet.service.d\n             └─10-kubeadm.conf\n     Active: active (running)\n   Main PID: 2104 (kubelet)\n\nDec 26 10:14:07 node01 kubelet[2104]: E1226 10:14:07.412345    2104 kubelet_node_status.go:107] "Unable to register node with API server" err="Post \\"${url(ctx.cluster)}/api/v1/nodes\\": dial tcp 192.168.56.10:${port(ctx.cluster)}: connect: connection refused" node="node01"` : trBuiltin('systemctl', ctx),
+          journalctl: ctx => failing(ctx.cluster) && ctx.argv.join(' ').includes('kubelet') ? ['Dec 26 10:13:58 node01 systemd[1]: Started kubelet.service - kubelet: The Kubernetes Node Agent.', `Dec 26 10:14:07 node01 kubelet[2104]: E1226 10:14:07.412345    2104 kubelet_node_status.go:107] "Unable to register node with API server" err="Post \\"${url(ctx.cluster)}/api/v1/nodes\\": dial tcp 192.168.56.10:${port(ctx.cluster)}: connect: connection refused" node="node01"`, `Dec 26 10:14:09 node01 kubelet[2104]: E1226 10:14:09.118230    2104 reflector.go:158] "Unhandled Error" err="k8s.io/client-go/informers/factory.go:160: Failed to watch *v1.Service: Get \\"${url(ctx.cluster)}/api/v1/services\\": dial tcp 192.168.56.10:${port(ctx.cluster)}: connect: connection refused"`, 'Dec 26 10:14:11 node01 kubelet[2104]: E1226 10:14:11.006412    2104 kubelet.go:3008] "Error getting the current node from lister" err="node \\"node01\\" not found"'].join('\n') : trBuiltin('journalctl', ctx),
+        },
+        tasks: [{ text: '<code>/etc/kubernetes/kubelet.conf</code> on node01 points to <code>https://controlplane:6443</code>.', check: c => /server: https:\/\/controlplane:6443\s/.test(c.files.get('node01:/etc/kubernetes/kubelet.conf') || '') }, { text: '<code>node01</code> is Ready.', check: c => c.nodeReady('node01') }] };
+    },
+    hints: ['A running kubelet and a NotReady node: the kubelet works, but it cannot report. Either it cannot reach the API server, or the container runtime or the CNI plugin is broken. The journal says which: `ssh node01`, `journalctl -u kubelet`.', '`dial tcp 192.168.56.10:6553: connect: connection refused`. The API server listens on 6443.', 'The kubelet takes the API server address from its kubeconfig: `grep server /etc/kubernetes/kubelet.conf`.', 'Correct the port to 6443 and run `systemctl restart kubelet`: a running kubelet does not read the file again.'],
+    cause: 'The <code>server</code> line in <code>/etc/kubernetes/kubelet.conf</code> has the wrong port. The kubelet process is healthy, so systemd shows it as running, but every request to the API server is refused: no Lease renewal, no status, NotReady. <code>systemctl status</code> alone would have misled you; the journal did not.',
+    sol: '$ ssh node01\n$ systemctl status kubelet               # active (running)\n$ journalctl -u kubelet | tail           # dial tcp 192.168.56.10:6553: connection refused\n$ grep server /etc/kubernetes/kubelet.conf\n$ sed -i \'s/6553/6443/\' /etc/kubernetes/kubelet.conf\n$ systemctl restart kubelet\n$ exit',
+    fix: ['ssh node01', 'systemctl status kubelet', 'journalctl -u kubelet', "sed -i 's/6553/6443/' /etc/kubernetes/kubelet.conf", 'systemctl restart kubelet', 'exit'] },
+
+  { id: 'dns-zero', area: 'net', title: 'Names fail, IPs work',
+    task: 'From the Pod <code>tester</code>, <code>wget -qO- web</code> answers <code>bad address</code>. The same request to the ClusterIP of Service <code>web</code> works. Repair name resolution in the cluster.',
+    make: () => ({ showSystem: true, objects: [trDep('web', 'nginx:1.29', 2), trSvc('web', { app: 'web' }, 80, 80), trTester()], chips: ['kubectl exec tester -- wget -qO- web', 'kubectl exec tester -- nslookup web', 'kubectl exec tester -- cat /etc/resolv.conf', 'kubectl -n kube-system get deploy,svc,endpoints'],
+      setup: c => { c.get('Deployment', 'coredns', 'kube-system').spec.replicas = 0; trDns(c); },
+      tasks: [{ text: 'CoreDNS has at least one ready Pod.', check: c => c.depStatus(c.get('Deployment', 'coredns', 'kube-system')).ready > 0 }, { text: '<code>kubectl exec tester -- nslookup web</code> resolves.', check: c => /web\.default\.svc\.cluster\.local/.test(c.run('kubectl exec tester -- nslookup web')) }] }),
+    hints: ['A name fails and the IP works: the network is fine, DNS is not. `kubectl exec tester -- cat /etc/resolv.conf` shows where the Pod asks: `nameserver 10.96.0.10`.', 'That address is the Service `kube-dns` in `kube-system`. `kubectl -n kube-system get endpoints kube-dns` prints `<none>`.', 'A Service without endpoints: look for its Pods. `kubectl -n kube-system get deploy coredns` shows 0/0.', '`kubectl -n kube-system scale deployment coredns --replicas=2`'],
+    cause: 'The CoreDNS Deployment was scaled to 0. The Service <code>kube-dns</code> (10.96.0.10) still exists and every Pod still asks it, but no Pod answers. Connections by IP address never needed DNS, which is why they kept working.',
+    sol: '$ kubectl exec tester -- nslookup web                  # no servers could be reached\n$ kubectl exec tester -- cat /etc/resolv.conf          # nameserver 10.96.0.10\n$ kubectl -n kube-system get svc,endpoints kube-dns    # endpoints <none>\n$ kubectl -n kube-system get deploy coredns            # 0/0\n$ kubectl -n kube-system scale deployment coredns --replicas=2',
+    fix: ['kubectl -n kube-system scale deployment coredns --replicas=2'] },
+  { id: 'dns-svc', area: 'net', title: 'CoreDNS runs, names still fail',
+    task: 'Pods cannot resolve Service names: <code>kubectl exec tester -- nslookup web</code> times out. Both CoreDNS Pods are <code>Running</code>. Repair name resolution.',
+    make: () => ({ showSystem: true, objects: [trDep('web', 'nginx:1.29', 2), trSvc('web', { app: 'web' }, 80, 80), trTester()], chips: ['kubectl exec tester -- nslookup web', 'kubectl -n kube-system get pods -l k8s-app=kube-dns --show-labels', 'kubectl -n kube-system describe svc kube-dns'],
+      setup: c => { c.get('Service', 'kube-dns', 'kube-system').spec.selector = { 'k8s-app': 'core-dns' }; trDns(c); },
+      tasks: [{ text: 'Service <code>kube-dns</code> has endpoints.', check: c => c.endpoints(c.get('Service', 'kube-dns', 'kube-system')).length > 0 }, { text: '<code>kubectl exec tester -- nslookup web</code> resolves.', check: c => /web\.default\.svc\.cluster\.local/.test(c.run('kubectl exec tester -- nslookup web')) }] }),
+    hints: ['Follow the same chain as for any Service: Pods ask `10.96.0.10`, the Service `kube-dns`. Are the CoreDNS Pods behind it? `kubectl -n kube-system get endpoints kube-dns`', '`<none>`, although the Pods run. That is a selector problem: `kubectl -n kube-system describe svc kube-dns | grep -i selector`.', 'The selector says `k8s-app=core-dns`. The Pods: `kubectl -n kube-system get pods --show-labels | grep dns` carry `k8s-app=kube-dns`.', '`kubectl -n kube-system edit svc kube-dns` and set the selector to `k8s-app: kube-dns`.'],
+    cause: 'The selector of the <code>kube-dns</code> Service no longer matches the CoreDNS Pods. DNS is an ordinary application behind an ordinary Service: the checks are the same as for your own web Service, only in the <code>kube-system</code> namespace.',
+    sol: '$ kubectl -n kube-system get endpoints kube-dns        # <none>\n$ kubectl -n kube-system describe svc kube-dns         # Selector: k8s-app=core-dns\n$ kubectl -n kube-system get pods --show-labels | grep dns\n$ kubectl -n kube-system edit svc kube-dns             # selector: k8s-app: kube-dns, then Save',
+    fix: ['kubectl -n kube-system edit svc kube-dns', "sed -i 's/k8s-app: core-dns/k8s-app: kube-dns/' /tmp/kubectl-edit-service-kube-dns.yaml", { save: '/tmp/kubectl-edit-service-kube-dns.yaml' }] },
+  { id: 'kube-proxy', area: 'net', title: 'Pod IPs answer, Services do not',
+    task: 'From <code>tester</code>: Service names fail, and the ClusterIP of Service <code>web</code> times out, but the Pod IPs of <code>web</code> answer on port 80. The CoreDNS Pods are Running and <code>kube-dns</code> has endpoints. Repair the cluster.',
+    make: () => {
+      const st = { node: 'node01', direct: false };
+      const good = '/var/lib/kube-proxy/config.conf';
+      const down = (c, node) => !c.list('Pod', 'kube-system').some(p => p.metadata.labels['k8s-app'] === 'kube-proxy' && p.spec.nodeName === node && c.podReady(p));
+      return { showSystem: true, chips: ['kubectl get svc,pods -o wide', 'kubectl exec tester -- wget -qO- -T 3 web', 'kubectl -n kube-system get pods -o wide', 'kubectl -n kube-system describe cm kube-proxy'],
+        objects: [trDep('web', 'nginx:1.29', 2), trSvc('web', { app: 'web' }, 80, 80), trTester(), { apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: 'kube-proxy', namespace: 'kube-system', labels: { app: 'kube-proxy' } }, data: { 'config.conf': 'apiVersion: kubeproxy.config.k8s.io/v1alpha1\nkind: KubeProxyConfiguration\nclusterCIDR: 10.244.0.0/16\nmode: ""\n', 'kubeconfig.conf': 'apiVersion: v1\nkind: Config\nclusters:\n- cluster:\n    server: https://controlplane:6443\n  name: default\n' } }],
+        setup: c => { st.node = 'node01'; st.direct = false; c.get('DaemonSet', 'kube-proxy', 'kube-system').spec.template.spec.containers[0].command = ['/usr/local/bin/kube-proxy', '--config=/var/lib/kube-proxy/configuration.conf', '--hostname-override=$(NODE_NAME)']; trDns(c, cl => !down(cl, st.node)); },
+        behaviour: (p, q) => { if (q.name !== 'kube-proxy') return undefined; const f = trArg(q, '--config'); return f === good ? undefined : { exitAfter: 400, exitCode: 1, log: [`E1226 10:21:44.902117       1 run.go:72] "command failed" err="failed complete: open ${f}: no such file or directory"`] }; },
+        kubectl: { exec: ({ pos, flags, rest, cluster: c }) => { const p = c.get('Pod', String(pos[0] || '').replace(/^pods?\//, ''), flags.n && flags.n !== true ? String(flags.n) : c.ctxNs); st.node = (p && p.spec.nodeName) || 'node01'; const line = rest.join(' '); st.direct = c.list('Pod').some(x => x.status.podIP && !x.spec.hostNetwork && new RegExp('(^|[^\\d.])' + x.status.podIP.replace(/\./g, '\\.') + '($|[^\\d])').test(line)); return undefined; }, run: () => { st.node = 'node01'; st.direct = false; return undefined; } },
+        netcheck: (src, dst, port, c) => st.direct || !down(c, src.spec.nodeName || 'node01'),
+        tasks: [{ text: 'A kube-proxy Pod is Running on each of the three nodes.', check: c => ['controlplane', 'node01', 'node02'].every(n => !down(c, n)) }, { text: '<code>kubectl exec tester -- wget -qO- web</code> returns the nginx page.', check: c => /Welcome to nginx/.test(trWget(c, 'web')) }] };
+    },
+    hints: ['Pod IP works, ClusterIP does not: the Pod network (the CNI plugin) is fine. The component that turns a ClusterIP into Pod IPs on every node is kube-proxy. Names fail for the same reason: the DNS server 10.96.0.10 is a ClusterIP too.', '`kubectl -n kube-system get pods -l k8s-app=kube-proxy`: CrashLoopBackOff. `kubectl -n kube-system logs POD`: `open /var/lib/kube-proxy/configuration.conf: no such file or directory`.', 'That directory is the ConfigMap `kube-proxy`, mounted as files. `kubectl -n kube-system describe cm kube-proxy` shows the file name: `config.conf`.', '`kubectl -n kube-system edit ds kube-proxy` and set `--config=/var/lib/kube-proxy/config.conf`. The DaemonSet replaces its Pods one node at a time.'],
+    cause: 'The kube-proxy DaemonSet starts with <code>--config</code> pointing to a file name that is not in its ConfigMap, so kube-proxy crashes on every node. No kube-proxy means no rules for ClusterIPs: Pod-to-Pod traffic still flows, Service traffic goes nowhere, and DNS (itself a Service) fails with it.',
+    sol: '$ kubectl get pods -o wide; kubectl get svc web\n$ kubectl exec tester -- wget -qO- -T 3 POD-IP         # works\n$ kubectl exec tester -- wget -qO- -T 3 CLUSTER-IP     # times out\n$ kubectl -n kube-system get pods -l k8s-app=kube-proxy\n$ kubectl -n kube-system logs KUBE-PROXY-POD\n$ kubectl -n kube-system describe cm kube-proxy        # config.conf\n$ kubectl -n kube-system edit ds kube-proxy            # --config=/var/lib/kube-proxy/config.conf, then Save',
+    fix: ['kubectl -n kube-system edit ds kube-proxy', "sed -i 's#kube-proxy/configuration.conf#kube-proxy/config.conf#' /tmp/kubectl-edit-daemonset-kube-proxy.yaml", { save: '/tmp/kubectl-edit-daemonset-kube-proxy.yaml' }] },
+  { id: 'netpol', area: 'net', title: 'A timeout between two Pods',
+    task: 'The Pod <code>api</code> must reach the database: <code>kubectl exec api -- nc -zv db 6379</code> times out. The <code>db</code> Pod is Running and the Service <code>db</code> has an endpoint. Make it work, and keep the database closed to every other Pod.',
+    make: () => ({ chips: ['kubectl exec api -- nc -zv db 6379', 'kubectl get netpol', 'kubectl describe netpol db-allow-api', 'kubectl get pods --show-labels'],
+      kinds: { NetworkPolicy: { apiVersion: 'networking.k8s.io/v1', namespaced: true, names: ['networkpolicies', 'networkpolicy', 'netpol'], out: 'networkpolicy.networking.k8s.io', table: { head: ['NAME', 'POD-SELECTOR', 'AGE'], row: (c, o) => [o.metadata.name, Object.entries((o.spec.podSelector || {}).matchLabels || {}).map(([k, v]) => k + '=' + v).join(',') || '<none>', K8sSim.fmtAge(c.now() - o.metadata.creationTimestamp)] } } },
+      objects: [trPod('db', 'redis:7.4', { app: 'db' }), trSvc('db', { app: 'db' }, 6379, 6379), trPod('api', 'nginx:1.29', { app: 'api' }), trTester(), { apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: { name: 'db-allow-api' }, spec: { podSelector: { matchLabels: { app: 'db' } }, policyTypes: ['Ingress'], ingress: [{ from: [{ podSelector: { matchLabels: { role: 'api' } } }], ports: [{ protocol: 'TCP', port: 6379 }] }] } }],
+      netcheck: (src, dst, port, c) => { const pols = c.list('NetworkPolicy', dst.metadata.namespace).filter(np => trMatch((np.spec.podSelector || {}).matchLabels, dst.metadata.labels) && (np.spec.policyTypes || ['Ingress']).includes('Ingress')); return !pols.length || pols.some(np => (np.spec.ingress || []).some(r => (!r.from || r.from.some(f => f.podSelector && !f.namespaceSelector && src.metadata.namespace === dst.metadata.namespace && trMatch(f.podSelector.matchLabels, src.metadata.labels))) && (!r.ports || r.ports.some(x => +x.port === port)))); },
+      tasks: [{ text: '<code>kubectl exec api -- nc -zv db 6379</code> reports the port as open.', check: c => /open/.test(c.run('kubectl exec api -- nc -zv db 6379')) }, { text: 'The Pod <code>tester</code> still cannot reach <code>db</code>.', check: c => /open/.test(c.run('kubectl exec api -- nc -zv db 6379')) && /timed out/.test(c.run('kubectl exec tester -- nc -zv db 6379')) }] }),
+    hints: ['Read the error exactly. "Connection refused" would mean: reached the Pod, no listener. A timeout with a healthy endpoint means: packets are dropped on the way. Inside a cluster that is usually a NetworkPolicy: `kubectl get netpol`.', '`kubectl describe netpol db-allow-api`: it selects `app=db` and allows ingress on 6379 only from Pods with `role=api`.', '`kubectl get pod api --show-labels`: the Pod has `app=api` and no `role` label.', 'Either `kubectl label pod api role=api`, or `kubectl edit netpol db-allow-api` and select `app: api`. Do not delete the policy: the second task needs it.'],
+    cause: 'A NetworkPolicy isolates the <code>db</code> Pod and allows only Pods labelled <code>role=api</code>. The api Pod has no such label, so the CNI plugin drops its packets silently, which the client sees as a timeout. Deleting the policy would "fix" it and open the database to everybody.',
+    sol: '$ kubectl exec api -- nc -zv db 6379     # Operation timed out\n$ kubectl get endpoints db               # 10.244.x.y:6379, so the Service is fine\n$ kubectl get netpol\n$ kubectl describe netpol db-allow-api   # from: role=api\n$ kubectl get pod api --show-labels      # app=api\n$ kubectl label pod api role=api',
+    fix: ['kubectl label pod api role=api'] },
+];
+/* build the simulator config of a scenario: its own parts plus kubectl edit, Save and sed */
+const trCfg = s => {
+  const m = s.make();
+  return { ...m,
+    intro: `${TR_AREAS[s.area]} failure: ${s.title}.\nThe task is above. kubectl edit and vi open a file in the Files panel under this terminal; sed -i works too.`,
+    doneText: 'Repaired. Open "Root cause and fix" and compare it with what you did, then take the next cluster.',
+    tasksTitle: 'Checked against the cluster',
+    kubectl: { edit: trEdit, ...(m.kubectl || {}) }, commands: { sed: trSed, ...(m.commands || {}) }, onFileSave: trSave };
+};
+
+const trFmt = s => K.esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+
+/* ───────── Pod status decoder ───────── */
+const TR_STATUS = [
+  { s: 'Pending', tone: 'c-amber', who: 'kube-scheduler', what: 'The API server has stored the Pod, but it runs nowhere yet. If the NODE column says <none>, the scheduler has not placed it.', causes: ['No node passes the filters: requests larger than any free node, an untolerated taint, a nodeSelector or affinity nobody matches, all nodes cordoned.', 'A PersistentVolumeClaim of the Pod is not bound.', 'No events at all: the scheduler itself is down, or the Pod names a schedulerName that does not exist.'], cmds: ['kubectl describe pod POD            # Events: FailedScheduling says why', 'kubectl get nodes; kubectl describe node NODE | grep -A5 -i taints', 'kubectl get pvc', 'kubectl -n kube-system get pods     # is kube-scheduler Running?'], fix: 'Make the request satisfiable: label or untaint a node, lower the requests, create the volume, or repair the scheduler.' },
+  { s: 'ContainerCreating', tone: 'c-amber', who: 'kubelet + runtime + CNI', what: 'The Pod has a node. The kubelet is preparing it: the sandbox, the network, the volumes, the image. A few seconds is normal; minutes is a fault.', causes: ['A volume cannot be mounted: a ConfigMap or Secret used as a volume does not exist, or a PVC cannot attach (FailedMount).', 'The CNI plugin is missing or broken: "failed to create pod sandbox ... network plugin not initialized" (FailedCreatePodSandBox).', 'A very large image is still being pulled.'], cmds: ['kubectl describe pod POD            # FailedMount, FailedCreatePodSandBox', 'kubectl get cm,secret', 'kubectl -n kube-system get pods -o wide   # the CNI Pods on that node', 'ls /etc/cni/net.d                   # on the node'], fix: 'Create the missing ConfigMap, Secret or volume; install or repair the network plugin.' },
+  { s: 'ErrImagePull / ImagePullBackOff', tone: 'c-rose', who: 'kubelet + container runtime', what: 'The runtime could not download the image. ErrImagePull is the failed attempt; ImagePullBackOff is the wait before the next one (the delay doubles, up to 5 minutes).', causes: ['A typing mistake in the image name or tag ("not found", "manifest unknown").', 'A private registry without imagePullSecrets ("pull access denied", "unauthorized").', 'The node cannot reach the registry (DNS, proxy, firewall, rate limit).'], cmds: ['kubectl describe pod POD            # Failed to pull image "...": the reason is in the message', 'kubectl get pod POD -o jsonpath=\'{.spec.containers[*].image}\'', 'crictl pull IMAGE                   # on the node, to test by hand'], fix: 'kubectl set image deployment/NAME CONTAINER=IMAGE:TAG, or add the registry Secret to imagePullSecrets.' },
+  { s: 'CrashLoopBackOff', tone: 'c-rose', who: 'the process in the container', what: 'The container starts, the process exits, the kubelet restarts it and waits longer each time: 10 s, 20 s, 40 s ... up to 5 minutes. The status names the waiting, not the cause.', causes: ['The application fails: wrong command or arguments, a missing environment variable, a database it cannot reach.', 'The process ends at once because it has nothing to do (busybox without a command).', 'A liveness probe kills a healthy but slow container.', 'It is killed for memory again and again (see OOMKilled).'], cmds: ['kubectl logs POD                    # the current attempt', 'kubectl logs POD --previous         # the attempt that crashed', 'kubectl describe pod POD            # Last State: Reason and Exit Code, Command, probes'], fix: 'Read the exit code: 1 = application error, 127 = command not found, 126 = not executable, 137 = killed (OOM or SIGKILL), 143 = SIGTERM. Then correct the command, the configuration or the probe.' },
+  { s: 'Error', tone: 'c-rose', who: 'the process in the container', what: 'A container ended with a non-zero exit code and is not (or not yet) restarted. Typical for Jobs and for Pods with restartPolicy Never or OnFailure.', causes: ['The program failed. The exit code and the log tell why.'], cmds: ['kubectl logs POD', 'kubectl describe pod POD            # State: Terminated, Exit Code'], fix: 'Correct the program input or command and create the Pod or Job again.' },
+  { s: 'Completed', tone: 'c-sky', who: 'the process in the container', what: 'Every container ended with exit code 0. For a Job this is success. For a Deployment it is a mistake in the image or command: a server should not finish.', causes: ['A Job or a one-shot Pod did its work.', 'A long-running workload uses a command that ends (echo, a script without a loop).'], cmds: ['kubectl logs POD', 'kubectl get pod POD -o yaml | grep -A4 command'], fix: 'Nothing for a Job. For a service, give the container a process that keeps running.' },
+  { s: 'OOMKilled', tone: 'c-rose', who: 'the Linux kernel on the node', what: 'The container used more memory than its limit. The kernel killed the process with SIGKILL: exit code 137. Shown as the Last State reason; the visible status is usually CrashLoopBackOff.', causes: ['The memory limit is lower than the application needs.', 'A memory leak.', 'A unit mistake: 128m is not megabytes, write 128Mi.'], cmds: ['kubectl describe pod POD            # Last State: Terminated, Reason: OOMKilled, Exit Code: 137', 'kubectl top pod POD --containers', 'kubectl get pod POD -o jsonpath=\'{.spec.containers[*].resources}\''], fix: 'Raise resources.limits.memory (kubectl set resources deployment NAME --limits=memory=512Mi) or repair the application.' },
+  { s: 'CreateContainerConfigError', tone: 'c-rose', who: 'kubelet', what: 'The image is present, but the kubelet cannot build the container configuration, so it does not start it.', causes: ['An environment variable refers to a ConfigMap or Secret that does not exist.', 'The ConfigMap or Secret exists, but the key does not.', 'runAsNonRoot is set and the image runs as root.'], cmds: ['kubectl describe pod POD            # Error: configmap "x" not found / couldn\'t find key ...', 'kubectl get cm,secret', 'kubectl describe secret NAME        # the keys that exist'], fix: 'Create the object or correct the name or key in the Pod template. The kubelet retries by itself.' },
+  { s: 'RunContainerError', tone: 'c-rose', who: 'container runtime', what: 'The runtime created the container but could not start its process. In describe the last state says StartError.', causes: ['The command does not exist in the image: exec: "xyz": executable file not found in $PATH.', 'A volume is mounted over a path the process needs, or a subPath does not exist.', 'The file is not executable.'], cmds: ['kubectl describe pod POD            # the message names the binary or the path', 'kubectl get pod POD -o yaml | grep -B2 -A6 command'], fix: 'Correct command, args or the volumeMounts.' },
+  { s: 'Init:N/M', tone: 'c-amber', who: 'init containers', what: 'The Pod has M init containers and N have finished. They run one after the other, and the app containers wait for all of them. Init:Error and Init:CrashLoopBackOff mean the current one fails.', causes: ['An init container waits for something that never appears (a Service name, a database).', 'An init container fails: wrong command or image.'], cmds: ['kubectl describe pod POD            # which init container is running or failed', 'kubectl logs POD -c INIT-CONTAINER-NAME'], fix: 'Repair what the init container waits for, or its command. Logs of an init container always need -c.' },
+  { s: 'Terminating (stuck)', tone: 'c-amber', who: 'kubelet, finalizers', what: 'The Pod has a deletionTimestamp. The kubelet sends SIGTERM, waits terminationGracePeriodSeconds (30 s by default), then SIGKILL. Longer than that is a fault.', causes: ['The node is NotReady: no kubelet is there to confirm the stop.', 'A finalizer in metadata.finalizers is never removed.', 'A very long grace period and a process that ignores SIGTERM.'], cmds: ['kubectl get pod POD -o wide         # which node? is it Ready?', 'kubectl get pod POD -o jsonpath=\'{.metadata.finalizers}\'', 'kubectl delete pod POD --grace-period=0 --force   # last resort'], fix: 'Repair the node. Force-delete only when you know the container is really gone: the API object disappears, the process may not.' },
+  { s: 'Evicted', tone: 'c-rose', who: 'kubelet (node pressure)', what: 'The kubelet stopped the Pod to protect the node: memory, disk or PIDs ran short. The Pod stays in phase Failed as a record; its controller has already created a replacement.', causes: ['DiskPressure: the node file system or the image file system is nearly full.', 'MemoryPressure: BestEffort and Burstable Pods above their requests go first.', 'The Pod exceeded its ephemeral-storage limit.'], cmds: ['kubectl describe pod POD            # Message: The node was low on resource: ...', 'kubectl describe node NODE          # Conditions and events', 'df -h; free -m                      # on the node', 'kubectl delete pod --field-selector=status.phase=Failed'], fix: 'Free disk or memory on the node, set requests so that the scheduler spreads Pods properly, then delete the evicted records.' },
+  { s: 'Running, but 0/1 Ready', tone: 'c-amber', who: 'readiness probe', what: 'The process runs, but the readiness probe fails, so the Pod is removed from every Service. Nothing is restarted: readiness never kills.', causes: ['The probe uses the wrong port or path.', 'The application is up but a dependency is not (it answers 503).', 'initialDelaySeconds is too short for a slow start (use a startup probe).'], cmds: ['kubectl describe pod POD            # Readiness probe failed: ...', 'kubectl logs POD', 'kubectl exec POD -- wget -qO- localhost:PORT/PATH', 'kubectl get endpoints SERVICE       # the Pod is missing here'], fix: 'Correct the probe or the dependency. Compare the probe port with the port the process really listens on.' },
+];
+K.onShow('tr-sim-status', () => {
+  const h = K.h, grid = document.getElementById('tr-st-grid'), out = document.getElementById('tr-st-out');
+  let cur = K.store.get('tr-status', 3); if (!TR_STATUS[cur]) cur = 3;
+  const paint = () => {
+    const x = TR_STATUS[cur];
+    [...grid.children].forEach((b, i) => b.classList.toggle('is-on', i === cur));
+    out.replaceChildren(h('div', { class: 'motion-safe:animate-pop' },
+      h('div', { class: 'flex flex-wrap items-center gap-2' }, h('span', { class: 'bx ' + x.tone + ' font-mono' }, x.s), h('span', { class: 'text-xs font-semibold text-slate-500' }, 'reported by: ' + x.who)),
+      h('p', { class: 'mt-3 text-sm leading-6 text-slate-700' }, x.what),
+      h('div', { class: 'mt-3 grid gap-3 @3xl:grid-cols-2' },
+        h('div', { class: 'min-w-0 rounded-xl border border-slate-200 bg-white p-3' }, h('p', { class: 'lbl' }, 'Likely causes, most common first'), h('ol', { class: 'mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-700' }, x.causes.map(c => h('li', {}, c)))),
+        h('div', { class: 'min-w-0' }, h('p', { class: 'lbl mb-1.5' }, 'Commands, in this order'), h('pre', { class: 'tr-pre' }, x.cmds.join('\n')))),
+      h('p', { class: 'verdict ok mt-3' }, 'Fix: ' + x.fix)));
+  };
+  grid.replaceChildren(...TR_STATUS.map((x, i) => h('button', { type: 'button', class: 'btn btn-sm font-mono', onclick: () => { cur = i; K.store.set('tr-status', i); paint(); } }, x.s)));
+  paint();
+});
+
+/* ───────── decision tree: what do I check next? ───────── */
+const TR_TREE = {
+  start: { q: 'What do you see first?', o: [['kubectl itself fails', 'kubectl'], ['A node is NotReady', 'node'], ['A Pod is not Running or not Ready', 'pod'], ['Pods are Running, but the application cannot be reached', 'reach'], ['I change objects and nothing happens', 'nothing']] },
+  kubectl: { q: 'What does kubectl answer?', o: [['The connection to the server HOST:6443 was refused', 'r-apiserver'], ['Unable to connect to the server: x509 ... / certificate has expired', 'r-cert'], ['The connection to the server localhost:8080 was refused', 'r-kubeconfig'], ['Error from server (Forbidden)', 'r-rbac']] },
+  node: { q: 'On the node (ssh), what does systemctl status kubelet say?', o: [['inactive (dead)', 'r-kubelet-stopped'], ['activating (auto-restart), exit code', 'r-kubelet-crash'], ['active (running)', 'node-running']] },
+  'node-running': { q: 'The kubelet runs. What does journalctl -u kubelet repeat?', o: [['dial tcp ...: connection refused, or x509 errors, towards the API server', 'r-kubelet-api'], ['container runtime is down / failed to connect to containerd.sock', 'r-runtime'], ['NetworkPluginNotReady: cni plugin not initialized', 'r-cni'], ['Nothing wrong, but describe node shows DiskPressure, MemoryPressure or PIDPressure', 'r-pressure']] },
+  pod: { q: 'What is in the STATUS column of kubectl get pods?', o: [['Pending', 'pending'], ['ContainerCreating for a long time', 'r-creating'], ['ErrImagePull or ImagePullBackOff', 'r-image'], ['CrashLoopBackOff or Error', 'r-crash'], ['CreateContainerConfigError', 'r-config'], ['Running, but READY is 0/1', 'r-ready']] },
+  pending: { q: 'kubectl describe pod: what is under Events?', o: [['FailedScheduling: 0/N nodes are available ...', 'r-unsched'], ['Nothing at all (<none>)', 'r-scheduler'], ['persistentvolumeclaim "x" not found, or unbound', 'r-pvc']] },
+  reach: { q: 'Test from a Pod inside the cluster (kubectl exec or kubectl run tmp --rm -it --image=busybox). Which is the first step that fails?', o: [['The Pod IP itself, on the container port', 'reach-pod'], ['The Pod IP works, the ClusterIP of the Service fails', 'reach-svc'], ['The ClusterIP works, the Service name fails', 'r-dns'], ['Everything works inside; it fails from outside (NodePort, Ingress)', 'r-outside']] },
+  'reach-pod': { q: 'How does the direct request to the Pod IP fail?', o: [['Connection refused', 'r-listen'], ['Timeout from a Pod on another node, fine from the same node', 'r-cni-cross'], ['Timeout from everywhere, the Pod is healthy', 'r-netpol']] },
+  'reach-svc': { q: 'What does kubectl get endpoints SERVICE show?', o: [['<none>', 'r-selector'], ['Addresses, but with the wrong port', 'r-targetport'], ['Correct addresses and ports', 'r-proxy']] },
+  nothing: { q: 'Which change is ignored?', o: [['I scale a Deployment or delete a Pod: no new Pods are created', 'r-cm'], ['New Pods are created but stay Pending with no events', 'r-scheduler'], ['I changed a static Pod manifest and the Pod is gone', 'r-static']] },
+  'r-apiserver': { r: 'The kube-apiserver is down, or you are asking the wrong address.', why: 'On a kubeadm cluster the API server is a static Pod. Typical causes: a mistake in /etc/kubernetes/manifests/kube-apiserver.yaml (a flag, a certificate path, the etcd address, a hostPath), or etcd is down and takes the API server with it.', cmds: ['crictl ps -a | grep -E "kube-apiserver|etcd"', 'crictl logs CONTAINER-ID', 'journalctl -u kubelet | grep -i apiserver | tail', 'vi /etc/kubernetes/manifests/kube-apiserver.yaml'] },
+  'r-cert': { r: 'A certificate problem between kubectl and the API server.', why: 'The client certificate in your kubeconfig or the serving certificate of the API server has expired (kubeadm leaf certificates live one year), or the kubeconfig names the wrong CA.', cmds: ['kubeadm certs check-expiration', 'kubeadm certs renew all        # then restart the control plane static Pods', 'openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -dates', 'kubectl config view --minify'] },
+  'r-kubeconfig': { r: 'kubectl found no kubeconfig and fell back to localhost:8080.', why: 'You are on a machine or a user without ~/.kube/config (for example after ssh to a worker node, or after sudo -i).', cmds: ['exit                            # go back to the control plane host', 'export KUBECONFIG=/etc/kubernetes/admin.conf', 'kubectl config current-context'] },
+  'r-rbac': { r: 'The API server works. Your user is not allowed to do this.', why: 'An authorization problem (RBAC), not a failure of the cluster: a Role or RoleBinding is missing or names another namespace, verb or resource.', cmds: ['kubectl auth can-i VERB RESOURCE -n NAMESPACE --as USER', 'kubectl get rolebinding,clusterrolebinding -A | grep USER', 'kubectl describe role ROLE -n NAMESPACE'] },
+  'r-kubelet-stopped': { r: 'The kubelet service is stopped.', why: 'Somebody stopped it, or it is not enabled and the node was rebooted.', cmds: ['journalctl -u kubelet | tail', 'systemctl enable --now kubelet', 'systemctl status kubelet'] },
+  'r-kubelet-crash': { r: 'The kubelet starts and dies. The reason is one line in the journal.', why: 'A mistake in /var/lib/kubelet/config.yaml (a wrong clientCAFile path, a YAML error), a wrong flag in /var/lib/kubelet/kubeadm-flags.env, swap switched on, or a missing /etc/kubernetes/kubelet.conf.', cmds: ['journalctl -u kubelet --no-pager | tail -30     # look for "command failed"', 'vi /var/lib/kubelet/config.yaml', 'ls /etc/kubernetes/pki', 'systemctl daemon-reload; systemctl restart kubelet'] },
+  'r-kubelet-api': { r: 'The kubelet runs but cannot talk to the API server.', why: 'The server address or port in /etc/kubernetes/kubelet.conf is wrong, the client certificate in /var/lib/kubelet/pki has expired, or a firewall blocks port 6443.', cmds: ['grep server /etc/kubernetes/kubelet.conf      # must be https://CONTROL-PLANE:6443', 'openssl x509 -in /var/lib/kubelet/pki/kubelet-client-current.pem -noout -dates', 'nc -zv CONTROL-PLANE 6443', 'systemctl restart kubelet'] },
+  'r-runtime': { r: 'The container runtime is down.', why: 'containerd (or CRI-O) is stopped or misconfigured, so the kubelet cannot start or inspect containers.', cmds: ['systemctl status containerd', 'journalctl -u containerd | tail', 'systemctl enable --now containerd', 'crictl info | head'] },
+  'r-cni': { r: 'No network plugin is installed or its Pod is broken on this node.', why: 'The runtime finds no configuration in /etc/cni/net.d, so the node reports NetworkUnavailable and stays NotReady. After kubeadm init this is the normal state until you install a CNI plugin.', cmds: ['ls /etc/cni/net.d /opt/cni/bin', 'kubectl get pods -A -o wide | grep -Ei "calico|flannel|cilium|weave"', 'kubectl describe node NODE | grep -i network'] },
+  'r-pressure': { r: 'The node protects itself: it has run short of disk, memory or process IDs.', why: 'With a pressure condition True the kubelet evicts Pods and the scheduler avoids the node (it gets a taint such as node.kubernetes.io/disk-pressure).', cmds: ['kubectl describe node NODE | grep -A8 Conditions', 'df -h; df -i', 'free -m; top', 'crictl rmi --prune              # remove unused images'] },
+  'r-creating': { r: 'The kubelet cannot finish preparing the Pod.', why: 'A volume is missing (a ConfigMap, Secret or PVC that does not exist gives FailedMount), or the sandbox network cannot be created (CNI).', cmds: ['kubectl describe pod POD        # FailedMount or FailedCreatePodSandBox', 'kubectl get cm,secret,pvc', 'kubectl -n kube-system get pods -o wide'] },
+  'r-image': { r: 'The image cannot be pulled.', why: 'Nine times out of ten: a typing mistake in the name or tag. Otherwise a private registry without imagePullSecrets, or no route from the node to the registry.', cmds: ['kubectl describe pod POD | grep -i -A3 failed', 'kubectl set image deployment/NAME CONTAINER=IMAGE:TAG', 'kubectl get secret; kubectl get pod POD -o jsonpath=\'{.spec.imagePullSecrets}\''] },
+  'r-crash': { r: 'The process in the container exits. Its own output says why.', why: 'A wrong command or argument, missing configuration, an unreachable dependency, a liveness probe that fires too early, or the memory limit (exit code 137).', cmds: ['kubectl logs POD --previous', 'kubectl describe pod POD        # Last State, Exit Code, Command, Liveness', 'kubectl get pod POD -o yaml > pod.yaml; kubectl replace --force -f pod.yaml   # for a bare Pod'] },
+  'r-config': { r: 'A ConfigMap or Secret reference cannot be resolved.', why: 'The object does not exist in this namespace, or it exists without the key the Pod asks for.', cmds: ['kubectl describe pod POD        # Error: ... not found / couldn\'t find key', 'kubectl get cm,secret', 'kubectl describe cm NAME'] },
+  'r-ready': { r: 'The readiness probe fails, so the Pod gets no traffic.', why: 'The probe points to the wrong port or path, or the application reports "not ready" because something it needs is missing.', cmds: ['kubectl describe pod POD        # Readiness probe failed: ...', 'kubectl logs POD', 'kubectl exec POD -- wget -qO- localhost:PORT/PATH'] },
+  'r-unsched': { r: 'The scheduler works; no node fits the Pod.', why: 'The message lists the reasons and counts: Insufficient cpu or memory, untolerated taint, didn\'t match Pod\'s node affinity/selector, node(s) were unschedulable (cordoned).', cmds: ['kubectl describe pod POD | tail -5', 'kubectl describe nodes | grep -E "^Name:|Taints:|Unschedulable:"', 'kubectl get nodes --show-labels', 'kubectl describe node NODE | grep -A8 "Allocated resources"'] },
+  'r-scheduler': { r: 'Nobody is scheduling: the kube-scheduler is down.', why: 'A broken static Pod manifest (image, command, a flag, the path of scheduler.conf). A Pod with a schedulerName that does not exist looks the same.', cmds: ['kubectl -n kube-system get pods | grep scheduler', 'kubectl -n kube-system describe pod kube-scheduler-HOST', 'kubectl -n kube-system logs kube-scheduler-HOST', 'vi /etc/kubernetes/manifests/kube-scheduler.yaml'] },
+  'r-pvc': { r: 'The Pod waits for storage.', why: 'The PersistentVolumeClaim does not exist or stays Pending: no PersistentVolume matches its size, access mode or storageClassName, or the StorageClass waits for the first consumer.', cmds: ['kubectl get pvc,pv', 'kubectl describe pvc NAME', 'kubectl get storageclass'] },
+  'r-listen': { r: 'You reached the Pod, and no process listens on that port.', why: 'The application listens on another port than you think (containerPort is only documentation), or only on 127.0.0.1 inside the container.', cmds: ['kubectl logs POD | head         # most servers print "listening on ..."', 'kubectl exec POD -- netstat -tln', 'kubectl exec POD -- wget -qO- localhost:PORT'] },
+  'r-cni-cross': { r: 'The Pod network between nodes is broken.', why: 'The CNI plugin Pod on one node is down, the nodes cannot reach each other on the overlay port (VXLAN 8472/UDP for Flannel and Calico VXLAN, BGP 179/TCP for Calico), or the Pod CIDR of the plugin does not match --pod-network-cidr.', cmds: ['kubectl get pods -A -o wide | grep -Ei "calico|flannel|cilium"', 'kubectl -n kube-system logs CNI-POD', 'kubectl get nodes -o custom-columns=NAME:.metadata.name,CIDR:.spec.podCIDR'] },
+  'r-netpol': { r: 'Packets are dropped on purpose: a NetworkPolicy.', why: 'A policy selects the target Pod and its ingress rules do not include your client (wrong labels, wrong namespace, wrong port). A timeout, never a "refused", is the sign.', cmds: ['kubectl get netpol -A', 'kubectl describe netpol NAME', 'kubectl get pods --show-labels'] },
+  'r-selector': { r: 'The Service selects no ready Pod.', why: 'The selector does not match the Pod labels (a typing mistake, another namespace), or the Pods match but are not Ready.', cmds: ['kubectl describe svc SERVICE | grep -i selector', 'kubectl get pods --show-labels', 'kubectl get pods -l KEY=VALUE   # paste the selector here'] },
+  'r-targetport': { r: 'targetPort is not the port the container listens on.', why: 'port is the port of the Service; targetPort is where traffic is sent in the Pod. A named targetPort must match a ports[].name in the Pod.', cmds: ['kubectl describe svc SERVICE    # Port, TargetPort, Endpoints', 'kubectl get pod POD -o jsonpath=\'{.spec.containers[*].ports}\'', 'kubectl edit svc SERVICE'] },
+  'r-proxy': { r: 'The Service object is right; the node does not implement it: kube-proxy.', why: 'kube-proxy is not running on the client\'s node (a broken DaemonSet, a wrong --config path, a bad ConfigMap), so no rules exist for the ClusterIP. DNS then fails too, because 10.96.0.10 is a ClusterIP.', cmds: ['kubectl -n kube-system get pods -l k8s-app=kube-proxy -o wide', 'kubectl -n kube-system logs KUBE-PROXY-POD', 'kubectl -n kube-system describe cm kube-proxy', 'kubectl -n kube-system edit ds kube-proxy'] },
+  'r-dns': { r: 'Cluster DNS: CoreDNS or the kube-dns Service.', why: 'CoreDNS Pods are not running (scaled to 0, CrashLoopBackOff because of a forwarding loop, a broken Corefile), the kube-dns Service has no endpoints, or the Pod has a dnsPolicy that skips cluster DNS. Also check that you used the right name: SERVICE.NAMESPACE from another namespace.', cmds: ['kubectl exec POD -- cat /etc/resolv.conf       # nameserver 10.96.0.10', 'kubectl -n kube-system get deploy coredns; kubectl -n kube-system get endpoints kube-dns', 'kubectl -n kube-system logs -l k8s-app=kube-dns', 'kubectl -n kube-system describe cm coredns'] },
+  'r-outside': { r: 'The way in from outside: Service type, nodePort, Ingress or firewall.', why: 'The Service is ClusterIP instead of NodePort, you use the wrong nodePort or node IP, a firewall or cloud security group blocks 30000-32767, or the Ingress points to the wrong Service name or port.', cmds: ['kubectl get svc SERVICE         # TYPE and PORT(S) 80:3xxxx/TCP', 'kubectl get nodes -o wide       # INTERNAL-IP', 'curl -m 3 http://NODE-IP:NODEPORT', 'kubectl describe ingress NAME   # Backends'] },
+  'r-cm': { r: 'No controller reacts: the kube-controller-manager is down.', why: 'A broken static Pod manifest: a wrong image tag, a mistyped flag, a wrong --kubeconfig path or a wrong hostPath for the certificates.', cmds: ['kubectl -n kube-system get pods | grep controller-manager', 'kubectl -n kube-system logs kube-controller-manager-HOST', 'vi /etc/kubernetes/manifests/kube-controller-manager.yaml'] },
+  'r-static': { r: 'The kubelet could not read the manifest any more.', why: 'A YAML mistake (indentation, a tab) in a file under /etc/kubernetes/manifests: the kubelet skips the file and removes the Pod. The file is the only source, so correct the file.', cmds: ['journalctl -u kubelet | grep -i -E "manifest|could not process" | tail', 'crictl ps -a', 'vi /etc/kubernetes/manifests/FILE.yaml'] },
+};
+K.onShow('tr-sim-tree', () => {
+  const h = K.h, box = document.getElementById('tr-tree-box');
+  let path = [];                                   /* [[nodeId, chosenLabel], ...] */
+  const paint = () => {
+    const id = path.length ? path[path.length - 1][2] : 'start', n = TR_TREE[id];
+    const trail = path.length ? h('ol', { class: 'mb-3 space-y-1' }, path.map((p, i) => h('li', { class: 'flex flex-wrap items-baseline gap-x-2 text-sm text-slate-600' }, h('span', { class: 'grid size-5 shrink-0 place-items-center rounded-full bg-slate-900 text-[10px] font-bold text-white' }, String(i + 1)), h('span', {}, TR_TREE[p[0]].q), h('button', { type: 'button', class: 'cursor-pointer rounded-md bg-blue-50 px-1.5 py-0.5 text-left font-semibold text-blue-800 hover:bg-blue-100', title: 'Go back to this question', onclick: () => { path = path.slice(0, i); paint(); } }, p[1])))) : null;
+    const body = n.q
+      ? h('div', { class: 'motion-safe:animate-pop' }, h('p', { class: 'font-display text-base font-bold text-slate-950' }, n.q), h('div', { class: 'mt-3 grid gap-2 @2xl:grid-cols-2' }, n.o.map(([label, next]) => h('button', { type: 'button', class: 'btn justify-start text-left', onclick: () => { path.push([id, label, next]); paint(); } }, label))))
+      : h('div', { class: 'motion-safe:animate-pop' }, h('p', { class: 'verdict ok' }, n.r), h('p', { class: 'mt-3 text-sm leading-6 text-slate-700' }, h('strong', {}, 'Likely cause. '), n.why), h('p', { class: 'lbl mt-3 mb-1.5' }, 'Check next'), h('pre', { class: 'tr-pre' }, n.cmds.join('\n')));
+    box.replaceChildren(...[trail, body, path.length ? h('div', { class: 'mt-3 flex flex-wrap gap-2' }, h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { path.pop(); paint(); } }, '← One step back'), h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { path = []; paint(); } }, '↺ Start again')) : null].filter(Boolean));
+  };
+  paint();
+});
+
+/* ───────── the scenario picker around K8sSim.mount ───────── */
+K.onShow('tr-sim-fix', () => {
+  const h = K.h, pick = document.getElementById('tr-fix-pick'), brief = document.getElementById('tr-fix-brief'), hostBox = document.getElementById('tr-fix-host');
+  const done = new Set(K.store.get('tr-fix-done', []));
+  let cur = null, shown = 0;
+  const paintPick = () => pick.replaceChildren(...Object.keys(TR_AREAS).map(a => h('div', { class: 'min-w-0 rounded-xl border border-slate-200 bg-white p-2.5' }, h('p', { class: 'lbl mb-1.5' }, TR_AREAS[a]),
+    h('div', { class: 'grid gap-1' }, TR_SCEN.filter(s => s.area === a).map(s => h('button', { type: 'button', class: 'btn btn-sm justify-start text-left' + (cur === s ? ' is-on' : ''), 'data-scen': s.id, onclick: () => open(s.id) }, h('span', { class: 'grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ' + (done.has(s.id) ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600') }, done.has(s.id) ? '✓' : String(TR_SCEN.indexOf(s) + 1)), h('span', { class: 'min-w-0' }, s.title)))))));
+  const paintBrief = () => {
+    const s = cur, i = TR_SCEN.indexOf(s), next = TR_SCEN[(i + 1) % TR_SCEN.length];
+    brief.replaceChildren(
+      h('div', { class: 'rounded-xl border-2 border-slate-900 bg-white p-4' },
+        h('div', { class: 'flex flex-wrap items-center gap-2' }, h('span', { class: 'rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase' }, `Task ${i + 1} of ${TR_SCEN.length}`), h('span', { class: 'rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700' }, TR_AREAS[s.area]), done.has(s.id) ? h('span', { class: 'rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800' }, '✓ repaired before') : null),
+        h('p', { class: 'mt-2 text-sm leading-6 text-slate-800', html: s.task })),
+      h('div', { class: 'mt-3 flex flex-wrap items-center gap-2' },
+        h('button', { type: 'button', class: 'btn btn-sm', disabled: shown >= s.hints.length, onclick: () => { shown++; paintBrief(); } }, shown >= s.hints.length ? 'No more hints' : `Show hint ${shown + 1} of ${s.hints.length}`),
+        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(next.id) }, 'Next cluster →')),
+      shown ? h('ol', { class: 'mt-3 space-y-2' }, s.hints.slice(0, shown).map((t, k) => h('li', { class: 'flex items-start gap-2 rounded-xl bg-amber-100 px-3 py-2 text-sm leading-6 text-amber-950' + (k === shown - 1 ? ' motion-safe:animate-pop' : '') }, h('span', { class: 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-amber-600 text-[11px] font-bold text-white' }, String(k + 1)), h('span', { class: 'min-w-0', html: trFmt(t) })))) : null,
+      h('details', { class: 'sol' }, h('summary', {}, 'Root cause and fix (open it after you tried)'), h('div', { class: 'sol-body' }, h('p', { class: 'mt-3 text-sm leading-6 text-slate-700', html: s.cause }), h('pre', { class: 'tr-pre mt-3' }, s.sol))));
+  };
+  const open = (id, quiet) => {
+    const s = TR_SCEN.find(x => x.id === id) || TR_SCEN[0];
+    cur = s; shown = 0; K.store.set('tr-fix-last', s.id);
+    const cfg = trCfg(s), ok = new Set();
+    cfg.tasks = cfg.tasks.map((t, i) => ({ ...t, check: (c, sim) => { const r = t.check(c, sim); if (r) { ok.add(i); if (ok.size === cfg.tasks.length && !done.has(s.id)) { done.add(s.id); K.store.set('tr-fix-done', [...done]); paintPick(); } } return r; } }));
+    const host = h('div');
+    hostBox.replaceChildren(host);                 /* the old simulator's timer stops when its element leaves the page */
+    K8sSim.mount(host, cfg);
+    paintPick(); paintBrief();
+    if (!quiet) brief.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  document.querySelectorAll('[data-tr-open]').forEach(b => b.addEventListener('click', () => { open(b.dataset.trOpen, true); K.go('tr-sim-fix'); }));
+  open(K.store.get('tr-fix-last', TR_SCEN[0].id), true);
+});

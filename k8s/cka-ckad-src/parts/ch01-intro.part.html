@@ -1,0 +1,674 @@
+<!--@CSS-->
+      .intro-bar { @apply relative h-6 min-w-0 overflow-hidden rounded-lg bg-slate-200; }
+      .intro-bar > i { @apply relative block h-full overflow-hidden rounded-lg transition-all duration-1000 ease-out; }
+      .intro-week { @apply flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-700; }
+<!--@HTML-->
+      <section class="ch" id="ch-intro" data-num="1" data-title="Introduction and course orientation"
+               data-src="CKA §1 Introduction | CKAD §1 Introduction" data-blurb="What the two exams test, how the exam room works, and a study plan for passing both in one pass.">
+        <p class="ch-lead">CKA and CKAD are two hands-on exams about the same system. This chapter shows what each one tests, how the exam environment works, what the exams cost and how to register, and how to study for both without learning anything twice.</p>
+
+        <article class="lesson" id="intro-welcome" data-refs="CKA 1.1, CKAD 1.1">
+          <h3>Course introduction: two certificates, one cluster</h3>
+          <p>Kubernetes is one system, but people meet it from two sides. A <strong>developer</strong> hands an application to the cluster and wants it to run, be reachable and stay healthy. An <strong>administrator</strong> builds the cluster, keeps it alive, secures it and repairs it when it breaks. The Linux Foundation has one exam for each side: <strong>CKAD</strong> (Certified Kubernetes Application Developer) and <strong>CKA</strong> (Certified Kubernetes Administrator).</p>
+          <p>Both exams use the same objects, the same <code>kubectl</code> and the same documentation. About two thirds of what you study counts for both. That is why this page teaches them together: every topic once, in an order that builds up, with a label on each block that says which course it comes from.</p>
+
+          <figure class="dg" data-stepper data-interval="3600" aria-label="One cluster seen by a developer for CKAD and by an administrator for CKA, and the part both exams share">
+            <figcaption>One cluster, two points of view</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-[1fr_1.3fr]">
+              <div class="grid content-start gap-3">
+                <div class="zone c-indigo">
+                  <p class="lbl">Control plane · decides</p>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div class="bx" data-on="1,2,3">kube-apiserver<small>every request goes through it</small></div>
+                    <div class="bx" data-on="2">etcd<small>backup and restore</small></div>
+                    <div class="bx" data-on="2">kube-scheduler<small>where Pods land</small></div>
+                    <div class="bx" data-on="2">controller-manager<small>control loops</small></div>
+                    <div class="bx" data-on="2">kubeadm<small>install, upgrade</small></div>
+                    <div class="bx" data-on="2">certificates<small>TLS, kubeconfig</small></div>
+                  </div>
+                </div>
+                <div class="zone c-sky">
+                  <p class="lbl">Worker nodes · run containers</p>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div class="bx" data-on="2">kubelet<small>node agent</small></div>
+                    <div class="bx" data-on="2">container runtime<small>containerd, crictl</small></div>
+                    <div class="bx" data-on="2">kube-proxy, CNI<small>Pod networking</small></div>
+                    <div class="bx" data-on="2">drain, cordon<small>node maintenance</small></div>
+                  </div>
+                </div>
+              </div>
+              <div class="zone c-emerald">
+                <p class="lbl">What runs on the cluster · the application</p>
+                <div class="mt-2 grid grid-cols-2 gap-2 @xl:grid-cols-3">
+                  <div class="bx" data-on="1,2,3">Pods, Deployments<small>rollout, rollback, scale</small></div>
+                  <div class="bx" data-on="1,2,3">ConfigMaps, Secrets<small>env, volumes</small></div>
+                  <div class="bx" data-on="1,2,3">Services, Ingress<small>NetworkPolicy</small></div>
+                  <div class="bx" data-on="1,2,3">Volumes, PVCs<small>persistent data</small></div>
+                  <div class="bx" data-on="1,2,3">RBAC, ServiceAccounts<small>SecurityContext</small></div>
+                  <div class="bx" data-on="1,2,3">Helm, Kustomize<small>CRDs</small></div>
+                  <div class="bx" data-on="1,2,3">Requests, limits<small>taints, affinity</small></div>
+                  <div class="bx" data-on="1,2,3">Logs, events<small>debugging a Pod</small></div>
+                  <div class="bx" data-on="1">Probes<small>liveness, readiness</small></div>
+                  <div class="bx" data-on="1">Jobs, CronJobs<small>run to completion</small></div>
+                  <div class="bx" data-on="1">Container images<small>Dockerfile, build</small></div>
+                  <div class="bx" data-on="1">Blue-green, canary<small>release strategies</small></div>
+                  <div class="bx" data-on="2">Gateway API<small>next to Ingress</small></div>
+                  <div class="bx" data-on="2">StorageClasses<small>dynamic provisioning</small></div>
+                  <div class="bx" data-on="2">Autoscaling<small>HPA, VPA</small></div>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>CKAD: the developer view.</strong> You use a cluster that somebody else runs. The only control plane part you talk to is the API server, through <code>kubectl</code>. Everything you are asked about lives in the green area: how to describe, configure, expose, observe and release an application.</p>
+            <p data-cap="2"><strong>CKA: the administrator view.</strong> You own the whole picture. You install and upgrade the cluster with <code>kubeadm</code>, back up etcd, repair a broken kubelet or control plane component, and you still need most of the green area, because a cluster exists to run workloads.</p>
+            <p data-cap="3"><strong>The shared part.</strong> These boxes are tested in both exams. Learn them once, practise them until they are fast, and you have done most of the work for the second certificate.</p>
+          </figure>
+
+          <h4>What you will be able to do at the end</h4>
+          <div class="cols">
+            <div class="card"><h5>As a developer (CKAD)</h5><p>Write a manifest from memory or generate it with <code>kubectl</code>, run an app as a Deployment, feed it configuration and Secrets, add probes and resource limits, expose it with a Service and an Ingress, roll out a new version and roll it back, and find out why a Pod does not start.</p></div>
+            <div class="card"><h5>As an administrator (CKA)</h5><p>Explain what every control plane component does, build a cluster with <code>kubeadm</code>, upgrade it one minor version, back up and restore etcd, manage users, certificates and RBAC, set up storage and networking, and repair a node or a control plane that is down.</p></div>
+          </div>
+
+          <h4>How the course is built</h4>
+          <ul class="facts">
+            <li><strong>Lessons</strong> explain one idea each: the problem first, then the mechanism, then the YAML and the commands.</li>
+            <li><strong>Simulators</strong> let you try the idea in the browser. They are teaching models. They react like a cluster, but they are not Kubernetes.</li>
+            <li><strong>Labs</strong> list tasks for a real cluster and hide a full solution. You need a practice cluster for them: the <a href="k8s-setup.html">setup page</a> compares minikube, kind and kubeadm.</li>
+            <li><strong>Exam practice</strong> at the end gives timed, exam-style tasks. See <a href="#ch-exam" data-intro-ch>the exam practice chapter</a>.</li>
+          </ul>
+          <p class="note"><strong>Versions on this page.</strong> The text and the output samples match Kubernetes <strong>v1.38</strong>, the newest release. The exams currently run <strong>v1.37</strong>: the exam environment follows a new release after about four to eight weeks. Nothing in this course differs between the two in a way that changes an answer; where a feature became stable only recently, the lesson says so.</p>
+        </article>
+
+        <article class="lesson" id="intro-cert" data-refs="CKA 1.2">
+          <h3>Certification: what CKA and CKAD test</h3>
+          <p>Most IT exams ask you to pick an answer. These two do not. You get a terminal, a set of real clusters and a list of tasks such as "create a Deployment with three replicas and expose it on port 80". A script checks the <strong>state of the cluster</strong> when the time is over. It does not matter how you got there: imperative command, YAML file, copy from the documentation. Only the result counts, so speed and accuracy with <code>kubectl</code> matter more than memory.</p>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th></th><th>CKA · administrator</th><th>CKAD · application developer</th></tr></thead>
+            <tbody>
+              <tr><th>The question it answers</th><td>Can you install, run and repair a cluster?</td><td>Can you design, deploy and debug an application on a cluster?</td></tr>
+              <tr><th>A typical task</th><td>"Node <code>node01</code> is NotReady. Find the cause and fix it."</td><td>"Add a readiness probe on <code>/healthz</code> port 8080 to Deployment <code>api</code>."</td></tr>
+              <tr><th>Where you work</th><td>On nodes as root: static Pod manifests, <code>systemctl</code>, <code>kubeadm</code>, <code>etcdctl</code>, <code>crictl</code>, plus <code>kubectl</code>.</td><td>Almost only <code>kubectl</code> and YAML files. Sometimes a Dockerfile or a Helm chart.</td></tr>
+              <tr><th>Hardest part</th><td>Troubleshooting (30% of the score): you must know how the parts depend on each other.</td><td>Time: many small tasks, each needs correct YAML quickly.</td></tr>
+              <tr><th>Format</th><td colspan="2">2 hours · 15 to 20 performance-based tasks · online with a remote proctor · Linux command line</td></tr>
+              <tr><th>Pass mark</th><td colspan="2">66% (the Kubernetes security exam CKS needs 67%)</td></tr>
+              <tr><th>Kubernetes version</th><td colspan="2">v1.37 today. The environment moves to the newest minor version about 4 to 8 weeks after its release.</td></tr>
+              <tr><th>Price</th><td colspan="2">USD 445 per exam at the time of writing. It includes one free retake and two sessions of an exam simulator.</td></tr>
+              <tr><th>Time to take it</th><td colspan="2">12 months from the day you buy it to schedule and sit the exam.</td></tr>
+              <tr><th>Result</th><td colspan="2">Scored automatically. The score report arrives by e-mail within 24 hours.</td></tr>
+              <tr><th>Validity</th><td colspan="2">2 years. To renew, pass the exam again before it expires.</td></tr>
+              <tr><th>Languages</th><td colspan="2">English, Simplified Chinese, Japanese</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>What the score is made of</h4>
+          <p>Each exam publishes its <strong>domains</strong> and how much of the score each domain is worth. Read the bars as a study budget: a domain worth 30% deserves about a third of your practice time. The chips under each bar open the chapters of this page that teach the domain.</p>
+          <div class="cols">
+            <figure class="dg" id="intro-dom-cka" aria-label="CKA exam domains and their weights">
+              <figcaption>CKA domains</figcaption>
+              <div class="grid gap-3">
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Troubleshooting</span><span class="font-mono text-indigo-700">30%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[90%] bg-indigo-600"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-indigo-100" href="#ch-trouble" data-intro-ch>Troubleshooting</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-observe" data-intro-ch>Observability</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-jsonpath" data-intro-ch>JSONPath</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Cluster architecture, installation and configuration</span><span class="font-mono text-indigo-700">25%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[75%] bg-indigo-500"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-400"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-indigo-100" href="#ch-core" data-intro-ch>Architecture</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-install" data-intro-ch>Install, HA</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-maint" data-intro-ch>Maintenance</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-security" data-intro-ch>Security, RBAC</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-secext" data-intro-ch>Extensibility</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-helm" data-intro-ch>Helm</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-kustomize" data-intro-ch>Kustomize</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Services and networking</span><span class="font-mono text-indigo-700">20%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[60%] bg-indigo-500"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-800"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-indigo-100" href="#ch-netbase" data-intro-ch>Networking basics</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-network" data-intro-ch>Services, Ingress, Gateway</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Workloads and scheduling</span><span class="font-mono text-indigo-700">15%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[45%] bg-indigo-400"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-1200"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-indigo-100" href="#ch-workloads" data-intro-ch>Workloads</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-sched" data-intro-ch>Scheduling</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-config" data-intro-ch>Configuration</a><a class="chip no-underline hover:bg-indigo-100" href="#ch-lifecycle" data-intro-ch>Lifecycle, scaling</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Storage</span><span class="font-mono text-indigo-700">10%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[30%] bg-indigo-400"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-1600"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-indigo-100" href="#ch-storage" data-intro-ch>Storage</a></p>
+                </div>
+              </div>
+            </figure>
+            <figure class="dg" id="intro-dom-ckad" aria-label="CKAD exam domains and their weights">
+              <figcaption>CKAD domains</figcaption>
+              <div class="grid gap-3">
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Application environment, configuration and security</span><span class="font-mono text-emerald-700">25%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[75%] bg-emerald-600"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-emerald-100" href="#ch-config" data-intro-ch>Configuration</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-security" data-intro-ch>Security, RBAC</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-secext" data-intro-ch>CRDs, API versions</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-sched" data-intro-ch>Requests, limits, quotas</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Application design and build</span><span class="font-mono text-emerald-700">20%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[60%] bg-emerald-500"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-400"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-emerald-100" href="#ch-core" data-intro-ch>Pods, YAML</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-workloads" data-intro-ch>Workloads</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-design" data-intro-ch>Pod design, Jobs</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-storage" data-intro-ch>Volumes</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Application deployment</span><span class="font-mono text-emerald-700">20%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[60%] bg-emerald-500"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-800"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-emerald-100" href="#ch-lifecycle" data-intro-ch>Rollouts</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-design" data-intro-ch>Blue-green, canary</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-helm" data-intro-ch>Helm</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-kustomize" data-intro-ch>Kustomize</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Services and networking</span><span class="font-mono text-emerald-700">20%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[60%] bg-emerald-500"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-1200"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-emerald-100" href="#ch-workloads" data-intro-ch>Services</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-network" data-intro-ch>Ingress, NetworkPolicy</a></p>
+                </div>
+                <div>
+                  <p class="flex items-baseline justify-between gap-2 text-xs font-bold text-slate-800"><span>Application observability and maintenance</span><span class="font-mono text-emerald-700">15%</span></p>
+                  <div class="intro-bar mt-1"><i class="w-[45%] bg-emerald-400"><span class="absolute inset-y-0 left-0 w-1/4 bg-white/30 motion-safe:animate-sweep ad-1600"></span></i></div>
+                  <p class="mt-1.5 flex flex-wrap gap-1"><a class="chip no-underline hover:bg-emerald-100" href="#ch-observe" data-intro-ch>Probes, logs, metrics</a><a class="chip no-underline hover:bg-emerald-100" href="#ch-secext" data-intro-ch>API deprecations</a></p>
+                </div>
+              </div>
+            </figure>
+          </div>
+          <p class="dg-note">Bar length is in proportion to the weight (the longest possible bar would be 33%). The weights come from the exam pages of the Linux Foundation; the detailed list of skills per domain is in the open <a href="https://github.com/cncf/curriculum" target="_blank" rel="noopener">CNCF curriculum repository</a>, one PDF per exam and Kubernetes version.</p>
+
+          <h4>What "66%" means in practice</h4>
+          <p>Tasks do not all count the same: a long task is worth more points than a one-line task. You may lose a third of the points and still pass. The practical rule that follows: <strong>never sink ten minutes into one stubborn task</strong>. Flag it, go on, and come back with the time that is left. A task you never reached costs exactly as much as a task you got wrong.</p>
+
+          <div class="sim" id="intro-sim-clock">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Exam time budget</h4><span class="sim-help">Move the sliders to see how many minutes one task may take.</span></div>
+            <div class="sim-body">
+              <div class="grid gap-4 @2xl:grid-cols-3">
+                <label class="field">Tasks in the exam: <span id="intro-ck-nv" class="font-mono text-slate-900">17</span><input id="intro-ck-n" type="range" min="15" max="20" value="17" class="mt-2 w-full accent-blue-700"></label>
+                <label class="field">Minutes kept for a last review: <span id="intro-ck-rv" class="font-mono text-slate-900">15</span><input id="intro-ck-r" type="range" min="0" max="30" step="5" value="15" class="mt-2 w-full accent-blue-700"></label>
+                <label class="field">Seconds lost per task (read, <span class="font-mono">ssh</span>, <span class="font-mono">exit</span>): <span id="intro-ck-ov" class="font-mono text-slate-900">60</span><input id="intro-ck-o" type="range" min="30" max="120" step="15" value="60" class="mt-2 w-full accent-blue-700"></label>
+              </div>
+              <div class="mt-4 grid gap-3 @2xl:grid-cols-3">
+                <div class="card"><h5>Working time per task</h5><p class="font-display text-2xl font-bold text-slate-950" id="intro-ck-per"></p></div>
+                <div class="card"><h5>Flag and move on after</h5><p class="font-display text-2xl font-bold text-slate-950" id="intro-ck-flag"></p></div>
+                <div class="card"><h5>Tasks you can lose and still pass</h5><p class="font-display text-2xl font-bold text-slate-950" id="intro-ck-lose"></p></div>
+              </div>
+              <div class="mt-3 flex h-5 overflow-hidden rounded-lg bg-slate-200" id="intro-ck-strip" aria-hidden="true"></div>
+              <p class="mt-1 text-[11px] text-slate-500">The 120 minutes: <span class="font-semibold text-slate-600">grey</span> = reading and moving between hosts, <span class="font-semibold text-blue-700">blue</span> = solving, <span class="font-semibold text-amber-700">amber</span> = review.</p>
+              <p id="intro-ck-verdict" class="verdict wait mt-3"></p>
+            </div>
+          </div>
+          <p class="tip"><strong>Exam tip.</strong> Do the tasks in the order given, but read each one to the end before you type. A task that needs a long YAML file and a restart of a control plane component is a bad deal in minute 5; a task that is one <code>kubectl</code> command is a gift. Flag the first kind for later and take every one of the second kind.</p>
+        </article>
+
+        <article class="lesson" id="intro-env" data-refs="CKAD 1.4">
+          <h3>Certification details: the exam environment</h3>
+          <p>Many people who know Kubernetes well still lose points to the environment: they solve a task on the wrong machine, cannot paste, or close the terminal tab by reflex. The environment is the same for CKA and CKAD, so learn it once.</p>
+
+          <figure class="dg" data-stepper data-interval="3000" aria-label="How one exam task is solved: read the task, ssh to its host, solve, exit back to base">
+            <figcaption>The path of one exam task</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[1.1fr_auto_1fr_auto_1.2fr]">
+              <div class="zone c-slate">
+                <p class="lbl">Your computer</p>
+                <div class="mt-2 grid gap-2">
+                  <div class="bx" data-on="1">PSI Secure Browser<small>one monitor, webcam, microphone</small></div>
+                  <div class="bx c-amber" data-on="1,2">Task panel<small>the task text and <span class="chip">ssh ckad5601</span></small></div>
+                </div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="zone c-dark">
+                <p class="lbl text-slate-300">Remote Linux desktop</p>
+                <div class="mt-2 grid gap-2">
+                  <div class="bx" data-on="2,3,4,5">Terminal on <span class="font-mono">base</span><small>start and end of every task</small></div>
+                  <div class="bx" data-on="4">Firefox<small>kubernetes.io/docs, helm.sh/docs</small></div>
+                </div>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-800"></i></span>
+              <div class="zone c-indigo">
+                <p class="lbl">Task hosts · one cluster each</p>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                  <div class="bx c-emerald" data-on="3,4">ckad5601<small>this task</small></div>
+                  <div class="bx" data-on="5">ckad7326<small>next task</small></div>
+                  <div class="bx opacity-60">ckad9043</div>
+                  <div class="bx opacity-60">ckad3200</div>
+                </div>
+              </div>
+            </div>
+            <p data-cap="1"><strong>1. Check in.</strong> You start the exam in the PSI Secure Browser. A proctor checks your ID and your room through the webcam. The browser then shows a remote Linux desktop on the right and the task panel on the left.</p>
+            <p data-cap="2"><strong>2. Read the whole task.</strong> Every task names the host to work on, the namespace and the object names. Names must match exactly: a Pod called <code>web-1</code> where the task says <code>web1</code> scores nothing.</p>
+            <p data-cap="3"><strong>3. Connect to the host.</strong> Type the <code>ssh</code> command from the task in the terminal. <code>kubectl</code> on that host already points at the right cluster. On <code>base</code> itself there is no <code>kubectl</code>.</p>
+            <p data-cap="4"><strong>4. Solve it.</strong> Use <code>kubectl</code>, an editor and, if you need it, the documentation in Firefox. Use <code>sudo -i</code> when a task needs root, for example to edit a static Pod manifest.</p>
+            <p data-cap="5"><strong>5. Go back.</strong> Type <code>exit</code> until the prompt shows <code>base</code> again, then start the next task. Nested <code>ssh</code> from one task host to another is not supported.</p>
+          </figure>
+
+          <h4>What you may open</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Allowed in the exam browser</th><th>Good for</th></tr></thead>
+            <tbody>
+              <tr><th><code>kubernetes.io/docs</code></th><td>Every manifest you need is on a Concepts or Tasks page. Search for the kind, copy the example, change the names.</td></tr>
+              <tr><th><code>kubernetes.io/blog</code></th><td>Rarely needed. Sometimes the only place that shows a new feature in use.</td></tr>
+              <tr><th><code>helm.sh/docs</code></th><td>Helm commands and flags.</td></tr>
+              <tr><th><code>gateway-api.sigs.k8s.io</code></th><td>CKA only: Gateway, HTTPRoute and GatewayClass examples.</td></tr>
+            </tbody>
+          </table></div>
+          <p>Anything else is off limits: search engines, your own notes, forums, AI assistants. The built-in help is always allowed and often faster than the website: <code>kubectl explain pod.spec.containers</code>, <code>kubectl create deployment --help</code> and the <code>man</code> pages.</p>
+
+          <h4>What is installed on the task hosts</h4>
+          <div class="cols">
+            <ul class="facts">
+              <li><code>kubectl</code> with the alias <code>k</code> and Bash completion already set up</li>
+              <li><code>yq</code> for reading and changing YAML</li>
+              <li><code>curl</code> and <code>wget</code> for testing Services</li>
+              <li><code>man</code> pages, and a <code>vi</code>-style editor</li>
+            </ul>
+            <pre class="code sh" data-title="worth typing once per host"># a short variable for the flags you type fifty times
+$ export do="--dry-run=client -o yaml"
+$ k run web --image=nginx $do &gt; web.yaml
+# make vi write two spaces when you press Tab
+$ printf 'set expandtab\nset tabstop=2\nset shiftwidth=2\n' &gt; ~/.vimrc</pre>
+          </div>
+          <p class="warn"><strong>Do not count on tools that are not on the list.</strong> The official instructions name <code>kubectl</code>, <code>yq</code>, <code>curl</code>, <code>wget</code> and <code>man</code>. Tools such as <code>jq</code> or <code>tmux</code> may or may not be there. Practise with <code>kubectl -o jsonpath</code> and plain shell tools, which always work.</p>
+
+          <h4>Keys that behave differently</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>You want to</th><th>Press</th><th>Why it matters</th></tr></thead>
+            <tbody>
+              <tr><th>Copy from the terminal</th><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td><kbd>Ctrl</kbd>+<kbd>C</kbd> in a terminal stops the running command.</td></tr>
+              <tr><th>Paste into the terminal</th><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, or the right-click menu</td><td>Plain <kbd>Ctrl</kbd>+<kbd>V</kbd> works only in the other apps of the remote desktop, such as Firefox.</td></tr>
+              <tr><th>Delete a word in the shell, close a tab</th><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd></td><td><kbd>Ctrl</kbd>+<kbd>W</kbd> closes the browser tab that holds your exam.</td></tr>
+              <tr><th>Insert text in vi</th><td><kbd>i</kbd>, then <kbd>Esc</kbd></td><td>The <kbd>Insert</kbd> key is not allowed.</td></tr>
+              <tr><th>Find a word on a documentation page</th><td><kbd>Ctrl</kbd>+<kbd>F</kbd> in Firefox</td><td>Faster than reading. Search for the field name, for example <code>readinessProbe</code>.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Rules for the room and the machine</h4>
+          <ul class="facts">
+            <li>Your own computer with rights to install the secure browser. Virtual machines are not allowed, and work laptops often block the browser.</li>
+            <li><strong>One active monitor.</strong> A screen of 15 inches or more at 1080p is recommended: the remote desktop is small.</li>
+            <li>Webcam that you can move to show the room, a microphone, a stable connection (wired if possible).</li>
+            <li>A government-issued photo ID whose name matches your registration exactly.</li>
+            <li>A quiet, private room and an empty desk. No notes, no second device, no headphones.</li>
+            <li>Do not reboot the <code>base</code> machine. A reboot does not restart the exam environment.</li>
+          </ul>
+
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Typical mistake</th><th>What happens</th><th>Habit that prevents it</th></tr></thead>
+            <tbody>
+              <tr><th>Solving a task on the host of the previous task</th><td>The object is created in the wrong cluster: zero points, and it may break the other task.</td><td>Look at the prompt before the first command. Always <code>exit</code> to <code>base</code> first.</td></tr>
+              <tr><th>Wrong namespace</th><td>The checker looks in the namespace named in the task and finds nothing.</td><td>Add <code>-n NAMESPACE</code> to every command, or set it once: <code>kubectl config set-context --current --namespace=NAME</code>.</td></tr>
+              <tr><th>Tabs in YAML</th><td><code>error converting YAML to JSON: yaml: line 9: found character that cannot start any token</code></td><td>The three <code>~/.vimrc</code> lines above.</td></tr>
+              <tr><th>Not checking the result</th><td>A Pod in <code>ImagePullBackOff</code> looks "created" but earns nothing.</td><td>End every task with <code>kubectl get</code> and read the STATUS column.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> The exam registration includes two sessions of the killer.sh simulator. Each session stays open for 36 hours after you start it. It uses the same remote desktop as the real exam and is harder on purpose. Use the first session two or three weeks before the exam to find your weak chapters, and the second in the last days to rehearse the timing.</p>
+          <p class="note">The official texts are short and worth reading in full a week before the exam: <a href="https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad" target="_blank" rel="noopener">Important instructions: CKA and CKAD</a>, the <a href="https://docs.linuxfoundation.org/tc-docs/certification/faq-cka-ckad-cks" target="_blank" rel="noopener">FAQ</a> and the <a href="https://docs.linuxfoundation.org/tc-docs/certification/lf-handbook2" target="_blank" rel="noopener">candidate handbook</a>. Rules change; those pages win over this one.</p>
+        </article>
+
+        <article class="lesson" id="intro-series" data-refs="CKA 1.4, CKAD 1.2">
+          <h3>The Kubernetes series of courses: where CKA and CKAD sit</h3>
+          <p>The two course outlines describe their courses as one series: a course for beginners first, then the two certification courses. The idea behind the order is simple. Each step reuses everything from the step before and adds one new point of view. This page merges the two certification steps into one path, and points at the security exam that comes after them.</p>
+
+          <figure class="dg" aria-label="The learning path: beginner course, CKAD, CKA, then CKS">
+            <figcaption>The learning path</figcaption>
+            <div class="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
+              <div class="bx c-slate text-left motion-safe:animate-build-1">
+                <span class="num">1</span>
+                <p class="text-sm font-bold">Beginner level</p>
+                <small>Containers, Pods, Deployments, Services, YAML. You can run an app on minikube.</small>
+                <small class="mt-1.5"><span class="chip">no exam needed</span></small>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i></i></span>
+              <div class="bx c-emerald text-left motion-safe:animate-build-2">
+                <span class="num">2</span>
+                <p class="text-sm font-bold">CKAD · developer</p>
+                <small>Use a cluster well: configuration, probes, Jobs, rollouts, Services, Ingress, security settings of a Pod.</small>
+                <small class="mt-1.5"><span class="chip">2 h</span> <span class="chip">66%</span></small>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-600"></i></span>
+              <div class="bx c-indigo text-left motion-safe:animate-build-3">
+                <span class="num">3</span>
+                <p class="text-sm font-bold">CKA · administrator</p>
+                <small>Run the cluster: control plane, kubeadm, upgrades, etcd, certificates, networking, troubleshooting.</small>
+                <small class="mt-1.5"><span class="chip">2 h</span> <span class="chip">66%</span></small>
+              </div>
+              <span class="wire-h @max-3xl:hidden"><i class="ad-1200"></i></span>
+              <div class="bx c-rose text-left motion-safe:animate-build-4">
+                <span class="num">4</span>
+                <p class="text-sm font-bold">CKS · security specialist</p>
+                <small>Harden the cluster and the supply chain. You must have passed CKA before you may sit it.</small>
+                <small class="mt-1.5"><span class="chip">2 h</span> <span class="chip">67%</span></small>
+              </div>
+            </div>
+            <p class="dg-note">Steps 2 and 3 can be swapped. The <a href="#intro-plan">study planner</a> below suggests an order for your situation. This page covers steps 2 and 3 completely and repeats the parts of step 1 that the exams rely on.</p>
+          </figure>
+
+          <h4>Why this order works</h4>
+          <ul class="facts">
+            <li><strong>Beginner before anything else.</strong> The certification courses assume you have seen a Pod and a Deployment. Without that, the first chapters feel like a foreign language.</li>
+            <li><strong>CKAD before CKA for most people.</strong> CKAD stays inside <code>kubectl</code> and YAML. It builds the typing speed and the object knowledge that CKA takes for granted, and its scope is smaller, so the first pass comes sooner.</li>
+            <li><strong>CKA before CKAD if you already operate clusters.</strong> When you work with nodes, <code>systemd</code> and certificates every day, the CKA material is home ground, and CKAD becomes a short add-on of developer topics.</li>
+            <li><strong>CKS last.</strong> It is the only one with a formal requirement: a passed CKA. It builds on RBAC, NetworkPolicy, admission control and the API server flags you learn here.</li>
+          </ul>
+
+          <h4>The five Kubernetes certifications side by side</h4>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Exam</th><th>Kind</th><th>For whom</th><th>Covered on this page</th></tr></thead>
+            <tbody>
+              <tr><th>KCNA</th><td>Multiple choice, entry level</td><td>People who need the concepts of Kubernetes and cloud native, without hands-on work.</td><td>Concepts yes, exam format no</td></tr>
+              <tr><th>KCSA</th><td>Multiple choice, entry level</td><td>The same, for security concepts.</td><td>Partly, in the security chapters</td></tr>
+              <tr><th>CKAD</th><td>Hands-on, 2 hours</td><td>Developers who deploy to Kubernetes.</td><td>Completely</td></tr>
+              <tr><th>CKA</th><td>Hands-on, 2 hours</td><td>Administrators, platform and DevOps engineers.</td><td>Completely</td></tr>
+              <tr><th>CKS</th><td>Hands-on, 2 hours, needs CKA</td><td>People responsible for cluster security.</td><td>The foundations only</td></tr>
+            </tbody>
+          </table></div>
+          <p class="deep"><strong>Go deeper.</strong> The CNCF gives the title <em>Kubestronaut</em> to people who hold all five certificates at the same time. It is a nice goal, but the two hands-on exams on this page are the ones employers ask for.</p>
+        </article>
+
+        <article class="lesson" id="intro-beginners" data-refs="CKAD 1.3">
+          <h3>Kubernetes for beginners: what you should know before you start</h3>
+          <p>The certification courses do not start from zero. They assume the content of a beginners' course: what a container is, what a Pod is, and how to read YAML. If one of these is missing, every later lesson costs twice the time, because you fight the tool and the topic together. The good news: the list is short, and <a href="#ch-core" data-intro-ch>the next chapter</a> repeats the Kubernetes part of it from the ground up.</p>
+
+          <div class="cols-3">
+            <div class="card"><h5>Containers</h5><p>Image and container, <code>docker run</code>, ports, environment variables, a simple Dockerfile. Kubernetes runs containers; it does not explain them. Refresher: the <a href="../docker/docker.html">Docker course</a>.</p></div>
+            <div class="card"><h5>The Linux shell</h5><p><code>cd</code>, <code>ls</code>, <code>cat</code>, <code>grep</code>, pipes, redirection with <code>&gt;</code>, and editing a file with <code>vi</code>. For CKA also <code>systemctl</code>, <code>journalctl</code> and <code>ssh</code>. Refresher: the <a href="../linux/linux.html">Linux course</a>.</p></div>
+            <div class="card"><h5>YAML</h5><p>Maps, lists and indentation with spaces. Every Kubernetes object is a YAML file. Refresher: the <a href="../yaml/yaml.html">YAML page</a>, and the YAML lesson with a playground in <a href="#ch-core" data-intro-ch>the next chapter</a>.</p></div>
+            <div class="card"><h5>Networking basics</h5><p>IP address, port, DNS name, and how to test a connection with <code>curl</code>. Services and Ingress are built from these. Refresher: the <a href="../networking/networking.html">networking course</a>.</p></div>
+            <div class="card"><h5>First steps with Kubernetes</h5><p>You have run <code>kubectl get pods</code> at least once and created a Pod or a Deployment on minikube or kind. The <a href="k8s-setup.html">setup page</a> gets you a cluster in ten minutes.</p></div>
+            <div class="card"><h5>A text editor without a mouse</h5><p>In the exam you edit YAML in <code>vi</code>. Opening a file, changing a line, saving, and indenting a block must not need thought.</p></div>
+          </div>
+
+          <div class="sim" id="intro-sim-ready">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Am I ready to start? A two-minute self-check</h4><span class="sim-help">Tick only what you could do right now without looking it up.</span></div>
+            <div class="sim-body">
+              <div id="intro-ready-list" class="grid gap-2 @3xl:grid-cols-2"></div>
+              <div class="mt-3 flex items-center gap-3"><span class="meter flex-1"><i id="intro-ready-bar" style="width:0"></i></span><span id="intro-ready-n" class="font-mono text-xs font-bold text-slate-600"></span></div>
+              <p id="intro-ready-verdict" class="verdict wait mt-3"></p>
+              <ul id="intro-ready-todo" class="facts text-sm"></ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="lesson" id="intro-register" data-refs="CKAD 1.5">
+          <h3>Registration, price and discounts</h3>
+          <p>Both exams are sold and run by the Linux Foundation for the CNCF, the foundation that hosts Kubernetes. You buy an exam registration first and choose the date later. Knowing the sequence saves money: the clock for the free retake and for the simulator starts with the purchase, not with the exam.</p>
+
+          <figure class="dg" data-stepper data-interval="2800" aria-label="From buying the exam to the certificate, step by step">
+            <figcaption>From purchase to certificate</figcaption>
+            <div class="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+              <div class="bx c-slate" data-on="1"><span class="num">1</span>Buy<small>USD 445 per exam</small></div>
+              <div class="bx c-blue" data-on="2"><span class="num">2</span>Checklist<small>name, ID, system check</small></div>
+              <div class="bx c-amber" data-on="3"><span class="num">3</span>Simulator<small>2 sessions × 36 h</small></div>
+              <div class="bx c-blue" data-on="4"><span class="num">4</span>Schedule<small>any free slot, within 12 months</small></div>
+              <div class="bx c-indigo" data-on="5"><span class="num">5</span>Exam<small>2 hours, proctored</small></div>
+              <div class="bx c-slate" data-on="6"><span class="num">6</span>Result<small>e-mail within 24 h</small></div>
+              <div class="bx c-rose" data-on="7"><span class="num">7</span>Retake<small>one, free, if needed</small></div>
+              <div class="bx c-emerald" data-on="8"><span class="num">8</span>Certificate<small>valid 2 years</small></div>
+            </div>
+            <p data-cap="1"><strong>1. Buy the registration</strong> on the Linux Foundation training site with a Linux Foundation ID. From this day you have 12 months to sit the exam.</p>
+            <p data-cap="2"><strong>2. Work through the checklist</strong> in your portal: confirm the name exactly as it is printed on your ID, accept the rules, and run the system check for the secure browser on the computer you will use.</p>
+            <p data-cap="3"><strong>3. Use the simulator.</strong> The registration includes two sessions on killer.sh. A session runs for 36 hours from the moment you activate it, and it gives you a score and solutions.</p>
+            <p data-cap="4"><strong>4. Schedule.</strong> Pick a date and time in the portal. Slots exist around the clock. You can move the appointment, but only up to 24 hours before it starts.</p>
+            <p data-cap="5"><strong>5. Sit the exam.</strong> Start the check-in a little early: the ID and room check takes 10 to 20 minutes and does not come out of your two hours.</p>
+            <p data-cap="6"><strong>6. Wait for the result.</strong> Scoring is automatic: a script inspects the clusters you left behind. The score report arrives by e-mail within 24 hours.</p>
+            <p data-cap="7"><strong>7. Retake if needed.</strong> A score under 66% is not the end: one retake is included in the price. Write down, right after the exam, which tasks cost you time, and practise exactly those before the second attempt.</p>
+            <p data-cap="8"><strong>8. Certificate.</strong> You get a PDF and a digital badge. It is valid for two years; to renew it you pass the current exam again.</p>
+          </figure>
+
+          <h4>What the price includes</h4>
+          <ul class="facts">
+            <li>One exam attempt and <strong>one free retake</strong>, both inside the 12 months.</li>
+            <li><strong>Two killer.sh simulator sessions</strong> of 36 hours each.</li>
+            <li>The certificate and the badge. There is no fee per year.</li>
+          </ul>
+          <p>The Linux Foundation also sells <strong>bundles</strong>: an exam with its own course, or several exams together. If you plan both CKA and CKAD, compare the bundle price with two single exams before you buy.</p>
+
+          <h4>Discounts: how to pay less, honestly</h4>
+          <p>The list price is rarely the price people pay. The Linux Foundation runs sales several times a year, often around large events and at the end of November, and it publishes its coupon codes itself.</p>
+          <ul class="facts">
+            <li><strong>Look at the source.</strong> Current offers are shown on <a href="https://training.linuxfoundation.org/" target="_blank" rel="noopener">training.linuxfoundation.org</a>, usually in a banner at the top, and in the newsletters of the Linux Foundation and the CNCF.</li>
+            <li><strong>A code has an end date.</strong> A code mentioned in a video or a blog post was valid when it was recorded. Try it at the checkout; if it is refused, it has expired.</li>
+            <li><strong>Buy on sale, schedule later.</strong> Because you have 12 months, you can buy during a sale and sit the exam when you are ready.</li>
+            <li><strong>Ask at work or school.</strong> Many employers pay for the exam, and some training programmes hand out vouchers.</li>
+          </ul>
+          <p class="warn"><strong>This page prints no discount code and no "current price with discount" on purpose.</strong> Both change without notice, and an old code in a course page only wastes your time. The entry in the course outline is named "CNCF Discount &amp; Certification Details": treat any code you find there the same way, as valid only if the checkout accepts it today.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Official page</th><th>What you find there</th></tr></thead>
+            <tbody>
+              <tr><th><a href="https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/" target="_blank" rel="noopener">CKA exam page</a></th><td>Price, domains and weights, registration.</td></tr>
+              <tr><th><a href="https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/" target="_blank" rel="noopener">CKAD exam page</a></th><td>The same for CKAD.</td></tr>
+              <tr><th><a href="https://github.com/cncf/curriculum" target="_blank" rel="noopener">CNCF curriculum</a></th><td>The exact list of skills per domain for the current Kubernetes version.</td></tr>
+              <tr><th><a href="https://docs.linuxfoundation.org/tc-docs/certification/lf-handbook2" target="_blank" rel="noopener">Candidate handbook</a></th><td>ID rules, system requirements, rescheduling, retake policy.</td></tr>
+            </tbody>
+          </table></div>
+          <p class="tip"><strong>Exam tip.</strong> Schedule the exam for a time of day when you are sharp and your connection is quiet, and run the system check on the same computer and network a day before. Technical trouble at check-in is the most common reason for a lost attempt that has nothing to do with Kubernetes.</p>
+        </article>
+
+        <article class="lesson" id="intro-plan" data-kind="sim">
+          <h3>Study plan: both certificates in one pass</h3>
+          <p>The two exams overlap so much that studying them one after the other, each from scratch, wastes weeks. The better plan: learn the shared chapters once, add the chapters of the exam you take first, sit it, then add the rest and sit the second exam while the shared part is still fresh.</p>
+
+          <figure class="dg" aria-label="Which chapters of this page count for both exams, for CKA only and for CKAD only">
+            <figcaption>Which chapter counts for which exam</figcaption>
+            <div class="grid grid-cols-1 gap-3 @3xl:grid-cols-3">
+              <div class="zone c-slate"><p class="lbl">Both exams</p><div id="intro-map-both" class="mt-2 flex flex-wrap gap-1.5"></div></div>
+              <div class="zone c-indigo"><p class="lbl">CKA only, or mostly</p><div id="intro-map-cka" class="mt-2 flex flex-wrap gap-1.5"></div></div>
+              <div class="zone c-emerald"><p class="lbl">CKAD only, or mostly</p><div id="intro-map-ckad" class="mt-2 flex flex-wrap gap-1.5"></div></div>
+            </div>
+            <p class="dg-note">"Mostly" means the other exam needs a small part of the chapter. A developer still needs taints, node affinity and resource requests from the scheduling chapter, and an administrator can be asked for a Job or a CronJob.</p>
+          </figure>
+
+          <div class="sim" id="intro-sim-plan">
+            <div class="sim-head"><span class="sim-tag">Simulator</span><h4>Study planner: which exam first, and what in which week</h4></div>
+            <div class="sim-body">
+              <div class="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
+                <div class="field">Goal
+                  <div class="mt-1 flex flex-wrap gap-1.5" id="intro-pl-goal">
+                    <button type="button" class="btn btn-sm" data-v="both">Both</button>
+                    <button type="button" class="btn btn-sm" data-v="cka">CKA only</button>
+                    <button type="button" class="btn btn-sm" data-v="ckad">CKAD only</button>
+                  </div>
+                </div>
+                <div class="field">Where you start
+                  <div class="mt-1 flex flex-wrap gap-1.5" id="intro-pl-exp">
+                    <button type="button" class="btn btn-sm" data-v="new">New to Kubernetes</button>
+                    <button type="button" class="btn btn-sm" data-v="dev">I deploy apps to it</button>
+                    <button type="button" class="btn btn-sm" data-v="ops">I operate clusters</button>
+                  </div>
+                </div>
+                <label class="field">Weeks until the last exam: <span id="intro-pl-wv" class="font-mono text-slate-900"></span><input id="intro-pl-w" type="range" min="2" max="26" value="16" class="mt-2 w-full accent-blue-700"></label>
+                <label class="field">Study hours per week: <span id="intro-pl-hv" class="font-mono text-slate-900"></span><input id="intro-pl-h" type="range" min="3" max="25" value="10" class="mt-2 w-full accent-blue-700"></label>
+              </div>
+              <p id="intro-pl-verdict" class="verdict wait mt-4"></p>
+              <p id="intro-pl-why" class="sim-help mt-2"></p>
+              <div id="intro-pl-weeks" class="mt-3 grid gap-1.5"></div>
+              <p class="mt-3 text-[11px] leading-5 text-slate-500">The hours per chapter are estimates for reading the lessons, using the simulators and doing the labs on a real cluster. They shrink when you already work with Kubernetes. Treat the plan as a starting point and move a chapter when it takes longer.</p>
+            </div>
+          </div>
+
+          <h4>Rules that make any plan work</h4>
+          <ol class="steps">
+            <li><strong>Type, do not read.</strong> The exam measures what your hands can do. After every lesson, do its lab on a real cluster without looking at the solution first.</li>
+            <li><strong>Repeat the shared core until it is boring.</strong> Pods, Deployments, Services, ConfigMaps, Secrets, RBAC and NetworkPolicy appear in almost every task of both exams.</li>
+            <li><strong>Keep two weeks for exam practice.</strong> Mock exams under a timer show problems that reading hides: slow YAML editing, forgotten namespaces, no check at the end.</li>
+            <li><strong>Sit the two exams close together.</strong> Two to four weeks between them is enough for the extra chapters, and short enough that nothing fades.</li>
+          </ol>
+        </article>
+
+        <article class="lesson" id="intro-notes" data-kind="note">
+          <h3>Course notices in this section</h3>
+          <p>These entries of the course outlines are announcements, not topics. There is nothing to study for the exam in them.</p>
+          <div class="tbl-wrap"><table class="cmp">
+            <thead><tr><th>Entry</th><th>What it is</th><th>What to do instead</th></tr></thead>
+            <tbody>
+              <tr data-refs="CKA 1.3, CKAD 1.6"><th>Course Release Notes</th><td>The change log of the video courses: which lessons were added or re-recorded for a new exam version.</td><td>For what changed in Kubernetes itself, read the box "What changed since many of the videos were recorded" on the <a href="#home">start page</a>, and the red "changed recently" boxes inside the lessons.</td></tr>
+              <tr data-refs="CKA 1.5"><th>Notes available at KodeKloud Notes</th><td>A pointer to the written notes that the course provider publishes for its lectures.</td><td>This page is its own set of notes. Use the search field at the top (press <kbd>/</kbd>) or the <a href="#ch-index">curriculum index</a> to find a topic by its course entry.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+      </section>
+<!--@JS-->
+const h = K.h, $id = id => document.getElementById(id);
+/* the shell's stepper toggles is-on with an undefined flag for parts that have no data-from: give every part one */
+K.$$('#ch-intro [data-stepper] [data-on]:not([data-from])').forEach(e => { e.dataset.from = '999'; });
+
+/* ── the chapters of the page: fallback data, replaced by what is really on the page ── */
+const CHS = [
+  { id: 'ch-core', t: 'Architecture and Pods', ex: 'both', h: 7 },
+  { id: 'ch-workloads', t: 'Workloads and kubectl', ex: 'both', h: 8 },
+  { id: 'ch-sched', t: 'Scheduling', ex: 'cka', other: 0.5, h: 8 },
+  { id: 'ch-config', t: 'Configuration', ex: 'both', h: 8 },
+  { id: 'ch-lifecycle', t: 'Lifecycle and scaling', ex: 'both', h: 6 },
+  { id: 'ch-observe', t: 'Observability', ex: 'both', h: 4 },
+  { id: 'ch-design', t: 'Pod design and releases', ex: 'ckad', other: 0.3, h: 6 },
+  { id: 'ch-security', t: 'Security and RBAC', ex: 'both', h: 10 },
+  { id: 'ch-secext', t: 'Admission, CRDs, API versions', ex: 'both', h: 5 },
+  { id: 'ch-storage', t: 'Storage', ex: 'both', h: 6 },
+  { id: 'ch-netbase', t: 'Networking foundations', ex: 'cka', other: 0.15, h: 7 },
+  { id: 'ch-network', t: 'Services, Ingress, Gateway API', ex: 'both', h: 9 },
+  { id: 'ch-maint', t: 'Cluster maintenance', ex: 'cka', other: 0, h: 6 },
+  { id: 'ch-install', t: 'Design and installation', ex: 'cka', other: 0, h: 6 },
+  { id: 'ch-helm', t: 'Helm', ex: 'both', h: 4 },
+  { id: 'ch-kustomize', t: 'Kustomize', ex: 'both', h: 4 },
+  { id: 'ch-trouble', t: 'Troubleshooting', ex: 'cka', other: 0.25, h: 9 },
+  { id: 'ch-jsonpath', t: 'JSONPath', ex: 'cka', other: 0.5, h: 2 },
+];
+CHS.forEach(c => {
+  const el = $id(c.id);
+  if (!el) return;
+  c.num = el.dataset.num; c.full = el.dataset.title;
+  const src = el.dataset.src || '', a = /CKA §/.test(src), d = /CKAD §/.test(src);
+  if (a && d) c.ex = 'both'; else if (a && !d && c.ex !== 'cka') { c.ex = 'cka'; c.other = 0.2; } else if (d && !a && c.ex !== 'ckad') { c.ex = 'ckad'; c.other = 0.2; }
+});
+const chLabel = c => (c.num ? c.num + ' · ' : '') + c.t;
+const TONE = { both: 'chip c-slate no-underline hover:bg-slate-200', cka: 'chip c-indigo no-underline hover:bg-indigo-100', ckad: 'chip c-emerald no-underline hover:bg-emerald-100' };
+const chChip = (c, extra) => h('a', { class: TONE[c.ex], href: '#' + c.id, title: c.full || c.t }, chLabel(c), extra || null);
+
+/* links to other chapters: show the real chapter number when the chapter is on the page */
+K.$$('#ch-intro a[data-intro-ch]').forEach(a => {
+  const el = $id(a.getAttribute('href').slice(1));
+  if (!el || !el.dataset.title) return;
+  a.title = 'Chapter ' + el.dataset.num + ': ' + el.dataset.title;
+  if (a.classList.contains('chip')) a.textContent = el.dataset.num + ' · ' + a.textContent;
+});
+
+/* ── domain bars grow when the chapter opens ── */
+K.onShow('intro-dom-cka', () => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  K.$$('#ch-intro .intro-bar > i').forEach((bar, n) => {
+    const w = [...bar.classList].find(c => c.startsWith('w-['));
+    if (!w) return;
+    bar.classList.replace(w, 'w-0');
+    setTimeout(() => bar.classList.replace('w-0', w), 250 + n * 90);
+  });
+});
+
+/* ── exam time budget ── */
+K.onShow('intro-sim-clock', () => {
+  const n = $id('intro-ck-n'), r = $id('intro-ck-r'), o = $id('intro-ck-o');
+  const mmss = m => { const s = Math.max(0, Math.round(m * 60)); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; };
+  const paint = () => {
+    const tasks = +n.value, review = +r.value, over = +o.value * tasks / 60;
+    const work = 120 - review - over, per = work / tasks;
+    $id('intro-ck-nv').textContent = tasks; $id('intro-ck-rv').textContent = review; $id('intro-ck-ov').textContent = o.value;
+    $id('intro-ck-per').textContent = mmss(per);
+    $id('intro-ck-flag').textContent = Math.round(per * 1.5) + ' min';
+    $id('intro-ck-lose').textContent = 'about ' + Math.floor(tasks * 0.34) + ' of ' + tasks;
+    $id('intro-ck-strip').replaceChildren(
+      h('i', { class: 'block h-full bg-slate-400 transition-all duration-500', style: 'width:' + (over / 120 * 100) + '%' }),
+      h('i', { class: 'block h-full bg-blue-600 transition-all duration-500', style: 'width:' + (work / 120 * 100) + '%' }),
+      h('i', { class: 'block h-full bg-amber-400 transition-all duration-500', style: 'width:' + (review / 120 * 100) + '%' }));
+    const v = $id('intro-ck-verdict');
+    const lose = Math.floor(tasks * 0.34);
+    if (per < 4.5) { v.className = 'verdict no mt-3'; v.textContent = `Only ${mmss(per)} of typing per task. That is enough for one imperative command and a check, not for a YAML file written by hand. Keep less time for the review, or accept that you will skip about ${Math.min(lose, 3)} tasks on purpose: you can lose about ${lose} of ${tasks} and still reach 66% if every task counted the same.`; }
+    else if (per < 5.5) { v.className = 'verdict wait mt-3'; v.textContent = `${mmss(per)} per task: workable if you generate every manifest with --dry-run=client -o yaml and only edit what is missing. A task that passes ${Math.round(per * 1.5)} minutes gets flagged. The ${review} minutes at the end are for those flagged tasks.`; }
+    else { v.className = 'verdict ok mt-3'; v.textContent = `${mmss(per)} per task is comfortable: time to generate the manifest, edit it, apply it and check the result with kubectl get. Still flag any task that passes ${Math.round(per * 1.5)} minutes, and spend the last ${review} minutes on the flagged ones.`; }
+  };
+  [n, r, o].forEach(e => e.addEventListener('input', paint)); paint();
+});
+
+/* ── self-check ── */
+K.onShow('intro-sim-ready', () => {
+  const ITEMS = [
+    { k: 'ctr', t: 'I can start a container from an image and explain the difference between the two.', fix: 'Containers: work through the <a href="../docker/docker.html">Docker course</a> first. One afternoon is enough for what Kubernetes needs.' },
+    { k: 'sh', t: 'I can use cd, ls, cat, grep, a pipe and > in a Linux shell.', fix: 'Shell: the exam is a terminal and nothing else. Use the <a href="../linux/linux.html">Linux course</a> and do every lab on this page by typing.' },
+    { k: 'vi', t: 'I can open a file in vi, change a line, indent a block and save.', fix: 'Editor: practise vi for ten minutes a day (i, Esc, :wq, dd, yy, p, u, and > to indent a selection). It pays back in every single task.' },
+    { k: 'yaml', t: 'I can write a YAML list of maps with correct indentation.', fix: 'YAML: do the YAML lesson and its playground in <a href="#ch-core">the next chapter</a> before anything else.' },
+    { k: 'net', t: 'I know what an IP address, a port and a DNS name are, and I can test one with curl.', fix: 'Networking: read the first part of the <a href="../networking/networking.html">networking course</a>. Services will not make sense without ports and DNS.' },
+    { k: 'pod', t: 'I can say what a Pod is and why Kubernetes does not run bare containers.', fix: 'Pods: covered from zero in <a href="#ch-core">the next chapter</a>. Nothing to do before.' },
+    { k: 'kubectl', t: 'I have used kubectl get, describe and logs on a real or local cluster.', fix: 'kubectl: get a practice cluster with the <a href="k8s-setup.html">setup page</a> and repeat each simulator exercise there.' },
+    { k: 'sysd', t: 'CKA: I can read systemctl status and journalctl -u for a service.', fix: 'systemd (CKA only): the kubelet is a systemd service. Learn systemctl status, restart and journalctl -u NAME before the troubleshooting chapter.' },
+  ];
+  const state = new Set(K.store.get('intro-ready', []));
+  const list = $id('intro-ready-list');
+  const paint = () => {
+    const done = ITEMS.filter(i => state.has(i.k)).length, miss = ITEMS.filter(i => !state.has(i.k));
+    $id('intro-ready-bar').style.width = (done / ITEMS.length * 100) + '%';
+    $id('intro-ready-n').textContent = done + ' / ' + ITEMS.length;
+    const v = $id('intro-ready-verdict');
+    const core = ['ctr', 'sh', 'yaml'].filter(k => !state.has(k)).length;
+    if (!miss.length) { v.className = 'verdict ok mt-3'; v.textContent = 'You have every prerequisite. Go straight to the next chapter and keep a steady pace.'; }
+    else if (core === 0 && done >= 5) { v.className = 'verdict ok mt-3'; v.textContent = 'Ready to start. The open points below are taught on this page or are quick to close on the way.'; }
+    else if (done >= 4) { v.className = 'verdict wait mt-3'; v.textContent = 'You can start, but close the gaps below in the first week. Containers, the shell and YAML are used in every lesson, so a gap there slows down everything else.'; }
+    else { v.className = 'verdict no mt-3'; v.textContent = 'Spend one or two weeks on the basics first. Kubernetes sits on top of containers, Linux and YAML; learning all four at once is the usual reason people give up in chapter 3.'; }
+    $id('intro-ready-todo').replaceChildren(...miss.map(i => h('li', { html: i.fix })));
+  };
+  list.replaceChildren(...ITEMS.map(i => h('label', { class: 'flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-700 has-checked:border-emerald-300 has-checked:bg-emerald-50' },
+    h('input', { type: 'checkbox', class: 'mt-1.5 size-4 shrink-0 accent-emerald-600', checked: state.has(i.k), onchange: e => { e.target.checked ? state.add(i.k) : state.delete(i.k); K.store.set('intro-ready', [...state]); paint(); } }),
+    h('span', { class: 'min-w-0' }, i.t))));
+  paint();
+});
+
+/* ── chapter map and study planner ── */
+K.onShow('intro-plan', () => {
+  ['both', 'cka', 'ckad'].forEach(ex => $id('intro-map-' + ex).replaceChildren(...CHS.filter(c => c.ex === ex).map((c, n) => { const a = chChip(c); a.className += ' motion-safe:animate-pop'; a.style.animationDelay = (n * 70) + 'ms'; return a; })));
+
+  const st = Object.assign({ goal: 'both', exp: 'new', w: 16, h: 10 }, K.store.get('intro-plan', {}));
+  const wEl = $id('intro-pl-w'), hEl = $id('intro-pl-h');
+  wEl.value = st.w; hEl.value = st.h;
+  const NAME = { cka: 'CKA', ckad: 'CKAD' };
+  /* how much of a chapter an exam needs: 1 for its own and shared chapters, a fraction of the other exam's chapters */
+  const need = (c, exam) => c.ex === 'both' || c.ex === exam ? 1 : (c.other || 0);
+  const speed = (c, exp) => exp === 'new' ? 1 : exp === 'dev' ? (c.ex === 'cka' ? 1 : c.ex === 'ckad' ? 0.6 : 0.7) : (c.ex === 'cka' ? 0.6 : c.ex === 'ckad' ? 0.9 : 0.7);
+
+  const build = () => {
+    const first = st.goal === 'both' ? (st.exp === 'ops' ? 'cka' : 'ckad') : st.goal;
+    const second = st.goal === 'both' ? (first === 'cka' ? 'ckad' : 'cka') : null;
+    const items = [];
+    CHS.forEach(c => { const f = need(c, first); if (f > 0) items.push({ c, h: c.h * f * speed(c, st.exp), part: f < 1 }); });
+    const pf = st.exp === 'new' ? 1 : 0.8;
+    items.push({ label: 'Mock exams for ' + NAME[first], id: 'ch-exam', h: 9 * pf, tone: 'amber' }, { label: 'killer.sh session 1, repair weak spots, session 2', h: 7 * pf, tone: 'amber' }, { exam: first });
+    let extra = 0;
+    if (second) {
+      CHS.forEach(c => { const f = need(c, second) - need(c, first); if (f > 0) { const hh = c.h * f * speed(c, st.exp); extra += hh; items.push({ c, h: hh, part: f < 1 }); } });
+      items.push({ label: 'Review of the shared core', h: 4 * pf, tone: 'slate' }, { label: 'Mock exams for ' + NAME[second], id: 'ch-exam', h: 7 * pf, tone: 'amber' }, { label: 'killer.sh, both sessions', h: 6 * pf, tone: 'amber' }, { exam: second });
+    }
+    const total = items.reduce((s, i) => s + (i.h || 0), 0), avail = st.w * st.h, scale = avail / total;
+    /* lay the items on the weeks */
+    const weeks = Array.from({ length: st.w }, () => []);
+    let cum = 0; const examWeek = {};
+    items.forEach(it => {
+      if (it.exam) { const wk = Math.min(st.w - 1, Math.max(0, Math.ceil(cum / st.h - 1e-6) - 1)); weeks[wk].push(it); examWeek[it.exam] = wk + 1; return; }
+      const a = cum, b = cum + it.h * scale; cum = b;
+      for (let k = Math.floor(a / st.h + 1e-6); k <= Math.min(st.w - 1, Math.ceil(b / st.h - 1e-6) - 1); k++) if (!weeks[k].includes(it)) weeks[k].push(it);
+    });
+    return { first, second, items, total, avail, scale, weeks, examWeek, extra };
+  };
+
+  const paint = () => {
+    K.$$('#intro-pl-goal .btn').forEach(b => b.classList.toggle('is-on', b.dataset.v === st.goal));
+    K.$$('#intro-pl-exp .btn').forEach(b => b.classList.toggle('is-on', b.dataset.v === st.exp));
+    $id('intro-pl-wv').textContent = st.w; $id('intro-pl-hv').textContent = st.h;
+    const p = build(), v = $id('intro-pl-verdict'), need_h = Math.round(p.total), F = NAME[p.first], S = p.second && NAME[p.second];
+    const order = S ? `Take ${F} first, at the end of week ${p.examWeek[p.first]}, then ${S} at the end of week ${p.examWeek[p.second]}.` : `Take ${F} at the end of week ${p.examWeek[p.first]}.`;
+    if (p.scale >= 1) { v.className = 'verdict ok mt-4'; v.textContent = `${order} The plan fits: it needs about ${need_h} hours and you have ${p.avail}. The ${Math.round(p.avail - p.total)} spare hours are spread over the weeks; spend them on repeating labs.`; }
+    else if (p.scale >= 0.8) { v.className = 'verdict wait mt-4'; v.textContent = `${order} Tight: the plan needs about ${need_h} hours and you have ${p.avail}. It works if you skip nothing and do the labs right after each lesson. One more hour a week would make it comfortable.`; }
+    else { v.className = 'verdict no mt-4'; v.textContent = `Too short: the plan needs about ${need_h} hours and you have ${p.avail}. At ${st.h} hours a week it takes about ${Math.ceil(p.total / st.h)} weeks, or keep the ${st.w} weeks and study ${Math.ceil(p.total / st.w)} hours a week. The weeks below show the compressed version so you can see what would have to fit.`; }
+    const shared = CHS.filter(c => c.ex === 'both').length;
+    $id('intro-pl-why').textContent = !S ? (p.first === 'cka' ? 'For CKA alone you still study every shared chapter, plus the cluster chapters. Of the developer chapter you need only the parts an administrator can be asked for, such as Jobs and CronJobs.' : 'For CKAD alone you can leave out installation, maintenance and most of troubleshooting. Of the scheduling chapter you need taints, node affinity and resource requests.')
+      : p.first === 'ckad' ? `Why CKAD first: it stays inside kubectl and YAML, so it builds the speed that CKA takes for granted, and you reach the first pass sooner. ${shared} of the ${CHS.length} topic chapters count for both exams; after CKAD only about ${Math.round(p.extra)} hours of new material are left for CKA.`
+      : `Why CKA first: you already work with nodes, systemd and certificates, so the administrator chapters are your home ground. ${shared} of the ${CHS.length} topic chapters count for both exams; after CKA only about ${Math.round(p.extra)} hours of developer topics are left for CKAD.`;
+    const TONE2 = { amber: 'chip c-amber no-underline', slate: 'chip c-slate no-underline' };
+    $id('intro-pl-weeks').replaceChildren(...p.weeks.map((its, k) => h('div', { class: 'intro-week' + (its.some(i => i.exam) ? ' border-rose-300 bg-rose-50' : '') },
+      h('span', { class: 'w-16 shrink-0 font-mono text-[11px] font-bold text-slate-500' }, 'Week ' + (k + 1)),
+      its.length ? its.map(it => it.exam ? h('span', { class: 'rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white motion-safe:animate-pop' }, 'Sit ' + NAME[it.exam])
+        : it.c ? chChip(it.c, it.part ? h('span', { class: 'text-slate-500' }, ' (part)') : null)
+        : it.id ? h('a', { class: TONE2[it.tone], href: '#' + it.id }, it.label) : h('span', { class: TONE2[it.tone] }, it.label))
+        : h('span', { class: 'text-slate-400' }, 'buffer: repeat labs'))));
+    K.store.set('intro-plan', st);
+  };
+  $id('intro-pl-goal').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { st.goal = b.dataset.v; paint(); } });
+  $id('intro-pl-exp').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { st.exp = b.dataset.v; paint(); } });
+  wEl.addEventListener('input', () => { st.w = +wEl.value; paint(); });
+  hEl.addEventListener('input', () => { st.h = +hEl.value; paint(); });
+  paint();
+});

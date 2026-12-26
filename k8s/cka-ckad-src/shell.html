@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fafc">
+  <meta name="description" content="A complete Kubernetes study course that follows the combined CKA and CKAD curriculum lesson by lesson: explanations checked against the Kubernetes documentation, animated diagrams, practice labs with solutions and interactive simulators.">
+  <title>CKA + CKAD: Complete Kubernetes Course</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "DM Sans", sans-serif;
+      --font-display: "Space Grotesk", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      /* Diagram motion. Stagger with ad-<ms>; change the cycle length with adur-<ms>. */
+      --animate-signal: signal 10s ease-in-out infinite;     /* a pulse that passes from box to box */
+      --animate-drop: drop 2.4s ease-in infinite;            /* a dot running down a connector */
+      --animate-rise: rise 2.4s ease-in infinite;            /* a dot running up a connector */
+      --animate-run: run 2.4s linear infinite;               /* a dot running along a connector, left to right */
+      --animate-run-back: run-back 2.4s linear infinite;     /* the same, right to left */
+      --animate-flow: flow 1s linear infinite;               /* a dashed line that moves */
+      --animate-fill: fill 15s linear infinite;              /* a progress line */
+      --animate-pop: pop .45s ease-out both;                 /* an element that appears */
+      --animate-blink: blink 1.4s ease-in-out infinite;      /* a warning light */
+      --animate-float: float 3.6s ease-in-out infinite;      /* a gentle bob */
+      --animate-shake: shake .5s ease-in-out both;           /* a rejected request */
+      --animate-spin-slow: spin 6s linear infinite;          /* a control loop */
+      --animate-sweep: sweep 3s ease-in-out infinite;        /* a bar that sweeps across */
+      /* "build" = a part that appears at its step and stays until the cycle restarts (6 steps) */
+      --animate-build-1: build-1 18s ease-out infinite;
+      --animate-build-2: build-2 18s ease-out infinite;
+      --animate-build-3: build-3 18s ease-out infinite;
+      --animate-build-4: build-4 18s ease-out infinite;
+      --animate-build-5: build-5 18s ease-out infinite;
+      --animate-build-6: build-6 18s ease-out infinite;
+
+      @keyframes signal { 0%, 16%, 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } 7% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--pulse, #2563eb) 32%, transparent); transform: scale(1.03); } }
+      @keyframes drop { 0% { transform: translateY(-2px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(var(--fall, 22px)); opacity: 0; } }
+      @keyframes rise { 0% { transform: translateY(var(--fall, 22px)); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-2px); opacity: 0; } }
+      @keyframes run { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+      @keyframes run-back { 0% { left: 100%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+      @keyframes flow { to { background-position: 16px 0; } }
+      @keyframes fill { 0% { width: 0; } 80%, 100% { width: 100%; } }
+      @keyframes pop { 0% { transform: scale(.92); opacity: .3; } 60% { transform: scale(1.03); } 100% { transform: scale(1); opacity: 1; } }
+      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+      @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+      @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+      @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
+      @keyframes build-1 { 0% { opacity: var(--dim, .22); } 3%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-2 { 0%, 16% { opacity: var(--dim, .22); } 20%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-3 { 0%, 33% { opacity: var(--dim, .22); } 37%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-4 { 0%, 50% { opacity: var(--dim, .22); } 54%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-5 { 0%, 66% { opacity: var(--dim, .22); } 70%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+      @keyframes build-6 { 0%, 83% { opacity: var(--dim, .22); } 87%, 97% { opacity: 1; } 100% { opacity: var(--dim, .22); } }
+    }
+    @utility ad-* { animation-delay: calc(--value(integer) * 1ms); }
+    @utility adur-* { animation-duration: calc(--value(integer) * 1ms); }
+
+    @layer components {
+      /* ── prose: zero specificity, so every class and utility below can override it ── */
+      :where(.lesson p:not(:is(.dg, .sim, .raw, table) *)) { @apply mt-3 leading-7 text-slate-600; }
+      :where(.lesson h4:not(:is(.dg, .sim, .raw) *)) { @apply mt-8 font-display text-lg font-bold text-slate-900; }
+      :where(.lesson h5:not(:is(.dg, .sim, .raw) *)) { @apply mt-5 text-sm font-bold text-slate-900; }
+      :where(.lesson strong) { @apply font-semibold text-slate-900; }
+      :where(.lesson a:not(.btn)) { @apply font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900; }
+      main :not(pre) > code { @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[.84em] font-medium text-slate-800; overflow-wrap: anywhere; }
+      kbd { @apply rounded-md border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[.8em] font-semibold text-slate-700 shadow-[0_1px_0_rgb(0_0_0/.12)]; }
+
+      /* ── chapters and lessons ── */
+      .ch { @apply hidden; }
+      .ch.is-open { @apply block motion-safe:animate-pop; }
+      .ch-kicker { @apply text-xs font-bold tracking-[0.16em] text-blue-700 uppercase; }
+      .ch-title { @apply mt-2 font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl; }
+      .ch-lead { @apply mt-4 max-w-3xl text-lg leading-8 text-slate-600; }
+      .ch-src { @apply mt-4 flex flex-wrap gap-2 text-xs font-semibold; }
+      .ch-toc { @apply mt-6 grid gap-1.5 text-sm sm:grid-cols-2; }
+      .ch-toc a { @apply flex items-baseline gap-2 rounded-lg px-2 py-1 text-slate-600 no-underline transition hover:bg-white hover:text-blue-700; }
+      .ch-toc a.is-done { @apply text-emerald-700; }
+      .lesson { @apply relative mt-6 min-w-0 scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7; }
+      .lesson > h3 { @apply font-display text-xl font-bold tracking-tight text-slate-950 sm:text-2xl; }
+      .lesson.is-done { @apply border-emerald-200; }
+      .lesson.is-target { @apply ring-2 ring-blue-400 ring-offset-2; }
+      .lesson[data-kind="lab"] { @apply border-violet-200 bg-violet-50/40; }
+      .lesson[data-kind="note"] { @apply border-dashed bg-slate-50; }
+      .lesson-meta { @apply mb-3 flex flex-wrap items-center gap-1.5; }
+      .kind { @apply rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase; }
+      .kind-lesson { @apply bg-blue-100 text-blue-800; }
+      .kind-lab { @apply bg-violet-100 text-violet-800; }
+      .kind-sim { @apply bg-amber-100 text-amber-900; }
+      .kind-note { @apply bg-slate-200 text-slate-700; }
+      .kind-exam { @apply bg-rose-100 text-rose-800; }
+      .ref { @apply rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap; }
+      .ref-cka { @apply bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200; }
+      .ref-ckad { @apply bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200; }
+      .done-btn { @apply ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-500 transition hover:border-emerald-300 hover:text-emerald-700; }
+      .is-done > .lesson-meta .done-btn { @apply border-emerald-300 bg-emerald-50 text-emerald-800; }
+
+      /* ── text blocks ── */
+      .facts { @apply mt-3 space-y-1.5 leading-7 text-slate-600; }
+      .facts > li { @apply relative pl-5; }
+      .facts > li::before { content: ""; @apply absolute top-[.72em] left-1 size-1.5 rounded-full bg-slate-400; }
+      .steps { @apply mt-3 space-y-2 leading-7 text-slate-600 [counter-reset:step]; }
+      .steps > li { @apply relative pl-9 [counter-increment:step]; }
+      .steps > li::before { content: counter(step); @apply absolute top-0.5 left-0 grid size-6 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white; }
+      .note { @apply mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-950; }
+      .warn { @apply mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950; }
+      .tip { @apply mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950; }
+      .deep { @apply mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm leading-6 text-violet-950; }
+      .new { @apply mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-950; }
+      :is(.note, .warn, .tip, .deep, .new) > :first-child { @apply mt-0; }
+      :is(.note, .warn, .tip, .deep, .new) :where(p, li) { color: inherit; }
+      :is(.note, .warn, .tip, .deep, .new) strong { color: inherit; }
+      :is(.note, .warn, .tip, .deep, .new) code { @apply bg-white/70; }
+      .cols { @apply mt-4 grid gap-4 @3xl:grid-cols-2; }
+      .cols-3 { @apply mt-4 grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3; }
+      .cols > *, .cols-3 > * { @apply min-w-0; }
+      .card { @apply min-w-0 rounded-xl border border-slate-200 bg-white p-4; }
+      .card > :first-child { @apply mt-0; }
+      .card > h5 { @apply mt-0 text-sm font-bold text-slate-900; }
+      .card > p { @apply mt-1.5 text-sm leading-6; }
+
+      /* ── code ── */
+      .codewrap { @apply relative mt-4 min-w-0 overflow-hidden rounded-xl bg-slate-900; }
+      .codehead { @apply flex items-center justify-between gap-3 border-b border-white/10 px-4 py-1.5 font-mono text-[11px] font-medium text-slate-400; }
+      .copy-btn { @apply cursor-pointer rounded-md px-2 py-0.5 font-sans text-[11px] font-bold text-slate-300 transition hover:bg-white/10 hover:text-white; }
+      pre.code { @apply overflow-x-auto bg-slate-900 px-4 py-3.5 font-mono text-[12.5px] leading-6 text-slate-100 [font-variant-ligatures:none] [tab-size:2]; }
+      pre.code:not(.codewrap > *) { @apply mt-4 rounded-xl; }
+      pre.code .c { @apply text-slate-400; }
+      pre.code .k { @apply text-sky-300; }
+      pre.code .p { @apply text-emerald-400 select-none; }
+      pre.code .o { @apply text-slate-400; }
+      pre.code .hl { @apply -mx-4 block bg-amber-400/15 px-4; }
+      pre.code .bad { @apply text-rose-300; }
+      pre.code .good { @apply text-emerald-300; }
+      details.sol { @apply mt-4 rounded-xl border border-violet-200 bg-white; }
+      details.sol > summary { @apply cursor-pointer rounded-xl px-4 py-2.5 text-sm font-bold text-violet-900 select-none hover:bg-violet-50; }
+      details.sol > .sol-body { @apply border-t border-violet-100 px-4 pb-4; }
+      details.more { @apply mt-4 rounded-xl border border-slate-200 bg-slate-50; }
+      details.more > summary { @apply cursor-pointer rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800 select-none hover:bg-slate-100; }
+      details.more > .more-body { @apply border-t border-slate-200 px-4 pb-4; }
+
+      /* ── tables ── */
+      .tbl-wrap { @apply mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white; }
+      .cmp { @apply w-full min-w-[34rem] text-left text-sm leading-6; }
+      .cmp thead { @apply bg-slate-50 text-xs font-bold tracking-wide text-slate-500 uppercase; }
+      .cmp th, .cmp td { @apply px-3 py-2.5 align-top sm:px-4; }
+      .cmp td { @apply text-slate-600; }
+      .cmp tbody tr + tr { @apply border-t border-slate-100; }
+      .cmp tbody th { @apply font-semibold text-slate-900; }
+
+      /* ── diagrams ── */
+      .dg { @apply mt-6 min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5; }
+      .dg > figcaption { @apply mb-4 font-display text-base font-bold text-slate-950; }
+      .dg-note { @apply mt-3 text-xs leading-5 text-slate-500; }
+      .bx { @apply relative min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs leading-5 font-semibold text-slate-800; }
+      .bx > small { @apply mt-0.5 block text-[11px] leading-4 font-normal text-slate-500; }
+      .bx, .bx small, .bx .chip { overflow-wrap: anywhere; }
+      .zone { @apply min-w-0 rounded-2xl border-2 border-slate-200 bg-white/60 p-3; }
+      .lbl { @apply text-[11px] font-bold tracking-wide text-slate-500 uppercase; }
+      .chip { @apply inline-block rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700; }
+      .num { @apply absolute -top-2 -right-2 z-10 grid size-5 place-items-center rounded-full bg-slate-900 font-sans text-[10px] leading-none font-bold text-white; }
+      .pod { @apply inline-block size-2.5 rounded-full bg-emerald-500; }
+      .wire-h { @apply relative h-0.5 min-w-6 flex-1 self-center rounded bg-slate-300; }
+      .wire-h > i { @apply absolute -top-[3px] left-0 size-2 rounded-full bg-blue-600 motion-safe:animate-run; }
+      .wire-h.back > i { @apply motion-safe:animate-run-back; }
+      .wire-v { @apply relative mx-auto block h-6 w-0.5 rounded bg-slate-300; }
+      .wire-v > i { @apply absolute top-0 -left-[3px] size-2 rounded-full bg-blue-600 motion-safe:animate-drop; }
+      .wire-v.up > i { @apply motion-safe:animate-rise; }
+      .dash-h { @apply h-0.5 min-w-6 flex-1 self-center motion-safe:animate-flow; background-image: repeating-linear-gradient(90deg, var(--color-slate-400) 0 8px, transparent 8px 16px); background-size: 16px 100%; }
+      /* colours for boxes, zones, chips and dots: later rules win, keep them after .bx/.zone/.chip/.pod */
+      .c-slate { @apply border-slate-300 bg-slate-100 text-slate-800 [--pulse:#475569]; }
+      .c-blue { @apply border-blue-300 bg-blue-50 text-blue-950 [--pulse:#2563eb]; }
+      .c-indigo { @apply border-indigo-300 bg-indigo-50 text-indigo-950 [--pulse:#4f46e5]; }
+      .c-sky { @apply border-sky-300 bg-sky-50 text-sky-950 [--pulse:#0284c7]; }
+      .c-teal { @apply border-teal-300 bg-teal-50 text-teal-950 [--pulse:#0d9488]; }
+      .c-emerald { @apply border-emerald-300 bg-emerald-50 text-emerald-950 [--pulse:#059669]; }
+      .c-amber { @apply border-amber-300 bg-amber-50 text-amber-950 [--pulse:#d97706]; }
+      .c-rose { @apply border-rose-300 bg-rose-50 text-rose-950 [--pulse:#e11d48]; }
+      .c-violet { @apply border-violet-300 bg-violet-50 text-violet-950 [--pulse:#7c3aed]; }
+      .c-dark { @apply border-slate-900 bg-slate-900 text-white [--pulse:#0f172a]; }
+      .c-dark > small { @apply text-slate-300; }
+      .pod.run { @apply bg-emerald-500; }
+      .pod.pend { @apply bg-amber-400; }
+      .pod.fail { @apply bg-rose-500; }
+      .pod.off { @apply bg-slate-300; }
+
+      /* ── stepper diagrams: <figure class="dg" data-stepper> with data-on="1,2" parts and data-cap="1" captions ── */
+      [data-stepper] [data-on] { @apply opacity-30 transition-opacity duration-300; }
+      [data-stepper] [data-on].is-on { @apply opacity-100 motion-safe:animate-pop; }
+      [data-stepper] [data-cap] { @apply hidden; }
+      [data-stepper] [data-cap].is-on { @apply block; }
+      .stepbar { @apply mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3; }
+      .stepcap { @apply mt-3 min-h-12 rounded-xl bg-white px-4 py-3 text-sm leading-6 text-slate-700 ring-1 ring-slate-200; }
+      .stepdots { @apply flex items-center gap-1; }
+      .stepdots > i { @apply size-2 rounded-full bg-slate-300 transition; }
+      .stepdots > i.is-on { @apply scale-125 bg-blue-600; }
+
+      /* ── simulators ── */
+      .sim { @apply mt-6 min-w-0 overflow-hidden rounded-2xl border-2 border-amber-200 bg-amber-50/40; }
+      .sim-head { @apply flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-200 bg-white px-4 py-3; }
+      .sim-head > h4 { @apply m-0 font-display text-base font-bold text-slate-950; }
+      .sim-tag { @apply rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-900 uppercase; }
+      .sim-body { @apply p-4; }
+      .sim-help { @apply text-sm leading-6 text-slate-600; }
+      .btn { @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 no-underline transition select-none hover:border-slate-400 hover:bg-slate-50 active:scale-95 disabled:cursor-default disabled:opacity-40; }
+      .btn-pri { @apply border-blue-700 bg-blue-700 text-white hover:border-blue-800 hover:bg-blue-800; }
+      .btn-danger { @apply border-rose-300 text-rose-700 hover:border-rose-400 hover:bg-rose-50; }
+      .btn-sm { @apply px-2 py-1 text-xs; }
+      .btn.is-on { @apply border-blue-600 bg-blue-50 text-blue-800; }
+      .inp { @apply w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200; }
+      .inp-mono { @apply font-mono text-[12.5px]; }
+      .field { @apply block min-w-0 text-xs font-bold text-slate-600; }
+      .field > :is(input, select, textarea) { @apply mt-1; }
+      .meter { @apply h-2.5 overflow-hidden rounded-full bg-slate-200; }
+      .meter > i { @apply block h-full rounded-full bg-blue-600 transition-all duration-500; }
+      .verdict { @apply rounded-xl px-4 py-3 text-sm leading-6 font-semibold; }
+      .verdict.ok { @apply bg-emerald-100 text-emerald-950; }
+      .verdict.no { @apply bg-rose-100 text-rose-950; }
+      .verdict.wait { @apply bg-amber-100 text-amber-950; }
+      .term { @apply min-w-0 overflow-hidden rounded-xl bg-slate-950 font-mono text-[12.5px] leading-6 text-slate-100 [font-variant-ligatures:none]; }
+      .term-out { @apply h-72 overflow-auto px-4 pt-3 pb-1 whitespace-pre; }
+      .term-out .t-dim, .term-out .t-wrap, .term-out .t-cmd, .term-out .t-err { @apply whitespace-pre-wrap; overflow-wrap: anywhere; }
+      .term-out .t-cmd { @apply text-white; }
+      .term-out .t-cmd::before { content: attr(data-ps) " "; @apply text-emerald-400; }
+      .term-out .t-err { @apply text-rose-300; }
+      .term-out .t-ok { @apply text-emerald-300; }
+      .term-out .t-dim { @apply text-slate-400; }
+      .term-row { @apply flex items-center gap-2 border-t border-white/10 px-4 py-2; }
+      .term-ps { @apply shrink-0 text-emerald-400; }
+      .term-inp { @apply min-w-0 flex-1 bg-transparent text-white caret-emerald-400 outline-none placeholder:text-slate-500; }
+      .cmd-chips { @apply mt-3 flex flex-wrap gap-1.5; }
+      .cmd-chip { @apply cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] font-medium text-slate-700 transition hover:border-blue-400 hover:text-blue-800; }
+
+      /* ── page chrome ── */
+      .nav-ch { @apply flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm leading-5 font-semibold text-slate-700 no-underline transition hover:bg-slate-100; }
+      .nav-ch.is-open { @apply bg-blue-50 text-blue-900; }
+      .nav-ch > .n { @apply mt-px grid size-5 shrink-0 place-items-center rounded-md bg-slate-200 font-mono text-[10px] font-bold text-slate-600; }
+      .nav-ch.is-open > .n { @apply bg-blue-700 text-white; }
+      .nav-ch > .pc { @apply mt-0.5 ml-auto shrink-0 font-mono text-[10px] font-semibold text-slate-400; }
+      .nav-ls { @apply mt-1 mb-2 ml-5 space-y-px border-l border-slate-200 pl-2; }
+      .nav-l { @apply block truncate rounded-md px-2 py-1 text-[12.5px] leading-5 font-medium text-slate-500 no-underline transition hover:bg-slate-100 hover:text-slate-900; }
+      .nav-l.is-done { @apply text-emerald-700; }
+      .nav-l.is-here { @apply bg-slate-100 font-semibold text-slate-950; }
+      .hit { @apply block cursor-pointer rounded-lg px-3 py-2 text-sm leading-5 text-slate-700 no-underline hover:bg-blue-50; }
+      .hit small { @apply block text-xs text-slate-500; }
+      .idx-row { @apply flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-2 py-1 text-sm leading-6 text-slate-700 no-underline transition hover:bg-white; }
+      .idx-row.missing { @apply text-rose-700; }
+/*__PART_CSS__*/
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow">Skip to content</a>
+
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+      <button id="menu-btn" type="button" class="btn btn-sm xl:hidden" aria-controls="sidebar" aria-expanded="false">☰ <span class="max-sm:sr-only">Chapters</span></button>
+      <a href="k8s.html" class="shrink-0 text-sm font-semibold text-slate-600 transition hover:text-blue-700">← <span class="max-sm:sr-only">Kubernetes (K8s)</span></a>
+      <a href="#home" class="hidden truncate font-display text-sm font-bold text-slate-950 md:block">CKA + CKAD course</a>
+      <div class="relative ml-auto w-full max-w-md">
+        <input id="search" type="search" class="inp" placeholder="Search lessons, for example “taints” or “CKA 6.12”" autocomplete="off" aria-label="Search lessons" aria-controls="hits">
+        <div id="hits" class="absolute top-full right-0 left-0 z-50 mt-1 hidden max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" role="listbox"></div>
+      </div>
+      <div class="hidden shrink-0 items-center gap-2 text-xs font-bold text-slate-500 sm:flex" title="Lessons you marked as done">
+        <span class="meter w-20"><i id="prog-bar" style="width:0"></i></span><span id="prog-txt">0%</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="scrim" class="fixed inset-0 z-30 hidden bg-slate-900/40 xl:hidden"></div>
+  <aside id="sidebar" class="fixed top-0 bottom-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 xl:top-[53px] xl:z-20 xl:translate-x-0 [&.is-open]:translate-x-0" aria-label="Chapters">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 xl:hidden">
+      <span class="font-display text-sm font-bold text-slate-950">Chapters</span>
+      <button id="menu-close" type="button" class="btn btn-sm" aria-label="Close the chapter list">✕</button>
+    </div>
+    <nav id="nav" class="min-h-0 flex-1 overflow-y-auto p-2.5"></nav>
+  </aside>
+
+  <main id="main" class="xl:pl-72">
+    <div class="@container mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+<!--__CHAPTERS__-->
+
+      <section class="ch" id="ch-index" data-num="∑" data-title="Curriculum index" data-src="All 554 curriculum entries">
+        <p class="ch-lead">Every entry of the combined CKA and CKAD curriculum, in the order of the source index. Each row opens the place on this page where that entry is taught, practised or explained.</p>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <input id="idx-filter" type="search" class="inp max-w-sm" placeholder="Filter the index" aria-label="Filter the index">
+          <span id="idx-count" class="text-sm font-semibold text-slate-500"></span>
+        </div>
+        <div id="idx-body" class="mt-6 space-y-8"></div>
+      </section>
+
+      <nav id="ch-pager" class="mt-12 flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-6" aria-label="Previous and next chapter"></nav>
+    </div>
+  </main>
+
+<script src="../assets/k8s-sim-engine.js"></script>
+<script>
+/* ───────── shared helpers: window.K ───────── */
+(() => {
+  const K = window.K = window.K || {};
+  K.$ = (s, r = document) => r.querySelector(s);
+  K.$$ = (s, r = document) => [...r.querySelectorAll(s)];
+  K.esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /* K.h('div', {class:'x', onclick: fn}, child, 'text', [more]) */
+  K.h = (tag, props, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    const add = c => { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(add); else el.append(c.nodeType ? c : document.createTextNode(String(c))); };
+    kids.forEach(add);
+    return el;
+  };
+  K.sleep = ms => new Promise(r => setTimeout(r, ms));
+  K.store = {
+    get(k, d) { try { const v = localStorage.getItem('cka-ckad:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('cka-ckad:' + k, JSON.stringify(v)); } catch {} },
+  };
+  /* K.table([['NAME','READY'],['web','1/1']]) -> aligned text, the way kubectl prints */
+  K.table = rows => {
+    const w = [];
+    rows.forEach(r => r.forEach((c, i) => { w[i] = Math.max(w[i] || 0, String(c).length); }));
+    return rows.map(r => r.map((c, i) => i === r.length - 1 ? String(c) : String(c).padEnd(w[i] + 3)).join('').trimEnd()).join('\n');
+  };
+
+  /* ── YAML: K.yaml(obj) dumps, K.parseYaml(text) reads the subset used in Kubernetes manifests ── */
+  const plain = s => /^[A-Za-z_\/.][\w\/.\-]*$/.test(s) && !/^(true|false|null|yes|no|on|off|~)$/i.test(s);
+  const scalar = v => {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    const s = String(v);
+    if (s === '') return '""';
+    if (plain(s) || /^[A-Za-z][\w .\/\-]*[\w\/]$/.test(s) && !/: | #/.test(s)) return s;
+    return JSON.stringify(s);
+  };
+  K.yaml = (v, ind = 0) => {
+    const pad = '  '.repeat(ind);
+    if (Array.isArray(v)) {
+      if (!v.length) return pad + '[]\n';
+      return v.map(it => {
+        if (it && typeof it === 'object' && Object.keys(it).length) {
+          const body = K.yaml(it, ind + 1);
+          return pad + '- ' + body.slice(pad.length + 2);
+        }
+        return pad + '- ' + (it && typeof it === 'object' ? (Array.isArray(it) ? '[]' : '{}') : scalar(it)) + '\n';
+      }).join('');
+    }
+    if (v && typeof v === 'object') {
+      const ks = Object.keys(v).filter(k => v[k] !== undefined);
+      if (!ks.length) return pad + '{}\n';
+      return ks.map(k => {
+        const x = v[k], key = plain(k) ? k : JSON.stringify(k);
+        if (x && typeof x === 'object') {
+          if (Array.isArray(x) ? !x.length : !Object.keys(x).length) return pad + key + ': ' + (Array.isArray(x) ? '[]' : '{}') + '\n';
+          return pad + key + ':\n' + K.yaml(x, Array.isArray(x) ? ind : ind + 1);
+        }
+        if (typeof x === 'string' && x.includes('\n')) return pad + key + ': |\n' + x.replace(/\n$/, '').split('\n').map(l => pad + '  ' + l).join('\n') + '\n';
+        return pad + key + ': ' + scalar(x) + '\n';
+      }).join('');
+    }
+    return pad + scalar(v) + '\n';
+  };
+  const parseScalar = raw => {
+    let s = raw.trim();
+    if (s === '' || s === '~' || s === 'null') return null;
+    if (s[0] === '"') { try { return JSON.parse(s); } catch { return s.slice(1, -1); } }
+    if (s[0] === "'") return s.slice(1, -1).replace(/''/g, "'");
+    if (s[0] === '[' || s[0] === '{') return parseFlow(s);
+    if (s === 'true') return true;
+    if (s === 'false') return false;
+    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    if (/^-?\d*\.\d+$/.test(s)) return parseFloat(s);
+    return s;
+  };
+  const splitFlow = s => { const out = []; let d = 0, q = '', cur = ''; for (const ch of s) { if (q) { cur += ch; if (ch === q) q = ''; continue; } if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; } if ('[{'.includes(ch)) d++; if (']}'.includes(ch)) d--; if (ch === ',' && d === 0) { out.push(cur); cur = ''; } else cur += ch; } if (cur.trim() !== '') out.push(cur); return out; };
+  const parseFlow = s => {
+    s = s.trim();
+    if (s[0] === '[') return splitFlow(s.slice(1, -1)).map(parseScalar);
+    const o = {}; splitFlow(s.slice(1, -1)).forEach(p => { const i = p.indexOf(':'); if (i < 0) return; o[String(parseScalar(p.slice(0, i)))] = parseScalar(p.slice(i + 1)); }); return o;
+  };
+  const stripComment = l => { let q = ''; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === q) q = ''; continue; } if (ch === '"' || ch === "'") q = ch; else if (ch === '#' && (i === 0 || /\s/.test(l[i - 1]))) return l.slice(0, i); } return l; };
+  const keyOf = t => { const m = t.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^\s:#][^:#]*?):(\s+(.*)|)$/); if (!m) return null; return { key: String(parseScalar(m[1])), rest: (m[3] || '').trim() }; };
+  K.parseYaml = text => {
+    const docs = [];
+    String(text).replace(/\r/g, '').split(/^---[ \t]*$/m).forEach(part => {
+      const lines = part.split('\n').map(l => ({ raw: l, s: stripComment(l).replace(/\s+$/, '') })).map(o => ({ ...o, ind: o.s.match(/^ */)[0].length, t: o.s.trim() }));
+      let i = 0;
+      const skip = () => { while (i < lines.length && lines[i].t === '') i++; };
+      const block = (ind) => {            /* literal block scalar */
+        const out = []; let base = null;
+        while (i < lines.length) { const l = lines[i]; if (l.raw.trim() === '') { out.push(''); i++; continue; } const li = l.raw.match(/^ */)[0].length; if (li <= ind) break; if (base == null) base = li; out.push(l.raw.slice(base)); i++; }
+        while (out.length && out[out.length - 1] === '') out.pop();
+        return out.join('\n') + '\n';
+      };
+      const value = (rest, ind) => {
+        if (rest === '|' || rest === '|-' || rest === '>' || rest === '>-') { const b = block(ind); return rest[0] === '>' ? b.replace(/\n(?!$)/g, ' ') : (rest.endsWith('-') ? b.replace(/\n$/, '') : b); }
+        if (rest !== '') return parseScalar(rest);
+        skip();
+        if (i >= lines.length) return null;
+        const n = lines[i];
+        if (n.ind > ind || (n.ind === ind && n.t.startsWith('- '))  || (n.ind === ind && n.t === '-')) return node(n.ind);
+        return null;
+      };
+      const node = ind => {
+        skip();
+        if (i >= lines.length) return null;
+        const first = lines[i];
+        if (first.t === '-' || first.t.startsWith('- ')) {
+          const arr = [];
+          while (i < lines.length) {
+            skip(); if (i >= lines.length) break;
+            const l = lines[i];
+            if (l.ind !== ind || !(l.t === '-' || l.t.startsWith('- '))) { if (l.ind > ind) throw new Error('bad indentation on line: ' + l.raw.trim()); break; }
+            const after = l.t === '-' ? '' : l.t.slice(2).trim();
+            const inner = ind + (l.s.length - l.s.trimStart().length === ind ? l.t.indexOf(after, 1) : 2);
+            if (after === '') { i++; arr.push(value('', ind)); continue; }
+            const kv = (after[0] === '{' || after[0] === '[' || after[0] === '"' && !/^"[^"]*":/.test(after)) ? null : keyOf(after);
+            if (kv) { /* a map that starts on the dash line */
+              lines[i] = { ...l, ind: inner, t: after, s: ' '.repeat(inner) + after };
+              arr.push(node(inner));
+            } else { i++; arr.push(parseScalar(after)); }
+          }
+          return arr;
+        }
+        const kv0 = keyOf(first.t);
+        if (!kv0) { i++; return parseScalar(first.t); }
+        const map = {};
+        while (i < lines.length) {
+          skip(); if (i >= lines.length) break;
+          const l = lines[i];
+          if (l.ind < ind) break;
+          if (l.ind > ind) throw new Error('bad indentation on line: ' + l.raw.trim());
+          const kv = keyOf(l.t);
+          if (!kv) throw new Error('could not read line: ' + l.raw.trim());
+          i++;
+          map[kv.key] = value(kv.rest, ind);
+        }
+        return map;
+      };
+      skip();
+      if (i < lines.length) { const d = node(lines[i].ind); if (d != null) docs.push(d); }
+    });
+    return docs;
+  };
+
+  /* ── run a function the first time its chapter is opened ── */
+  const pending = new Map();
+  K.onShow = (target, fn) => {
+    const el = typeof target === 'string' ? document.getElementById(target) : target;
+    const ch = el && el.closest('.ch');
+    if (!ch) return;
+    if (ch.classList.contains('is-open')) { try { fn(el); } catch (e) { console.error(e); } return; }
+    if (!pending.has(ch)) pending.set(ch, []);
+    pending.get(ch).push(() => fn(el));
+  };
+  K._shown = ch => { const q = pending.get(ch); if (!q) return; pending.delete(ch); q.forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
+
+  /* ── K.term(host, { prompt, intro, run(line, api), placeholder, height }) ── */
+  K.term = (host, opt = {}) => {
+    host.classList.add('term');
+    const out = K.h('div', { class: 'term-out', role: 'log', 'aria-live': 'polite', tabindex: '0' });
+    if (opt.height) out.style.height = opt.height;
+    const inp = K.h('input', { class: 'term-inp', type: 'text', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', 'aria-label': opt.label || 'Type a command', placeholder: opt.placeholder || 'type a command and press Enter' });
+    const ps = K.h('span', { class: 'term-ps' }, opt.prompt || '$');
+    host.append(out, K.h('label', { class: 'term-row' }, ps, inp));
+    const hist = []; let hi = 0, busy = false;
+    const api = {
+      el: host, input: inp,
+      print(text, cls) { if (text == null || text === '') return; const d = K.h('div', { class: cls || '' }); d.textContent = String(text).replace(/\n$/, ''); out.append(d); out.scrollTop = out.scrollHeight; return d; },
+      clear() { out.textContent = ''; },
+      setPrompt(p) { ps.textContent = p; },
+      async exec(line) {
+        line = String(line).trim(); if (!line || busy) return;
+        const d = api.print(line, 't-cmd'); d.dataset.ps = ps.textContent;
+        if (hist[hist.length - 1] !== line) hist.push(line); hi = hist.length;
+        if (line === 'clear') { api.clear(); return; }
+        busy = true;
+        try { const r = await (opt.run ? opt.run(line, api) : ''); if (typeof r === 'string') api.print(r); else if (r && r.text != null) api.print(r.text, r.cls); }
+        catch (e) { api.print(String(e && e.message || e), 't-err'); }
+        busy = false; out.scrollTop = out.scrollHeight;
+      },
+    };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const v = inp.value; inp.value = ''; api.exec(v); }
+      else if (e.key === 'ArrowUp') { if (hi > 0) { hi--; inp.value = hist[hi]; } e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); inp.value = hist[hi] || ''; e.preventDefault(); }
+      else if (e.key === 'Tab' && opt.complete) { const c = opt.complete(inp.value); if (c) inp.value = c; e.preventDefault(); }
+      else if (e.key === 'l' && e.ctrlKey) { api.clear(); e.preventDefault(); }
+    });
+    out.addEventListener('click', () => { if (!String(getSelection())) inp.focus({ preventScroll: true }); });
+    if (opt.intro) api.print(opt.intro, 't-dim');
+    return api;
+  };
+  /* K.chips(host, term, ['kubectl get pods', ...]) : buttons that run a command in a terminal */
+  K.chips = (host, term, cmds) => { const box = K.h('div', { class: 'cmd-chips' }, cmds.map(c => K.h('button', { type: 'button', class: 'cmd-chip', onclick: () => term.exec(c) }, c))); host.append(box); return box; };
+})();
+</script>
+<script>
+/* ───────── curriculum data (generated from the source index) ───────── */
+window.CURRICULUM = /*__CURRICULUM__*/[];
+</script>
+<script>
+/* ───────── chapter scripts ───────── */
+/*__PART_JS__*/
+</script>
+<script>
+/* ───────── page behaviour: routing, navigation, search, progress, code boxes, steppers ───────── */
+(() => {
+  const { $, $$, h, esc, store } = K;
+  const chapters = $$('main .ch');
+  const lessons = $$('main .lesson');
+  const done = new Set(store.get('done', []));
+  const KIND = { lesson: 'Lesson', lab: 'Lab', sim: 'Simulator', note: 'Course note', exam: 'Exam practice' };
+
+  /* refs: "CKA 2.13, CKAD 2.4, CKA 16.3-16.9" -> ['CKA 2.13', ...] */
+  const parseRefs = s => {
+    const out = [];
+    String(s || '').split(/[,·]/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      const m = x.match(/^(CKAD|CKA)\s+(\d+)\.(\d+)(?:\s*-\s*(?:\d+\.)?(\d+))?$/);
+      if (!m) { console.warn('bad ref', x); return; }
+      const a = +m[3], b = m[4] ? +m[4] : a;
+      for (let n = a; n <= b; n++) out.push(`${m[1]} ${m[2]}.${n}`);
+    });
+    return out;
+  };
+  const refChip = (text) => h('span', { class: 'ref ' + (text.startsWith('CKAD') ? 'ref-ckad' : 'ref-cka') }, text);
+  const refTarget = new Map();     /* 'CKA 2.13' -> element */
+  let auto = 0;
+  $$('main [data-refs]').forEach(el => {
+    if (!el.id) el.id = 'ref-' + (++auto);
+    parseRefs(el.dataset.refs).forEach(r => { if (!refTarget.has(r)) refTarget.set(r, el); });
+  });
+
+  /* decorate chapters */
+  chapters.forEach((ch, i) => {
+    const ls = $$('.lesson', ch);
+    const head = h('header', { class: 'ch-headbox' },
+      h('p', { class: 'ch-kicker' }, ch.id === 'home' ? 'Kubernetes · CKA + CKAD' : ch.id === 'ch-index' ? 'Reference' : 'Chapter ' + ch.dataset.num),
+      h('h2', { class: 'ch-title' }, ch.dataset.title));
+    ch.prepend(head);
+    if (ch.dataset.src) {
+      const lead = $('.ch-lead', ch);
+      const src = h('p', { class: 'ch-src' }, ch.dataset.src.split('|').map(s => h('span', { class: 'rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600' }, s.trim())),
+        ls.length ? h('span', { class: 'rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-600' }, ls.length + ' parts') : null);
+      (lead || head).after(src);
+    }
+    if (ls.length > 3 && ch.id !== 'home') {
+      const toc = h('nav', { class: 'ch-toc', 'aria-label': 'In this chapter' }, ls.map(l => h('a', { href: '#' + l.id, 'data-for': l.id }, h('span', { class: 'font-mono text-[10px] text-slate-400' }, (KIND[l.dataset.kind || 'lesson'] || '').slice(0, 3).toUpperCase()), $('h3', l) ? $('h3', l).textContent : l.id)));
+      const first = ls[0];
+      first.before(h('details', { class: 'more', open: ls.length <= 40 }, h('summary', {}, 'In this chapter: ' + ls.length + ' parts'), h('div', { class: 'more-body' }, toc)));
+    }
+  });
+
+  /* decorate lessons */
+  lessons.forEach(l => {
+    const kind = l.dataset.kind || 'lesson';
+    l.dataset.kind = kind;
+    const btn = h('button', { type: 'button', class: 'done-btn', 'aria-pressed': 'false', onclick: () => toggleDone(l) }, '○ Mark done');
+    const meta = h('div', { class: 'lesson-meta' }, h('span', { class: 'kind kind-' + kind }, KIND[kind] || kind), (l.dataset.refs || '').split(',').map(s => s.trim()).filter(Boolean).map(refChip), btn);
+    l.prepend(meta);
+  });
+  const paintDone = () => {
+    lessons.forEach(l => {
+      const on = done.has(l.id);
+      l.classList.toggle('is-done', on);
+      const b = $('.done-btn', l); if (b) { b.textContent = on ? '✓ Done' : '○ Mark done'; b.setAttribute('aria-pressed', on); }
+    });
+    $$('[data-for]').forEach(a => a.classList.toggle('is-done', done.has(a.dataset.for)));
+    const n = lessons.filter(l => done.has(l.id)).length, pct = lessons.length ? Math.round(n / lessons.length * 100) : 0;
+    $('#prog-bar').style.width = pct + '%'; $('#prog-txt').textContent = pct + '%';
+    $$('.nav-ch').forEach(a => { const ch = document.getElementById(a.dataset.ch); const ls = $$('.lesson', ch); const pc = $('.pc', a); if (pc && ls.length) pc.textContent = ls.filter(l => done.has(l.id)).length + '/' + ls.length; });
+  };
+  const toggleDone = l => { done.has(l.id) ? done.delete(l.id) : done.add(l.id); store.set('done', [...done]); paintDone(); };
+
+  /* sidebar */
+  const nav = $('#nav');
+  chapters.forEach(ch => {
+    const a = h('a', { class: 'nav-ch', href: '#' + ch.id, 'data-ch': ch.id }, h('span', { class: 'n' }, ch.id === 'home' ? '⌂' : ch.dataset.num), h('span', {}, ch.dataset.nav || ch.dataset.title), h('span', { class: 'pc' }));
+    const ls = h('div', { class: 'nav-ls hidden', 'data-ls': ch.id }, $$('.lesson', ch).map(l => h('a', { class: 'nav-l', href: '#' + l.id, 'data-for': l.id, title: $('h3', l) ? $('h3', l).textContent : '' }, $('h3', l) ? $('h3', l).textContent : l.id)));
+    nav.append(a, ls);
+  });
+  const side = $('#sidebar'), scrim = $('#scrim'), menuBtn = $('#menu-btn');
+  const drawer = open => { side.classList.toggle('is-open', open); scrim.classList.toggle('hidden', !open); menuBtn.setAttribute('aria-expanded', open); };
+  menuBtn.addEventListener('click', () => drawer(!side.classList.contains('is-open')));
+  $('#menu-close').addEventListener('click', () => drawer(false));
+  scrim.addEventListener('click', () => drawer(false));
+
+  /* routing: the hash names a chapter or any element inside one */
+  let current = null;
+  const pager = $('#ch-pager');
+  const show = (ch, target) => {
+    if (current !== ch) {
+      chapters.forEach(c => c.classList.toggle('is-open', c === ch));
+      current = ch;
+      K._shown(ch);
+      $$('.nav-ch').forEach(a => a.classList.toggle('is-open', a.dataset.ch === ch.id));
+      $$('.nav-ls').forEach(d => d.classList.toggle('hidden', d.dataset.ls !== ch.id || !d.children.length || ch.id === 'home'));
+      const i = chapters.indexOf(ch), prev = chapters[i - 1], next = chapters[i + 1];
+      pager.replaceChildren(
+        prev ? h('a', { class: 'btn', href: '#' + prev.id }, '← ' + prev.dataset.title) : h('span'),
+        next ? h('a', { class: 'btn btn-pri', href: '#' + next.id }, next.dataset.title + ' →') : h('span'));
+      document.title = (ch.id === 'home' ? '' : ch.dataset.title + ' · ') + 'CKA + CKAD: Complete Kubernetes Course';
+      const act = $('.nav-ch.is-open'); if (act) act.scrollIntoView({ block: 'nearest' });
+    }
+    $$('.is-target').forEach(e => e.classList.remove('is-target'));
+    $$('.nav-l.is-here').forEach(e => e.classList.remove('is-here'));
+    if (target && target !== ch) {
+      let p = target.parentElement; while (p && p !== ch) { if (p.tagName === 'DETAILS') p.open = true; p = p.parentElement; }
+      target.scrollIntoView({ behavior: 'instant', block: 'start' });
+      const l = target.closest('.lesson'); if (l) { l.classList.add('is-target'); const n = $(`.nav-l[data-for="${l.id}"]`); if (n) { n.classList.add('is-here'); n.scrollIntoView({ block: 'nearest' }); } }
+    } else window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  const route = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const el = id && document.getElementById(id);
+    const ch = el && el.closest('.ch') || chapters[0];
+    show(ch, el && el !== ch ? el : null);
+    drawer(false);
+  };
+  addEventListener('hashchange', route);
+  K.go = id => { if (location.hash === '#' + id) route(); else location.hash = id; };
+
+  /* search: curriculum entries and lesson titles */
+  const index = [];
+  lessons.forEach(l => index.push({ t: $('h3', l) ? $('h3', l).textContent : l.id, id: l.id, sub: (l.closest('.ch').dataset.title) + (l.dataset.refs ? ' · ' + l.dataset.refs : ''), k: 1 }));
+  (window.CURRICULUM || []).forEach(g => g.items.forEach(it => { const el = it.refs.map(r => refTarget.get(r)).find(Boolean); if (el) index.push({ t: it.title, id: el.id, sub: g.title + ' · ' + it.refs.join(' · '), k: 0 }); }));
+  const hits = $('#hits'), search = $('#search');
+  const doSearch = () => {
+    const q = search.value.trim().toLowerCase();
+    if (q.length < 2) { hits.classList.add('hidden'); return; }
+    const words = q.split(/\s+/);
+    const seen = new Set();
+    const res = index.filter(e => { const s = (e.t + ' ' + e.sub).toLowerCase(); return words.every(w => s.includes(w)); })
+      .sort((a, b) => (b.t.toLowerCase().startsWith(q) - a.t.toLowerCase().startsWith(q)) || b.k - a.k)
+      .filter(e => { const key = e.id + '|' + e.t; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 14);
+    hits.replaceChildren(...(res.length ? res.map(e => h('a', { class: 'hit', href: '#' + e.id, role: 'option', onclick: () => { hits.classList.add('hidden'); search.value = ''; } }, e.t, h('small', {}, e.sub))) : [h('p', { class: 'px-3 py-2 text-sm text-slate-500' }, 'Nothing found. Try one word, such as “ingress”.')]));
+    hits.classList.remove('hidden');
+  };
+  search.addEventListener('input', doSearch);
+  search.addEventListener('focus', doSearch);
+  search.addEventListener('keydown', e => { if (e.key === 'Escape') { hits.classList.add('hidden'); search.blur(); } if (e.key === 'Enter') { const a = $('a', hits); if (a) a.click(); } });
+  document.addEventListener('click', e => { if (!e.target.closest('#hits, #search')) hits.classList.add('hidden'); });
+  document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); search.focus(); } });
+
+  /* curriculum index chapter */
+  const idxBody = $('#idx-body');
+  let total = 0, linked = 0;
+  (window.CURRICULUM || []).forEach(g => {
+    const rows = g.items.map(it => {
+      total++;
+      const el = it.refs.map(r => refTarget.get(r)).find(Boolean);
+      if (el) linked++;
+      return h(el ? 'a' : 'div', { class: 'idx-row' + (el ? '' : ' missing'), href: el ? '#' + el.id : null, 'data-q': (it.title + ' ' + it.refs.join(' ')).toLowerCase() }, h('span', { class: 'min-w-0' }, it.title), it.refs.map(refChip));
+    });
+    idxBody.append(h('section', {}, h('h3', { class: 'font-display text-xl font-bold text-slate-950' }, g.title), h('p', { class: 'mt-1 text-xs font-semibold text-slate-500' }, g.sections.join(' · ')), h('div', { class: 'mt-3 grid gap-x-6 @3xl:grid-cols-2' }, rows)));
+  });
+  const idxCount = $('#idx-count'); if (idxCount) idxCount.textContent = total ? `${linked} of ${total} rows link to a place on this page` : '';
+  $('#idx-filter').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); $$('.idx-row', idxBody).forEach(r => r.classList.toggle('hidden', !!q && !r.dataset.q.includes(q))); });
+
+  /* code boxes: a header with a label and a copy button; light colouring for YAML and shell */
+  const paintYaml = t => esc(t).split('\n').map(l => {
+    let c = ''; const m = l.match(/^(.*?)(^|\s)(#.*)$/); if (m && !/&quot;[^&]*#/.test(m[1])) { l = m[1] + m[2]; c = `<span class="c">${m[3]}</span>`; }
+    return l.replace(/^(\s*(?:- )?)([\w.\/\-]+|&quot;[^&]*&quot;)(:)(?=\s|$)/, '$1<span class="k">$2</span>$3') + c;
+  }).join('\n');
+  const paintSh = t => esc(t).split('\n').map(l => /^\s*#/.test(l) ? `<span class="c">${l}</span>` : l.replace(/^(\$|#|controlplane ~ ➜|root@[\w-]+:[^#$]*[#$]) /, '<span class="p">$1 </span>')).join('\n');
+  $$('pre.code').forEach(pre => {
+    const lang = ['yaml', 'sh', 'out', 'json', 'toml', 'ini', 'text', 'docker', 'go'].find(c => pre.classList.contains(c)) || '';
+    if (!pre.children.length) { const t = pre.textContent.replace(/^\n/, '').replace(/\s+$/, ''); if (lang === 'yaml') pre.innerHTML = paintYaml(t); else if (lang === 'sh') pre.innerHTML = paintSh(t); else pre.textContent = t; }
+    const label = pre.dataset.title || ({ yaml: 'YAML', sh: 'Shell', out: 'Output', json: 'JSON', toml: 'TOML', docker: 'Dockerfile', go: 'Go template' }[lang] || '');
+    const wrap = h('div', { class: 'codewrap' });
+    pre.before(wrap);
+    const btn = h('button', { type: 'button', class: 'copy-btn', onclick: async () => {
+      const text = [...pre.childNodes].map(n => n.nodeType === 1 && n.classList.contains('o') ? '' : n.textContent).join('').split('\n').map(l => l.replace(/^\$ /, '')).join('\n');
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Select and copy'; }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    } }, 'Copy');
+    wrap.append(h('div', { class: 'codehead' }, h('span', {}, label), lang === 'out' ? null : btn), pre);
+  });
+
+  /* steppers */
+  $$('[data-stepper]').forEach(fig => {
+    const parts = $$('[data-on]', fig), caps = $$('[data-cap]', fig);
+    const n = Math.max(1, ...parts.flatMap(p => p.dataset.on.split(',').map(Number)), ...caps.map(c => +c.dataset.cap));
+    let step = 0, timer = null;
+    const dots = h('span', { class: 'stepdots' }, Array.from({ length: n }, () => h('i')));
+    const label = h('span', { class: 'font-mono text-xs font-semibold text-slate-500' });
+    const play = h('button', { type: 'button', class: 'btn btn-sm btn-pri' }, '▶ Play');
+    const paint = () => {
+      parts.forEach(p => p.classList.toggle('is-on', !!(p.dataset.on.split(',').map(Number).includes(step) || (p.dataset.from && step >= +p.dataset.from))));
+      caps.forEach(c => c.classList.toggle('is-on', +c.dataset.cap === step));
+      [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i + 1 === step));
+      label.textContent = step ? `Step ${step} of ${n}` : 'Press Play, or step through';
+    };
+    const stop = () => { clearInterval(timer); timer = null; play.textContent = '▶ Play'; };
+    const go = s => { step = s > n ? 1 : s < 1 ? n : s; paint(); };
+    play.addEventListener('click', () => { if (timer) return stop(); play.textContent = '❚❚ Pause'; if (!step || step === n) go(1); timer = setInterval(() => { if (step >= n) return stop(); go(step + 1); }, +fig.dataset.interval || 2600); });
+    const capBox = caps.length ? h('div', { class: 'stepcap' }, caps) : null;
+    if (capBox) fig.append(capBox);
+    fig.append(h('div', { class: 'stepbar' }, play, h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { stop(); go(step - 1); } }, '← Back'), h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { stop(); go(step + 1); } }, 'Next →'), dots, label));
+    go(1);
+  });
+
+  /* tabs: <div data-tabs><button data-tab="a">…</button> … <div data-pane="a">…</div></div> */
+  $$('[data-tabs]').forEach(box => {
+    const btns = $$('[data-tab]', box).filter(b => b.closest('[data-tabs]') === box), panes = $$('[data-pane]', box).filter(p => p.closest('[data-tabs]') === box);
+    const pick = id => { btns.forEach(b => { b.classList.toggle('is-on', b.dataset.tab === id); b.setAttribute('aria-pressed', b.dataset.tab === id); }); panes.forEach(p => p.classList.toggle('hidden', p.dataset.pane !== id)); };
+    btns.forEach(b => { b.classList.add('btn', 'btn-sm'); b.type = 'button'; b.addEventListener('click', () => pick(b.dataset.tab)); });
+    if (btns[0]) pick(btns[0].dataset.tab);
+  });
+
+  paintDone();
+  route();
+})();
+</script>
+<script src="../assets/page-zoom.js" defer></script>
+</body>
+</html>
